@@ -112,10 +112,14 @@ export const ticketRow = async (ticketId: string) =>
       [ticketId],
     )
   )[0]!;
-/** 期限を「今日から days 日後（日本時間）」に DB で置く（days が負なら期限切れ）。口を通さない準備 */
+/** 期限を「今日から days 日後（日本時間）」に DB で置く（days が負なら期限切れ）。口を通さない準備。
+ *  作る口は開始日に登録日を入れる（K-1605）ので、開始日が置く期限より後になる時は開始日を空にする（表の check start_on <= due_on） */
 export async function setDueDays(ticketId: string, days: number): Promise<string> {
   const day = jst(days);
-  await admin("update tickets set due_on = $2::date where id = $1", [ticketId, day]);
+  await admin(
+    "update tickets set due_on = $2::date, start_on = case when start_on > $2::date then null else start_on end where id = $1",
+    [ticketId, day],
+  );
   return day;
 }
 /** 完了にする（DB で段と時刻を置く準備。完了の口の道は F5 の試験が持つ） */

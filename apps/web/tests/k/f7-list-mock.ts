@@ -50,13 +50,25 @@ const PEOPLE = [
   { id: ME, display_name: "高本", kind_id: "human" },
   { id: SUZUKI, display_name: "鈴木", kind_id: "human" },
 ];
+/** 会社の状態のマスタの既定の 7 つ（並びと色の鍵は初めの値・帯の札はこの並びと色で出る・K-1623） */
 const STAGES = [
-  { id: STAGE_DOING, name: "作業中", key: "doing", position: 2 },
-  { id: STAGE_DONE, name: "完了", key: "done", position: 9 },
+  { id: "55555555-0000-4000-8000-000000000003", name: "未着手", key: "todo", position: 1, color_key: "gray" },
+  { id: STAGE_DOING, name: "作業中", key: "doing", position: 2, color_key: "indigo" },
+  { id: "55555555-0000-4000-8000-000000000004", name: "保留", key: "hold", position: 3, color_key: "brown" },
+  { id: "55555555-0000-4000-8000-000000000005", name: "確認中", key: "checking", position: 4, color_key: "violet" },
+  {
+    id: "55555555-0000-4000-8000-000000000006",
+    name: "承認待ち",
+    key: "awaiting_approval",
+    position: 5,
+    color_key: "orange",
+  },
+  { id: "55555555-0000-4000-8000-000000000007", name: "実行中", key: "running", position: 6, color_key: "blue" },
+  { id: STAGE_DONE, name: "完了", key: "done", position: 9, color_key: "green" },
 ];
 const KINDS = [
-  { id: TASK, name: "タスク", sections: [] },
-  { id: KIND_QA, name: "QA", sections: [] },
+  { id: TASK, name: "タスク", sections: [], color_key: "teal" },
+  { id: KIND_QA, name: "QA", sections: [], color_key: "red" },
 ];
 
 /** 自分に関わるもの・一覧の口と、絞りの口（人・段・種別）を差し替える。1 回目（cursor なし）の view=mine の答えにだけ counts を付ける */

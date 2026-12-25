@@ -49,8 +49,8 @@ const needs = (name: string): string[] =>
     .filter((s) => s !== "");
 
 describe("K-1590 CI の 2 段の形（ci.yml）", () => {
-  it("K1590-CI-001 2 段目（unit・integration）は 1 段目の関門 stage1 だけを待ち、stage1 が success の時だけ流れる", () => {
-    for (const name of ["unit", "integration"]) {
+  it("K1590-CI-001 2 段目（unit・integration・extra-playwright・extra-tools）は 1 段目の関門 stage1 だけを待ち、stage1 が success の時だけ流れる", () => {
+    for (const name of ["unit", "integration", "extra-playwright", "extra-tools"]) {
       expect(needs(name)).toEqual(["stage1"]);
       expect(job(name)).toContain("    if: ${{ !cancelled() && needs.stage1.result == 'success' }}\n");
     }
@@ -63,8 +63,8 @@ describe("K-1590 CI の 2 段の形（ci.yml）", () => {
     expect(job("stage1")).toContain("    if: ${{ always() }}\n");
   });
 
-  it("K1590-CI-003 必須の ci は stage1・unit・integration を待ち、飛ばされない", () => {
-    expect([...needs("ci")].sort()).toEqual(["integration", "stage1", "unit"]);
+  it("K1590-CI-003 必須の ci は stage1・unit・integration と、K-1591 で足した extra-playwright・extra-tools を待ち、飛ばされない", () => {
+    expect([...needs("ci")].sort()).toEqual(["extra-playwright", "extra-tools", "integration", "stage1", "unit"]);
     expect(job("ci")).toContain("    if: ${{ always() }}\n");
   });
 
@@ -106,9 +106,15 @@ describe("K-1590 CI の 2 段の形（ci.yml）", () => {
     expect(runScript(lastRun("stage1"), { ...OK1, ...over })).not.toBe(0);
   });
 
-  it("K1590-CI-006 必須の ci：3 つとも success の時だけ 0（2 段目が skipped・1 段目だけ緑 では 0 にならない）", () => {
+  it("K1590-CI-006 必須の ci：5 つとも success の時だけ 0（2 段目が skipped・1 段目だけ緑 では 0 にならない）", () => {
     const script = lastRun("ci");
-    const ok = { R_STAGE1: "success", R_UNIT: "success", R_INTEGRATION: "success" };
+    const ok = {
+      R_STAGE1: "success",
+      R_UNIT: "success",
+      R_INTEGRATION: "success",
+      R_EXTRA_PW: "success",
+      R_EXTRA_TOOLS: "success",
+    };
     expect(runScript(script, ok)).toBe(0);
     for (const over of [
       { R_UNIT: "skipped", R_INTEGRATION: "skipped" },
@@ -117,6 +123,11 @@ describe("K-1590 CI の 2 段の形（ci.yml）", () => {
       { R_INTEGRATION: "failure" },
       { R_INTEGRATION: "cancelled" },
       { R_INTEGRATION: "skipped" },
+      { R_EXTRA_PW: "failure" },
+      { R_EXTRA_TOOLS: "failure" },
+      { R_EXTRA_PW: "skipped" },
+      { R_EXTRA_TOOLS: "cancelled" },
+      { R_EXTRA_TOOLS: "" },
       { R_STAGE1: "skipped" },
       { R_STAGE1: "" },
     ]) {

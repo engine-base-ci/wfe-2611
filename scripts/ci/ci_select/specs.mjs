@@ -321,10 +321,12 @@ export function integrationTargets(root) {
   const sh = join(root, ".github/ci/new-ci/integration.sh");
   if (!existsSync(sh)) return null;
   const src = readFileSync(sh, "utf8").replace(/\\\n/g, " ");
-  const m = /playwright test\s+([^\n]*?)\s--(?:shard|list)/.exec(src);
-  if (!m) return null;
-  const targets = m[1].split(/\s+/).filter((t) => t.startsWith("tests/"));
-  return targets.length > 0 ? targets : null;
+  // playwright test の行が幾つかある（TARGETS で置き場を替える行は字の並びを持たない）。字の並びを持つ最初の行を使う
+  for (const m of src.matchAll(/playwright test\s+([^\n]*?)\s--(?:shard|list)/g)) {
+    const targets = m[1].split(/\s+/).filter((t) => t.startsWith("tests/"));
+    if (targets.length > 0) return targets;
+  }
+  return null;
 }
 
 /** files（repo からの道）のうち、統合の組が流す spec（targets が null なら apps/web/tests の下の spec 全部） */

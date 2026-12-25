@@ -1,0 +1,18 @@
+{
+ "data_links": [
+  {
+   "paths": [
+    "packages/contracts/src/markdown.ts",
+    "packages/contracts/src/link-policy.ts",
+    "apps/api/src/mcp/ticket-body.ts"
+   ],
+   "tests": [
+    "apps/api/test/mcp/k1609-markdown-body.test.ts",
+    "apps/web/test/k568-markdown.test.ts"
+   ]
+  }
+ ],
+ "reads_ok": {
+  "apps/api/test/mcp/k1609-markdown-body.test.ts": "MCP の土台 apps/api/src/mcp/{route,gate}.ts とこの葉の道具 apps/api/src/mcp/tools/{tickets,find}.ts を試験の本体で動的 import で読む（k1526.kit.ts・準備で読まない形・K-1600 と同じ形）・K-1609"
+ }
+}

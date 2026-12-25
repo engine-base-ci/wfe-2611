@@ -169,6 +169,7 @@ jobs:
             ${{ runner.temp }}/api.log
             ${{ runner.temp }}/web.log
             apps/web/test-results/
+            ${{ runner.temp }}/pw-fail/
           if-no-files-found: warn
           retention-days: 7
 
@@ -329,8 +330,100 @@ jobs:
             ${{ runner.temp }}/api.log
             ${{ runner.temp }}/web.log
             apps/web/test-results/
+            ${{ runner.temp }}/pw-fail/
           if-no-files-found: warn
           retention-days: 7
+
+  # 今まで CI に入っていなかった試験（K-1591）。赤を全部出すための組で、まだ必須の ci には入れていない（赤を直し切ってから入れる）。
+  #   画面：tests/screens・tests 直下の 7 本・tests/fidelity（screens/qa-b の 2 本は上の統合の組と重なるが、そのまま流す）
+  extra-playwright:
+    needs: [stage1]
+    if: ${{ !cancelled() && needs.stage1.result == 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6]
+    env:
+      BASE_URL: http://127.0.0.1:3124
+      PW_ACTION_TIMEOUT: '15000'
+    steps:
+      - uses: actions/checkout@v4
+      - name: DB を起こす（写しの配り元と Docker Hub を順に試す）
+        run: bash .github/ci/new-ci/pg-up.sh
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '22' }
+      - run: pnpm install --frozen-lockfile
+      # apt の取り込みが途中で固まると、既定では切れずに待ち続ける（回 51506149751 の 18 組目：フォントの取り込みで合計 20 分固まり時間切れ）。
+      #   20 秒動かなければ切って引き直す（8 回まで）。前の回の物は使い回さない。K-1577
+      - run: printf 'Acquire::http::Timeout "20";\nAcquire::https::Timeout "20";\nAcquire::Retries "8";\n' | sudo tee /etc/apt/apt.conf.d/80-ci-retry
+      - run: pnpm --filter @kaname/web exec playwright install --with-deps chromium
+      - run: command -v lsof >/dev/null 2>&1 || { sudo apt-get update -qq && sudo apt-get install -y -qq lsof; }
+      - name: DB に migration を当て、API を立ち上げる
+        run: |
+          echo "KANAME_API_LOG=$RUNNER_TEMP/api.log" >> "$GITHUB_ENV"
+          pnpm db:migrate
+          (env NODE_ENV=development PORT=3011 BASE_URL=http://127.0.0.1:3011 WEB_BASE_URL=http://127.0.0.1:3124 \
+            DATABASE_URL=postgres://kaname_app:kaname_app@localhost:5432/kaname_test \
+            AUTH_DATABASE_URL=postgres://kaname_auth:kaname_auth@localhost:5432/kaname_test \
+            AUTH_SECRET=ci-web-secret-0123456789-abcdefghijklmnop SECRETS_MASTER_KEY=BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc= \
+            STORAGE_ENDPOINT=http://127.0.0.1:9000 STORAGE_REGION=ap-northeast-1 STORAGE_BUCKET=kaname-ci STORAGE_ACCESS_KEY_ID=ci STORAGE_SECRET_ACCESS_KEY=ci \
+            KANAME_DEV_FAKE_BUCKET=1 KANAME_DEV_STORAGE_DIR="$RUNNER_TEMP/kaname-storage" \
+            RESEND_API_KEY=re_qa_mailbox RESEND_BASE_URL=http://127.0.0.1:3191 \
+            pnpm exec tsx apps/api/src/dev.ts > "$RUNNER_TEMP/api.log" 2>&1 &)
+          for i in $(seq 1 60); do curl -sf -o /dev/null http://127.0.0.1:3011/health && exit 0; sleep 2; done
+          cat "$RUNNER_TEMP/api.log"; exit 1
+      - uses: actions/download-artifact@v4
+        with: { name: web-build, path: apps/web/.next-prod }
+      - name: 画面を立ち上げる
+        run: |
+          (KANAME_API_LOG="$RUNNER_TEMP/api.log" pnpm --filter @kaname/web start:test > "$RUNNER_TEMP/web.log" 2>&1 &)
+          for i in $(seq 1 60); do curl -sf -o /dev/null http://127.0.0.1:3124/dev/k/showcase && exit 0; sleep 2; done
+          cat "$RUNNER_TEMP/web.log"; exit 1
+      - name: Bridge を組み立てる（Bridge の通しの試験が使う）
+        run: pnpm --filter @kaname/bridge build
+      - name: 今まで CI に入っていなかった画面の試験（${{ matrix.shard }}/6・1 ファイルずつ別々に流す・赤でも最後まで）
+        env: { SHARD: "${{ matrix.shard }}", SHARDS: '6', TARGETS: 'tests/screens tests/layout.spec.ts tests/reachability.spec.ts tests/shared.spec.ts tests/shell.spec.ts tests/shell-ops.spec.ts tests/ui.spec.ts tests/views.spec.ts tests/fidelity' }
+        run: bash .github/ci/new-ci/integration.sh
+      - uses: actions/upload-artifact@v4
+        if: ${{ failure() }}
+        with:
+          name: extra-playwright-logs-${{ matrix.shard }}
+          path: |
+            ${{ runner.temp }}/api.log
+            ${{ runner.temp }}/web.log
+            apps/web/test-results/
+            ${{ runner.temp }}/pw-fail/
+          if-no-files-found: warn
+          retention-days: 7
+
+  #   道具：scripts/ci と .github/ci の python の unittest と node の *.test.mjs
+  extra-tools:
+    needs: [stage1]
+    if: ${{ !cancelled() && needs.stage1.result == 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0, filter: 'blob:none' }
+      - name: DB を起こす（写しの配り元と Docker Hub を順に試す）
+        run: bash .github/ci/new-ci/pg-up.sh
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '22' }
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.14' }
+      - run: pnpm install --frozen-lockfile
+      - run: bash scripts/ci/ci_venv.sh
+      - name: 道具の試験（${{ matrix.shard }}/3・赤でも最後まで）
+        env: { SHARD: "${{ matrix.shard }}", SHARDS: '3' }
+        run: bash .github/ci/new-ci/extra-tools.sh
 
   # ⑤ セキュリティ（コードと本物の DB を見る検査だけ。CodeQL は別の定義で流れている）
   security:
@@ -367,7 +460,7 @@ jobs:
 
   # 必須の確かめ（この組だけを置き場のルールに入れる）。飛ばされない形（if は always() だけ）
   ci:
-    needs: [stage1, unit, integration]
+    needs: [stage1, unit, integration, extra-playwright, extra-tools]
     if: ${{ always() }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -376,9 +469,11 @@ jobs:
           R_STAGE1: ${{ needs.stage1.result }}
           R_UNIT: ${{ needs.unit.result }}
           R_INTEGRATION: ${{ needs.integration.result }}
+          R_EXTRA_PW: ${{ needs.extra-playwright.result }}
+          R_EXTRA_TOOLS: ${{ needs.extra-tools.result }}
         run: |
           bad=0
-          for kv in "1 段目（型・ビルド・セキュリティ・選んだ試験）=$R_STAGE1" "2 段目の単体の全部=$R_UNIT" "2 段目の統合の全部=$R_INTEGRATION"; do
+          for kv in "1 段目（型・ビルド・セキュリティ・選んだ試験）=$R_STAGE1" "2 段目の単体の全部=$R_UNIT" "2 段目の統合の全部=$R_INTEGRATION" "2 段目の画面の試験（screens ほか）の全部=$R_EXTRA_PW" "2 段目の道具の試験の全部=$R_EXTRA_TOOLS"; do
             echo "- $kv" | tee -a "$GITHUB_STEP_SUMMARY"
             [ "${kv#*=}" = "success" ] || bad=1
           done

@@ -1,6 +1,6 @@
 // K-1519 カード「一覧」の読み（純粋な関数だけ）。道具 list_tickets の答え（listTickets の体 { data, meta }）を画面の字にする。
 //   字はチケット K-1519 の「一覧の決めた字」のとおり。期限切れは口の overdue だけで決め、画面で今日と比べ直さない
-import type { BadgeTone } from "@/components/k/badge";
+import { colorOf, type ColorKey } from "@/components/k/color-of";
 import type { ToolResultLike } from "../../lib/outcome";
 import { kanameUrl } from "../../lib/links";
 
@@ -12,7 +12,8 @@ export type RowView = {
   number: string;
   title: string;
   stage: string;
-  tone: BadgeTone;
+  /** 状態の色の鍵（会社の状態のマスタの color_key・K-1623） */
+  color: ColorKey;
   who: string;
   /** 会話の中の期限の字 */
   due: string;
@@ -63,30 +64,11 @@ function dateText(due_on: string, today: Date): string {
   return Number(y) === today.getFullYear() ? `${mm}/${dd}` : `${y}/${mm}/${dd}`;
 }
 
-const TONE_BY_KEY: Readonly<Record<string, BadgeTone>> = {
-  todo: "neutral",
-  doing: "progress",
-  checking: "ai",
-  awaiting_approval: "warning",
-  running: "progress",
-  done: "success",
-  hold: "neutral",
+/** 道具の答えの参照から色の鍵だけを取り出す（読めない値は colorOf が灰にする） */
+export const colorRef = (ref: Record<string, unknown> | null): { color_key: string | null } => {
+  const key = ref?.["color_key"];
+  return { color_key: isStr(key) ? key : null };
 };
-const TONE_BY_NAME: Readonly<Record<string, BadgeTone>> = {
-  未着手: "neutral",
-  作業中: "progress",
-  確認中: "ai",
-  承認待ち: "warning",
-  実行中: "progress",
-  完了: "success",
-};
-
-/** 状態の札の色：鍵 → 名前 → neutral */
-export function stageTone(key: string | null, name: string): BadgeTone {
-  if (key !== null && Object.hasOwn(TONE_BY_KEY, key)) return TONE_BY_KEY[key] ?? "neutral";
-  if (Object.hasOwn(TONE_BY_NAME, name)) return TONE_BY_NAME[name] ?? "neutral";
-  return "neutral";
-}
 
 /** 1 行を読む。形が違えば null（壊れた答え） */
 function rowOf(v: unknown, today: Date): RowView | null {
@@ -94,7 +76,6 @@ function rowOf(v: unknown, today: Date): RowView | null {
   const { id, number, title, stage } = v;
   if (!isStr(id) || !isStr(number) || !isStr(title) || !isObj(stage)) return null;
   const stageName = isStr(stage["name"]) ? stage["name"] : "";
-  const key = isStr(stage["key"]) ? stage["key"] : null;
   const assignee = v["assignee"];
   const who = isObj(assignee) && isStr(assignee["display_name"]) ? assignee["display_name"] : "担当なし";
   const dueOn = isStr(v["due_on"]) ? v["due_on"] : null;
@@ -106,7 +87,7 @@ function rowOf(v: unknown, today: Date): RowView | null {
     number,
     title,
     stage: stageName,
-    tone: stageTone(key, stageName),
+    color: colorOf(colorRef(stage)),
     who,
     due: due.text,
     dueFull,

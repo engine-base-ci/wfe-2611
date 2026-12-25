@@ -405,7 +405,8 @@ describe("K-473 重ねて使う・見える範囲・12 欄", () => {
     const grp = await outsideGroup(f, w);
     const acct = await f.person(w.tenantId, grp, { name: "経理の人", ticketAbility: "edit" });
     const secret = await make({ ...w, me: acct }, { scope: grp, assignee: acct });
-    await setCols(f, secret.id, { due_on: "2026-12-03" });
+    // 作る口は開始日に登録日を入れる（K-1605）。決まった日の期限を直に置く準備では開始日も空にする（表の check start_on <= due_on）
+    await setCols(f, secret.id, { due_on: "2026-12-03", start_on: null });
     const outsider = await f.person(w.tenantId, w.root, { name: "外の人", ticketAbility: "view" });
     const gone = await dated(w, "2026-12-03");
     await setCols(f, gone, { deleted_at: new Date().toISOString() });

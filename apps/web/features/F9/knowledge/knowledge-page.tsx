@@ -27,9 +27,9 @@ import {
   editingAfterNavigation,
   footLine,
   isTreeEmpty,
-  openPathOf,
   partActsOf,
   placeOf,
+  seedOpenFolders,
   shapeTree,
   type PageAnswer,
 } from "./shape";
@@ -180,12 +180,12 @@ function KnowledgeBody({ pageId, ready }: { pageId: string | undefined; ready: b
     setEditingRaw(editingAfterNavigation(prevPage, pageId, editing));
   }
 
-  // 初めから開くフォルダ：開いているページの親（木が届いた時・ページを替えた時に足す。閉じた物は戻さない）
+  // 初めから開くフォルダ：開いているページの親（木が届いた時・ページを替えた時に足す。閉じた物は戻さない）。
+  //   ページが木にまだ無い間（足した直後・読み直す前の木）は印を付けず、次に届いた木でもう一度試す（K-1599）
   useEffect(() => {
-    if (!tree.data || seededFor.current === (pageId ?? "")) return;
-    seededFor.current = pageId ?? "";
-    const path = openPathOf(tree.data, pageId);
-    if (path.length) setOpenFolders((cur) => new Set([...cur, ...path]));
+    const step = seedOpenFolders(seededFor.current, tree.data, pageId);
+    seededFor.current = step.seededFor;
+    if (step.open.length) setOpenFolders((cur) => new Set([...cur, ...step.open]));
   }, [tree.data, pageId]);
 
   // K-696「書き方を直す」：/knowledge/<id>?edit=1 で来たら、ページが読めた後 1 回だけ、書ける人なら書いている画面にする。

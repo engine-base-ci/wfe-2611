@@ -3070,7 +3070,7 @@
     }
    ],
    "legacy_drift_notes": null,
-   "note": "**段階 1 は作らない**（入れる境を越えたら・D-099.2）。**マスタ（運営）**。検索用のベクトルを作るモデル。使用中は 1 つ。替えるときは building で足し、そろったら active に切り替えて古いものを retired（D-098.4・D-098.5・D-099.4・D-099.6）",
+   "note": "**段階 1 から入れる**（境を待たない・D-193.2 が D-099.2 を改めた）。**マスタ（運営）**。検索用のベクトルを作るモデル。使用中は 1 つ。替えるときは building で足し、そろったら active に切り替えて古いものを retired（D-098.4・D-098.5・D-099.4・D-099.6）。最初の行は `ruri-v3-310m-int8`（768 次元・量子化ごとに別の key・D-193.5）。`artifact_url` は配布元の中のファイルの名前だけ（頭は設定・D-193.6）。行と索引は migration で足す（D-193.7）",
    "status": "decided",
    "decided_at": "2026-12-11",
    "source": [
@@ -3078,7 +3078,11 @@
     "D-098.5",
     "D-099.2",
     "D-099.4",
-    "D-099.6"
+    "D-099.6",
+    "D-193.2",
+    "D-193.5",
+    "D-193.6",
+    "D-193.7"
    ]
   },
   {
@@ -3093,7 +3097,7 @@
     },
     {
      "name": "target_type_id",
-     "note": "memories ／ ledger_records ／ audit_events"
+     "note": "memories ／ ledger_records ／ audit_events ／ tickets"
     },
     {
      "name": "target_id",
@@ -3129,27 +3133,14 @@
    },
    "access_control_policies": [
     {
-     "name": "search_embeddings_tenant_read",
+     "name": "search_embeddings_source_read",
      "operation": "select",
      "role": "member",
-     "predicate": "tenant_id = current_setting('app.tenant_id', true)::uuid AND scope_id = ANY(visible_scopes(current_setting('app.user_id', true)::uuid))",
-     "rationale": "会社の中・見える層だけ（担当者・閲覧のみも自分の範囲は見える）",
+     "predicate": "tenant_id = current_setting('app.tenant_id', true)::uuid AND target_type_id = 'tickets' AND app.ticket_visible(target_id)",
+     "rationale": "元の行（チケット）を読める人だけ。見えないチケットのベクトルは候補にも出ない",
      "source": [
-      "D-026.1",
-      "D-058.5",
-      "D-073.1"
-     ]
-    },
-    {
-     "name": "search_embeddings_permission_write",
-     "operation": "insert,update,delete",
-     "role": "member",
-     "predicate": "tenant_id = current_setting('app.tenant_id', true)::uuid AND has_permission(current_setting('app.user_id', true)::uuid, 'search_embeddings', scope_id, 'edit')",
-     "rationale": "権限＝誰に×何に×どの層で×できること",
-     "source": [
-      "D-073.1",
-      "D-073.2",
-      "D-073.3"
+      "D-098.3",
+      "D-193.3"
      ]
     },
     {
@@ -3157,18 +3148,14 @@
      "operation": "select",
      "role": "ops",
      "predicate": "current_setting('app.role', true) = 'ops' AND EXISTS (SELECT 1 FROM support_access_grants g WHERE g.tenant_id = search_embeddings.tenant_id AND g.expires_at > now() AND g.revoked_at IS NULL)",
-     "rationale": "運営は既定で読めない。規約で先に許可をもらい、中を見るを持つ運営の人が理由を書いて開いた 1 時間だけ（見るだけ）。したことは両側の証跡へ",
+     "rationale": "運営は理由つき・1 時間・見るだけの許可があるときだけ（D-128.68）",
      "source": [
-      "D-074.5",
-      "D-125.128",
-      "D-128.68",
-      "D-128.108",
-      "D-077.7"
+      "D-128.68"
      ]
     }
    ],
    "legacy_drift_notes": null,
-   "note": "**段階 1 は作らない**（入れる境を越えたら・D-099.2）。**検索用のベクトル**（D-098.4）。作るのは本人の PC（Bridge）。PC が無い会社だけ段階 2 のサーバーで同じモデル（D-099.3）。次元はモデルごと（`vector` に次元を付けず、モデルごとに `(embedding::vector(dim))` の HNSW 部分索引）。本文が直されたら `content_hash` が変わった行だけ作り直す（D-098.6）。見えるかは元の行の行レベルの制御で決まる（D-098.3）",
+   "note": "**段階 1 から入れる**（境を待たない・D-193.2 が D-099.2 を改めた）。チケットの本文も対象（D-193.3）。**検索用のベクトル**（D-098.4）。作るのは本人の PC（Bridge）。PC が無い会社だけ段階 2 のサーバーで同じモデル（D-099.3）。次元はモデルごと（`vector` に次元を付けず、モデルごとに `(embedding::vector(dim))` の HNSW 部分索引）。本文が直されたら `content_hash` が変わった行だけ作り直す（D-098.6）。見えるかは元の行の行レベルの制御で決まる（D-098.3）：チケットのベクトルはそのチケットを読める人だけ。アプリの役は書けず、書く道は DB の関数だけ（D-193.7）",
    "status": "decided",
    "decided_at": "2026-12-11",
    "source": [
@@ -3176,7 +3163,10 @@
     "D-098.4",
     "D-098.6",
     "D-099.2",
-    "D-099.3"
+    "D-099.3",
+    "D-193.2",
+    "D-193.3",
+    "D-193.7"
    ]
   },
   {

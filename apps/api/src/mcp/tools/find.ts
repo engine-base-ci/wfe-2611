@@ -4,6 +4,8 @@
 //   答えは K-1516 の toResult の形。住所は ctx.openLink だけ（PM14 の P3）。api が投げたらそのまま投げる（飲み込まない）。
 import { randomUUID } from "node:crypto";
 import { toResult } from "../gate.js";
+// 本文の字 → 段落の木は、チケットの道具と同じ 1 つの関数（K-1600）
+import { textToDoc } from "../ticket-body.js";
 import type { McpTool } from "../types.js";
 
 type Input = Record<string, unknown>;
@@ -22,17 +24,6 @@ function queryOf(entries: readonly (readonly [string, unknown])[]): Record<strin
       .filter(([, v]) => v !== undefined && v !== null)
       .map(([k, v]) => [k, Array.isArray(v) ? v.map(String).join(",") : String(v)]),
   );
-}
-
-/** 本文の字 → 段落の木（1 行＝1 段落・空の行は中身の無い段落・\r\n は \n にそろえる） */
-function textToDoc(text: string): { type: "doc"; content: Obj[] } {
-  const content = text
-    .replace(/\r\n/g, "\n")
-    .split("\n")
-    .map((line) =>
-      line === "" ? { type: "paragraph" } : { type: "paragraph", content: [{ type: "text", text: line }] },
-    );
-  return { type: "doc", content };
 }
 
 const draftLink = (open: (path: string) => string, draftId: unknown): string =>
@@ -59,7 +50,7 @@ export const tools: readonly McpTool[] = [
     name: "search",
     title: "Kaname を探す",
     description:
-      "チケット・決定・自分の会話・ナレッジを、呼んだ人が見られる物だけから探します（kinds で種類を絞り、limit で件数を決めます）。",
+      "チケット・決定・自分の会話・ナレッジを、呼んだ人が見られる物だけから探します（kinds で種類を絞り、limit で件数を決めます）。チケットの snippet は 1 行目が番号と段の名前です。本文だけで当たった時は、snippet の 2 行目に一致した所の前後の抜き書きが入ります。チケットは 番号 → 題名 → 本文の一致の順に並び、意味が近い物もその後ろに出ます（本人の PC がつながっている時だけ）。どちらで探したかは答えの meta.mode で分かります。lexical の時は、言葉の一致だけで探した結果です（意味の近さでは探せていません。言い換えた言葉でも探してください）。hybrid の時は意味の近いチケットも入っています。",
     readOnly: true,
     destructive: false,
     group: "view",
@@ -98,7 +89,7 @@ export const tools: readonly McpTool[] = [
     readOnly: true,
     destructive: false,
     group: "view",
-    card: "list",
+    card: null, // K-1606：読む・探すだけの道具はカードを出さない
     inputSchema: {
       type: "object",
       properties: {
@@ -176,7 +167,7 @@ export const tools: readonly McpTool[] = [
       properties: {
         draft_id: { type: "string", description: "上書きする下書きの id（uuid）。無ければ新しく残す" },
         title: { type: "string", description: "題名" },
-        body_text: { type: "string", description: "本文（1 行が 1 段落）" },
+        body_text: { type: "string", description: "本文（普通の文章は 1 行が 1 段落・Markdown も可）" },
         scope_id: { type: "string", description: "グループの id（uuid）" },
         kind_id: { type: "string", description: "種別の id（uuid）" },
         assignee_member_id: { type: "string", description: "担当の人の id（uuid）" },

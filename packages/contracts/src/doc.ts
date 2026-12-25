@@ -179,6 +179,19 @@ const MARK_TYPES = new Set([
   "color",
   "link",
 ]);
+/** 印の並び（文書に書く順）。画面の編集の部品（convert.ts）と Markdown の変換（markdown.ts）が同じ順で書く（K-567・K-1609 で画面から移した） */
+export const DOC_MARK_ORDER = [
+  "bold",
+  "italic",
+  "underline",
+  "strike",
+  "code",
+  "superscript",
+  "subscript",
+  "color",
+  "highlight",
+  "link",
+] as const;
 const LINK_OK = /^(https?:\/\/|mailto:)/;
 const NUL = "\u0000";
 

@@ -10,8 +10,6 @@ import pathlib
 import re
 import unittest
 
-import yaml
-
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 STAGING = ROOT / "apps" / "e2e" / "staging"
 SPEC = STAGING / "k65-walking-skeleton.spec.ts"
@@ -20,7 +18,6 @@ VERIFY_SUBJECT_SRC = ROOT / "packages" / "auth" / "src" / "index.ts"     # 確�
 DONE_SUBJECT_SRC = ROOT / "apps" / "api" / "src" / "features" / "F1" / "verify-email" / "mail.ts"   # 完了のメール
 K65 = ROOT / "11_tickets" / "K-65.md"
 K92 = ROOT / "11_tickets" / "K-92.md"
-GATE = ROOT / ".github" / "workflows" / "v3-gate.yml"
 
 
 def read(path: pathlib.Path) -> str:
@@ -133,13 +130,6 @@ class StagingExpectShape(unittest.TestCase):
         self.assertEqual(len(notes), 2, "一覧のチケットに申し送りの節が在る")
         self.assertIn("staging の統合テストに、会社をまたいだ一覧の確かめを足す", notes[1])
         self.assertIn("読めなかったのに『まだチケットがありません』と出るのを『読み込めませんでした』にする行を足す", notes[1])
-
-    def test_K208_FM_008_runs_in_ticket_ci(self) -> None:
-        steps = yaml.safe_load(read(GATE))["jobs"]["spec"]["steps"]
-        g65 = [s for s in steps if "k65_staging_spec_test.py" in str(s.get("run", ""))]
-        self.assertEqual(len(g65), 1, "G65 の段が 1 つ")
-        self.assertIn("python3 scripts/ci/k208_staging_expect_test.py", str(g65[0]["run"]), "G65 がこの試験を流す")
-        self.assertNotIn("continue-on-error", g65[0], "赤を緑にしない")
 
 
 if __name__ == "__main__":

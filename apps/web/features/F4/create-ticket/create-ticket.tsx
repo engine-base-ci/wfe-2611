@@ -18,7 +18,17 @@ import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } fro
 import { useRouter, useSearchParams } from "next/navigation";
 import { isUuid, type Doc } from "@kaname/contracts";
 import { CATALOG } from "@kaname/errors/catalog";
-import { Button, Callout, DateField, KSelect, Loading, TextField, useLeaveGuard, type KOption } from "@/components/k";
+import {
+  Button,
+  Callout,
+  DateField,
+  KSelect,
+  Loading,
+  TextField,
+  colorOf,
+  useLeaveGuard,
+  type KOption,
+} from "@/components/k";
 import { PAGE_ERROR } from "@/components/k/error-of";
 import { call, type CallErr } from "@/lib/api/call";
 import { requestLeave } from "@/lib/leave-guard-state";
@@ -88,6 +98,8 @@ import { useDraftTalk } from "@/features/F5/room/use-draft-talk";
 export interface KindChoice {
   id: string;
   name: string;
+  /** 色の鍵（画面は colorOf で読む・K-1623） */
+  color_key?: string | null;
   body_template?: Doc | null;
   sections?: unknown[];
 }
@@ -481,18 +493,18 @@ export function CreateTicket({ choices, seed, onCreated, onClose, onExpired }: C
   const kindOptions: KOption[] = choices.kinds.map((k) => ({
     value: k.id,
     label: k.name,
-    look: { kind: "kind", name: k.name },
+    look: { kind: "kind", name: k.name, color: colorOf(k) },
   }));
   const stageOptions: KOption[] = stages.map((s) => ({
     value: s.id,
     label: s.name,
-    look: { kind: "stage", name: s.name, ...(s.key ? { key: s.key } : {}) },
+    look: { kind: "stage", name: s.name, color: colorOf(s) },
     ...(notCreatable(s) ? { disabled: true } : {}),
   }));
   const milestoneOptions: KOption[] = milestones.map((m) => ({
     value: m.id,
     label: m.name,
-    look: { kind: "milestone", name: m.name, due: monthDay(m.due_on) },
+    look: { kind: "milestone", name: m.name, color: colorOf(m), due: monthDay(m.due_on) },
   }));
   // 属性の行の中の選ぶ欄は項目名を読み上げだけに残し（labelHidden）、行の形（size="row"）で置く（名前は行の名前の列が持つ・K-1460）
   const kindSelect = (
@@ -570,7 +582,7 @@ export function CreateTicket({ choices, seed, onCreated, onClose, onExpired }: C
       />
       <CreateTalkFrame talk={talk} draft={draftNow} onApply={applyProposal}>
         <section className="k-create-wrap" aria-label="チケットを作る">
-          {opened.kind === "loading" ? <Loading label="書きかけを読み込んでいます…" /> : null}
+          {opened.kind === "loading" ? <Loading label="書きかけを読み込んでいます…" place="panel" /> : null}
           {opened.kind === "failed" ? (
             <Callout tone="danger" title="下書きを読み込めませんでした">
               <Button variant="outlined" size="sm" type="button" onClick={retryOpen}>

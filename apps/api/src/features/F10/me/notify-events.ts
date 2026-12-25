@@ -42,7 +42,7 @@ export const QUIET_DEFAULT: QuietHours = {
   off_days: ["sat", "sun"],
   holidays: false,
 };
-/** 前の 4 つの型 → 新しい形（DB の移し 20261224120000_notify_quiet_free.sql の app.quiet_hours_from_preset と同じ表） */
+/** 前の 4 つの型 → 新しい形（DB の移し 20261224121000_notify_quiet_free.sql の app.quiet_hours_from_preset と同じ表） */
 export const QUIET_FROM_PRESET: Readonly<Record<string, QuietHours>> = {
   weekdays_night_weekend: QUIET_DEFAULT,
   every_night: { night: { start: "20:00", end: "08:00" }, off_days: [], holidays: false },

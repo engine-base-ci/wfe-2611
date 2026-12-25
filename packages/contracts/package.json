@@ -6,9 +6,11 @@
   "main": "./src/index.ts",
   "exports": {
     ".": "./src/index.ts",
+    "./colors": "./src/colors.ts",
     "./types": "./src/types.ts",
     "./registry": "./src/registry.ts",
-    "./schemas": "./src/schemas.ts"
+    "./schemas": "./src/schemas.ts",
+    "./markdown": "./src/markdown.ts"
   },
   "scripts": {
     "type-check": "tsc -p tsconfig.json --noEmit"
@@ -17,6 +19,10 @@
     "typescript": "^5.9.3"
   },
   "dependencies": {
+    "remark-cjk-friendly": "2.3.1",
+    "remark-gfm": "^4.0.1",
+    "remark-parse": "11.0.0",
+    "unified": "11.0.5",
     "zod": "^4.6.7"
   }
 }

@@ -5,6 +5,7 @@
 //   テストはチケットを作る人が書き、実装する人は変えない
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { signupViaApi } from "../_lib/api";
+import { expectDisabled } from "../_lib/hydrated";
 import { kOptions, kPick } from "../_lib/kselect";
 import { MOCK_BASE, WS_NAME, openAt, overflowX } from "./f10-kit";
 import { KYOTO_ID, SOLO_ID, WS_ID, mockOps, ok } from "./f10-ops-kit";
@@ -226,8 +227,8 @@ test("K1593-UI-006 ④ 時刻を使わない・休みの日だけ：時刻で止
   await nightSwitch(page).click();
   await expect(nightSwitch(page)).toHaveAttribute("aria-checked", "false");
   await expect(block(page)).toContainText("使わない");
-  await expect(startSel(page)).toBeDisabled();
-  await expect(endSel(page)).toBeDisabled();
+  await expectDisabled(startSel(page));
+  await expectDisabled(endSel(page));
   await expect(summary(page)).toHaveText("土・日 は一日中、メールを送りません");
   await expect.poll(() => net.patches.length).toBe(1);
   expect(net.patches[0]).toEqual({

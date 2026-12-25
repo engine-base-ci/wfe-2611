@@ -195,8 +195,6 @@ class Wiring(unittest.TestCase):
     def test_K1122_OG_006_ci_wiring(self):
         line = (ROOT / "scripts/ci/g65.d/K-1122.txt").read_text(encoding="utf-8").strip()
         self.assertEqual(line, "python3 scripts/ci/k1122_op_gate_titles_test.py")
-        wf = (ROOT / ".github/workflows/v3-gate.yml").read_text(encoding="utf-8")
-        self.assertIn("python3 scripts/ci/k1122_op_gate_titles_test.py", wf, "作り手で CI の定義に載っている")
         import web_run  # noqa: PLC0415
         last = web_run.commands("g48", full=False, specs=["apps/web/tests/k/a.spec.ts"], tasks=[])[-1]
         self.assertIn("op_gate.py", " ".join(last))

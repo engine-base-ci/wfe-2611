@@ -4,7 +4,7 @@
  "frozen_at": "2026-12-11",
  "summary": {
   "total_screens": 34,
-  "total_apis": 359,
+  "total_apis": 363,
   "coverage_rate": 1.0,
   "uncovered_screens": [],
   "static_screens": [
@@ -407,6 +407,26 @@
     {
      "role": "action",
      "endpoint": "POST /api/v1/bridge/probes/:id/result",
+     "act": "A09"
+    },
+    {
+     "role": "data_fetch",
+     "endpoint": "GET /api/v1/bridge/embedding-model",
+     "act": "A09"
+    },
+    {
+     "role": "action",
+     "endpoint": "POST /api/v1/bridge/embeddings/take",
+     "act": "A09"
+    },
+    {
+     "role": "action",
+     "endpoint": "POST /api/v1/bridge/embeddings",
+     "act": "A09"
+    },
+    {
+     "role": "action",
+     "endpoint": "POST /api/v1/bridge/embedding-queries/take",
      "act": "A09"
     }
    ],

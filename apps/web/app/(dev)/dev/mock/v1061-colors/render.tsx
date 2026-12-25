@@ -3,6 +3,7 @@
 import { COLOR_KEYS, COLOR_NAMES } from "@kaname/contracts";
 import type { ReactNode } from "react";
 import { ColorFace, ColorTag, type ColorLook } from "@/components/k";
+import { isK1623, K1623View } from "./k1623";
 import { SettingsSample } from "./settings-samples";
 import { ViewsSample } from "./views-samples";
 
@@ -104,6 +105,7 @@ const SETTING_IDS = new Set(["v1061-colors-pick", "v1061-colors-settings"]);
 export function MockView({ id }: { id: string }) {
   if (id === "v1061-colors-palette") return <Palette />;
   if (id === "v1061-colors-tag") return <Shapes />;
+  if (isK1623(id)) return <K1623View id={id} />;
   if (VIEW_IDS.has(id)) return <ViewsSample id={id} />;
   if (SETTING_IDS.has(id)) return <SettingsSample id={id} />;
   return <p>この状態はまだありません：{id}</p>;

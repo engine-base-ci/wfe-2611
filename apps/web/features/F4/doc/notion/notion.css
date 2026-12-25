@@ -133,6 +133,14 @@
   align-items: start;
   gap: var(--k-s-xs);
 }
+/* 期限の値（炎 → 日付の欄 → 「N 日過ぎ」）は横 1 行に並べる。日付の欄（.k-field）は箱なので、並べないと 3 段に積まれる。
+   幅が足りないときだけ折り返す（右の窓・中央の窓・詳細の頁の 3 つとも同じ行・K-1579） */
+.k-prop-row[data-prop="due"] > .k-prop-value {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: var(--k-s-xs);
+}
 /* 過ぎた期限の字（「N 日過ぎ」）は赤（前の右のパネルと同じ・K-1454） */
 .k-prop-value [data-over] {
   color: var(--k-st-danger);

@@ -7,7 +7,7 @@ import { readFileSync, readdirSync, statSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { kindTone, stageTone } from "../../components/k/tone";
+import { SAMPLE_KINDS, SAMPLE_STAGES } from "../../features/F4/ticket-list/sample-masters";
 import { SALES, mockMine } from "./f7-list-mock";
 import { item, mockList, ok, open, rowsOf } from "./list-mock";
 
@@ -22,21 +22,21 @@ function walk(dir: string): string[] {
   });
 }
 
-/** 札の data-f7-tone・地と、同じ要素の上で解いた --k-f7-tone */
+/** 色のタグの鍵・地と、正本のトークン --k-pal-<鍵>-soft を解いた値（K-1623） */
 const look = (l: Locator) =>
   l.evaluate((el) => {
+    const color = el.getAttribute("data-color");
     const s = document.createElement("span");
-    s.style.color = "var(--k-f7-tone)";
+    s.style.color = `var(--k-pal-${color}-soft)`;
     el.appendChild(s);
     const want = getComputedStyle(s).color;
     s.remove();
-    return {
-      tone: el.getAttribute("data-f7-tone"),
-      bg: getComputedStyle(el).backgroundColor,
-      want,
-      text: el.textContent,
-    };
+    return { color, bg: getComputedStyle(el).backgroundColor, want, text: el.textContent };
   });
+/** 見本のマスタの色。「渡し中」は一覧の見本の行（f7/states/masters.ts・K-1624）だけが持つ状態 */
+const sampleColor = (name: string): string =>
+  [...SAMPLE_KINDS, ...SAMPLE_STAGES, { name: "渡し中", color_key: "amber" }].find((x) => x.name === name)?.color_key ??
+  "gray";
 
 async function guard(page: Page): Promise<void> {
   await page.route(/127\.0\.0\.1:38617/, (route) => route.fulfill({ status: 404, body: "" }));
@@ -64,17 +64,18 @@ test("K1439-ST-001 状態・種別の段の表（const STAGE_TONE・const KIND_T
   expect(bad).toEqual([]);
 });
 
-test("K1439-ST-002 読む所：F7 overview/head.tsx は STAGE_TONE・KIND_TONE の表を持たず書き出しもしない（K-1624）。一覧（list-table.tsx）は stageTone(…name, …key) と kindTone(…name)、詳細の頭（detail-head.tsx）は kindTone(kind.name, kind.color)、カレンダー（calendar-view.tsx）は口の色の鍵（colorOf(r.kind)・colorOf(r.stage)・K-1624）で決め、既定の teal に倒さない", () => {
+test("K1439-ST-002 読む所：F7 overview/head.tsx は STAGE_TONE・KIND_TONE の表を持たず書き出しもしない（K-1624）。一覧（list-table.tsx）と詳細の頭（detail-head.tsx）は色のタグに colorOf(参照) を渡し（K-1623）、カレンダー（calendar-view.tsx）は口の色の鍵（colorOf(r.kind)・colorOf(r.stage)・K-1624）で決め、既定の teal に倒さない", () => {
   const head = src("features/F7/overview/head.tsx");
   expect(head).not.toMatch(/\b(STAGE_TONE|KIND_TONE)\b/);
   expect(head).not.toMatch(/export type Tone\s*=/);
   const list = src("features/F4/ticket-list/list-table.tsx");
-  expect(list).toMatch(/stageTone\(\s*row\.stage\.name\s*,\s*row\.stage\.key\s*\)/);
-  expect(list).toMatch(/kindTone\(\s*row\.kind\.name\s*\)/);
-  expect(list).not.toMatch(/data-tone=/);
+  expect(list).toMatch(/<ColorTag color=\{colorOf\(row\.stage\)\}/);
+  expect(list).toMatch(/<ColorTag color=\{colorOf\(row\.kind\)\}/);
+  expect(list).not.toMatch(/data-tone=|stageTone|kindTone/);
   const detail = src("features/F4/create-ticket/detail-head.tsx");
-  expect(detail).toMatch(/kindTone\(\s*kind\.name\s*,\s*kind\.color\s*\)/);
-  expect(detail).not.toMatch(/toneOf\(/);
+  expect(detail).toMatch(/<ColorTag color=\{colorOf\(kind\)\}/);
+  expect(detail).toMatch(/<ColorTag color=\{colorOf\(stage\)\}/);
+  expect(detail).not.toMatch(/toneOf\(|stageTone|kindTone/);
   const cal = src("features/F7/calendar/calendar-view.tsx");
   expect(cal).toMatch(/colorOf\(\s*r\.kind\s*\)/);
   expect(cal).toMatch(/colorOf\(\s*r\.stage\s*\)/);
@@ -82,57 +83,37 @@ test("K1439-ST-002 読む所：F7 overview/head.tsx は STAGE_TONE・KIND_TONE �
   expect(cal).not.toMatch(/\?\?\s*"teal"/);
 });
 
-test("K1439-ST-003 札の CSS：ticket-list.css に .k-list-tag[data-tone=…] の規則が 0 で .k-list-tag[data-f7-tone] が var(--k-f7-tone) を塗る。ticket-detail.css に .k-detail-kind[data-tone=…] が 0 で .k-detail-kind[data-f7-tone] が var(--k-f7-tone) を塗る。詳細の頭・F6 の段の札も .k-detail-stage[data-stage=…] の鍵の規則が 0 で .k-detail-stage[data-f7-tone] が var(--k-f7-tone) を塗る。種別の札を字の値 data-tone で塗る所（下絵 6 か所）も 0 で kindTone(名前) で塗る", () => {
-  const list = src("features/F4/ticket-list/ticket-list.css");
-  expect(list).not.toMatch(/\.k-list-tag\[data-tone=/);
-  expect(list).toMatch(/\.k-list-tag\[data-f7-tone\]\s*\{[^}]*background:\s*var\(--k-f7-tone\)/);
-  const det = src("features/F4/create-ticket/ticket-detail.css");
-  expect(det).not.toMatch(/\.k-detail-kind\[data-tone=/);
-  expect(det).toMatch(/\.k-detail-kind\[data-f7-tone\]\s*\{[^}]*background:\s*var\(--k-f7-tone\)/);
-  // 詳細の頭・F6 の段の札（.k-detail-stage）も鍵の CSS（data-stage）で塗らず、stageTone の答え（data-f7-tone）で塗る
-  expect(det).not.toMatch(/\.k-detail-stage\[data-stage=/);
-  expect(det).toMatch(/\.k-detail-stage\[data-f7-tone\]\s*\{[^}]*background:\s*var\(--k-f7-tone\)/);
-  // 種別の札を字の値（data-tone="primary" ほか）で塗る所も 0（.k-detail-kind[data-tone=…] を消すと地が既定に倒れる）。
-  //   下絵の 6 か所（F11 share/frame.tsx・mock f5 core-page・room-pages・f6 mocks・f7 saved・f9 ticket-mocks）は kindTone("名前") の答えで塗る
+test("K1439-ST-003 札の CSS：一覧・詳細の札は色のタグ ColorTag（color-tag.css）だけで塗り、前の札のクラス（.k-list-tag・.k-detail-kind・.k-detail-stage）の規則が ticket-list.css・ticket-detail.css に 0・使う所も features・components・app に 0（K-1623）。下絵の 6 か所の種別は KindPill で出す", () => {
+  const OLD = /\bk-(list-tag|detail-kind|detail-stage)\b/;
+  expect(src("features/F4/ticket-list/ticket-list.css")).not.toMatch(OLD);
+  expect(src("features/F4/create-ticket/ticket-detail.css")).not.toMatch(OLD);
   const bad: string[] = [];
   for (const root of ["features", "components", "app"])
-    for (const f of walk(join(WEB, root)))
-      if (/className="k-(detail-kind|list-tag)"[^>]*data-tone=/.test(strip(readFileSync(f, "utf8"))))
-        bad.push(relative(WEB, f));
+    for (const f of walk(join(WEB, root))) if (OLD.test(strip(readFileSync(f, "utf8")))) bad.push(relative(WEB, f));
   expect(bad).toEqual([]);
-  for (const [f, name] of [
-    ["features/F11/share/frame.tsx", "タスク"],
-    ["app/(dev)/dev/mock/f5/states/core-page.tsx", "タスク"],
-    ["app/(dev)/dev/mock/f5/states/room-pages.tsx", "タスク"],
-    ["app/(dev)/dev/mock/f6/mocks.tsx", "タスク"],
-    ["app/(dev)/dev/mock/f7/states/saved.tsx", "タスク"],
-    ["app/(dev)/dev/mock/f9/ticket-mocks.tsx", "請求"],
-  ] as const)
-    expect(src(f), f).toMatch(
-      new RegExp(`className="k-detail-kind"\\s+data-f7-tone=\\{\\s*kindTone\\(\\s*"${name}"\\s*\\)\\s*\\}`),
-    );
+  for (const f of [
+    "features/F11/share/frame.tsx",
+    "app/(dev)/dev/mock/f5/states/core-page.tsx",
+    "app/(dev)/dev/mock/f5/states/room-pages.tsx",
+    "app/(dev)/dev/mock/f6/mocks.tsx",
+    "app/(dev)/dev/mock/f7/states/saved.tsx",
+    "app/(dev)/dev/mock/f9/ticket-mocks.tsx",
+  ])
+    expect(src(f), f).toMatch(/<KindPill\b/);
 });
 
-test("K1439-ST-004 状態の札を塗るほかの所も決めは 1 つ。口の色の鍵 colorOf で決める所（K-1624）：概要の内訳（overview-data.ts）・スマホの自分に関わるものの行（mine-parts.tsx の MobileTicketRow は色の鍵を受け、mine-chips-slot.tsx が colorOf(r.stage) を渡す）・ガント（gantt-view.tsx が色の鍵と完了の印を運び、gantt-bar.tsx・gantt-inner.tsx・凡例 gantt-chart.tsx が同じ鍵で塗り、完了の薄い棒は状態の鍵 done で決める）。stageTone(名前, 鍵) を呼ぶ所：詳細の頭の段の札（detail-head.tsx の StagePill）・F6 の段の札（progress/views.tsx の StageTag・鍵の札・字の札の 3 か所）・下絵 f7/states/saved.tsx・会社の側の詳細の下絵の枠 F11 share/frame.tsx（字の鍵 awaiting_approval）", () => {
+test("K1439-ST-004 状態の札を塗るほかの所も決めは 1 つ。口の色の鍵 colorOf で決める所（K-1624）：概要の内訳（overview-data.ts）・スマホの自分に関わるものの行（mine-parts.tsx の MobileTicketRow は色の鍵を受け、mine-chips-slot.tsx が colorOf(r.stage) を渡す）・ガント（gantt-view.tsx が色の鍵と完了の印を運び、gantt-bar.tsx・gantt-inner.tsx・凡例 gantt-chart.tsx が同じ鍵で塗り、完了の薄い棒は状態の鍵 done で決める）。詳細の頭・F6 の段の札（3 か所）・下絵 saved.tsx・会社の側の下絵の枠 frame.tsx も色のタグ（colorOf・K-1623）", () => {
   expect(src("features/F7/overview/overview-data.ts")).toMatch(/color:\s*colorOf\(\s*s\s*\)/);
   const mine = src("features/F7/overview/mine-parts.tsx");
   expect(mine).toMatch(/color:\s*ColorKey/);
   expect(mine).toMatch(/<ColorTag\s+color=\{\s*color\s*\}/);
   expect(src("features/F7/due/mine-chips-slot.tsx")).toMatch(/color:\s*colorOf\(\s*r\.stage\s*\)/);
-  expect(src("features/F4/create-ticket/detail-head.tsx")).toMatch(
-    /data-f7-tone=\{\s*stageTone\(\s*stage\.name\s*,\s*stage\.key\s*\)\s*\}/,
-  );
   const prog = src("features/F6/progress/views.tsx");
-  expect(
-    prog.match(/data-f7-tone=\{\s*stageTone\(\s*stage\.name\s*,\s*stage\.key\s*\)\s*\}/g)?.length ?? 0,
-  ).toBeGreaterThanOrEqual(3);
-  expect(src("app/(dev)/dev/mock/f7/states/saved.tsx")).toMatch(
-    /data-f7-tone=\{\s*stageTone\(\s*stage\.name\s*,\s*stage\.key\s*\)\s*\}/,
-  );
-  // 会社の側のチケットの詳細の下絵の枠（F11 share/frame.tsx）は鍵を字の値で持つ（承認待ち）ので、名前と同じ鍵で stageTone を呼ぶ
-  expect(src("features/F11/share/frame.tsx")).toMatch(
-    /data-f7-tone=\{\s*stageTone\(\s*stage\s*,\s*"awaiting_approval"\s*\)\s*\}/,
-  );
+  expect(prog.match(/<ColorTag color=\{colorOf\(stage\)\}/g)?.length ?? 0).toBeGreaterThanOrEqual(3);
+  for (const f of ["features/F11/share/frame.tsx", "app/(dev)/dev/mock/f7/states/saved.tsx"])
+    expect(src(f), f).toMatch(/<StagePill\b/);
+  for (const f of ["features/F6/progress/views.tsx", "features/F11/share/frame.tsx"])
+    expect(src(f), f).not.toMatch(/stageTone|kindTone/);
   const view = src("features/F7/gantt/gantt-view.tsx");
   expect(view).toMatch(/color:\s*colorIn\(\s*r\["stage"\]\s*\)/);
   expect(view).toMatch(/done:\s*keyOf\(\s*r\["stage"\]\s*\)\s*===\s*"done"/);
@@ -149,47 +130,51 @@ test("K1439-ST-004 状態の札を塗るほかの所も決めは 1 つ。口の�
 
 // ---- 下絵 ----
 
-test("K1439-UI-001 下絵 tone-tags（幅 1440）：一覧の種別と状態の札はどれも data-f7-tone が kindTone・stageTone(名前) の答えで、地は --k-f7-tone", async ({
+test("K1439-UI-001 下絵 tone-tags（幅 1440）：一覧の種別と状態は色のタグで、どれも data-color が見本のマスタの色の鍵・地はその鍵の淡い色", async ({
   page,
 }) => {
   await guard(page);
   await page.setViewportSize({ width: 1440, height: 900 });
   expect((await page.goto("/dev/mock/v104-controls/tone-tags"))?.status()).toBe(200);
   await expect(page.locator('[data-mock="tone-tags"]')).toBeVisible();
-  const tags = page.locator(".k-list-tag");
+  const tags = page.locator(".k-list-table tbody .k-color-tag");
   expect(await tags.count()).toBeGreaterThanOrEqual(4);
-  const kinds = new Set(["タスク", "QA", "課題", "会議"]);
   for (const l of await tags.all()) {
     const t = await look(l);
     const name = (t.text ?? "").trim();
-    expect(t.tone, name).toBe(kinds.has(name) ? kindTone(name) : stageTone(name));
+    expect(t.color, name).toBe(sampleColor(name));
     expect(t.bg, name).toBe(t.want);
   }
 });
 
-test("K1439-UI-002 下絵 v104-page の詳細の頭：種別「タスク」（色の値 #22345C）の札は名前の決めが勝って teal、地は --k-f7-tone", async ({
+test("K1439-UI-002 下絵 v104-page の詳細の頭：種別「タスク」の札は見本のマスタの色 teal の色のタグ", async ({
   page,
 }) => {
   await guard(page);
   await page.setViewportSize({ width: 1440, height: 900 });
   expect((await page.goto("/dev/mock/v104-detail/v104-page"))?.status()).toBe(200);
-  const t = await look(page.locator('[data-part="kind"]').first());
-  expect([t.text, t.tone]).toEqual(["タスク", "teal"]);
+  const t = await look(page.locator('[data-part="kind"] .k-color-tag').first());
+  expect([t.text, t.color]).toEqual(["タスク", "teal"]);
   expect(t.bg).toBe(t.want);
 });
 
 // ---- 本番 ----
 
-test("K1439-UI-003 本番の一覧 /tickets?view=all（幅 1440）：種別 タスク teal・QA danger・課題 warning・会議 tertiary・自作の種別 neutral。状態は鍵で決まり（doing を「進めている」に名前を替えても indigo・done success・hold hold）、鍵の無い自作の段は neutral。札の地はどれも --k-f7-tone", async ({
+test("K1439-UI-003 本番の一覧 /tickets?view=all（幅 1440）：種別・状態の札は口の答えの色の鍵（color_key）だけで決まる（名前「QA」でも teal を渡せば teal・「進めている」に名前を替えても渡した pink）・色の鍵が無い自作の種別と段は灰。地はその鍵の淡い色", async ({
   page,
 }) => {
-  const k = (name: string) => ({ id: `k-${name}`, name });
-  const s = (name: string, key: string | null) => ({ id: `s-${name}`, name, key });
+  const k = (name: string, color_key?: string) => ({ id: `k-${name}`, name, ...(color_key ? { color_key } : {}) });
+  const s = (name: string, key: string | null, color_key?: string) => ({
+    id: `s-${name}`,
+    name,
+    key,
+    ...(color_key ? { color_key } : {}),
+  });
   const rows = [
-    item(1, { kind: k("タスク"), stage: s("進めている", "doing") }),
-    item(2, { kind: k("QA"), stage: s("完了", "done") }),
-    item(3, { kind: k("課題"), stage: s("保留", "hold") }),
-    item(4, { kind: k("会議"), stage: s("承認待ち", "awaiting_approval") }),
+    item(1, { kind: k("タスク", "teal"), stage: s("進めている", "doing", "pink") }),
+    item(2, { kind: k("QA", "teal"), stage: s("完了", "done", "green") }),
+    item(3, { kind: k("課題", "orange"), stage: s("保留", "hold", "brown") }),
+    item(4, { kind: k("会議", "violet"), stage: s("承認待ち", "awaiting_approval", "orange") }),
     item(5, { kind: k("自作の種別"), stage: s("自作の段", null) }),
   ];
   await mockList(page, { list: () => ok(rows, { next_cursor: null }) });
@@ -198,31 +183,31 @@ test("K1439-UI-003 本番の一覧 /tickets?view=all（幅 1440）：種別 タ�
   const want: [string, string][][] = [
     [
       ["タスク", "teal"],
-      ["進めている", "indigo"],
+      ["進めている", "pink"],
     ],
     [
-      ["QA", "danger"],
-      ["完了", "success"],
+      ["QA", "teal"],
+      ["完了", "green"],
     ],
     [
-      ["課題", "warning"],
-      ["保留", "hold"],
+      ["課題", "orange"],
+      ["保留", "brown"],
     ],
     [
-      ["会議", "tertiary"],
-      ["承認待ち", "warning"],
+      ["会議", "violet"],
+      ["承認待ち", "orange"],
     ],
     [
-      ["自作の種別", "neutral"],
-      ["自作の段", "neutral"],
+      ["自作の種別", "gray"],
+      ["自作の段", "gray"],
     ],
   ];
   for (const [i, pairs] of want.entries()) {
-    const tags = rowsOf(page).nth(i).locator(".k-list-tag");
+    const tags = rowsOf(page).nth(i).locator(".k-color-tag");
     await expect(tags).toHaveCount(2);
-    for (const [j, [text, tone]] of pairs.entries()) {
+    for (const [j, [text, color]] of pairs.entries()) {
       const t = await look(tags.nth(j));
-      expect([t.text?.trim(), t.tone], `行 ${i + 1}`).toEqual([text, tone]);
+      expect([t.text?.trim(), t.color], `行 ${i + 1}`).toEqual([text, color]);
       expect(t.bg).toBe(t.want);
     }
   }
@@ -299,19 +284,18 @@ test("K1439-UI-006 本番の自分に関わるもの /tickets（幅 375・スマ
 });
 
 for (const id of ["prog-readonly", "prog-locked", "prog-menu"] as const)
-  test(`K1439-UI-007 下絵 /dev/mock/f6/${id}（幅 1440）：詳細の頭とメニューの段の札（.k-detail-stage・鍵 data-stage を持つ物）はどれも data-f7-tone が stageTone(名前, 鍵) の答えで、地は --k-f7-tone`, async ({
+  test(`K1439-UI-007 下絵 /dev/mock/f6/${id}（幅 1440）：詳細の頭とメニューの段の札（鍵 data-stage を持つ物の中の色のタグ）はどれも data-color が見本のマスタの色の鍵で、地はその鍵の淡い色`, async ({
     page,
   }) => {
     await guard(page);
     await page.setViewportSize({ width: 1440, height: 900 });
     expect((await page.goto(`/dev/mock/f6/${id}`))?.status()).toBe(200);
-    const tags = page.locator(".k-detail-stage[data-stage]");
+    const tags = page.locator("[data-stage] .k-color-tag");
     await expect(tags.first()).toBeVisible();
     for (const l of await tags.all()) {
       const t = await look(l);
-      const key = await l.getAttribute("data-stage");
       const name = (t.text ?? "").trim();
-      expect(t.tone, `${name}（${key}）`).toBe(stageTone(name, key));
+      expect(t.color, name).toBe(sampleColor(name));
       expect(t.bg, name).toBe(t.want);
     }
   });

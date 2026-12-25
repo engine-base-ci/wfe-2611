@@ -1,0 +1,18 @@
+{
+ "data_links": [
+  {
+   "paths": [
+    "apps/api/src/mcp/tools/tickets.ts",
+    "apps/api/src/mcp/tools/find.ts",
+    "apps/api/src/mcp/tools/records.ts",
+    "apps/api/src/mcp/tools/run.ts"
+   ],
+   "tests": [
+    "apps/api/test/mcp/k1606-cards.test.ts"
+   ]
+  }
+ ],
+ "reads_ok": {
+  "apps/api/test/mcp/k1606-cards.test.ts": "MCP の土台 apps/api/src/mcp/{server,gate}.ts・cards/uris.ts と道具の集め apps/api/src/mcp/tools/all.generated.ts を試験の本体で動的 import で読む（DB を使わない・準備で読まない形・K-1532 の run-tools.test.ts と同じ形）・K-1606"
+ }
+}

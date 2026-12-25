@@ -123,6 +123,117 @@ describe("K-1538 MCP の道具（M13）：招く", () => {
     expect((byName["send_invitations"]?.["annotations"] as J)["destructiveHint"]).toBe(true);
   });
 
+  it("K1601-API-004 全部許可のつなぎ（confirm_mode all）：tools/list の send_invitations の visibility が model と app（annotations は同じ）・下書きの後に Claude から送ると招待が届く／毎回確かめるに戻すと app だけ", async () => {
+    await h.ready();
+    const w = await h.world();
+    const uiOf = async () => {
+      const byName = Object.fromEntries((await h.tools(w.admin)).map((t) => [String(t["name"]), t]));
+      return {
+        send: ((byName["send_invitations"]?.["_meta"] as J)["ui"] as J)["visibility"],
+        draft: ((byName["invite_members"]?.["_meta"] as J)["ui"] as J)["visibility"],
+        destructive: (byName["send_invitations"]?.["annotations"] as J)["destructiveHint"],
+      };
+    };
+    await h.confirmMode(w.admin, "all");
+    try {
+      expect(await uiOf()).toEqual({ send: ["model", "app"], draft: ["model", "app"], destructive: true });
+      const to = addr("k1601");
+      const i0 = await invites(w);
+      const draft = await h.tool(w.admin, "invite_members", ask(w, [to]));
+      // 招くの下書きは全部許可でも下書きのまま（送るのは send_invitations の 1 か所）
+      expect(d(draft)["sent"]).toBe(false);
+      expect([await invites(w), mailsTo(to)]).toEqual([i0, 0]);
+      const t = await h.tool(w.admin, "send_invitations", fromDraft(draft));
+      expect(t.isError, t.text).toBe(false);
+      expect(t.text).toContain("1 人に招待を送りました");
+      expect([await invites(w), mailsTo(to)]).toEqual([i0 + 1, 1]);
+      expect(await h.mcpAudits(w.tenantId, "send_invitations")).toHaveLength(1);
+    } finally {
+      await h.confirmMode(w.admin, "ask");
+    }
+    expect(await uiOf()).toEqual({ send: ["app"], draft: ["model", "app"], destructive: true });
+  });
+
+  it("K1601-API-010 全部許可のつなぎの tools/list：send_invitations・invite_members の説明に確かめのカード前提の字が出ず全部許可の字が出る（入力の形・印は同じ）／毎回確かめるは前の字のまま", async () => {
+    await h.ready();
+    const w = await h.world();
+    const SEND_ASK =
+      "確かめのカードの「送る」だけが呼びます。下書きの宛てに招待を送ります。メールが相手に届きます（戻せません）。" +
+      "同じ下書き（request_id）は 1 回だけ送ります。管理者と招く権限の人だけが呼べます。";
+    const DRAFT_ASK =
+      "人をメールで招く下書きを作ります。この道具は送りません。下書きを確かめのカードに出し、本人が押して送ります。" +
+      "管理者として招くのは Kaname で行います（断って招待の画面を開きます）。管理者と招く権限の人だけが呼べます。";
+    const list = async () => Object.fromEntries((await h.tools(w.admin)).map((t) => [String(t["name"]), t]));
+    const before = await list();
+    expect(before["send_invitations"]?.["description"]).toBe(SEND_ASK);
+    expect(before["invite_members"]?.["description"]).toBe(DRAFT_ASK);
+    await h.confirmMode(w.admin, "all");
+    try {
+      const all = await list();
+      expect(Object.keys(all)).toEqual(Object.keys(before));
+      for (const [name, t] of Object.entries(all)) {
+        const was = before[name]!;
+        expect(String(t["description"]), name).not.toMatch(/確かめのカード|下書きのカード|既定は下書き/);
+        expect(t["inputSchema"], name).toEqual(was["inputSchema"]);
+        expect(t["annotations"], name).toEqual(was["annotations"]);
+        // 確かめのカードの道具でない物は同じ字
+        if (!["send_invitations", "invite_members"].includes(name))
+          expect(t["description"], name).toBe(was["description"]);
+      }
+      const send = String(all["send_invitations"]?.["description"]);
+      expect(send).not.toContain("だけが呼びます");
+      expect(send).toContain("このつなぎは全部許可です");
+      expect(send).toContain("Claude が呼べます");
+      expect(send).toContain("下書きの宛てに招待を送ります。メールが相手に届きます（戻せません）。");
+      const draft = String(all["invite_members"]?.["description"]);
+      expect(draft).not.toContain("本人が押して送ります");
+      expect(draft).toContain("このつなぎは全部許可です");
+      expect(draft).toContain("人をメールで招く下書きを作ります。この道具は送りません。");
+    } finally {
+      await h.confirmMode(w.admin, "ask");
+    }
+    expect(await list()).toEqual(before);
+  });
+
+  it("K1601-API-013 全部許可のつなぎの invite_members の答えの字：確かめのカードで「送る」を押す案内が出ず、draft を send_invitations に渡すと言う（下書きの中身・行とメール 0 は同じ）／毎回確かめるは前の字のまま", async () => {
+    await h.ready();
+    const w = await h.world();
+    const ASK_TEXT =
+      "下書きを作りました。確かめのカードで宛て・役割・グループを確かめて「送る」を押してください（まだ送っていません）";
+    const to = [addr("y")];
+    const [i0, m0] = [await invites(w), h.mails.length];
+    const before = await h.tool(w.admin, "invite_members", ask(w, to, { message: "よろしくお願いします" }));
+    expect(before.text).toBe(ASK_TEXT);
+    await h.confirmMode(w.admin, "all");
+    try {
+      const t = await h.tool(w.admin, "invite_members", ask(w, to, { message: "よろしくお願いします" }));
+      expect(t.isError, t.text).toBe(false);
+      expect(t.text).not.toMatch(/カード|押して|「送る」/);
+      expect(t.text.startsWith("下書きを作りました。")).toBe(true);
+      expect(t.text).toContain("このつなぎは全部許可です");
+      expect(t.text).toContain("まだ実行していません");
+      expect(t.text).toContain("send_invitations");
+      // 下書きの中身は毎回確かめると同じ形（request_id だけ下書きごとに別）
+      const noId = (x: ToolReply): J =>
+        Object.fromEntries(Object.entries(d(x)["draft"] as J).filter(([k]) => k !== "request_id"));
+      expect(noId(t)).toEqual(noId(before));
+      expect((d(t)["draft"] as J)["request_id"]).not.toBe((d(before)["draft"] as J)["request_id"]);
+      expect(d(t)["sent"]).toBe(false);
+      expect([await invites(w), h.mails.length]).toEqual([i0, m0]);
+      // 答えの字のとおりに draft を渡すと送れる（別の読み直し：招待の行とメール）
+      const sent = await h.tool(w.admin, "send_invitations", fromDraft(t));
+      expect(sent.isError, sent.text).toBe(false);
+      expect([await invites(w), mailsTo(to[0]!)]).toEqual([i0 + 1, 1]);
+      // 管理者として招く断りの字（カードへの案内ではない）は同じ
+      const admin = await h.tool(w.admin, "invite_members", ask(w, [addr("z")], { role_key: "admin" }));
+      expect(admin.isError).toBe(true);
+      expect(admin.text).toContain(ADMIN_NO);
+    } finally {
+      await h.confirmMode(w.admin, "ask");
+    }
+    expect((await h.tool(w.admin, "invite_members", ask(w, to))).text).toBe(ASK_TEXT);
+  });
+
   it("K1538-API-044 管理者として招く（role_key admin）→ invite_members・send_invitations とも口を呼ばず断る・本文に「管理者として招くのは Kaname で」と /members の住所・structuredContent { open_url }・行とメール 0", async () => {
     await h.ready();
     const w = await h.world();

@@ -268,7 +268,7 @@ test("K1594-UI-005 絞り込み（薄い親）：答えが孫 2 件だけなら�
   expect(faded).toBe(await colorOf(rowOf(page, "EG-104").locator(".k-list-tree-ctx")));
   const tagBg = (n: string) =>
     rowOf(page, n)
-      .locator(".k-list-tag")
+      .locator(".k-color-tag")
       .last()
       .evaluate((e) => getComputedStyle(e).backgroundColor);
   expect(await tagBg("EG-104")).toBe("rgba(0, 0, 0, 0)");

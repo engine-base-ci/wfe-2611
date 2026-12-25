@@ -15,12 +15,18 @@ const MENU_SIDE_OFFSET = 6;
 export interface MenuProps {
   /** 最初から開いておく（モックで中身を見せる） */
   defaultOpen?: boolean;
+  /** 開いた・閉じたとき（開いたときに読む物が在る呼び手・K-1623） */
+  onOpenChange?: (open: boolean) => void;
   children: ReactNode;
 }
 
 /** メニューの入れ物（開く・閉じるの状態を持つ） */
-export function Menu({ defaultOpen = false, children }: MenuProps) {
-  return <M.Root defaultOpen={defaultOpen}>{children}</M.Root>;
+export function Menu({ defaultOpen = false, onOpenChange, children }: MenuProps) {
+  return (
+    <M.Root defaultOpen={defaultOpen} {...(onOpenChange ? { onOpenChange: (open) => onOpenChange(open) } : {})}>
+      {children}
+    </M.Root>
+  );
 }
 
 export interface MenuTriggerProps {

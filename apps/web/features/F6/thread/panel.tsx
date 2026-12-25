@@ -4,6 +4,7 @@
 //   頁（layout が page）はパネルのタブ「やり取り」（開いたときの今いるタブ）「〈名〉のAI」。窓（layout が side）はパネルが無く、
 //   本文の下の区画 TalkSection にやり取りを出す（先読みは詳細と同時・F6.usePrefetchTalk）。
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { Loading } from "@/components/k";
 import type { SlotTicket } from "@/features/F4/create-ticket/detail-slots";
 import { makeChangeCtx } from "@/features/F4/thread-lines/change-ctx";
 import { RunLogDialog } from "@/features/F5/delegate/run-log";
@@ -107,10 +108,11 @@ function TalkThread({
       {tl.failed ? (
         <ThreadFailed onRetry={tl.retry} />
       ) : tl.items === null ? (
-        <div className="k-talk-thread" aria-busy="true">
-          <div className="k-talk-center">
-            <p>読み込んでいます</p>
-          </div>
+        // 絞る帯のすぐ下（K-1630）。流れの箱（.k-talk-thread）の中に置き、読む間も書く欄を下に留める
+        // （空・失敗のときと同じ箱。箱が無いと書く欄が棒のすぐ下へ上がる）。流れの箱は左右の余白を自分で持つので
+        // 置く所は flow（左右の余白を重ねない。棒の箱の左右の端＝読み終えたやり取りの左右の端）
+        <div className="k-talk-thread">
+          <Loading place="flow" />
         </div>
       ) : tl.items.length === 0 ? (
         <ThreadEmpty />

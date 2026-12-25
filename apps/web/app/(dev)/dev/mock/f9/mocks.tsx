@@ -139,6 +139,15 @@ export const MOCKS: readonly MockEntry[] = [
     ticket: "K-684",
     leaf: "K-684",
   },
+  // 下の 1 つは、ページを足した直後の形（K-1599・見た目は前からの部品だけ・字は仮）
+  {
+    id: "kn-added",
+    no: "1-7",
+    screen: "knowledge",
+    label: "ページを足した直後（親のフォルダが開き、木に新しいページが下書きの印で出る）",
+    ticket: "K-1599",
+    leaf: "K-1599",
+  },
   // 下の 1 つは、書いている画面で本文の部品が出る前に題名へ焦点を置いた形（K-1615・見た目は kn-write と同じ・前からの部品だけ）
   {
     id: "kn-write-focus",

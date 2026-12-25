@@ -49,7 +49,15 @@ export {
   useOnline,
   type ErrorAct,
 } from "./states";
-export { LoadingBody, NavSkel, PageLoading, SkelBar, type PageShape, type SkelWidth } from "./skeleton";
+export {
+  LoadingBody,
+  NavSkel,
+  PageLoading,
+  SkelBar,
+  type LoadingPlace,
+  type PageShape,
+  type SkelWidth,
+} from "./skeleton";
 export { PAGE_ERROR, errorCodeOf, errorText, type ErrorText, type PageErrorCode } from "./error-of";
 export { PageBody, PageHeader, Section, Prose, TextLink, Row } from "./page";
 export { MeSub, type MeSubKey } from "./me-sub";

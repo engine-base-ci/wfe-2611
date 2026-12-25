@@ -52,7 +52,8 @@ describe("K-1532 MCP の道具 M7（実行）", () => {
     expect(ts.map((t) => t.name)).toEqual(["run_get", "run_start", "run_progress", "run_result", "run_stop"]);
     for (const t of ts) {
       expect(t.group, t.name).toBe("run");
-      expect(t.card, t.name).toBe("run");
+      // K-1606：カードは run_start（1 枚で読み直す）と run_stop（画面だけ）。run_get（読む）・run_progress・run_result（何度も呼ぶ）は出さない
+      expect(t.card, t.name).toBe(t.name === "run_start" || t.name === "run_stop" ? "run" : null);
       expect([...t.operationIds], t.name).toEqual([OPS[t.name]]);
       expect(
         ENDPOINTS.some((e) => e.operationId === OPS[t.name]),

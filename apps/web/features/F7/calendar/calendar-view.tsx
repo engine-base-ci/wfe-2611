@@ -164,7 +164,7 @@ export function CalendarView({ scopeId, onOpen }: CalendarViewProps) {
     return framed(<ErrorState code={data.month.code} acts={[data.reloadMonth]} />);
   }
   if (data.month.state === "loading" || (!gridShown && monthRows.length === 0 && data.none.state === "loading")) {
-    return framed(<CalendarGrid {...tools} cells={[]} content={<LoadingBody shape="table" />} />);
+    return framed(<CalendarGrid {...tools} cells={[]} content={<LoadingBody shape="table" place="box" />} />);
   }
   if (!gridShown && !narrowed && monthRows.length === 0 && data.none.state === "ok" && noneRows.length === 0) {
     return framed(<ViewEmpty view="calendar" />);

@@ -250,8 +250,13 @@ async function checkPriority(
 }
 
 /** 作る（duplicate_of が無ければ K-437 の道のまま 1 文）か、複製の 3 文（①→②→③）を同じ取引で。
- *  ① の断りは { dup: 言葉 }・② の断りはその答えのまま（どちらも何も書いていないので取引を閉じて返す）。③ の断りは例外（取引ごと戻る） */
-async function createOrDuplicate(cl: pg.PoolClient, value: Record<string, unknown>): Promise<Record<string, unknown>> {
+ *  ① の断りは { dup: 言葉 }・② の断りはその答えのまま（どちらも何も書いていないので取引を閉じて返す）。③ の断りは例外（取引ごと戻る）。
+ *  today は口が checkCreate に渡したのと同じ日本の暦の今日（K-1631：③ が、元の開始日が空の子に入れる登録日。日の作り方を 2 つ持たない） */
+async function createOrDuplicate(
+  cl: pg.PoolClient,
+  value: Record<string, unknown>,
+  today: string,
+): Promise<Record<string, unknown>> {
   const { duplicate_of: source, copy, ...input } = value;
   const create = async (v: Record<string, unknown>) =>
     (await cl.query<{ v: Record<string, unknown> }>("select app.ticket_create($1::jsonb) as v", [JSON.stringify(v)]))
@@ -277,7 +282,10 @@ async function createOrDuplicate(cl: pg.PoolClient, value: Record<string, unknow
   if ("prio" in checked) return checked;
   const r = await create(checked.value);
   if (r["ok"] !== true) return r;
-  await cl.query("select app.ticket_duplicate_apply($1::uuid, $2::jsonb)", [r["id"], JSON.stringify(plan.apply)]);
+  await cl.query("select app.ticket_duplicate_apply($1::uuid, $2::jsonb)", [
+    r["id"],
+    JSON.stringify({ ...plan.apply, today }),
+  ]);
   return r;
 }
 
@@ -286,7 +294,8 @@ export function createTicketHooks(appPool: pg.Pool): Record<string, Hook> {
     createTicket: {
       before: async (a: HookArgs) => {
         const sent = await sentParts(a);
-        const checked = checkCreate(a.input, todayJst(), sent.title, sent.raw);
+        const today = todayJst();
+        const checked = checkCreate(a.input, today, sent.title, sent.raw);
         if (!checked.ok) {
           // 今の状態で決まる 2 つは、ほかの形の誤りより先に 409（欄なし）：期限が今日より前 → 開始が期限より後
           for (const c of ["E-VAL-012", "E-VAL-028"])
@@ -297,7 +306,7 @@ export function createTicketHooks(appPool: pg.Pool): Record<string, Hook> {
         }
         let r: Record<string, unknown>;
         try {
-          r = await withTenant(appPool, a.ctx, (cl) => createOrDuplicate(cl, checked.value));
+          r = await withTenant(appPool, a.ctx, (cl) => createOrDuplicate(cl, checked.value, today));
           if (r["dup"] === "gone") return bare("E-DUP-001", 404);
           if (r["dup"] === "depth") return bare("E-DUP-002", 409);
           if (r["dup"] === "not_member") return fail(403, "forbidden", "FORBIDDEN");

@@ -22,9 +22,8 @@ import {
   Users,
   type LucideIcon,
 } from "lucide-react";
-import { Button, Callout, DateField, KSelect, TextField, type KOption } from "@/components/k";
+import { Button, Callout, DateField, KSelect, TextField, colorOf, type KOption } from "@/components/k";
 import type { PriorityDir } from "@/components/k/chip";
-import type { Tone } from "@/components/k/tone";
 import { Pair } from "@/features/F4/doc/views";
 import { PropRow } from "@/features/F4/doc/notion/notion-parts";
 import { ParentEntry } from "@/features/F4/parent/views";
@@ -88,8 +87,8 @@ export interface ItemsTableProps {
 
 /** 既定の状態の 2 つ（差し込み口の無い呼び手＝下絵の置き場だけ。本番の作る面は会社の状態のマスタ・K-1442） */
 const STAGES: KOption[] = [
-  { value: "todo", label: "未着手", look: { kind: "stage", name: "未着手", key: "todo" } },
-  { value: "doing", label: "作業中", look: { kind: "stage", name: "作業中", key: "doing" } },
+  { value: "todo", label: "未着手", look: { kind: "stage", name: "未着手", color: "gray" } },
+  { value: "doing", label: "作業中", look: { kind: "stage", name: "作業中", color: "indigo" } },
 ];
 
 /** 担当者に選べる人の選択肢（人の色の丸と名前・本人だけ「自分」・K-1442）。作る面の担当者の欄も同じ形 */
@@ -111,7 +110,7 @@ export const priorityStateOf = (q: { isSuccess: boolean; isFetching: boolean; is
 const optionOf = (p: PriorityChoice): KOption => ({
   value: p.key,
   label: p.name,
-  look: { kind: "priority", key: p.key, name: p.name, tone: p.color_key as Tone, dir: p.dir as PriorityDir },
+  look: { kind: "priority", name: p.name, color: colorOf(p), dir: p.dir as PriorityDir },
 });
 /** 今日（日本時間 YYYY-MM-DD・作る面の todayJst と同じ決め）。期限は今日より前を選べない */
 const todayJst = () => new Date(Date.now() + 9 * 3600_000).toISOString().slice(0, 10);

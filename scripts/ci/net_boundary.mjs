@@ -13,8 +13,14 @@ export const SCOPES = [
   {
     dir: "apps/bridge/src",
     bases: ["d.apiBase", "API_BASE", "apiBase", "API", "this.apiBase"],
-    // 基点以外の URL を使ってよい 2 か所（どちらも Kaname が返した URL：署名つきの資料・目録に書かれた配布物）
-    allow: { "apps/bridge/src/loop.ts": ["s.url"], "apps/bridge/src/update.ts": ["u.url"] },
+    // 基点以外の URL を使ってよい所（どれも Kaname の口が返した URL：署名つきの資料・目録に書かれた配布物）。
+    //   model-fetch.ts の 2 つは検索のモデルの受け取り（K-1613・D-193.6・D-192.10・D-193.10・持ち主の決め 2026-12-25・例外台帳 X-009）：
+    //   口 getBridgeEmbeddingModel が返した目録の受け取り先（m.artifact.url）と、中の 1 ファイルの受け取り先（o.url）。この 2 つより広く許さない
+    allow: {
+      "apps/bridge/src/loop.ts": ["s.url"],
+      "apps/bridge/src/update.ts": ["u.url"],
+      "apps/bridge/src/embed/model-fetch.ts": ["o.url", "m.artifact.url"],
+    },
   },
   {
     dir: "apps/web/lib",

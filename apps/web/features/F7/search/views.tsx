@@ -7,11 +7,13 @@ export { SearchPanel, type SearchPanelProps } from "./search-panel";
 export {
   HITS_PER_KIND,
   KIND_LABEL,
+  LEXICAL_ONLY_TEXT,
   KIND_ORDER,
   splitTerms,
   type HitKind,
   type SearchGroupView,
   type SearchHitView,
   type SearchKind,
+  type SearchMode,
   type SearchStatus,
 } from "./search-types";

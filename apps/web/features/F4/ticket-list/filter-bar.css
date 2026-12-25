@@ -33,16 +33,26 @@
 .k-filter-stage:hover {
   background: var(--k-select);
 }
-/* 押した札：その状態の淡い面・濃い字・同じ色の線（「すべて」「完了以外」は紺） */
+/* 色のタグを入れた札：左右を詰めてタグを囲む（K-1623・下絵 ticket-colors 3） */
+.k-filter-stage:not([data-plain]) {
+  padding-inline: calc(var(--k-s-xs) / 2);
+}
+/* 押した札：タグの色は変えず、紺の輪とチェックで見せる（「すべて」「完了以外」は紺の淡い面） */
 .k-filter-stage[aria-pressed="true"] {
-  background: var(--k-f7-tone-soft);
-  border-color: var(--k-f7-tone);
-  color: var(--k-f7-tone-ink);
-  font-weight: var(--k-fw-label-md);
+  border-color: var(--k-primary);
+  box-shadow: 0 0 0 calc(var(--k-s-xs) / 4) var(--k-primary);
 }
 .k-filter-stage[data-plain][aria-pressed="true"] {
   background: var(--k-primary-soft);
-  border-color: var(--k-primary);
+  box-shadow: none;
+  color: var(--k-primary);
+  font-weight: var(--k-fw-label-md);
+}
+.k-filter-stage-check {
+  flex: none;
+  width: var(--k-c-color-tag-icon-width);
+  height: var(--k-c-color-tag-icon-height);
+  margin-left: calc(var(--k-s-xs) / 2);
   color: var(--k-primary);
 }
 .k-filter-fields {

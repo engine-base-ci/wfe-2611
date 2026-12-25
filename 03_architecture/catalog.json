@@ -5,16 +5,16 @@
   "D-128.129"
  ],
  "counts": {
-  "api": 359,
-  "api_built": 317,
+  "api": 363,
+  "api_built": 321,
   "api_only_later_phase": 20,
   "legacy_routes": 16,
-  "db": 167,
+  "db": 171,
   "ui": 29,
   "packages": 13,
   "errors": 541,
-  "stack": 84,
-  "env": 48
+  "stack": 85,
+  "env": 49
  },
  "api": [
   {
@@ -890,6 +890,74 @@
    "status": "作った",
    "owner_tickets": [
     "K-1510"
+   ]
+  },
+  {
+   "op": "getBridgeEmbeddingModel",
+   "method": "GET",
+   "path": "/api/v1/bridge/embedding-model",
+   "what": "取得（bridge）— 自分の PC をつなぐ",
+   "flows": [
+    "F3"
+   ],
+   "only_later_phase": false,
+   "tables": [
+    "sessions"
+   ],
+   "status": "作った",
+   "owner_tickets": [
+    "K-1613"
+   ]
+  },
+  {
+   "op": "takeEmbeddingQueries",
+   "method": "POST",
+   "path": "/api/v1/bridge/embedding-queries/take",
+   "what": "作成・実行（bridge）— 自分の PC をつなぐ",
+   "flows": [
+    "F3"
+   ],
+   "only_later_phase": false,
+   "tables": [
+    "sessions"
+   ],
+   "status": "作った",
+   "owner_tickets": [
+    "K-1613"
+   ]
+  },
+  {
+   "op": "putTicketEmbedding",
+   "method": "POST",
+   "path": "/api/v1/bridge/embeddings",
+   "what": "作成・実行（bridge）— 自分の PC をつなぐ",
+   "flows": [
+    "F3"
+   ],
+   "only_later_phase": false,
+   "tables": [
+    "sessions"
+   ],
+   "status": "作った",
+   "owner_tickets": [
+    "K-1613"
+   ]
+  },
+  {
+   "op": "takeEmbeddingTargets",
+   "method": "POST",
+   "path": "/api/v1/bridge/embeddings/take",
+   "what": "作成・実行（bridge）— 自分の PC をつなぐ",
+   "flows": [
+    "F3"
+   ],
+   "only_later_phase": false,
+   "tables": [
+    "sessions"
+   ],
+   "status": "作った",
+   "owner_tickets": [
+    "K-1613"
    ]
   },
   {
@@ -6567,6 +6635,30 @@
    "boundary": false
   },
   {
+   "table": "embedding_models",
+   "class": "internal",
+   "why": "口は無いがコードが使う（検索用のベクトルを作るモデルのマスタ・K-1612。Bridge の口 K-1613 と探す口 K-1614 が読む）",
+   "writes": [],
+   "reads": [],
+   "boundary": false
+  },
+  {
+   "table": "embedding_queries",
+   "class": "internal",
+   "why": "探している間だけ在る検索語と、その PC が返したベクトル（app スキーマ・アプリの役は触れない）。関数 app.embedding_query_ask が置き、本人の PC だけが app.bridge_embedding_queries_take で受け取り、app.embedding_query_result が受け取った行を消す。1 分を過ぎた行は片づける（K-1613）",
+   "writes": [],
+   "reads": [],
+   "boundary": false
+  },
+  {
+   "table": "embedding_workers",
+   "class": "internal",
+   "why": "検索語の取り口を待っている PC（Bridge）の印（app スキーマ・アプリの役は触れない）。関数 app.bridge_embedding_queries_take が書き、app.embedding_query_ask が「本人の PC が 45 秒の内に待っているか」を見る（K-1613）",
+   "writes": [],
+   "reads": [],
+   "boundary": false
+  },
+  {
    "table": "erasure_certificates",
    "class": "frozen",
    "why": "どの口もコードも使わない。後のフェーズ用に先に作ってあった表（D-128.127）",
@@ -7291,6 +7383,14 @@
    "boundary": false
   },
   {
+   "table": "search_embeddings",
+   "class": "internal",
+   "why": "口は無いがコードが使う（検索用のベクトル・K-1612。Bridge の口 K-1613 が書き、探す口 K-1614 が読む）",
+   "writes": [],
+   "reads": [],
+   "boundary": false
+  },
+  {
    "table": "security_events",
    "class": "skeleton",
    "why": "第1フェーズの口が使う（08_api/endpoints.json）",
@@ -7936,7 +8036,7 @@
     "Face",
     "PersonTag"
    ],
-   "what": "色の札と人の丸（v1.0.4・K-1434・D-128.190）。状態・種別・優先度・マイルストーン・人を、どこでも同じ形で出す（選ぶ欄の中・選んだ形・一覧の札）。"
+   "what": "選ぶ物の顔と人の丸（v1.0.4・K-1434・D-128.190）。状態・種別・優先度・マイルストーンは色のタグ（color-tag.tsx の ColorFace・K-1623・D-192.13）、"
   },
   {
    "file": "apps/web/components/k/color-tag",
@@ -8088,6 +8188,10 @@
    {
     "package": "@hookform/resolvers",
     "for": "入力の形を Zod で確かめる"
+   },
+   {
+    "package": "@huggingface/transformers",
+    "for": "本人の PC（Bridge）で検索の埋め込みを作る（Ruri v3 の ONNX を onnxruntime-node で動かす・駄目なら WASM・K-1613）"
    },
    {
     "package": "@playwright/mcp",
@@ -8538,6 +8642,10 @@
    {
     "name": "BRIDGE_RELEASE_BASE",
     "what": "空＝まだ配布していない（画面は「まだ配布していません」と言い、自動更新も見に行かない）"
+   },
+   {
+    "name": "BRIDGE_MODEL_BASE",
+    "what": "空＝まだ配っていない（本人の PC は埋め込みを作らず、探す口は言葉の検索だけ）。配るファイルの名前と指紋は表 embedding_models の行が持つ"
    },
    {
     "name": "KANAME_EDGE_SECRET",

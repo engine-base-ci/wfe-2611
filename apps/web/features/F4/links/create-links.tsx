@@ -3,11 +3,12 @@
 //   足した相手は作る面の状態（value・下書きに残る）で持ち、作るとき作る口の links に載る（つなぎの口は呼ばない）。
 //   探すのは use-ticket-search の道具だけ（打ち終わりごとに 1 回）。足す・外すは口を呼ばない。小窓の中は <form> で包まない（G-01）
 import { useRef, useState, type ReactNode } from "react";
+import { colorOf } from "@/components/k";
 import "@/features/F4/doc/extra.css";
 import type { LinksSlotProps } from "@/features/F4/create-ticket/create-slot-types";
 import { useTicketSearch, type TicketSearchRow } from "@/features/F4/pick/use-ticket-search";
 import { LINKS_MAX, addLink, isLinked, removeLink, type CreateLinkKind } from "./create-links-model";
-import { apiKindOf, candidateRows, stageTone } from "./link-search";
+import { apiKindOf, candidateRows } from "./link-search";
 import { CreateLinkList, LinkAddDialog, type AddLinkKind, type ChosenLinkRow } from "./views";
 
 const CANDIDATE_FAILED = "候補を読み込めませんでした";
@@ -50,7 +51,9 @@ export function CreateLinks({ value, onChange, busy, title }: LinksSlotProps): R
   };
   const submit = () => {
     if (!chosen || busy) return;
-    const stage = chosen.stage ? { stage: { key: chosen.stage.key, name: chosen.stage.name } } : {};
+    const stage = chosen.stage
+      ? { stage: { key: chosen.stage.key, name: chosen.stage.name, color_key: chosen.stage.color_key ?? null } }
+      : {};
     onChange(
       addLink(value, { kind: apiKindOf(kind), id: chosen.id, number: chosen.number, title: chosen.title, ...stage }),
     );
@@ -68,7 +71,7 @@ export function CreateLinks({ value, onChange, busy, title }: LinksSlotProps): R
     number: l.number,
     title: l.title,
     stage: l.stage?.name ?? "",
-    stageTone: stageTone(l.stage),
+    color: colorOf(l.stage),
   }));
 
   return (

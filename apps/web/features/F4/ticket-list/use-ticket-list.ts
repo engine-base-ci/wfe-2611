@@ -55,6 +55,7 @@ export interface ListItem {
   id: string;
   number: string;
   title: string;
+  /** color_key は色の鍵（K-1621・画面は colorOf で読む）。前の答え・下絵の見本は持たないことがある */
   kind: { id: string; name: string; color_key?: string | null } | null;
   stage: { id: string; name: string; key: string | null; color_key?: string | null } | null;
   assignee: { id: string; display_name: string } | null;

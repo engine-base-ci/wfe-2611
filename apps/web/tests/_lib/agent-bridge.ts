@@ -3,7 +3,7 @@
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { API, claimBridge } from "./api";
+import { API, BROWSER_UA, claimBridge } from "./api";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "..");
 
@@ -53,7 +53,8 @@ export async function startAgentBridge(
   //   K-367：前の道すじ（/api/auth-ext/agent/browser）を消したので、契約の口 updateMyDevice（PATCH /api/v1/bridge/devices/:id・K-364）で
   //   いまつないだ PC（一覧でいちばん新しくつないだ生きている行）を選ぶ
   if (opts.browser) {
-    const auth = { "content-type": "application/json", authorization: `Bearer ${token}` };
+    // 人のログインの印で呼ぶので、試験のブラウザと同じ名乗りを付ける（api.ts の BROWSER_UA の注）
+    const auth = { "content-type": "application/json", authorization: `Bearer ${token}`, "user-agent": BROWSER_UA };
     const l = await fetch(`${API}/api/v1/bridge/devices`, { headers: auth });
     if (!l.ok) throw new Error(`PC の一覧を読めない: ${l.status}`);
     const devices = (

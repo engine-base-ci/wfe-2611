@@ -46,7 +46,7 @@
 | E-029 | `memory_digests` | 4. 会社モデル ── 担当業務・記憶 | account_scoped | 2 | D-105 D-105.2 D-105.3 D-105.4 |
 | E-030 | `memory_proposals` | 4. 会社モデル ── 担当業務・記憶 | scope_layered | 3 | D-105 D-105.6 D-105.9 |
 | E-031 | `embedding_models` | 4. 会社モデル ── 担当業務・記憶 | none | 2 | D-098.4 D-098.5 D-099.2 D-099.4 |
-| E-032 | `search_embeddings` | 4. 会社モデル ── 担当業務・記憶 | scope_layered | 3 | D-098.3 D-098.4 D-098.6 D-099.2 |
+| E-032 | `search_embeddings` | 4. 会社モデル ── 担当業務・記憶 | scope_layered | 2 | D-098.3 D-098.4 D-098.6 D-099.2 |
 | E-033 | `tasks` | 5. 実行・統制 | scope_layered | 3 | D-068 |
 | E-034 | `task_handovers` | 5. 実行・統制 | account_scoped | 3 | D-058 D-061 D-068 |
 | E-035 | `daily_plans` | 5. 実行・統制 | account_scoped | 4 | D-068 |
@@ -236,7 +236,7 @@
 | password-reset | パスワードの再設定 | A31 | 3 | 1 | 3 | 8 | R1 R2 R3 R4 |
 | onboard-interview | 自分のAIと話す | A06 | 1 | 0 | 1 | 6 | R1 R2 |
 | onboard-draft | たたき台を確かめる | A07 A08 | 1 | 0 | 2 | 15 | R1 R2 |
-| bridge-setup | PC をつなぐ | A09 | 11 | 48 | 76 | 18 | R1 R2 R3 |
+| bridge-setup | PC をつなぐ | A09 | 11 | 48 | 80 | 20 | R1 R2 R3 |
 | credentials | 預けたログイン情報 | A10 | 5 | 48 | 54 | 7 | R1 R2 R3 |
 | onboard-testrun | テストで動かす | A11 | 1 | 0 | 1 | 6 | R1 R2 |
 | onboard-golive | 本番に切り替える | A12 | 1 | 0 | 1 | 10 | R1 R2 |

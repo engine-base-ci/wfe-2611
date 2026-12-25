@@ -1865,8 +1865,10 @@ components:
           type: string
         artifact_url: &id165
           type: string
+          nullable: true
         sha256: &id166
           type: string
+          nullable: true
         id:
           type: string
           format: uuid
@@ -1888,6 +1890,10 @@ components:
       - D-099.2
       - D-099.4
       - D-099.6
+      - D-193.2
+      - D-193.5
+      - D-193.6
+      - D-193.7
     EmbeddingModelsInput:
       type: object
       properties:
@@ -1909,11 +1915,13 @@ components:
         model_id: &id169
           type: string
         chunk_no: &id170
-          type: string
+          type: integer
         content_hash:
           type: string
         embedding:
-          type: string
+          type: array
+          items:
+            type: number
         id:
           type: string
           format: uuid
@@ -1926,6 +1934,21 @@ components:
         updated_at:
           type: string
           format: date-time
+        created_by:
+          type: string
+          format: uuid
+          nullable: true
+        deleted_at:
+          type: string
+          format: date-time
+          nullable: true
+        scope_id:
+          type: string
+          format: uuid
+        updated_by:
+          type: string
+          format: uuid
+          nullable: true
       required:
       - id
       x-table: search_embeddings
@@ -1935,6 +1958,9 @@ components:
       - D-098.6
       - D-099.2
       - D-099.3
+      - D-193.2
+      - D-193.3
+      - D-193.7
     SearchEmbeddingsInput:
       type: object
       properties:
@@ -20961,6 +20987,11 @@ components:
         workspace_id:
           type: string
           format: uuid
+        confirm_mode:
+          type: string
+          enum:
+          - ask
+          - all
       additionalProperties: false
       x-operation: decideOAuthConsent
       required:
@@ -21059,6 +21090,56 @@ components:
       x-operation: finishClaudeRun
       required:
       - outcome
+      x-required-by: hooks
+    EmbeddingTargetsTakeInput:
+      type: object
+      properties:
+        model_key:
+          type: string
+          pattern: ^[a-z0-9][a-z0-9._-]{0,62}$
+        limit:
+          type: integer
+      additionalProperties: false
+      x-operation: takeEmbeddingTargets
+      required:
+      - model_key
+      x-required-by: hooks
+    TicketEmbeddingInput:
+      type: object
+      properties:
+        ticket_id:
+          type: string
+          format: uuid
+        model_key:
+          type: string
+          pattern: ^[a-z0-9][a-z0-9._-]{0,62}$
+        content_hash:
+          type: string
+          pattern: ^[0-9a-f]{64}$
+        vectors:
+          type: array
+      additionalProperties: false
+      x-operation: putTicketEmbedding
+      required:
+      - ticket_id
+      - model_key
+      - content_hash
+      - vectors
+      x-required-by: hooks
+    EmbeddingQueriesTakeInput:
+      type: object
+      properties:
+        model_key:
+          type: string
+          pattern: ^[a-z0-9][a-z0-9._-]{0,62}$
+        wait_sec:
+          type: integer
+        results:
+          type: array
+      additionalProperties: false
+      x-operation: takeEmbeddingQueries
+      required:
+      - model_key
       x-required-by: hooks
     ScopeOverview:
       type: object
@@ -25225,6 +25306,52 @@ components:
         can:
           type: object
       x-operation: finishClaudeRun
+    BridgeEmbeddingModel:
+      type: object
+      properties:
+        key:
+          type: string
+          nullable: true
+        dim:
+          type: integer
+          nullable: true
+        artifact:
+          type: object
+          nullable: true
+        file:
+          type: object
+          nullable: true
+      x-operation: getBridgeEmbeddingModel
+    EmbeddingTargets:
+      type: object
+      properties:
+        targets:
+          type: array
+          items:
+            type: object
+        model_ok:
+          type: boolean
+        next_ms:
+          type: integer
+      x-operation: takeEmbeddingTargets
+    TicketEmbeddingWritten:
+      type: object
+      properties:
+        state:
+          type: string
+      x-operation: putTicketEmbedding
+    EmbeddingQueries:
+      type: object
+      properties:
+        queries:
+          type: array
+          items:
+            type: object
+        model_ok:
+          type: boolean
+        next_ms:
+          type: integer
+      x-operation: takeEmbeddingQueries
     TicketKindRef:
       type: object
       properties:
@@ -30357,6 +30484,441 @@ paths:
                 $ref: '#/components/schemas/Error'
         '409':
           description: E-CONN-018／E-CONN-019
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: VALIDATION_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '413':
+          description: PAYLOAD_TOO_LARGE
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: RATE_LIMITED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '502':
+          description: EXTERNAL_FAILED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: E-PAGE-003
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /api/v1/bridge/embedding-model:
+    get:
+      operationId: getBridgeEmbeddingModel
+      summary: 取得（bridge）— 自分の PC をつなぐ
+      tags:
+      - sessions
+      x-acts:
+      - A09
+      x-screens:
+      - bridge-setup
+      x-choke-points:
+      - C4
+      x-source:
+      - D-004
+      - D-004.1
+      - D-015
+      - D-015.1
+      - D-015.6
+      - D-019.1
+      - D-040.4
+      - D-055
+      - D-055.1
+      - D-055.2
+      - D-055.3
+      - D-109.3
+      - D-119.1
+      - D-119.2
+      - D-119.4
+      - D-120.1
+      - D-120.2
+      - D-120.3
+      - D-120.4
+      - D-125.142
+      - D-125.143
+      - D-125.146
+      - D-125.167
+      x-permission: device
+      x-permission-scope: その人の PC。使用中の検索のモデルと、配布物の受け取り先（期限つき）だけを受け取る
+      x-step-up: false
+      security:
+      - session: []
+      parameters:
+      - name: file
+        in: query
+        allowEmptyValue: true
+        schema:
+          type: string
+          pattern: ^(?!.*\.\.)[A-Za-z0-9][A-Za-z0-9._-]{0,199}$
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/BridgeEmbeddingModel'
+                  meta:
+                    type: object
+        '401':
+          description: UNAUTHENTICATED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: FORBIDDEN
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: VALIDATION_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: E-PAGE-007／E-PAGE-003
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: RATE_LIMITED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '502':
+          description: EXTERNAL_FAILED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /api/v1/bridge/embedding-queries/take:
+    post:
+      operationId: takeEmbeddingQueries
+      summary: 作成・実行（bridge）— 自分の PC をつなぐ
+      tags:
+      - sessions
+      x-acts:
+      - A09
+      x-screens:
+      - bridge-setup
+      x-choke-points:
+      - C1
+      - C2
+      - C4
+      x-source:
+      - D-004
+      - D-004.1
+      - D-015
+      - D-015.1
+      - D-015.6
+      - D-019.1
+      - D-040.4
+      - D-055
+      - D-055.1
+      - D-055.2
+      - D-055.3
+      - D-109.3
+      - D-119.1
+      - D-119.2
+      - D-119.4
+      - D-120.1
+      - D-120.2
+      - D-120.3
+      - D-120.4
+      - D-125.142
+      - D-125.143
+      - D-125.146
+      - D-125.167
+      x-permission: device
+      x-permission-scope: その人の PC。その人が今探している検索語だけを受け取り、自分が受け取った検索語にだけ答えられる
+      x-step-up: false
+      security:
+      - session: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EmbeddingQueriesTakeInput'
+      responses:
+        '201':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/EmbeddingQueries'
+                  meta:
+                    type: object
+        '401':
+          description: UNAUTHENTICATED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: FORBIDDEN
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: CONFLICT
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: VALIDATION_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '413':
+          description: PAYLOAD_TOO_LARGE
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: RATE_LIMITED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '502':
+          description: EXTERNAL_FAILED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: E-PAGE-003
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /api/v1/bridge/embeddings:
+    post:
+      operationId: putTicketEmbedding
+      summary: 作成・実行（bridge）— 自分の PC をつなぐ
+      tags:
+      - sessions
+      x-acts:
+      - A09
+      x-screens:
+      - bridge-setup
+      x-choke-points:
+      - C1
+      - C2
+      - C4
+      x-source:
+      - D-004
+      - D-004.1
+      - D-015
+      - D-015.1
+      - D-015.6
+      - D-019.1
+      - D-040.4
+      - D-055
+      - D-055.1
+      - D-055.2
+      - D-055.3
+      - D-109.3
+      - D-119.1
+      - D-119.2
+      - D-119.4
+      - D-120.1
+      - D-120.2
+      - D-120.3
+      - D-120.4
+      - D-125.142
+      - D-125.143
+      - D-125.146
+      - D-125.167
+      x-permission: device
+      x-permission-scope: その人の PC。その人が見えるチケットにだけ埋め込みを書ける（行の守りは元のチケットに従う）
+      x-step-up: false
+      security:
+      - session: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TicketEmbeddingInput'
+      responses:
+        '201':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/TicketEmbeddingWritten'
+                  meta:
+                    type: object
+        '401':
+          description: UNAUTHENTICATED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: FORBIDDEN
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: CONFLICT
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: VALIDATION_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '413':
+          description: PAYLOAD_TOO_LARGE
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: RATE_LIMITED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '502':
+          description: EXTERNAL_FAILED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: E-PAGE-003
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /api/v1/bridge/embeddings/take:
+    post:
+      operationId: takeEmbeddingTargets
+      summary: 作成・実行（bridge）— 自分の PC をつなぐ
+      tags:
+      - sessions
+      x-acts:
+      - A09
+      x-screens:
+      - bridge-setup
+      x-choke-points:
+      - C1
+      - C2
+      - C4
+      x-source:
+      - D-004
+      - D-004.1
+      - D-015
+      - D-015.1
+      - D-015.6
+      - D-019.1
+      - D-040.4
+      - D-055
+      - D-055.1
+      - D-055.2
+      - D-055.3
+      - D-109.3
+      - D-119.1
+      - D-119.2
+      - D-119.4
+      - D-120.1
+      - D-120.2
+      - D-120.3
+      - D-120.4
+      - D-125.142
+      - D-125.143
+      - D-125.146
+      - D-125.167
+      x-permission: device
+      x-permission-scope: その人の PC。その人が見えるチケットの文だけを受け取る（見えない物は渡さない）
+      x-step-up: false
+      security:
+      - session: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EmbeddingTargetsTakeInput'
+      responses:
+        '201':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/EmbeddingTargets'
+                  meta:
+                    type: object
+        '401':
+          description: UNAUTHENTICATED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: FORBIDDEN
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: CONFLICT
           content:
             application/json:
               schema:
@@ -49948,6 +50510,12 @@ paths:
                       $ref: '#/components/schemas/SearchHit'
                   meta:
                     type: object
+                    properties:
+                      mode:
+                        type: string
+                        enum:
+                        - hybrid
+                        - lexical
         '401':
           description: UNAUTHENTICATED
           content:

@@ -13,11 +13,12 @@
 //   2,000 件で止めたら（capped）、帯で絞るように一言（GANTT_CAP_NOTE）
 //   読みの数（K-1592 のレビューの直し）：言葉は打つのをやめて LIVE_QUERY_WAIT_MS たった字で読む（打つたびには読まない）。
 //     棒を動かした・日を入れた後は、その 1 行だけを読み直す（data.patch）。期間と木は手元の行から作り直す
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useMemo, useRef, useState, type ReactNode } from "react";
 import { Callout, ErrorState, LIVE_QUERY_WAIT_MS, LoadingBody, colorOf, type ColorRef } from "@/components/k";
 import { BAND_KEYS } from "@/features/F4/ticket-list/band-params";
 import { FilterBand, useUrlExtra } from "@/features/F4/ticket-list/filter-band";
 import type { PeekTarget } from "@/features/F4/ticket-peek/use-peek";
+import { usePhone } from "@/lib/use-phone";
 import { call } from "@/lib/api/call";
 import { jstToday } from "../due/due-dates";
 import { ViewEmpty } from "../overview/view-empty";
@@ -33,7 +34,6 @@ import { GANTT_CAP, leftStartOf, periodOf, treeOf, type Range, type Row } from "
 import { useGanttData } from "./use-gantt-data";
 import { NO_FOLLOW, daysBetween, useMoveBars, type MoveRow } from "./use-move-bars";
 
-const PHONE = "(max-width: 767px)";
 const FOLLOW_LABEL = "あとに続くものも動かす";
 const HOLD_FAILED = "読み込めませんでした";
 const WHERE = "ガント";
@@ -51,19 +51,6 @@ const ownerOf = (r: Row): string => {
 };
 const localDate = (ymd: string): Date =>
   new Date(Number(ymd.slice(0, 4)), Number(ymd.slice(5, 7)) - 1, Number(ymd.slice(8, 10)));
-
-/** スマホか（読む前は null） */
-function usePhone(): boolean | null {
-  const [phone, setPhone] = useState<boolean | null>(null);
-  useEffect(() => {
-    const mq = window.matchMedia(PHONE);
-    const on = () => setPhone(mq.matches);
-    on();
-    mq.addEventListener("change", on);
-    return () => mq.removeEventListener("change", on);
-  }, []);
-  return phone;
-}
 
 /** 期間の外へはみ出た棒を端で切る（全部が外なら、近い方の端の 1 日） */
 function clipTo(from: string, to: string, range: Range) {
@@ -314,17 +301,12 @@ export function GanttView({ scopeId, onOpen }: GanttViewProps) {
       <GanttChart
         {...chartProps}
         rows={[]}
-        content={<LoadingBody shape="table" />}
+        content={<LoadingBody shape="table" place="box" />}
         onScale={onScale}
         onToday={onToday}
       />,
     );
-  if (!everHad.current && !filtered)
-    return wrap(
-      <div className="k-list-body">
-        <ViewEmpty view="gantt" />
-      </div>,
-    );
+  if (!everHad.current && !filtered) return wrap(<ViewEmpty view="gantt" />);
 
   const hold = hoverId ? holds.get(hoverId) : undefined;
   const holdRow = hoverId ? byId.get(hoverId) : undefined;

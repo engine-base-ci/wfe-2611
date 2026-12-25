@@ -17,7 +17,6 @@
 - apps/web/features/F12/ops2/views-bills.tsx, apps/web/features/F12/ops2/views-notices.tsx — わざと分ける：同じなのは共通の部品 Confirm を同じ props（open・onOpenChange・onConfirm・busy・tone）で呼ぶ並びだけ。確かめの動きは Confirm の 1 か所
 - apps/web/features/F4/duplicate/views.tsx, apps/web/features/F4/parent/views.tsx — わざと分ける：同じなのは共通の部品 Dialog を同じ props（open・onOpenChange・actions の［やめる］）で呼ぶ並びだけ
 - apps/web/features/F7/notice/notice-panel.tsx, apps/web/features/F7/notice/notice-sheet.tsx — わざと分ける：同じなのは 1 つの props の型（通知の窓）を受け取る名前の並び（onlyUnread〜status）だけ。型は 1 か所で、窓と引き出しが同じ型を受ける
-- apps/web/features/F7/search/search-panel.tsx, apps/web/features/F7/search/views.tsx — わざと分ける：同じなのは ./search-types から取る型の名前の import の並びだけ
 - apps/api/src/features/F12/ops/inbox-reply.ts, apps/api/src/features/F12/ops/resend-verification.ts — わざと分ける：同じなのは import の並び（TenantContext・Repository・kanameError・NotifyGateway・HookArgs・opsErrorReply）だけ
 - apps/api/src/features/F9/knowledge/folder-create.ts, apps/api/src/features/F9/knowledge/folder-update.ts — わざと分ける：同じなのは ./folder-shape から取る名前の import の並びだけ
 - apps/web/components/ai/composer.tsx, apps/web/features/F5/queue-tools/queue-tools.tsx, apps/web/features/F7/search/search-slot.tsx — わざと分ける：同じなのは react から取る hook の名前の import の並び（useCallback〜useState）だけ
@@ -39,6 +38,8 @@
 - apps/api/src/mcp/tools/handover.ts, apps/api/src/mcp/tools/specs.ts, apps/api/src/mcp/tools/thread.ts — わざと分ける：同じなのは道具の定義の型どおりの並び（group・card・inputSchema の ticket_id（uuid）の欄）だけ。共通の部品（apps/api/src/mcp/tools の共通のファイル）へ寄せる直しは v1.0.6 のチケットでする（束 2・3・4 をやり直さないための v1.0.5 PM の決め）
 - apps/api/src/features/F6/decisions/create.ts, apps/api/src/mcp/tools/thread.ts — わざと分ける：同じなのは決めの欄の名前の並び（text〜promoted_to）だけ。口（decisions/create.ts の体の鍵）と道具（thread.ts の inputSchema）が同じ欄を受ける。共通の部品（apps/api/src/mcp/tools の共通のファイル）へ寄せる直しは v1.0.6 のチケットでする（束 2・3・4 をやり直さないための v1.0.5 PM の決め）
 - apps/api/src/features/F10/ai/connections.ts, apps/web/features/F10/ai/ai-shape.ts — わざと分ける：同じなのはつないだ AI の 1 行の答えの型（id・client・workspace・created_at・last_used_at・working・member）だけ。口（api）と画面（web）が同じ答えの形を別々に持つ（web は api に依存しない）。共通の型の置き場は v1.0.6 のチケットで決める（v1.0.5 PM の決め）
+- apps/api/src/mcp/tools/tickets.ts, apps/api/src/mcp/tools/tickets_batch.ts — わざと分ける：同じなのは道具の定義が呼ぶ口の名前の並び（operationIds）と種類の印だけ。道具ごとに自分が呼ぶ口を全部書く決まりで、動きは各ファイルの run に別々
+- apps/api/src/features/F3/embedding/query.ts, packages/db/src/context.ts — わざと分ける：同じなのは取引の終わり方（commit・rollback・release）だけ。検索語は探す口の要求が終わる前に PC から見える必要があるので、要求の取引に入る withTenant を使わず自分の取引ですぐ確定する
 
 ## 猶予（v1.0.2 の段で部品にまとめる葉が消す）
 
