@@ -141,7 +141,7 @@ function DetailBody({
       ),
     [qc, id, onNumber],
   );
-  // 書いた後（欄を直した・操作した・実行が終わった）は、この詳細だけでなく、行を覚えている見え方にも伝える（K-1903）：
+  // 書いた後（欄を直した・操作した）は、この詳細だけでなく、行を覚えている見え方にも伝える（K-1903）：
   //   窓の中なら下の見え方（一覧・カレンダー・ガント）をその場で読み直し、ほかの見え方の覚えには古い印だけを付ける（次に開いた時に 1 回読む）。
   //   最初の読み（下の useEffect の load）では呼ばない
   const peek = usePeekActions();
@@ -211,6 +211,7 @@ function DetailBody({
       priorities={priorities.isSuccess ? (priorities.data ?? null) : null}
       scopesPending={scopes.isPending}
       reload={reload}
+      refresh={load}
       onTicket={onTicket}
       moreAt={moreAt}
     />
@@ -227,6 +228,7 @@ function DetailView({
   scopesPending,
   priorities,
   reload,
+  refresh,
   onTicket,
   moreAt,
 }: {
@@ -241,7 +243,10 @@ function DetailView({
   scopesPending: boolean;
   /** 会社の優先度の段（属性の並びの優先度の顔・読めていなければ null・K-1427） */
   priorities: readonly PriorityChoice[] | null;
+  /** 書いた後の読み直し（下の見え方にも伝える） */
   reload: () => Promise<void>;
+  /** 書いていない時の読み直し（この詳細だけ。下の見え方は読み直さない・K1411-UI-017） */
+  refresh: () => Promise<void>;
   onTicket: (d: Detail) => void;
   /** 窓の頭の「…」の置き場（窓の中の横の形だけ） */
   moreAt: HTMLElement | null;
@@ -273,8 +278,8 @@ function DetailView({
     if (!watched) return;
     const r = watchRun(prevRun.current, { id: runId, status }, (s) => ACTIVE.has(s));
     prevRun.current = r.next;
-    if (r.reload) void reload();
-  }, [watched, runId, status, reload]);
+    if (r.reload) void refresh();
+  }, [watched, runId, status, refresh]);
   const t = d.ticket;
   // 確認項目を足す小窓（合図で開く・閉じたら降ろす・K571-UI-028）
   const [addOpen, setAddOpen] = useState(false);
