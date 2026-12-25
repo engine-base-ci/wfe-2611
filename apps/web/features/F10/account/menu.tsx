@@ -171,13 +171,17 @@ export interface OrgPanelProps {
   onPick?: (id: string) => void;
   /** 答えを待つ間：どの行も押せない（二度押しで 1 回） */
   busy?: boolean;
-  /** 届いた招待の行の字（押せない形のまま・押した先は代表の答え待ち・D-154.81） */
+  /** 届いた招待の行の字 */
   invites?: ReactNode;
+  /** 届いた招待の行を押した時（K-1916）。無ければ押せない形 */
+  onInvites?: () => void;
+  /** 「＋ 新しいワークスペースを作る」を押した時（K-1917）。無ければ押せない形 */
+  onNew?: () => void;
   /** 箱の中の知らせ（断り・読めない・もう一度読む） */
   notice?: ReactNode;
 }
 
-/** ワークスペースを切り替える：入っている場所の一覧と切り替え・届いた招待。新しいワークスペースを作るは押せない形（D-154.14・段 14） */
+/** ワークスペースを切り替える：入っている場所の一覧と切り替え・届いた招待・新しいワークスペースを作る（押した時の動きを渡さなければ押せない形・K-1916・K-1917） */
 export function OrgPanel(p: OrgPanelProps = {}) {
   const rows = p.rows ?? ORGS;
   return (
@@ -214,12 +218,24 @@ export function OrgPanel(p: OrgPanelProps = {}) {
       })}
       {p.notice ?? null}
       <div className="k-f10a-sep" />
-      <div className="k-f10a-pop-line" {...inert}>
-        <span className="k-f10a-grow">{p.invites ?? "届いた招待 1 ›"}</span>
-      </div>
-      <div className="k-f10a-pop-line" {...inert}>
-        <span className="k-f10a-grow">＋ 新しいワークスペースを作る</span>
-      </div>
+      {p.onInvites ? (
+        <button type="button" className="k-f10a-pop-line k-f10a-pop-btn" role="menuitem" onClick={p.onInvites}>
+          <span className="k-f10a-grow">{p.invites ?? "届いた招待 ›"}</span>
+        </button>
+      ) : (
+        <div className="k-f10a-pop-line" {...inert}>
+          <span className="k-f10a-grow">{p.invites ?? "届いた招待 1 ›"}</span>
+        </div>
+      )}
+      {p.onNew ? (
+        <button type="button" className="k-f10a-pop-line k-f10a-pop-btn" role="menuitem" onClick={p.onNew}>
+          <span className="k-f10a-grow">＋ 新しいワークスペースを作る</span>
+        </button>
+      ) : (
+        <div className="k-f10a-pop-line" {...inert}>
+          <span className="k-f10a-grow">＋ 新しいワークスペースを作る</span>
+        </div>
+      )}
     </Pop>
   );
 }

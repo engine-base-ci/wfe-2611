@@ -1,5 +1,5 @@
 "use client";
-// グループの行の「…」（K-1914）：概要を開く・このグループにチケットを作る・リンクを写す
+// グループの行の「…」（K-1914）：お気に入りに入れる／外す（K-1918）・概要を開く・このグループにチケットを作る・リンクを写す
 import { Menu as M } from "@base-ui/react/menu";
 import { Ellipsis } from "lucide-react";
 import Link from "next/link";
@@ -10,7 +10,14 @@ import { routeOf } from "./route-of";
 const COPIED = "リンクを写しました";
 const COPY_FAILED = "リンクを写せませんでした";
 
-export function GroupMenu({ name, group }: { name: string; group: GroupMenuInput }) {
+export interface GroupMenuProps {
+  name: string;
+  group: GroupMenuInput;
+  /** お気に入りに入れる（true）・外す（false）。押した時に呼ぶ（口と読み直しは外枠の持ち主が持つ） */
+  onFavorite?: ((next: boolean) => void) | undefined;
+}
+
+export function GroupMenu({ name, group, onFavorite }: GroupMenuProps) {
   const notify = useNotify();
   const copy = async (href: string) => {
     try {
@@ -29,7 +36,11 @@ export function GroupMenu({ name, group }: { name: string; group: GroupMenuInput
         <M.Positioner className="k-popup-layer" sideOffset={4} align="start">
           <M.Popup className="k-select-popup k-menu">
             {groupMenuItems(group).map((it) =>
-              it.key === "copy" ? (
+              it.key === "favorite" ? (
+                <M.Item key={it.key} className="k-select-item" onClick={() => onFavorite?.(group.favorite !== true)}>
+                  {it.label}
+                </M.Item>
+              ) : it.key === "copy" ? (
                 <M.Item key={it.key} className="k-select-item" onClick={() => void copy(it.href)}>
                   {it.label}
                 </M.Item>

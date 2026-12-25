@@ -3,7 +3,7 @@
 //   箱が開いて中身が描かれたときだけ getMe を読む（鍵は K-839 と同じ・画面を開いただけでは読まない・2 回目からは読み直さない）。
 //   切り替え：switchWorkspace → 200 は /tickets を開き直す（読みの鍵を全部捨てる・D-154.81）／404 は断りと自分の読み直し／
 //     ほか（503・網の切れ）は E-PAGE-003 の文。答えを待つ間はどの行も押せない。401 は call が入り直しへ送る
-//   届いた招待は数だけ出し、押せない形（押した先は代表の答え待ち・D-154.81）
+//   届いた招待：数を出し、押すと小窓で「参加する」（K-1916・D-192.11）。＋ 新しいワークスペース：小窓で名前を入れて作る（K-1917・D-192.12）
 //   書きかけの作る面では、切り替えの口を呼ぶ前に確かめる（onPick を requestLeave で包む・とどまれば口を呼ばない・K-1471）
 import { useQuery, type UseQueryResult } from "@tanstack/react-query";
 import { useRef, useState } from "react";
@@ -83,11 +83,15 @@ export interface OrgMenuBoxProps {
   screen: string;
   /** 読めないときに出す今いる会社の名前（外枠の名前） */
   workspaceName: string;
+  /** 届いた招待の小窓を開く（小窓は箱の外に置く：箱が閉じても消えないように・K-1916）。無ければ押せない形 */
+  onInvites?: () => void;
+  /** 新しいワークスペースの小窓を開く（K-1917）。無ければ押せない形 */
+  onNew?: () => void;
 }
 
 type Notice = null | "gone" | "down";
 
-export function OrgMenuBox({ screen, workspaceName }: OrgMenuBoxProps) {
+export function OrgMenuBox({ screen, workspaceName, onInvites, onNew }: OrgMenuBoxProps) {
   const q = useMeOnOpen(screen);
   const inv = useQuery<number | null>({
     queryKey: INVITES_KEY,
@@ -140,6 +144,8 @@ export function OrgMenuBox({ screen, workspaceName }: OrgMenuBoxProps) {
       busy={busy}
       onPick={(id) => requestLeave(() => void pick(id))}
       invites={inviteLine(inv.isSuccess ? inv.data : null)}
+      {...(onInvites ? { onInvites } : {})}
+      {...(onNew ? { onNew: () => requestLeave(onNew) } : {})}
       notice={
         unread ? (
           <div className="k-f10a-pop-line" role="status">

@@ -232,3 +232,33 @@ fieldset.k-f10a-choices {
   display: grid;
   min-width: 0;
 }
+
+/* 届いた招待の小窓（K-1916） */
+.k-f10a-inv-list {
+  display: grid;
+  gap: var(--k-s-xs);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.k-f10a-inv-line {
+  display: flex;
+  align-items: center;
+  gap: var(--k-s-sm);
+  padding: var(--k-s-sm) 0;
+}
+.k-f10a-inv-line .k-f10a-grow {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+}
+.k-f10a-inv-line small,
+.k-f10a-inv-empty {
+  font-size: var(--k-text-body-sm);
+  color: var(--k-on-surface-variant);
+}
+.k-f10a-inv-err {
+  margin: var(--k-s-sm) 0 0;
+  font-size: var(--k-text-body-sm);
+  color: var(--k-error);
+}

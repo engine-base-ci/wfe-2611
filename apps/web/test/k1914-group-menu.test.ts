@@ -24,6 +24,16 @@ describe("K-1914 グループの行のメニュー", () => {
     expect(createHrefOf("g1")).toBe("/tickets?new=1&scope=g1");
     expect(createHrefOf("a b/c")).toBe("/tickets?new=1&scope=a%20b%2Fc");
   });
+  it("K1914-UT-006 お気に入りでないグループ：先頭が「お気に入りに入れる」（K-1918）", () => {
+    const items = groupMenuItems({ href: "/groups/g1", favorite: false });
+    expect(items.map((i) => i.key)).toEqual(["favorite", "open", "copy"]);
+    expect(items[0]?.label).toBe("お気に入りに入れる");
+  });
+  it("K1914-UT-007 お気に入りのグループ：先頭が「お気に入りから外す」（K-1918）", () => {
+    const items = groupMenuItems({ href: "/groups/g1", favorite: true, createHref: "/tickets?new=1&scope=g1" });
+    expect(items.map((i) => i.key)).toEqual(["favorite", "open", "create", "copy"]);
+    expect(items[0]?.label).toBe("お気に入りから外す");
+  });
   it("K1914-UT-005 作る面の最初のグループ：道の scope が書けるグループにあればそれ、無ければ最初", () => {
     const scopes = [{ id: "g1" }, { id: "g2" }];
     expect(seedScopeOf(scopes, "g2")).toBe("g2");

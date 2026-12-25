@@ -82,6 +82,11 @@ button.k-ws-switch {
 .k-nav-grow {
   position: relative;
 }
+/* お気に入りの印（K-1918）：名前の横 */
+.k-nav-fav {
+  flex: none;
+  color: var(--k-on-surface-variant);
+}
 .k-nav-more {
   position: absolute;
   top: 50%;

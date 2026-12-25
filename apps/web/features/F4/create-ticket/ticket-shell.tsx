@@ -18,12 +18,13 @@
 //     答えの前は残した値で描く（数・作るボタン・PC の印・帯は答えが来てから）。残した値も無ければ Shell の pending（棒）。失敗のときは残した値を使わない
 import { useQuery, type QueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
-import { useSyncExternalStore, type ReactNode } from "react";
-import { Shell, Toaster, requestLeave, type Crumb, type Group } from "@/components/k";
+import { useState, useSyncExternalStore, type ReactNode } from "react";
+import { Shell, Toaster, notify, requestLeave, type Crumb, type Group } from "@/components/k";
 import { createHrefOf } from "@/components/k/group-menu-items";
 import { ServiceBands, ServiceGate } from "@/features/F12/help/service-bands";
 import * as F7 from "@/features/F7/shell-slots";
 import { MeMenuBox, OrgMenuBox } from "@/features/F10/account/me-menu";
+import { InvitationsDialog, NewWorkspaceDialog } from "@/features/F10/account/workspace-dialogs";
 import { call } from "@/lib/api/call";
 import { getToken } from "@/lib/api/client";
 import { readShellView, writeShellView, type ShellView } from "@/lib/shell-view";
@@ -60,6 +61,8 @@ export interface ShellGroup {
   name: string;
   ticket_prefix: string | null;
   writable: boolean;
+  /** 自分のお気に入り（K-1918）。古い答え・残した値には無い */
+  favorite?: boolean;
   open_count: number;
 }
 /** getShell の答え（K-465 の試験 apps/api/test/features/F7/shell.test.ts の形。契約の型 Shell は鍵の中身を決めていないので、ここで形を決めて確かめる） */
@@ -212,10 +215,11 @@ export const scopeTone = (rows: ScopeRow[], id: string): Group["tone"] =>
   ]!;
 
 /** 残した値のグループ → getShell のグループの形（件数は出さない・書けるかは答えが来てから） */
+const FAVORITE_FAILED = "お気に入りを変えられませんでした";
 const keptGroup = (g: ShellView["groups"][number]): ShellGroup => ({ ...g, writable: false, open_count: 0 });
 
 /** getShell のグループ → 左のメニューの行（件数 0 は数を出さない・行き先は差し込み口 groupHref） */
-function toGroup(g: ShellGroup, i: number): Group {
+function toGroup(g: ShellGroup, i: number, onFavorite?: (id: string, next: boolean) => void): Group {
   const to = F7.groupHref(g.id);
   return {
     code: g.ticket_prefix || g.name.slice(0, 1),
@@ -224,6 +228,7 @@ function toGroup(g: ShellGroup, i: number): Group {
     tone: TONES[i % TONES.length]!,
     pending: to === null,
     menu: true,
+    ...(onFavorite ? { favorite: g.favorite === true, onFavorite: (next: boolean) => onFavorite(g.id, next) } : {}),
     ...(g.writable ? { createHref: createHrefOf(g.id) } : {}),
     ...(g.open_count > 0 ? { count: g.open_count } : {}),
   };
@@ -246,7 +251,24 @@ export function TicketShell({ screen, crumbs, counts, onCreate, bridgeConnected,
   const role = navRoleOfRoleId(roleId);
   const name = (data ?? kept)?.member.name ?? "";
   const company = (data ?? kept)?.workspace.name?.trim() ?? "";
-  const groups: Group[] = (data?.groups ?? kept?.groups.map(keptGroup) ?? []).map(toGroup);
+  // お気に入りに入れる・外す（K-1918）：口を呼び、外枠を読み直す（並びと印は答えから）。失敗は知らせ
+  const favorite = (id: string, next: boolean) => {
+    void (async () => {
+      try {
+        const r = next
+          ? await call("setScopeFavorite", { params: { id }, body: {}, screenId: screen })
+          : await call("unsetScopeFavorite", { params: { id }, screenId: screen });
+        if (r.ok) await shell.refetch();
+        else if (r.kind !== "unauthenticated") void notify(FAVORITE_FAILED, { type: "error" });
+      } catch {
+        void notify(FAVORITE_FAILED, { type: "error" });
+      }
+    })();
+  };
+  const [dialog, setDialog] = useState<null | "invites" | "new">(null);
+  const groups: Group[] = (data?.groups ?? kept?.groups.map(keptGroup) ?? []).map((g, i) =>
+    toGroup(g, i, data ? favorite : undefined),
+  );
   const approvals = ownCount ? counts?.["approvals"] : data?.approvals_waiting;
   const notices = data && data.notifications_unread > 0 ? data.notifications_unread : undefined;
   const badges = { ...counts, ...(approvals !== undefined ? { approvals } : {}) };
@@ -288,7 +310,14 @@ export function TicketShell({ screen, crumbs, counts, onCreate, bridgeConnected,
               onSignOut={leave}
             />
           }
-          orgMenu={<OrgMenuBox screen={screen} workspaceName={company} />}
+          orgMenu={
+            <OrgMenuBox
+              screen={screen}
+              workspaceName={company}
+              onInvites={() => setDialog("invites")}
+              onNew={() => setDialog("new")}
+            />
+          }
         >
           <div data-ticket-shell>
             <ServiceBands screen={screen} status={data?.service_status} retry={() => void shell.refetch()} />
@@ -296,6 +325,8 @@ export function TicketShell({ screen, crumbs, counts, onCreate, bridgeConnected,
           </div>
           <F7.NoticeSlot slot={notice} />
           <F7.SearchSlot slot={search} />
+          <InvitationsDialog screen={screen} open={dialog === "invites"} onClose={() => setDialog(null)} />
+          <NewWorkspaceDialog screen={screen} open={dialog === "new"} onClose={() => setDialog(null)} />
         </Shell>
       </Toaster>
     </ServiceGate>

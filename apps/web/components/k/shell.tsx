@@ -11,7 +11,18 @@
 import { NavSkel, SkelBar } from "./skeleton";
 import { Menu as M } from "@base-ui/react/menu";
 import Link from "next/link";
-import { Bell, CircleUser, Inbox, LifeBuoy, PanelLeft, PanelRight, Search, X, type LucideIcon } from "lucide-react";
+import {
+  Bell,
+  CircleUser,
+  Inbox,
+  LifeBuoy,
+  PanelLeft,
+  PanelRight,
+  Search,
+  Star,
+  X,
+  type LucideIcon,
+} from "lucide-react";
 import {
   useEffect,
   useRef,
@@ -139,6 +150,10 @@ export interface Group {
   menu?: boolean;
   /** このグループにチケットを作る道（書けるグループだけ・K-1914） */
   createHref?: string;
+  /** 自分のお気に入りに入っているか（K-1918）。渡した外枠だけ「…」にお気に入りを出し、入っている行に印を付ける */
+  favorite?: boolean;
+  /** お気に入りに入れる・外すを押した時（K-1918） */
+  onFavorite?: (next: boolean) => void;
   tone: "indigo" | "teal" | "amber" | "coral" | "sage" | "plum" | "lavender" | "teal-light";
 }
 export interface ShellProps {
@@ -532,6 +547,9 @@ export function Shell(p: ShellProps) {
                   {g.code}
                 </span>
                 <span className="k-nav-label">{g.name}</span>
+                {g.favorite ? (
+                  <Star className="k-nav-fav" size={12} fill="currentColor" role="img" aria-label="お気に入り" />
+                ) : null}
                 {g.count !== undefined ? <span className="k-nav-label k-nav-count">{g.count}</span> : null}
               </>
             );
@@ -555,7 +573,16 @@ export function Shell(p: ShellProps) {
             return g.menu ? (
               <div key={g.href} className="k-nav-grow">
                 {line}
-                <GroupMenu name={g.name} group={{ href: g.href, pending: g.pending, createHref: g.createHref }} />
+                <GroupMenu
+                  name={g.name}
+                  group={{
+                    href: g.href,
+                    pending: g.pending,
+                    createHref: g.createHref,
+                    favorite: g.onFavorite ? g.favorite === true : undefined,
+                  }}
+                  onFavorite={g.onFavorite}
+                />
               </div>
             ) : (
               line
