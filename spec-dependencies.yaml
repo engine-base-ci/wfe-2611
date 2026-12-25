@@ -3512,6 +3512,26 @@ alignment_decisions:
     check: tickets.json に D-194 の反映がある
     marker: ['D-194']
     count: all
+- id: AD-195
+  decision: チケットのやり取りの書く欄から「知らせる人」を消す・担当者と承認する人には自動でベルに届く・メンションした人にも届く・両方に当たる人はお知らせ 1 つにまとめる
+  decided_at: 正本を見る
+  source: 01_hearing/決定ログ_進行中.md（D-195）
+  must_be_reflected_in:
+  - file: 11_tickets/tickets.json
+    check: tickets.json に D-195 の反映がある
+    marker: ['D-195']
+    count: all
+
+downstream_coverage:
+- id: AD-196
+  decision: チケットのやり取りをチャットの形にする（書き込みも更新の記録も自分は右・ほかの人は左）・書く欄は角の丸い 1 つの箱と丸い送信ボタン・右のパネルと窓は書く欄を固定してやり取りだけスクロール・窓のやり取りは高さに上限と始まりの区切り
+  decided_at: 正本を見る
+  source: 01_hearing/決定ログ_進行中.md（D-196）
+  must_be_reflected_in:
+  - file: 11_tickets/tickets.json
+    check: tickets.json に D-196 の反映がある
+    marker: ['D-196']
+    count: all
 
 downstream_coverage:
 - id: screen_to_mock
