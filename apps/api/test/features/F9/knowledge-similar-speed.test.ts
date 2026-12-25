@@ -141,6 +141,8 @@ describe("K-1790 似たページ探しを索引で先に絞る", () => {
        select $1, id, 1, 'published', app.kn_body_from_text(repeat('本文の中身', 60)), $3, now(), $3 from ins`,
       [w.co.tenantId, w.co.rootScope, w.boss.id],
     );
+    // まとめて足した直後は表の統計が古く、計画が揺れる。本番では自動の統計取りがすぐ追いつくので、その後の計画を見る
+    await h.admin.query("analyze knowledge_pages, knowledge_page_versions");
     // auto_explain は接続ごとに読み込む（ほかの試験の接続に効かせない）。計画は notice で届く
     const c = new pg.Client({ connectionString: process.env["DATABASE_URL"]! });
     const plans: string[] = [];

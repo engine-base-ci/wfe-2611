@@ -678,19 +678,19 @@ button.k-ws-switch {
 
 /* ---- 画面の固定（K-1880・T-55）：上の帯と左のバーに加えて、頁の題名・タブ・検索の段を動かさず、中身だけを流す ----
    流れるのは頁全体でなく本文（.k-main）。背の低い窓（拡大 400%・横向きのスマホ）と 767 以下は、頁全体が流れる今の形のまま。
-   --k-stick：本文の中で上に貼り付く物の上端。流れる箱が本文なら 0、頁全体なら上の帯の高さ。貼り付く物は必ずこれを読む
-   --k-pane：上の帯を引いた本文の見える高さ
+   --shell-stick：本文の中で上に貼り付く物の上端。流れる箱が本文なら 0、頁全体なら上の帯の高さ。貼り付く物は必ずこれを読む
+   --shell-pane：上の帯を引いた本文の見える高さ
    頁の型は 3 つ。
      ① 何もしない頁：.k-main が流れ、見出しの帯（.k-page-head）が上に残る
      ② 第 2 ナビのある頁（.k-me-wrap・me-sub.css）：上の会社の帯は動かさず、.k-me-wrap の中だけ流れる
      ③ .k-fixed の頁：動かさない段と流れる箱を分ける（components/k/page.css）。頁の中のどこかに k-fixed があれば、本文は流れず高さを下へ渡す */
 :root {
-  --k-stick: var(--k-c-shell-bar-height);
-  --k-pane: calc(var(--k-c-kn-pane-height) - var(--k-c-shell-bar-height));
+  --shell-stick: var(--k-c-shell-bar-height);
+  --shell-pane: calc(var(--k-c-kn-pane-height) - var(--k-c-shell-bar-height));
 }
 @media (min-width: 768px) and (min-height: 480px) {
   .k-shell {
-    --k-stick: 0px;
+    --shell-stick: 0px;
     height: var(--k-c-kn-pane-height);
     min-height: 0;
     overflow: hidden;
@@ -732,7 +732,7 @@ button.k-ws-switch {
 @media (max-width: 767px) and (min-height: 480px) {
   .k-main .k-page:not(.k-fixed) > .k-page-head:not([data-mchat]) {
     position: sticky;
-    top: var(--k-stick);
+    top: var(--shell-stick);
     z-index: 10;
   }
 }

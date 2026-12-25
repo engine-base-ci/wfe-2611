@@ -9,7 +9,7 @@
 .k-detail {
   display: flex;
   min-width: 0;
-  min-height: var(--k-pane);
+  min-height: var(--shell-pane);
 }
 .k-detail > .k-page {
   flex: 1 1 var(--k-c-detail-body-basis-width);
@@ -143,7 +143,7 @@
 /* ---- 本文の道具の帯（詳細だけの違い・部品の素の規則は k.css）。外枠の上の帯の下に貼り付く ---- */
 .k-detail-card .k-doc-tools {
   position: sticky;
-  top: var(--k-stick);
+  top: var(--shell-stick);
   z-index: 1;
   padding: var(--k-c-detail-doc-toolbar-pad);
   border-top: var(--k-c-detail-doc-toolbar-border-top);
@@ -252,11 +252,11 @@
 /* ---- 右の属性パネル ---- */
 .k-detail-panel {
   position: sticky;
-  top: var(--k-stick);
+  top: var(--shell-stick);
   align-self: flex-start;
   flex: none;
   width: var(--k-c-detail-panel-width);
-  height: var(--k-pane);
+  height: var(--shell-pane);
   display: flex;
   flex-direction: column;
   background: var(--k-card);
@@ -452,7 +452,7 @@
 .k-ndetail-pin {
   position: sticky;
   /* 列の上の余白のうち md は、残っている間は上に隠す（段を低くする） */
-  top: calc(var(--k-stick, 0px) - var(--k-s-md));
+  top: calc(var(--shell-stick, 0px) - var(--k-s-md));
   z-index: 5;
   display: flex;
   flex-direction: column;
@@ -493,7 +493,7 @@
   }
   .k-ndetail-pin > .k-ntitle {
     position: sticky;
-    top: var(--k-stick, 0px);
+    top: var(--shell-stick, 0px);
     z-index: 5;
     background: var(--k-page);
   }

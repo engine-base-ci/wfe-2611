@@ -20,7 +20,7 @@ export function DetailPin({ facts, children }: { facts: PinFacts; children: Reac
     const el = mark.current;
     if (!el) return;
     // 頁全体が流れる形では、上の帯の裏に入った所で「送っている」と数える
-    const bar = parseFloat(getComputedStyle(el).getPropertyValue("--k-stick")) || 0;
+    const bar = parseFloat(getComputedStyle(el).getPropertyValue("--shell-stick")) || 0;
     const seen = new IntersectionObserver(([e]) => e && setAway(!e.isIntersecting), {
       rootMargin: `${-bar}px 0px 0px`,
     });

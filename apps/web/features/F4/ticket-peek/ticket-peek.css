@@ -16,7 +16,7 @@
 }
 .k-peek {
   /* 窓の中で上に貼り付く物の上端は、窓の中の箱の上（外枠の上の帯は関係ない・K-1880） */
-  --k-stick: 0px;
+  --shell-stick: 0px;
   position: fixed;
   z-index: 81;
   display: flex;

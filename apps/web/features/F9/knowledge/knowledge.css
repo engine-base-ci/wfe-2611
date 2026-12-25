@@ -5,7 +5,7 @@
 .k-f9-wrap {
   display: flex;
   /* 上の帯を引いた見える高さ */
-  min-height: var(--k-pane);
+  min-height: var(--shell-pane);
   min-width: 0;
 }
 .k-f9-main {
@@ -54,12 +54,12 @@
 /* ---------------------------------------------------------------- 左の木 */
 .k-f9-tree {
   position: sticky;
-  top: var(--k-stick);
+  top: var(--shell-stick);
   align-self: flex-start;
   flex: none;
   box-sizing: border-box;
   width: var(--k-c-create-aside-width);
-  height: var(--k-pane);
+  height: var(--shell-pane);
   display: flex;
   flex-direction: column;
   gap: var(--k-s-sm);

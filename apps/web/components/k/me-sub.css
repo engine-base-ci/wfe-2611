@@ -5,7 +5,7 @@
 .k-me-wrap {
   display: flex;
   /* 第 2 ナビを上の帯の下から画面の下まで伸ばす（注は一番下・キャンバス MePC） */
-  min-height: var(--k-pane);
+  min-height: var(--shell-pane);
   min-width: 0;
 }
 

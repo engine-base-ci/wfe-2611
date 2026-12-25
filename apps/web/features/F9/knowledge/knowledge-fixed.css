@@ -9,7 +9,7 @@
 @media (min-width: 768px) and (min-height: 480px) {
   .k-f9-pin {
     position: sticky;
-    top: var(--k-stick);
+    top: var(--shell-stick);
     z-index: 5;
     /* カードの上の余白まで塗る（残っている間、上に本文が見えない） */
     margin: calc(var(--k-s-md) * -1) 0 calc(var(--k-s-sm) * -1);
@@ -20,7 +20,7 @@
   .k-f9-editcard > .k-f9-phead,
   .k-f9-editcard > .k-f9-acts {
     position: sticky;
-    top: var(--k-stick);
+    top: var(--shell-stick);
     z-index: 5;
     align-self: stretch;
     padding-block: var(--k-s-sm);
@@ -34,7 +34,7 @@
   }
   .k-f9-admin-head {
     position: sticky;
-    top: var(--k-stick);
+    top: var(--shell-stick);
     z-index: 5;
     margin-top: calc(var(--k-s-md) * -1);
     padding-block: var(--k-s-md) var(--k-s-xs);
@@ -48,7 +48,7 @@
   .k-f9-pin > .k-f9-title,
   .k-f9-admin-head > h1 {
     position: sticky;
-    top: var(--k-stick);
+    top: var(--shell-stick);
     z-index: 5;
     padding-block: var(--k-s-xs);
     background: var(--k-card);

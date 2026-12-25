@@ -150,8 +150,8 @@ const dateFilter = (name: string, column: string, op: ">=" | "<="): FilterDef =>
 });
 /** 段と種別を文の頭で 1 回だけ読む CTE（K-1673）。段・種別の表の行の守りは 1 行ごとに関数を呼ぶので、チケットごとに表を引き直さない。
  *  段の条件（DONE_STAGE・IS_FIRE）はこの stage_rows を読むので、使う文は必ず頭にこの CTE を置く（with recursive の中・後ろにコンマ） */
-export const LOOKUP_CTES = `stage_rows as materialized (select id, name, key from ticket_stages),
-kind_rows as materialized (select id, name from ticket_kinds),`;
+export const LOOKUP_CTES = `stage_rows as materialized (select id, name, key, color_key from ticket_stages),
+kind_rows as materialized (select id, name, color_key from ticket_kinds),`;
 const DONE_STAGE = "exists (select 1 from stage_rows s where s.id = t.stage_id and s.key is not distinct from 'done')";
 /** 炎（期限切れ）：期限が日本時間の今日（$2）より前で、段が完了でない。overdue と fire はここを読む（期限間近を足すのは F9 の後・ここだけ広げる） */
 export const IS_FIRE =
