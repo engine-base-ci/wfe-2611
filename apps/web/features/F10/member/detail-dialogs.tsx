@@ -1,10 +1,10 @@
 "use client";
-// メンバーの 1 人の画面の小窓の登録口（K-819）。操作（グループを移す・兼ねる・止める・戻す・外す）の小窓は後の葉が 1 行ずつ足す。
+// メンバーの 1 人の画面の小窓の登録口（K-819）。操作（兼ねる・止める・戻す・外す）の小窓は後の葉が 1 行ずつ足す。
 //   登録の無い操作のボタンは押せない形（disabledActions）。?do=<キー> で開いた直後に、そのキーの小窓があれば開き、URL から do を消す。
 //   K819-UI-018 が登録の有無を字で読む（行の頭が 2 字下げの「キー:」）ので、DO_DIALOGS の中はこの形を守る
 //   K-821：止める・戻す（SuspendBox・ResumeBox）。確かめ → 口（use-member-state.ts）→ 成功で詳細とメンバーの並びを読み直して知らせ・失敗は上の赤い箱
 //   K-822：外す（RemoveBox）。下見 → 小窓か上の赤い箱 → 外す（use-member-remove.ts）→ 知らせて /members へ
-//   K-820：グループを移す（MoveDialogBox）・兼ねるグループを足す外す（AlsoDialogBox）。口と取り直しと失敗の出し分けは use-member-groups.ts。
+//   K-820：兼ねるグループを足す外す（AlsoDialogBox）。グループを移すのは所属の行のその場の編集（use-belong.tsx・K-1702）。口と取り直しと失敗の出し分けは use-member-groups.ts。
 //   成功は答えの groups で詳細の区画を差し替え（setQueryData）、並びの鍵に読み直しの印を付ける。もう居ないは閉じてから詳細を読み直す
 import type { Route } from "next";
 import { useQueryClient, type QueryClient } from "@tanstack/react-query";
@@ -17,7 +17,7 @@ import { StepUp } from "@/features/F1/security/step-up";
 import { MEMBERS_KEY } from "@/features/F10/invite/use-members";
 import { RemoveDialog } from "./dialog-remove";
 import { ResumeConfirm, SuspendConfirm } from "./dialogs-confirm";
-import { AlsoDialog, MoveDialog } from "./dialogs-group";
+import { AlsoDialog } from "./dialogs-group";
 import type { MemberAnswer } from "./member-shape";
 import { memberKey, reloadMember } from "./use-member";
 import { useMemberGroups, type MemberGroupRef } from "./use-member-groups";
@@ -37,15 +37,14 @@ export interface DoDialogProps {
 }
 
 export const DO_DIALOGS: Partial<Record<Action, ComponentType<DoDialogProps>>> = {
-  // K-820 が move・also、K-821 が suspend・resume、K-822 が remove を「2 字下げの キー: 部品,」の 1 行で足す
-  move: MoveDialogBox,
+  // K-820 が also、K-821 が suspend・resume、K-822 が remove を「2 字下げの キー: 部品,」の 1 行で足す
   also: AlsoDialogBox,
   suspend: SuspendBox,
   resume: ResumeBox,
   remove: RemoveBox,
 };
 
-const ACTIONS: readonly Action[] = ["move", "also", "suspend", "resume", "remove"];
+const ACTIONS: readonly Action[] = ["also", "suspend", "resume", "remove"];
 const isAction = (v: string): v is Action => (ACTIONS as readonly string[]).includes(v);
 
 /** そのキーの小窓が登録されているか */
@@ -71,8 +70,6 @@ export function useDoParam(open: (a: Action) => void): void {
   }, [sp, router, path, open]);
 }
 
-const primaryOf = (groups: readonly MemberGroupRef[]) => groups.find((g) => g.primary);
-
 /** 開いた直後に選びと失敗を初めに戻す（開き直すと書きかけは残らない） */
 function useOnOpen(open: boolean, fn: () => void) {
   const was = useRef(false);
@@ -87,10 +84,19 @@ function useOnOpen(open: boolean, fn: () => void) {
 }
 
 /** 書けた：答えの groups で詳細の区画を差し替え、詳細と並びの鍵には印だけ付ける（読み直すと差し替えた区画が前の答えに戻る） */
-const groupsSetter = (qc: QueryClient, id: string) => (groups: MemberGroupRef[]) => {
+export const groupsSetter = (qc: QueryClient, id: string) => (groups: MemberGroupRef[]) => {
   qc.setQueryData<MemberAnswer>(memberKey(id), (old) =>
     old
-      ? { ...old, groups: groups.map((g) => ({ id: g.id, name: g.name, primary: g.primary, role: g.role ?? null })) }
+      ? {
+          ...old,
+          groups: groups.map((g) => ({
+            id: g.id,
+            name: g.name,
+            code: g.code ?? null,
+            primary: g.primary,
+            role: g.role ?? null,
+          })),
+        }
       : old,
   );
   void qc.invalidateQueries({ queryKey: memberKey(id), refetchType: "none" });
@@ -102,64 +108,6 @@ const goneOf = (qc: QueryClient, id: string, onClose: () => void) => () => {
   onClose();
   void reloadMember(qc, id);
 };
-
-/** グループを移す（主の所属）。体は { primary_scope_id } だけ */
-function MoveDialogBox({ id, answer, onClose }: DoDialogProps) {
-  const notify = useNotify();
-  const qc = useQueryClient();
-  const name = answer.member.name;
-  const groups: readonly MemberGroupRef[] = answer.groups;
-  const open = true; // 登録口（K-819）は開いている間だけ小窓を描く
-  const [to, setTo] = useState("");
-  const g = useMemberGroups(id, { onChanged: groupsSetter(qc, id), onGone: goneOf(qc, id, onClose) });
-  const { reset } = g;
-  const from = primaryOf(groups);
-  const options = (g.choices ?? []).filter((c) => c.id !== from?.id).map((c) => ({ value: c.id, label: c.name }));
-  const value = options.some((o) => o.value === to) ? to : (options[0]?.value ?? "");
-  useOnOpen(open, () => {
-    setTo("");
-    reset();
-  });
-  const submit = async () => {
-    if (!value) return;
-    const label = options.find((o) => o.value === value)?.label ?? "";
-    const done = await g.send({ primary_scope_id: value });
-    if (done) finish(label);
-  };
-  const finish = (label: string) => {
-    onClose();
-    notify(`${name} を ${label} に移しました`);
-  };
-  return (
-    <>
-      <MoveDialog
-        open={open && !g.stepUp}
-        name={name}
-        from={from?.name ?? ""}
-        to={value}
-        groups={options}
-        loading={g.choices === null}
-        onChange={setTo}
-        onSubmit={() => void submit()}
-        onCancel={onClose}
-        busy={g.busy}
-        error={g.error}
-        submitDisabled={!value}
-      />
-      <StepUp
-        open={open && g.stepUp}
-        reason="グループを移す前に、本人か確かめます"
-        screenId="member-detail"
-        onDone={() =>
-          void g.retry().then((done) => {
-            if (done) finish(options.find((o) => o.value === value)?.label ?? "");
-          })
-        }
-        onCancel={g.cancelStepUp}
-      />
-    </>
-  );
-}
 
 /** 兼ねるグループを足す・外す。体は足す分 add_scope_ids・外す分 remove_scope_ids（role_key は送らない） */
 function AlsoDialogBox({ id, answer, onClose }: DoDialogProps) {

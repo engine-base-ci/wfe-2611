@@ -1,6 +1,6 @@
 // K-819「メンバーの 1 人の画面（/members/:id）を口 getMember につなぐ：通常・自分を開いた・止まっている人・読めない／もう居ない人」の画面の試験（実 Chrome・実装より先に積む）。
 //   正のモック：/dev/mock/f10 の md-view・md-self・md-suspended・md-failed（本番と同じ部品 features/F10/member・代表 OK 2026-11-22）。
-//   ログイン・外枠・役は本物。getMember（K-810）だけを網の手前で差し替える（f10-kit.ts）。止める・外す・移す・兼ねる・戻すは K-820〜K-822 の物で、この葉では押せない形。
+//   ログイン・外枠・役は本物。getMember（K-810）だけを網の手前で差し替える（f10-kit.ts）。止める・外す・兼ねる・戻すは K-820〜K-822 の物で、この葉では押せない形。
 //   テストはチケットを作る人が書き、実装する人は変えない（D-128.125）
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -16,21 +16,24 @@ const PATH = `/members/${ID.suzuki}`;
 const SEC = 'section[aria-labelledby="member-title"]';
 /** 答えが来た本文の区画（読み込み中も同じ区画に見出しと棒が出る・K-1405。棒の無い区画を待つ） */
 const READY = `${SEC}:not(:has(.k-page-loading-body))`;
-/** 押せる形にした小窓の登録：detail-dialogs.tsx の DO_DIALOGS の 1 行（2 字下げの `キー: 部品,`）。K-820 が move・also、K-821 が suspend・resume、K-822 が remove を足す。足した分だけ、その操作のボタンが押せる形になる */
+/** 押せる形にした小窓の登録：detail-dialogs.tsx の DO_DIALOGS の 1 行（2 字下げの `キー: 部品,`）。K-820 が also、K-821 が suspend・resume、K-822 が remove を足す。足した分だけ、その操作のボタンが押せる形になる */
 const REGISTERED = new Set(
   [
     ...readFileSync(join(ROOT, "apps/web/features/F10/member/detail-dialogs.tsx"), "utf8").matchAll(
-      /^ {2}(move|also|suspend|resume|remove)\s*:/gm,
+      /^ {2}(also|suspend|resume|remove)\s*:/gm,
     ),
   ].map((m) => m[1]!),
 );
 const BUTTONS: [string, string[]][] = [
-  ["グループを移す", ["move"]],
   ["＋ 兼ねるグループを足す", ["also"]],
   ["一時的に止める", ["suspend"]],
   ["ワークスペースから外す", ["remove"]],
 ];
 const card = (page: Page, name: string) => page.getByRole("region", { name, exact: true });
+/** 所属しているグループの行（0＝会社・1 から＝グループ） */
+const belongRow = (page: Page, i: number) => card(page, "所属しているグループ").locator(".k-set-row").nth(i);
+/** 件数の 3 つ（担当・期限切れ・渡し中） */
+const tiles = (page: Page) => card(page, "担当しているチケット").locator(".k-f10n-tile");
 
 let owner: Awaited<ReturnType<typeof signupViaApi>>;
 test.beforeAll(async () => {
@@ -124,15 +127,18 @@ test("K819-UI-002 /members/<id> を直に開くと getMember を 1 回・その�
   await expect(page.getByText("鈴木 一郎", { exact: true }).first()).toBeVisible();
 });
 
-test("K819-UI-003 字：「suzuki@… ・ 2026-04-10 から」・グループと役割「営業 ・ メンバー ・ 11/02 にマネージャーから（高本）」・担当・分身・ログイン・最近の記録が答えのとおり", async ({
+test("K819-UI-003 字：「suzuki@… ・ 2026年4月10日から」・所属しているグループ「会社・営業（主のグループ・メンバー）」・担当・分身・ログイン・最近の記録が答えのとおり", async ({
   page,
 }) => {
   await mockApi(page);
   await openAt(page, owner.token, PATH);
-  await expect(page.locator(SEC)).toContainText("suzuki@engine-base.example ・ 2026-04-10 から");
-  await expect(card(page, "グループと役割")).toContainText("営業");
-  await expect(card(page, "グループと役割")).toContainText("メンバー ・ 11/02 にマネージャーから（高本）");
-  await expect(card(page, "担当しているもの")).toContainText("担当 6 件 ・ 期限切れ 0 ・ 渡し中 0");
+  await expect(page.locator(SEC)).toContainText(/suzuki@engine-base\.example\s*・\s*2026年4月10日から/);
+  await expect(belongRow(page, 0)).toContainText(WS_NAME);
+  await expect(belongRow(page, 0)).toContainText("グループごと");
+  await expect(belongRow(page, 1)).toContainText("営業");
+  await expect(belongRow(page, 1)).toContainText("主のグループ");
+  await expect(belongRow(page, 1)).toContainText("メンバー");
+  await expect(tiles(page)).toHaveText([/^担当\s*6\s*件$/, /^期限切れ\s*0\s*件$/, /^渡し中\s*0\s*件$/]);
   await expect(card(page, "分身")).toContainText("PC つながっている（MacBook Air）");
   await expect(card(page, "ログイン")).toContainText("パスキー 2 つ");
   await expect(card(page, "ログイン")).toContainText("11/02 09:12");
@@ -140,7 +146,7 @@ test("K819-UI-003 字：「suzuki@… ・ 2026-04-10 から」・グループと
   await expect(card(page, "最近の記録")).toContainText("グループが変わった（高本）");
 });
 
-test("K819-UI-004 兼務（D-154.15）：営業の主＋受託開発のマネージャーを兼ねる人は「兼ねるグループ 受託開発」・主のグループの役割はマネージャー。3 つ入る人は「受託開発・経理」と並ぶ。兼ねない人は「なし」", async ({
+test("K819-UI-004 兼務（D-154.15）：営業の主＋受託開発のマネージャーを兼ねる人は 1 グループ 1 行で、行ごとに自分の役割。3 つ入る人は営業・受託開発・経理の順に並ぶ。兼ねない人は会社と営業の 2 行だけ", async ({
   page,
 }) => {
   const g = (id: string, name: string, code: string, primary: boolean, role: string) => ({
@@ -154,8 +160,11 @@ test("K819-UI-004 兼務（D-154.15）：営業の主＋受託開発のマネー
     detail: { groups: [g(ID.EG, "営業", "EG", true, "manager"), g(ID.JD, "受託開発", "JD", false, "manager")] },
   });
   await openAt(page, owner.token, PATH);
-  await expect(card(page, "グループと役割")).toContainText("マネージャー");
-  await expect(card(page, "グループと役割").locator(".k-set-row").nth(1)).toContainText("受託開発");
+  await expect(belongRow(page, 1)).toContainText("主のグループ");
+  await expect(belongRow(page, 1)).toContainText("マネージャー");
+  await expect(belongRow(page, 2)).toContainText("受託開発");
+  await expect(belongRow(page, 2)).toContainText("マネージャー");
+  await expect(belongRow(page, 2)).not.toContainText("主のグループ");
   mk.set("getMember", () => ({
     status: 200,
     body: detailBody({
@@ -167,23 +176,28 @@ test("K819-UI-004 兼務（D-154.15）：営業の主＋受託開発のマネー
     }),
   }));
   await page.reload();
-  await expect(card(page, "グループと役割").locator(".k-set-row").nth(1)).toContainText("受託開発・経理");
+  const rows = card(page, "所属しているグループ").locator(".k-set-row");
+  await expect(rows).toHaveCount(4);
+  await expect(rows).toContainText([WS_NAME, "営業", "受託開発", "経理"]);
+  await expect(belongRow(page, 3)).toContainText("閲覧のみ");
   mk.set("getMember", () => ({ status: 200, body: detailBody() }));
   await page.reload();
-  await expect(card(page, "グループと役割").locator(".k-set-row").nth(1)).toContainText("なし");
+  await expect(rows).toHaveCount(2);
 });
 
-test("K819-UI-005 役割の注：役割を変えた記録が無い人は役割だけ・会社を作った人（is_owner）は「ワークスペースを作った人」", async ({
+test("K819-UI-005 頭の札：ふつうの人には管理者・作った人・自分の札が無い。会社を作った管理者（is_owner）を自分で開くと「自分」「管理者」「ワークスペースを作った人」が並び、会社の行の役割も管理者", async ({
   page,
 }) => {
   const mk = await mockApi(page, { detail: { member: { ...detailBody().data.member, role_changed: null } } });
   await openAt(page, owner.token, PATH);
-  const row = card(page, "グループと役割").locator(".k-set-row").first();
-  await expect(row).toContainText("営業");
-  await expect(row).not.toContainText("から（");
+  const head = page.locator(`${READY} .k-page-head`);
+  await expect(head).toContainText("鈴木 一郎");
+  for (const word of ["管理者", "ワークスペースを作った人", "自分"]) await expect(head).not.toContainText(word);
   mk.set("getMember", () => ({ status: 200, body: { data: SELF } }));
   await page.goto(`/members/${ID.takamoto}`);
-  await expect(card(page, "グループと役割")).toContainText("管理者 ・ ワークスペースを作った人");
+  for (const word of ["高本 聖斗", "自分", "管理者", "ワークスペースを作った人"])
+    await expect(head).toContainText(word);
+  await expect(belongRow(page, 0)).toContainText("管理者");
 });
 
 test("K819-UI-006 自分を開いたとき：「一時的に止める」「ワークスペースから外す」は aria-disabled（title「自分は…」）・押しても口を呼ばず小窓も開かない", async ({
@@ -369,12 +383,12 @@ test("K819-UI-017 担当の字：担当 6・期限切れ 2・渡し中 1・止�
 }) => {
   await mockApi(page, { detail: { assigned: { tickets: 6, overdue: 2, stuck: 3, handing: 1 } } });
   await openAt(page, owner.token, PATH);
-  await expect(card(page, "担当しているもの")).toContainText("担当 6 件 ・ 期限切れ 2 ・ 渡し中 1");
+  await expect(tiles(page)).toHaveText([/^担当\s*6\s*件$/, /^期限切れ\s*2\s*件$/, /^渡し中\s*1\s*件$/]);
   await expect(card(page, "分身")).toContainText("止まった（7 日） 3");
   await expect(page.locator(SEC)).not.toContainText("承認する人");
 });
 
-test("K819-UI-018 この葉の外の操作（グループを移す・兼ねるグループを足す・一時的に止める・ワークスペースから外す）：小窓の登録（DO_DIALOGS）が無い操作のボタンは aria-disabled で、押しても口も小窓も出ない。登録がある操作（K-820〜K-822 が足す）は押せる形（aria-disabled でない）", async ({
+test("K819-UI-018 この葉の外の操作（兼ねるグループを足す・一時的に止める・ワークスペースから外す）：小窓の登録（DO_DIALOGS）が無い操作のボタンは aria-disabled で、押しても口も小窓も出ない。登録がある操作（K-820〜K-822 が足す）は押せる形（aria-disabled でない）", async ({
   page,
 }) => {
   const mk = await mockApi(page);

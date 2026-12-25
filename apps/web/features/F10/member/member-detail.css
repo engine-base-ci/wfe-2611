@@ -1,0 +1,201 @@
+/* メンバーの 1 人の画面の並べ方（K-1702・T-67）：頭・所属しているグループ・件数・2 列の区画。色・字・余白・角は正本のトークン（--k-*）だけ。
+   カード・行・ボタン・札・選ぶ欄・小窓は共通の部品のまま。クラスの頭は k-f10n- */
+.k-f10n-face .k-person-avatar {
+  width: var(--k-s-xl);
+  height: var(--k-s-xl);
+  font-size: var(--k-text-h1);
+}
+.k-f10n-face {
+  display: inline-flex;
+  flex: none;
+}
+.k-f10n-photo {
+  width: var(--k-s-xl);
+  height: var(--k-s-xl);
+  border-radius: var(--k-r-full);
+  object-fit: cover;
+}
+.k-f10n-who {
+  display: grid;
+  flex: 1 1 0;
+  gap: var(--k-s-xs);
+  min-width: 0;
+}
+.k-f10n-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--k-s-xs) var(--k-s-sm);
+}
+.k-f10n-who .k-page-sub {
+  overflow-wrap: anywhere;
+}
+.k-f10n-mark {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: calc(var(--k-s-lg) + var(--k-s-sm));
+  height: calc(var(--k-s-lg) + var(--k-s-sm));
+  overflow: hidden;
+  border-radius: var(--k-r-md);
+}
+.k-f10n-mark > .k-f10n-company,
+.k-f10n-mark > .k-inv-code {
+  width: 100%;
+  height: 100%;
+}
+.k-f10n-company {
+  display: grid;
+  place-items: center;
+  background: var(--k-primary);
+  color: var(--k-on-primary);
+  font-size: var(--k-text-body-sm);
+  font-weight: var(--k-fw-h1);
+}
+.k-f10n-title {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--k-s-xs) var(--k-s-sm);
+}
+/* 役割の欄は行をまたいで縦にそろえる。右の 2 つのボタンの場所は会社の行でも空けておく */
+.k-f10n-role {
+  display: inline-flex;
+  align-items: center;
+  width: calc(var(--k-s-2xl) + var(--k-s-xl));
+}
+.k-f10n-role > .k-field,
+.k-f10n-role > .k-kselect {
+  width: 100%;
+}
+/* 下向きの印は役割の札のすぐ右（欄の右の端に離さない） */
+.k-f10n-role .k-kselect-trigger {
+  justify-content: flex-start;
+}
+/* 替えられない役割も同じ縦の線にそろえ、訳の字は出さない（訳は会社の行の補足と下の一言・鍵の印の title） */
+.k-f10n-role[data-fixed] {
+  box-sizing: border-box;
+  padding-left: var(--k-s-sm);
+}
+.k-f10n-btns {
+  display: inline-flex;
+  justify-content: flex-end;
+  gap: var(--k-s-sm);
+  width: calc(var(--k-s-2xl) + var(--k-s-xl));
+}
+.k-f10n-edit {
+  display: grid;
+  gap: var(--k-s-md);
+  margin-bottom: var(--k-s-md);
+  padding: var(--k-s-md);
+  border-radius: var(--k-r-md);
+  background: var(--k-select);
+}
+.k-f10n-edit-field {
+  max-width: calc(var(--k-s-2xl) * 3);
+}
+.k-f10n-foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--k-s-sm);
+}
+.k-f10n-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(var(--k-s-2xl), 1fr));
+  gap: var(--k-s-sm);
+  padding: var(--k-s-xs) 0 var(--k-s-sm);
+}
+.k-f10n-tile {
+  display: grid;
+  align-content: start;
+  gap: var(--k-s-xs);
+  min-width: 0;
+  padding: var(--k-c-list-card-pad);
+  border: var(--k-c-list-card-border);
+  border-radius: var(--k-c-list-card-radius);
+  background: var(--k-c-list-card-bg);
+  color: var(--k-on-surface-variant);
+  font-size: var(--k-text-body-sm);
+  text-decoration: none;
+}
+.k-f10n-tile[data-tone="danger"] {
+  border-color: var(--k-st-danger-line);
+  color: var(--k-st-on-danger-container);
+}
+a.k-f10n-tile:hover {
+  background: var(--k-select);
+}
+.k-f10n-tile-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--k-s-xs);
+}
+.k-f10n-num {
+  color: var(--k-on-surface);
+  font-size: var(--k-c-list-card-value-text);
+  font-weight: var(--k-c-list-card-value-fw);
+  line-height: var(--k-c-list-card-value-lh);
+}
+.k-f10n-num small {
+  margin-left: calc(var(--k-s-xs) / 2);
+  font-size: var(--k-text-body-sm);
+  font-weight: var(--k-fw-label-md);
+}
+.k-f10n-hidden {
+  margin: 0 0 var(--k-s-xs);
+  color: var(--k-on-surface-variant);
+  font-size: var(--k-text-body-sm);
+  line-height: var(--k-lh-body-sm);
+}
+.k-f10n-pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--k-s-md);
+  align-items: stretch;
+}
+.k-f10n-sub > span {
+  display: inline-block;
+}
+@media (max-width: 767px) {
+  .k-f10n-pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .k-f10n-who + .k-page-acts {
+    flex-basis: 100%;
+    margin-left: 0;
+  }
+  .k-page-head > .k-f10n-who + .k-page-acts .k-btn {
+    padding-inline: var(--k-s-sm);
+  }
+  .k-f10n-sub > span {
+    display: block;
+  }
+  .k-f10n-sub > .k-f10n-dot {
+    display: none;
+  }
+  /* 題は折らず、右のボタンを次の行へ */
+  .k-f10n-body .k-set-card-head h2 {
+    flex-basis: auto;
+    white-space: nowrap;
+  }
+  /* 1 行目に絵と名前、2 行目に役割とボタン */
+  .k-f10n-body .k-set-icon + .k-set-main {
+    flex-basis: 0;
+  }
+  .k-f10n-body .k-set-icon ~ .k-set-acts {
+    flex-basis: 100%;
+    justify-content: space-between;
+  }
+  .k-f10n-btns {
+    gap: var(--k-s-xs);
+    width: auto;
+  }
+  .k-f10n-btns .k-btn.k-set-btn[data-variant] {
+    gap: var(--k-s-xs);
+    padding-inline: var(--k-s-sm);
+  }
+  .k-f10n-tiles {
+    grid-template-columns: repeat(auto-fit, minmax(calc(var(--k-s-xl) + var(--k-s-lg)), 1fr));
+  }
+}

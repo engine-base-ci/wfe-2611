@@ -3,23 +3,36 @@
 //   キャンバス WsMember・EdMemberRemove・EdMemberMenu。「できること」の欄と小窓は作らない（D-154.10）。キャンバスに無い状態の画面の字は「仮」
 import type { ReactNode } from "react";
 import { Callout, ErrorState } from "@/components/k";
-import { AlsoDialog, MoveDialog } from "@/features/F10/member/dialogs-group";
+import { EditForm, type BelongActs } from "@/features/F10/member/belong";
+import { RemoveGroupConfirm, RemoveMainDialog } from "@/features/F10/member/dialogs-belong";
+import { AlsoDialog } from "@/features/F10/member/dialogs-group";
 import { ResumeConfirm, SuspendConfirm } from "@/features/F10/member/dialogs-confirm";
 import { RemoveDialog, type RemoveMode } from "@/features/F10/member/dialog-remove";
-import type { MemberDetailData, TicketHand } from "@/features/F10/member/types";
+import type { BelongGroup, MemberDetailData, TicketHand } from "@/features/F10/member/types";
 import { MemberPage } from "@/features/F10/member/views";
 import type { Theme } from "@/lib/theme";
 import { WsFrame } from "./frame";
 
-// 役割の但し書き（roleNote）を持たない土台。口に鍵が無い但し書きは、止めた人・最後の管理者の絵では出さない（K-819）
-const BASE_PLAIN: MemberDetailData = {
+const COMPANY = { name: "株式会社ENGINE BASE", initial: "株" };
+/** グループの札の色（左のメニュー frame.tsx の GROUPS と同じ） */
+const TONE: Record<string, string> = { eg: "teal", jd: "plum", kr: "amber" };
+const EG: BelongGroup = { id: "eg", name: "営業", code: "EG", role: "メンバー", primary: true };
+const JD: BelongGroup = { id: "jd", name: "受託開発", code: "JD", role: "メンバー", primary: false };
+const KR: BelongGroup = { id: "kr", name: "経理", code: "KR", role: "メンバー", primary: false };
+
+const BASE: MemberDetailData = {
+  id: "suzuki",
   name: "鈴木 一郎",
+  short: "鈴木",
   email: "suzuki@engine-base.example",
-  since: "2026-04-10",
-  group: "営業",
-  role: "メンバー",
-  also: [],
-  ticketLine: "担当 6 件 ・ 期限切れ 0 ・ 渡し中 0",
+  since: "2026年4月10日",
+  admin: false,
+  owner: false,
+  self: false,
+  suspended: false,
+  company: null,
+  groups: [EG],
+  assigned: { tickets: 6, overdue: 0, handing: 0, hidden: 0 },
   pcLine: "PC つながっている（MacBook Air）",
   pcTone: "ok",
   runsLine: "今月の実行 — ・ 人ごとの枠 —",
@@ -34,23 +47,27 @@ const BASE_PLAIN: MemberDetailData = {
     { when: "10/12 14:20", text: "グループが変わった（高本）" },
   ],
 };
-const BASE: MemberDetailData = { ...BASE_PLAIN, roleNote: "11/02 にマネージャーから（高本）" };
+/** 2 つのグループを兼ねる人（編集・外すの下絵） */
+const DUAL: MemberDetailData = { ...BASE, groups: [EG, JD] };
 const SELF: MemberDetailData = {
   ...BASE,
+  id: "taka",
   name: "高本 聖斗",
+  short: "高本",
   email: "takamoto@engine-base.example",
-  role: "管理者",
+  admin: true,
+  owner: true,
   self: true,
-  roleNote: "ワークスペースを作った人",
   records: [{ when: "11/02 09:12", text: "入った" }],
 };
 const SUSPENDED: MemberDetailData = {
-  ...BASE_PLAIN,
+  ...BASE,
+  id: "yamaguchi",
   name: "山口 健",
+  short: "山口",
   email: "yamaguchi@engine-base.example",
-  group: "受託開発",
-  role: "閲覧のみ",
-  ticketLine: "担当 0 件 ・ 期限切れ 0 ・ 渡し中 0",
+  groups: [{ ...JD, role: "閲覧のみ", primary: true }],
+  assigned: { tickets: 0, overdue: 0, handing: 0, hidden: 0 },
   pcLine: "分身なし（見るだけ）",
   pcTone: "none",
   suspended: true,
@@ -58,9 +75,11 @@ const SUSPENDED: MemberDetailData = {
 };
 const APP_USER: MemberDetailData = {
   ...BASE,
+  id: "tanaka",
   name: "田中 美咲",
+  short: "田中",
   email: "tanaka@engine-base.example",
-  also: ["経理"],
+  groups: [EG, KR],
   pcLine: "PC 3 日つながっていない",
   pcTone: "warn",
   loginHow: "パスワード",
@@ -68,10 +87,19 @@ const APP_USER: MemberDetailData = {
   twofaApp: true,
 };
 const LAST_ADMIN: MemberDetailData = {
-  ...BASE_PLAIN,
+  ...BASE,
+  id: "sato",
   name: "佐藤 花子",
-  email: "sato@engine-base.example",
-  role: "管理者",
+  short: "佐藤",
+  // 下絵と突き合わせる試験（K822-UI-001）の答えは、名前と役割だけを替えた鈴木の答え
+  admin: true,
+};
+/** 会社そのものだけに所属する人（件数は、見えないグループの分もある形） */
+const COMPANY_ONLY: MemberDetailData = {
+  ...BASE,
+  company: { id: "top", name: "会社", code: "会", role: "閲覧のみ", primary: true },
+  groups: [],
+  assigned: { tickets: 3, overdue: 1, handing: 1, hidden: 2 },
 };
 
 const TICKETS: readonly TicketHand[] = [
@@ -86,15 +114,23 @@ function Page({
   d = BASE,
   dialog,
   notice,
+  belong,
 }: {
   theme: Theme;
   d?: MemberDetailData;
+  belong?: BelongActs;
   dialog?: ReactNode;
   notice?: ReactNode;
 }) {
   return (
     <WsFrame theme={theme} active="members" tail={d.name} dialog={dialog}>
-      <MemberPage d={d} notice={notice} />
+      <MemberPage
+        d={d}
+        company={COMPANY}
+        toneOf={(id) => TONE[id] ?? "teal"}
+        notice={notice}
+        {...(belong ? { belong } : {})}
+      />
     </WsFrame>
   );
 }
@@ -120,15 +156,52 @@ export function renderMember(id: string, theme: Theme): ReactNode | null {
           </section>
         </WsFrame>
       );
-    case "md-move":
-      return <Page theme={theme} dialog={<MoveDialog open name="鈴木 一郎" from="営業" to="受託開発" />} />;
-    case "md-also":
+    case "md-edit":
       return (
         <Page
           theme={theme}
-          d={{ ...BASE, also: ["受託開発"] }}
-          dialog={<AlsoDialog open name="鈴木 一郎" also={["受託開発"]} add="経理" />}
+          d={DUAL}
+          belong={{
+            editing: "jd",
+            form: (
+              <EditForm
+                name="受託開発"
+                value="jd"
+                options={[
+                  { value: "jd", label: "受託開発" },
+                  { value: "kr", label: "経理" },
+                ]}
+                mainName="営業"
+                main={false}
+                unchanged
+              />
+            ),
+          }}
         />
+      );
+    case "md-out":
+      return <Page theme={theme} d={DUAL} dialog={<RemoveGroupConfirm open name="鈴木 一郎" group="受託開発" />} />;
+    case "md-out-main":
+      return (
+        <Page
+          theme={theme}
+          d={DUAL}
+          dialog={
+            <RemoveMainDialog
+              open
+              name="鈴木 一郎"
+              group="営業"
+              next="jd"
+              options={[{ value: "jd", label: "受託開発" }]}
+            />
+          }
+        />
+      );
+    case "md-company":
+      return <Page theme={theme} d={COMPANY_ONLY} />;
+    case "md-also":
+      return (
+        <Page theme={theme} d={DUAL} dialog={<AlsoDialog open name="鈴木 一郎" also={["受託開発"]} add="経理" />} />
       );
     case "md-suspend":
       return <Page theme={theme} dialog={<SuspendConfirm name="鈴木 一郎" />} />;
