@@ -350,6 +350,10 @@
   },
   "component_exempt": [
     {
+      "part": "list-tag-min",
+      "reason": "チケットの一覧の種別・状態のタグの幅の下限（K-1675・features/F4/ticket-list/ticket-list.css の .k-list-table .k-color-tag）。値は min-width で使い、D5 が比べる性質に無い（D5 は width・height・gap など素の性質を比べる）。CSS はこのトークンだけを読む"
+    },
+    {
       "part": "hover-face",
       "reason": "値だけの部品（K-1413・R10）。表の行（.k-table・一覧の表の行と開いている行）の td と容器の端まで届く 1 行（つなぐ候補・お知らせ・探す結果・渡す相手・設定の項目）のホバーの規則が、内側の影（box-shadow）で面を離す間 var(--k-c-hover-face-gap) と 1 行の角丸 var(--k-c-hover-face-radius) を読む。D5 が比べる素の性質を持つ 1 つの規則が無いので比べる規則を持たない"
     },

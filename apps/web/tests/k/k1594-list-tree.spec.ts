@@ -427,7 +427,7 @@ for (const [name, failAt] of [
     await expect(rowsOf(page)).toHaveCount(failAt === "first" ? 0 : 50);
     broken = false;
     const before = m.listCalls.length;
-    await page.getByRole("button", { name: "もう一度" }).click();
+    await page.getByRole("button", { name: "もう一度", exact: true }).click();
     await expect(rowsOf(page)).toHaveCount(failAt === "first" ? 50 : 68);
     expect((await numbers(page)).slice(0, 8)).toEqual(TREE_ORDER);
     await expect

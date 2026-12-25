@@ -194,7 +194,7 @@ test("K251-UI-009 もっと見るが失敗：読んだ 50 件は残り「もう�
   });
   await open(page);
   await page.getByRole("button", { name: "もっと見る" }).click();
-  const again = page.getByRole("button", { name: "もう一度" });
+  const again = page.getByRole("button", { name: "もう一度", exact: true });
   await expect(again).toBeVisible();
   await expect(rowsOf(page)).toHaveCount(50);
   fail = false;
@@ -256,11 +256,11 @@ for (const [status, msg] of [
     await expect(page.getByText("まだチケットはありません")).toHaveCount(0);
     if (status === 503) {
       // メンテナンス（E-PAGE-004）の一手は「いまの様子を見る」だけで、「もう一度」は出さない
-      await expect(page.getByRole("button", { name: "もう一度" })).toHaveCount(0);
+      await expect(page.getByRole("button", { name: "もう一度", exact: true })).toHaveCount(0);
       return;
     }
     fail = false;
-    await page.getByRole("button", { name: "もう一度" }).click();
+    await page.getByRole("button", { name: "もう一度", exact: true }).click();
     await expect(rowsOf(page)).toHaveCount(2);
   });
 }

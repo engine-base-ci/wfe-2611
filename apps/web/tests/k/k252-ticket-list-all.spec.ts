@@ -365,7 +365,7 @@ test("K252-UI-021 言葉で絞った読み直しの口が失敗：正本のエ�
   await expect(page.getByText("読み込めませんでした")).toBeVisible();
   await expect(box).toHaveValue("請求");
   fail = false;
-  await page.getByRole("button", { name: "もう一度" }).click();
+  await page.getByRole("button", { name: "もう一度", exact: true }).click();
   await expect(table(page)).toContainText("請求書を送る");
   await expect(box).toHaveValue("請求");
   await expect.poll(() => m.listCalls.at(-1)?.get("q")).toBe("請求");
@@ -381,7 +381,7 @@ test("K252-UI-022 グループの一覧でグループの口が失敗：「見�
   await expect(main).not.toContainText("見つかりませんでした");
   await expect(table(page)).toHaveCount(0);
   m.scopesStatus = 200;
-  await main.getByRole("button", { name: "もう一度" }).click();
+  await main.getByRole("button", { name: "もう一度", exact: true }).click();
   await expect(head(page).locator("h1")).toHaveText("営業");
   await expect(rowsOf(page)).toHaveCount(3);
 });

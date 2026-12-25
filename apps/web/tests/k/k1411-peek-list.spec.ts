@@ -365,7 +365,7 @@ test("K1411-UI-023 直に開いた ?open=EG-101 で番号を引く一覧の口�
   await expandBtn(page).click();
   await expect(moveLink(page)).toHaveCount(0);
   fail = false;
-  await peek(page).getByRole("button", { name: "もう一度" }).click();
+  await peek(page).getByRole("button", { name: "もう一度", exact: true }).click();
   await expect(title(page)).toHaveText("チケット 1");
 });
 

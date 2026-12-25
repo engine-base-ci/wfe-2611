@@ -387,7 +387,7 @@ export const MIGRATIONS = [
   "20261225143100_ops_invoices_totals.sql",
   "20261225143200_member_usable.sql",
   "20261225150000_rls_read_once.sql",
-  "20261225160000_knowledge_similar_fast.sql",
   "20261225160000_member_detail_more.sql",
+  "20261225160500_knowledge_similar_fast.sql",
   "20261225170000_tenant_name_not_blank.sql",
 ] as const;

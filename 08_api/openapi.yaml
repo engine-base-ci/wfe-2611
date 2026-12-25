@@ -55135,7 +55135,7 @@ paths:
   /api/v1/tickets:
     get:
       operationId: listTickets
-      summary: 取得（tickets）— チケットの一覧を見る（自分に関わるもの・すべて・グループ・題名か番号・担当者・段・種別・取引先・完了・期限と開始の範囲・期限切れ・炎・親・期限なし・AI に任せている・自分が承認で絞る・並べる・見せる欄を足す・id を並べて引く〈ids＝uuid をコンマでつないで 100 個まで〉・追加項目で絞る・追加項目の値を足す・親の下に子を並べた木の順で返す〈tree＝true〉・ガントの行を棒の範囲と期間つきで返す〈gantt＝true〉・期限切れの印）
+      summary: 取得（tickets）— チケットの一覧を見る（自分に関わるもの・すべて・グループ・題名か番号・担当者・段・種別・取引先・完了・期限と開始の範囲・期限切れ・炎・親・期限なし・AI に任せている・自分が承認で絞る・並べる・見せる欄を足す・id を並べて引く〈ids＝uuid をコンマでつないで 100 個まで〉・追加項目で絞る・追加項目の値を足す・親の下に子を並べた木の順で返す〈tree＝true〉・ガントの行を棒の範囲と期間つきで返す〈gantt＝true〉・日ごとの先の2件と件数を引く〈days_from＝最初の日・件数はmeta.days〉・期限切れの印）
       tags:
       - tickets
       x-acts:
@@ -55358,6 +55358,13 @@ paths:
           enum:
           - 'true'
           - 'false'
+      - name: days_from
+        in: query
+        allowEmptyValue: true
+        schema:
+          type: string
+          format: date
+          pattern: ^(?!0000-)[0-9]{4}-[0-9]{2}-[0-9]{2}$
       - name: cursor
         in: query
         allowEmptyValue: true
@@ -55431,6 +55438,16 @@ paths:
                           to:
                             type: string
                             format: date
+                      days:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            due_on:
+                              type: string
+                              format: date
+                            count:
+                              type: integer
         '401':
           description: UNAUTHENTICATED
           content:

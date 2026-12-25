@@ -179,7 +179,7 @@ test("K1414-UI-007 外枠の口が読めない（500）：札の代わりに概�
   await expect(page.getByRole("heading", { name: "グループを選んでください" })).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "グループがまだありません" })).toHaveCount(0);
   const before = shell.calls;
-  await err.getByRole("button", { name: "もう一度" }).click();
+  await err.getByRole("button", { name: "もう一度", exact: true }).click();
   await expect(cards(page)).toHaveCount(2);
   await expectArrived(page, /view=overview/);
   await expect.poll(() => shell.calls).toBe(before + 1);

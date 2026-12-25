@@ -58120,7 +58120,7 @@
      "errors": [
       "E-LST-001"
      ],
-     "trigger": "続きの鍵が形（base64url の 1〜200 字）には合うが、今の状態では読めない（JSON でない・中身が合わない・古い形・別の view や並びの鍵・木の並び〈tree=true〉・ガントの行〈gantt=true〉・平らな一覧の鍵の取り違え）",
+     "trigger": "続きの鍵が形（base64url の 1〜200 字）には合うが、今の状態では読めない（JSON でない・中身が合わない・古い形・別の view や並びの鍵・木の並び〈tree=true〉・ガントの行〈gantt=true〉・平らな一覧の鍵の取り違え・日ごとの読み days_from に付けた鍵）",
      "ears_form": "UNWANTED: IF 続きの鍵が形に合うのに今の状態では読めないなら、Kaname は 409 と E-LST-001 を返し、最初から読み直すよう促す"
     },
     {
@@ -58183,7 +58183,7 @@
    "list_ignores_scope": false,
    "outward_side_effects": [],
    "side_effect_ordering": null,
-   "description": "取得（tickets）— チケットの一覧を見る（自分に関わるもの・すべて・グループ・題名か番号・担当者・段・種別・取引先・完了・期限と開始の範囲・期限切れ・炎・親・期限なし・AI に任せている・自分が承認で絞る・並べる・見せる欄を足す・id を並べて引く〈ids＝uuid をコンマでつないで 100 個まで〉・追加項目で絞る・追加項目の値を足す・親の下に子を並べた木の順で返す〈tree＝true〉・ガントの行を棒の範囲と期間つきで返す〈gantt＝true〉・期限切れの印）",
+   "description": "取得（tickets）— チケットの一覧を見る（自分に関わるもの・すべて・グループ・題名か番号・担当者・段・種別・取引先・完了・期限と開始の範囲・期限切れ・炎・親・期限なし・AI に任せている・自分が承認で絞る・並べる・見せる欄を足す・id を並べて引く〈ids＝uuid をコンマでつないで 100 個まで〉・追加項目で絞る・追加項目の値を足す・親の下に子を並べた木の順で返す〈tree＝true〉・ガントの行を棒の範囲と期間つきで返す〈gantt＝true〉・日ごとの先の2件と件数を引く〈days_from＝最初の日・件数はmeta.days〉・期限切れの印）",
    "implementation_path": "apps/api/src/routes/tickets.ts::listTickets",
    "permission": {
     "who": "read",
@@ -58223,6 +58223,7 @@
      "cf_fields",
      "tree",
      "gantt",
+     "days_from",
      "cursor",
      "limit",
      "sort"
@@ -58230,7 +58231,7 @@
    },
    "outputs_2xx": {
     "status": 200,
-    "body": "{ data: Tickets[], meta: { next_cursor, counts?, tree?, period? } }"
+    "body": "{ data: Tickets[], meta: { next_cursor, counts?, tree?, period?, days? } }"
    },
    "id": "EP-311",
    "feature_id": "F-004"

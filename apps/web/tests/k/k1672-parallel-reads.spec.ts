@@ -193,7 +193,7 @@ test.describe("カレンダーとガント", () => {
       await expect(bandOf(page)).toHaveCount(0);
       await expect(toolsOf(page)).toHaveCount(0);
       m.scopesStatus = 200;
-      await page.locator("#k-main").getByRole("button", { name: "もう一度" }).click();
+      await page.locator("#k-main").getByRole("button", { name: "もう一度", exact: true }).click();
       await expect(head(page).locator("h1")).toHaveText("営業");
       await expect(bandOf(page)).toBeVisible();
       await expect(toolsOf(page).getByRole("button", { name: "今日", exact: true })).toBeEnabled();
@@ -244,7 +244,7 @@ test("K1672-UI-005 外枠の口が 500：一覧の口が答えていても「読
   await expect(page.locator("#k-main")).toContainText(LOAD_FAILED);
   await expect(rowsOf(page)).toHaveCount(0);
   m.scopesStatus = 200;
-  await page.locator("#k-main").getByRole("button", { name: "もう一度" }).click();
+  await page.locator("#k-main").getByRole("button", { name: "もう一度", exact: true }).click();
   await expect(head(page).locator("h1")).toHaveText("営業");
   await expect(rowsOf(page)).toHaveCount(2);
 });
