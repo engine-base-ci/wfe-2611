@@ -538,6 +538,7 @@ for (const [row, id, path] of [
 //   行の中身（見本の行と口の差し替えの行）は違うので、字は道具の札だけを比べ、表は列の頭と行の高さを比べる。各役は両側ちょうど 1 つ（道具の札は 3 つ）。
 //   表の頭の 1 つ目の子は選ぶ印の td.k-list-pick（list-table.tsx の PickCell・下絵も本番も selectable）なので、列の頭は字のある 1 つ目の th（th:first-of-type）で当てる。
 //   matchMock は両側 0 件の役を飛ばすので、各役の「当たった数」の行が在り両側が LIST_COUNTS の数であることを先に見る（0 対 0 で通さない）
+//   K-1594（PM の決め 2026-12-24）：スマホの幅（767 以下）は「まとめて操作」「CSV で取り込む」を出さないので、道具の札は幅 375 だけ 1 つ（表示設定）。768 から上は 3 つのまま
 const LIST_PAIRS: FidelityPair[] = [
   ["main", ".k-list-main", ["x", "width"]],
   ["filter", '.k-list-filter[aria-label="一覧の道具"]', ["x", "width", "height"]],
@@ -555,7 +556,13 @@ const LIST_PAIRS: FidelityPair[] = [
   app: String(sel),
   props: props as string[],
 }));
-const LIST_COUNTS: Record<string, number> = { main: 1, filter: 1, tools: 3, th: 1, row: 1 };
+const LIST_COUNTS = (w: number): Record<string, number> => ({
+  main: 1,
+  filter: 1,
+  tools: w < 768 ? 1 : 3,
+  th: 1,
+  row: 1,
+});
 
 for (const w of MATCH_WIDTHS)
   test(`K1411-UI-027 ① を × で閉じた後の一覧と v104-list が同じ（一覧の列・道具の札・表の頭・行の高さ・幅 ${w}）`, async ({
@@ -583,7 +590,7 @@ for (const w of MATCH_WIDTHS)
       rows.filter((r) => r.prop === "当たった数").map((r) => [r.part, [r.canvas, r.app]]),
     );
     expect(counts, `幅 ${w}：各役の当たった数（下絵・本番）`).toEqual(
-      Object.fromEntries(Object.entries(LIST_COUNTS).map(([k, n]) => [k, [n, n]])),
+      Object.fromEntries(Object.entries(LIST_COUNTS(w)).map(([k, n]) => [k, [n, n]])),
     );
     expect(bad, bad.join("\n")).toEqual([]);
   });

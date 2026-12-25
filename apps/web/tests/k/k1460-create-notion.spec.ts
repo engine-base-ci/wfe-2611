@@ -140,7 +140,7 @@ test("K1460-UI-004 属性の並びの行：名前は上から 状態・担当者
 }) => {
   await open(page);
   const names = await rowNames(page);
-  const want = ["状態", "担当者", "優先度", "種別", "期限", "開始日", "予定時間", "節目", "グループ", "親"];
+  const want = ["状態", "担当者", "優先度", "種別", "期限", "開始日", "予定時間", "マイルストーン", "グループ", "親"];
   expect(names.filter((n) => want.includes(n))).toEqual(want);
   expect(names).not.toContain("確認項目");
   expect(names).not.toContain("実績時間");
@@ -378,8 +378,8 @@ test('K1460-UI-014 節目の行の殻：属性の並びに data-prop="milestone"
   await open(page);
   const row = rowOf(page, "milestone");
   await expect(row).toHaveCount(1);
-  await expect(row.locator(".k-prop-name")).toHaveText(/^節目/);
-  await expect(row.getByRole("combobox", { name: "節目" })).toHaveCount(1);
+  await expect(row.locator(".k-prop-name")).toHaveText(/^マイルストーン/);
+  await expect(row.getByRole("combobox", { name: "マイルストーン" })).toHaveCount(1);
   // KSelect の labelHidden は .k-label を消さず .k-kselect-sr（1px の箱）で残すので、:visible の数ではなく幅で見る（K1435-UI-012 と同じ）
   const widths = await row.locator(".k-label").evaluateAll((es) => es.map((e) => e.getBoundingClientRect().width));
   expect(widths.filter((w) => w > 1)).toEqual([]);

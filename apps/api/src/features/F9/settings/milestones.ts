@@ -1,6 +1,6 @@
-// 節目のマスタの設定の口（v1.0.4）。
+// マイルストーンのマスタの設定の口（v1.0.4）。
 //   読む口 listTicketMilestones と答えの形 TicketMilestoneSetting（鍵 6）は K-1490・D-128.210。
-//     読む口は 1 取引・文は 2：①消していない節目の行（行の守りの中・position・id の順） ②節目ごとの使っている数（ticket_milestones の edit を持つ人にだけ。
+//     読む口は 1 取引・文は 2：①消していないマイルストーンの行（行の守りの中・position・id の順） ②マイルストーンごとの使っている数（ticket_milestones の edit を持つ人にだけ。
 //     数は行の守りの外で会社の全部を数える security definer の app.ticket_milestone_counts()）。edit を持たない人の ticket_count は null。
 //     cursor・limit・sort は形だけ受けて動きを変えない（全部で 200 まで＝K-1491 の上限）。
 //   書く口（K-1491・契約の口 createTicketMilestone・updateTicketMilestone・deleteTicketMilestone・reorderTicketMilestones）。
@@ -9,7 +9,7 @@
 //       name_taken＝409 E-MIL-001／limit＝E-MIL-002／order_mismatch＝E-MIL-003／in_use＝E-MIL-004（detail.ticket_count）／
 //       bad_move_to＝E-MIL-005／not_found＝404 E-PAGE-001（欄・details なし）／forbidden＝403／invalid＝422（欄つき）。
 //     想定外の例外（取引の終わりの引き金の失敗を含む）は 503 E-PAGE-003（1 つの取引なので何も残らない）。
-//   ログに節目の名前と説明を出さない（口の名前と例外の種類だけ）
+//   ログにマイルストーンの名前と説明を出さない（口の名前と例外の種類だけ）
 import type pg from "pg";
 import { isUuid, type TicketMilestoneSetting as MilestoneSettingContract } from "@kaname/contracts";
 import { withTenant } from "@kaname/db/context";
@@ -23,7 +23,7 @@ export type TicketMilestoneSetting = Required<MilestoneSettingContract>;
 /** 表の 1 行（答えの形から、行に無い ticket_count を除いた 5 鍵） */
 export type MilestoneRow = Omit<TicketMilestoneSetting, "ticket_count">;
 
-/** 行 → 答えの形。counts が null（edit を持たない人）なら数は null、在れば無い節目は 0 */
+/** 行 → 答えの形。counts が null（edit を持たない人）なら数は null、在れば無いマイルストーンは 0 */
 export const toMilestoneSetting = (
   r: MilestoneRow,
   counts: ReadonlyMap<string, number> | null,
@@ -64,7 +64,7 @@ const DATE_SHAPE = /^(\d{4})-(\d{2})-(\d{2})$/;
 const len = (s: string): number => [...s].length;
 const trimEdges = (s: string): string => s.replace(EDGE_SPACE, "");
 
-/** 数の行 → 節目の id ごとの数（edit を持たない人は null） */
+/** 数の行 → マイルストーンの id ごとの数（edit を持たない人は null） */
 function toCounts(row: CountsRow | undefined): ReadonlyMap<string, number> | null {
   if (!row?.allowed) return null;
   return new Map(row.counts.map(([id, n]) => [id, Number(n)] as const));

@@ -14,9 +14,17 @@
 //   概要・カレンダー・ガントのときは一覧の口を読まない。グループを選んでも、その見え方（区画が本物のとき）を残す
 // K-1415：窓（K-1411 の TicketPeekHost）に今の見え方の読み直しを渡す（窓から消した後・元に戻した後に呼ぶ・D-128.187・answer=7089daddfb52）。
 //   一覧の見え方は一覧の読み直し、カレンダー・ガントはその区画の問い合わせ（鍵の頭 f7-calendar・f7-gantt）を読み直す。区画の部品は触らない
+// K-1594：一覧・グループの一覧は親子の木（表示設定の「まとめる＝親子」・既定）。全部の行（2,000 件まで）と絞り込みの外の親を読んでから
+//   親 → 子 → 孫の段で出し、題名の列のつまみで開け閉めする。「まとめる＝なし」は前の平らな一覧（50 件ずつ・「もっと見る」）。
+//   自分に関わるものは今のまま（期限の区切り・平ら）。スマホの幅（767 以下）の木は題名の列を選ぶ印のすぐ後に出す
+// K-1596：会社の追加項目。帯と「詳しく」の絞り込み（URL の cf）は FILTER_KEYS の欄として一覧の口にそのまま送る。
+//   追加項目の絞り込み（URL の cf・K-1596）は、マスタと照らしてから口に送る（use-cf-ready.ts・古い cf で一瞬 0 件を出さない）。
+//   追加項目の列（表示設定の組・cf_fields・列の覚え）は第 1 段では出さない・送らない・読まない。第 2 段（K-1594 の表の作り直しの後）で
+//     useCustomColumns を ListBody の columns.custom に渡し、cf_fields を口に足し、表に custom-field-cell.tsx で描く
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { isUuid } from "@kaname/contracts";
+import { Info } from "lucide-react";
 import { ErrorState, Loading, SkelBar } from "@/components/k";
 import { PAGE_ERROR, errorCodeOf } from "@/components/k/error-of";
 import * as F7 from "@/features/F7/list-slots";
@@ -27,20 +35,28 @@ import { SCOPES_KEY, readScopes, scopeTone, type ScopeRow } from "../create-tick
 import { ShellFrame } from "../create-ticket/shell-host";
 import { useUrlExtra } from "./filter-band";
 import { ListEmpty } from "./list-empty";
+import type { PeekReload } from "../ticket-peek/peek-actions";
 import { TicketPeekHost } from "../ticket-peek/peek-host";
 import { usePeek, type Peek } from "../ticket-peek/use-peek";
-import { useColumns } from "./list-columns";
+import { titleFirst, useColumns } from "./list-columns";
+import { useCfReady } from "./use-cf-ready";
 import { ListSearch, ListTools } from "./list-filter";
+import { LIST_CAP_NOTE, countTextOf } from "./list-tree";
 import { MineCards, MineFilter } from "./list-mine-parts";
 import { FirstSide, MainSide } from "./list-side";
 import { ListTable, type OpenRow } from "./list-table";
 import { ListViews } from "./list-views";
+import { useListGroup, usePhoneWidth, type ListGroup } from "./use-list-group";
+import { ListError, ReloadNote } from "./list-wait";
+import { useListTree } from "./use-list-tree";
 import {
   useApprovals,
   useSetupTasks,
   useTicketList,
   type Counts,
   type ListExtra,
+  type ListItem,
+  type ListState,
   type ListView,
   type TicketList,
 } from "./use-ticket-list";
@@ -63,15 +79,21 @@ const VIEW_LABEL: Record<ListView, string> = {
 const CALENDAR_KEY = ["f7-calendar"] as const;
 const GANTT_KEY = ["f7-gantt"] as const;
 
-/** 窓から消した後・元に戻した後に読み直す、今の見え方の読み（概要は持たない） */
-function useViewReload(view: ListView, listReload: () => void): (() => void) | undefined {
+/** 窓から消した後・元に戻した後に読み直す、今の見え方の読み（概要は持たない）。
+ *  一覧は、消した・戻したチケットの id が分かればその行だけを読み直す（木は全部を読み直さない・K-1594。平らな一覧は前のとおり 1 回の口） */
+function useViewReload(view: ListView, data: TicketList): PeekReload | undefined {
   const qc = useQueryClient();
+  // お知らせの「元に戻す」は消した時の関数を持ち続ける。押した時の絞り（言葉・並べ方・まとめる）で読み直すよう、今の読みを ref から引く
+  const now = useRef(data);
+  useEffect(() => {
+    now.current = data;
+  }, [data]);
   return useMemo(() => {
     if (view === "calendar") return () => void qc.invalidateQueries({ queryKey: CALENDAR_KEY });
     if (view === "gantt") return () => void qc.invalidateQueries({ queryKey: GANTT_KEY });
     if (view === "overview") return undefined;
-    return listReload;
-  }, [qc, view, listReload]);
+    return (target) => (target ? now.current.refresh([target.id]) : now.current.reload());
+  }, [qc, view]);
 }
 
 /** 本人の名前と、書けるグループがあるか（外枠と同じ問い合わせを分け合う。口を 2 回呼ばない） */
@@ -163,9 +185,43 @@ interface BodyProps {
   extra: ListExtra;
   onExtra: (next: ListExtra) => void;
   counts: Counts | null;
+  /** 表示設定の「まとめる」（親子／なし）と、替える関数 */
+  group: ListGroup;
+  onGroup: (g: ListGroup) => void;
+  /** 絞り（言葉・帯・並べ方・グループ）の印。替わったら木を全部開き直す */
+  treeKey: string;
 }
 
-function ListBody({ view, scoped, data, side, onCreate, onQuery, extra, onExtra, counts }: BodyProps) {
+const NO_ROWS: readonly ListItem[] = [];
+
+/** 窓に開いている番号の行の id（一覧の行 → ids で読んだ親の順に引く。無ければ null） */
+function openIdOf(number: string | null, rows: readonly ListItem[], parents: readonly ListItem[]): string | null {
+  if (number === null) return null;
+  const hit = rows.find((r) => r.number === number) ?? parents.find((r) => r.number === number);
+  return hit?.id ?? null;
+}
+
+/** 一覧が読めなかった 1 件（送りすぎは待つ秒を出し、その間「もう一度」を押せない） */
+function ListFail({ list, onRetry }: { list: Extract<ListState, { state: "error" }>; onRetry: () => void }) {
+  return (
+    <ListError code={list.code} {...(list.waitSec !== undefined ? { waitSec: list.waitSec } : {})} onRetry={onRetry} />
+  );
+}
+
+function ListBody({
+  view,
+  scoped,
+  data,
+  side,
+  onCreate,
+  onQuery,
+  extra,
+  onExtra,
+  counts,
+  group,
+  onGroup,
+  treeKey,
+}: BodyProps) {
   const { list } = data;
   const mine = view === "mine" && !scoped;
   // 札や絞りの札で絞った 0 件は「条件に合う」の字（並びの sort は絞りに数えない・K478-UI-008）
@@ -179,10 +235,23 @@ function ListBody({ view, scoped, data, side, onCreate, onQuery, extra, onExtra,
   // 右の列（承認待ちの行）は自分に関わるものだけ（一覧はキャンバス List に右の列が無い）
   const approvals = useApprovals(mine);
   const columns = useColumns();
-  const openId =
-    side.openNumber !== null && list.state === "ok"
-      ? (list.rows.find((r) => r.number === side.openNumber)?.id ?? null)
-      : null;
+  // 親子の木（一覧・グループの一覧で「まとめる＝親子」の読みが届いたとき）。木でないときは空の木を持つだけ（描かない）
+  const treeData = list.state === "ok" ? list.tree : undefined;
+  // 窓に開いている行：一覧の行と、ids で読んだ親（絞り込みの外の親）の両方から番号を引く（薄い親を開いても印が付き、祖先が開く）
+  const openId = openIdOf(side.openNumber, list.state === "ok" ? list.rows : NO_ROWS, treeData?.parents ?? NO_ROWS);
+  const treeView = useListTree(
+    treeData && list.state === "ok" ? list.rows : NO_ROWS,
+    treeData?.parents ?? NO_ROWS,
+    treeKey,
+    openId,
+    treeData?.plain ?? false,
+  );
+  const phone = usePhoneWidth();
+  // 表に渡す列は同じ組を使い回す（行の memo が効く：1 つ開け閉めしたとき、替わる行だけ描き直す）
+  const tableColumns = useMemo(
+    () => (treeData && phone ? titleFirst(columns.visible) : columns.visible),
+    [treeData, phone, columns.visible],
+  );
   if (first)
     return (
       <div className="k-list-body" data-first>
@@ -193,7 +262,7 @@ function ListBody({ view, scoped, data, side, onCreate, onQuery, extra, onExtra,
   if (mine && list.state !== "ok")
     return (
       <div className="k-list-body">
-        {list.state === "loading" ? <Loading shape="table" /> : <ErrorState code={list.code} acts={[data.reload]} />}
+        {list.state === "loading" ? <Loading shape="table" /> : <ListFail list={list} onRetry={data.reload} />}
       </div>
     );
   // 一覧・グループの一覧は、読み込み中・失敗の間も言葉の欄を出したまま（打った字を残す・K252-UI-021）
@@ -201,7 +270,7 @@ function ListBody({ view, scoped, data, side, onCreate, onQuery, extra, onExtra,
     list.state === "loading" ? (
       <Loading shape="table" />
     ) : list.state === "error" ? (
-      <ErrorState code={list.code} acts={[data.reload]} />
+      <ListFail list={list} onRetry={data.reload} />
     ) : (
       <div className="k-list-panel">
         {mine ? (
@@ -216,11 +285,38 @@ function ListBody({ view, scoped, data, side, onCreate, onQuery, extra, onExtra,
             <MineFilter columns={columns} name={viewer.name} />
           </F7.MineChipsSlot>
         ) : (
-          <ListTools columns={columns} extra={extra} onExtra={onExtra} />
+          <>
+            {treeData?.capped ? (
+              // 上限で止めた一言：表の箱の中の帯（下絵 tickets-list-tree の capnote）
+              <p className="k-list-tree-note" role="status">
+                <Info aria-hidden="true" />
+                {LIST_CAP_NOTE}
+              </p>
+            ) : null}
+            {data.reloadError ? <ReloadNote error={data.reloadError} onRetry={data.reload} /> : null}
+            <ListTools
+              columns={columns}
+              extra={extra}
+              onExtra={onExtra}
+              group={group}
+              onGroup={onGroup}
+              {...(treeData
+                ? {
+                    tree: {
+                      count: countTextOf(treeView.tree, treeData.capped),
+                      hasParents: treeView.tree.parents.length > 0,
+                      anyOpen: treeView.anyOpen,
+                      onAll: treeView.setAll,
+                    },
+                  }
+                : {})}
+            />
+          </>
         )}
         <ListTable
           rows={list.rows}
-          columns={columns.visible}
+          columns={tableColumns}
+          {...(treeData ? { tree: treeView } : {})}
           sections={mine}
           selectable={!mine}
           onOpen={side.onOpen}
@@ -297,10 +393,20 @@ export function TicketListPage({ view, scope = null, onCreate }: TicketListPageP
   const [extra, setExtra] = useUrlExtra(FILTER_KEYS);
   // 概要・カレンダー・ガントのときは一覧の口を読まない（その区画が自分の口を読む）
   const enabled = ready && !isViewTab(listView) && (group.state === "none" || group.state === "ok");
-  const data = useTicketList(listView, enabled, { q, scopeId, extra });
+  // 追加項目の絞り込み（cf）はマスタと照らしてから送る（一覧だけ。自分に関わるものは帯が無く、届いた cf のまま送る）
+  const cf = useCfReady(extra, enabled && listView === "all");
+  // 表示設定の「まとめる」（親子が既定・このブラウザに覚える）。木にするのは一覧・グループの一覧だけ（use-ticket-list が view=all で見る）
+  const grouping = useListGroup();
+  const data = useTicketList(listView, enabled && cf.ready, {
+    q,
+    scopeId,
+    extra: cf.extra,
+    tree: grouping.group === "family",
+  });
+  const treeKey = `${place}|${q}|${JSON.stringify(Object.entries(extra).sort())}`;
   const peek = usePeek();
   const side = useSide(peek);
-  const viewReload = useViewReload(listView, data.reload);
+  const viewReload = useViewReload(listView, data);
   // いまの場所：グループは「営業 › <見え方の名前>」（キャンバス List）、ほかは「チケット › <見え方の名前>」
   const crumbs =
     group.state === "ok"
@@ -352,6 +458,9 @@ export function TicketListPage({ view, scope = null, onCreate }: TicketListPageP
             extra={extra}
             onExtra={setExtra}
             counts={data.counts}
+            group={grouping.group}
+            onGroup={grouping.setGroup}
+            treeKey={treeKey}
           />
         )}
       </div>

@@ -160,11 +160,11 @@ export function CreateTicket({ choices, seed, onCreated, onClose, onExpired }: C
   const ready = opened.kind === "ready";
   const dirty = base !== null && draftKey(d) !== draftKey(base);
   const { kinds: kindFields } = useTicketKinds();
-  // 状態のマスタと節目（作る面の最初の段で先読みしたキャッシュ・K-1442）。読めなければ欄ごとに押せない形
+  // 状態のマスタとマイルストーン（作る面の最初の段で先読みしたキャッシュ・K-1442）。読めなければ欄ごとに押せない形
   const { stages, state: stageState, retry: retryStages } = useCreateStages();
   const { milestones, state: milestoneState, retry: retryMilestones } = useCreateMilestones();
   const canMakeMilestone = useCanMakeMilestone();
-  /** 下書きに残した状態・節目が開くまでに消されていた（既定に戻した知らせ。欄を選び直すと消える） */
+  /** 下書きに残した状態・マイルストーンが開くまでに消されていた（既定に戻した知らせ。欄を選び直すと消える） */
   const [gone, setGone] = useState<{ stage: boolean; milestone: boolean }>({ stage: false, milestone: false });
   const { fields: master, state: customState, retry } = useTicketFields(d.kind_id ?? null);
   // 優先度のマスタ（作る面の入口 loadChoices が先に読み始めたキャッシュを読む・K-1427）。読めていなければ段は null
@@ -250,7 +250,7 @@ export function CreateTicket({ choices, seed, onCreated, onClose, onExpired }: C
     };
   }, [draftParam, choices.drafts, place, settle]);
 
-  // 下書きから戻した状態・節目を、読めたマスタと照らす。無ければ既定（状態は先頭の段・節目なし）に戻して知らせる。
+  // 下書きから戻した状態・マイルストーンを、読めたマスタと照らす。無ければ既定（状態は先頭の段・マイルストーンなし）に戻して知らせる。
   //   読めない間は照らさず値を持ったまま（送らない）。読み直して読めたらここで照らす
   useEffect(() => {
     if (!ready) return;
@@ -296,7 +296,7 @@ export function CreateTicket({ choices, seed, onCreated, onClose, onExpired }: C
       };
     });
 
-  /** 項目の表の値（既定の行の優先度・理由・予定時間と、会社の項目） */
+  /** 項目の表の値（既定の行の優先度・理由・予定時間と、追加項目） */
   const values: Record<string, FieldValue> = {
     ...(d.fields ?? {}),
     priority,
@@ -370,7 +370,7 @@ export function CreateTicket({ choices, seed, onCreated, onClose, onExpired }: C
           // 理由は選んだ段が必須のときだけ（必須でない段に理由を送らない・K-1424 の 409 E-CONF-042）
           ...(reasonStageOf(priority, prioRows) ? { priority_reason: d.priority_reason ?? "" } : {}),
           ...(d.parent_ticket_id ? { parent_ticket_id: d.parent_ticket_id } : {}),
-          // 状態・節目は人が選んだ物だけ（読めない間・マスタに無い値は送らない＝口の既定・K-1488・K-1492）
+          // 状態・マイルストーンは人が選んだ物だけ（読めない間・マスタに無い値は送らない＝口の既定・K-1488・K-1492）
           ...(sendStage ? { stage_id: sendStage } : {}),
           ...(sendMilestone ? { milestone_id: sendMilestone } : {}),
           ...(minutes !== null ? { estimate_minutes: minutes } : {}),
@@ -673,14 +673,14 @@ export function CreateTicket({ choices, seed, onCreated, onClose, onExpired }: C
                 milestone: (
                   <>
                     <KSelect
-                      label="節目"
+                      label="マイルストーン"
                       labelHidden
                       size="row"
                       name="milestone_id"
                       placeholder="選ぶ"
                       value={d.milestone_id ?? null}
                       options={milestoneOptions}
-                      empty="節目がありません"
+                      empty="マイルストーンがありません"
                       disabled={milestoneState !== "ok"}
                       {...(canMakeMilestone ? { foot: <MilestoneFoot /> } : {})}
                       onChange={(v) => {
@@ -689,7 +689,9 @@ export function CreateTicket({ choices, seed, onCreated, onClose, onExpired }: C
                       }}
                       {...(gone.milestone ? { description: GONE_NOTE.milestone } : {})}
                     />
-                    {milestoneState === "error" ? <MasterRetry what="節目" onRetry={retryMilestones} /> : null}
+                    {milestoneState === "error" ? (
+                      <MasterRetry what="マイルストーン" onRetry={retryMilestones} />
+                    ) : null}
                   </>
                 ),
                 kind: kindSelect,

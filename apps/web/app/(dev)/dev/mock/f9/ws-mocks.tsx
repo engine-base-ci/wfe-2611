@@ -1,5 +1,5 @@
 "use client";
-// 段 10 の下絵：ワークスペースの管理の中（チケットの設定：種別・状態・項目／メンバー：グループごと）
+// 段 10 の下絵：ワークスペースの管理の中（チケットの設定：種別・状態・追加項目／メンバー：グループごと）
 import type { ReactNode } from "react";
 import { FieldAddDialog, FieldDeleteDialog } from "@/features/F9/settings/field-dialogs";
 import { GroupMembersBody, type Group } from "@/features/F9/members/views";

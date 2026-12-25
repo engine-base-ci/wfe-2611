@@ -37,7 +37,7 @@ export const CAPS: readonly Cap[] = [
   { key: "knowledge", label: "知識", detail: "ナレッジを読む・書く・共有する" },
   { key: "conversation", label: "会話", detail: "自分の AI との会話を読む・整理する" },
   { key: "self", label: "自分", detail: "知らせ・お知らせ・保存した見方・自分の設定" },
-  { key: "settings_read", label: "設定の読み", detail: "グループ・種別・段・項目・会社の設定を読む" },
+  { key: "settings_read", label: "設定の読み", detail: "グループ・種別・段・追加項目・会社の設定を読む" },
   { key: "settings_write", label: "設定の変更", detail: "設定を作る・直す・人を招く（役割が許すときだけ）" },
 ];
 
@@ -86,6 +86,23 @@ export const connectHeading = (clientName: string): string => `${clientName} を
 /** 使えない頼み・時間が過ぎた の見えない h1（AI の名前を信じない・K-1515） */
 export const BAD_HEADING = "AI を Kaname につなぐ";
 export const STEP_UP_REASON = "Claude をつなぐ前に、本人か確かめます";
+
+// K-1601 つなぐ時の確かめのしかた（つなぎごと・既定は毎回確かめる）。値は口の体 confirm_mode と同じ 2 つ
+export type ConfirmMode = "ask" | "all";
+export const DEFAULT_MODE: ConfirmMode = "ask";
+export const MODE_LEGEND = "Claude が変える前に";
+export const MODE_CHOICES: readonly { value: ConfirmMode; label: string; detail: string }[] = [
+  {
+    value: "ask",
+    label: "毎回確かめる（今まで）",
+    detail: "作る・直す・消す・人を招くは、確かめのカードであなたが押してから進みます",
+  },
+  { value: "all", label: "全部許可", detail: "確かめのカードを出さずに、そのまま進めます" },
+];
+/** 全部許可を選んだ時だけ出す知らせ（切り替えは無いので「取り消せます」と書く） */
+export const MODE_ALL_WARN =
+  "消すことと人を招くこと（相手にメールが届く）も、あなたに確かめずに進めます。このつなぎだけに効き、自分の設定 › つないだ AI で取り消せます";
+export const isConfirmMode = (v: string): v is ConfirmMode => v === "ask" || v === "all";
 
 export type Role = "admin" | "manager" | "member" | "viewer";
 const ROLES: readonly string[] = ["admin", "manager", "member", "viewer"];

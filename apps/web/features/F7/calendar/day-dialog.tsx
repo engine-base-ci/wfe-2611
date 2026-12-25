@@ -52,7 +52,7 @@ export interface DayDialogProps {
   onOpenChange?: (open: boolean) => void;
   /** 「11/5（木）」 */
   title: string;
-  /** その日の節目など（「セイコー様の締め」） */
+  /** その日のマイルストーンなど（「セイコー様の締め」） */
   note?: string;
   items: readonly DayItem[];
   moving?: DayMove;

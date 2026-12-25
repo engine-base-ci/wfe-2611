@@ -1,4 +1,4 @@
-// 節目の口（K-1493・読む口 K-1490・書く口 K-1491）：読む useTicketMilestones と、書く 4 つ（足す・直す・消す・並べる）。
+// マイルストーンの口（K-1493・読む口 K-1490・書く口 K-1491）：読む useTicketMilestones と、書く 4 つ（足す・直す・消す・並べる）。
 //   読むのは 1 画面 1 回（窓に戻っても読み直さない）。鍵 MILESTONES_KEY はほかの画面（作る面・詳細・検索の帯・ガント）も同じ物を読む（2 つの鍵を持たない）。
 //   書いて通ったら invalidate で 1 回読み直す。並べ替えは押した直後に答えを書き換え（見える変化）、失敗したら元に戻す。
 //   書く口の答えは「通った／断られた（CallErr）／網が切れた（null）」の 3 つで返し、出し分けは画面が決める
@@ -11,7 +11,7 @@ import { SCREEN, readList, useWriteThen, type KindsLoadError, type WriteOutcome 
 
 export const MILESTONES_KEY = ["milestones"] as const;
 
-/** 節目を読む（設定の画面は "masters"・作る面・詳細などは "tickets"） */
+/** マイルストーンを読む（設定の画面は "masters"・作る面・詳細などは "tickets"） */
 export function useTicketMilestones(screenId: string) {
   return useQuery<MilestoneAnswer[], KindsLoadError>({
     queryKey: MILESTONES_KEY,

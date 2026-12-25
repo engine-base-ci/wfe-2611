@@ -11268,70 +11268,70 @@
    "field": "<common>",
    "consumed_by_screens": [],
    "internal": true,
-   "reason": "凍結（K-563・会社が足す項目に移した・D-150.46）。口もコードも使わない"
+   "reason": "凍結（K-563・追加項目に移した・D-150.46）。口もコードも使わない"
   },
   {
    "entity": "class_axes",
    "field": "key",
    "consumed_by_screens": [],
    "internal": true,
-   "reason": "凍結（K-563・会社が足す項目に移した・D-150.46）。口もコードも使わない"
+   "reason": "凍結（K-563・追加項目に移した・D-150.46）。口もコードも使わない"
   },
   {
    "entity": "class_axes",
    "field": "name",
    "consumed_by_screens": [],
    "internal": true,
-   "reason": "凍結（K-563・会社が足す項目に移した・D-150.46）。口もコードも使わない"
+   "reason": "凍結（K-563・追加項目に移した・D-150.46）。口もコードも使わない"
   },
   {
    "entity": "class_axes",
    "field": "is_builtin",
    "consumed_by_screens": [],
    "internal": true,
-   "reason": "凍結（K-563・会社が足す項目に移した・D-150.46）。口もコードも使わない"
+   "reason": "凍結（K-563・追加項目に移した・D-150.46）。口もコードも使わない"
   },
   {
    "entity": "class_axes",
    "field": "position",
    "consumed_by_screens": [],
    "internal": true,
-   "reason": "凍結（K-563・会社が足す項目に移した・D-150.46）。口もコードも使わない"
+   "reason": "凍結（K-563・追加項目に移した・D-150.46）。口もコードも使わない"
   },
   {
    "entity": "class_values",
    "field": "<common>",
    "consumed_by_screens": [],
    "internal": true,
-   "reason": "凍結（K-563・会社が足す項目に移した・D-150.46）。口もコードも使わない"
+   "reason": "凍結（K-563・追加項目に移した・D-150.46）。口もコードも使わない"
   },
   {
    "entity": "class_values",
    "field": "axis_id",
    "consumed_by_screens": [],
    "internal": true,
-   "reason": "凍結（K-563・会社が足す項目に移した・D-150.46）。口もコードも使わない"
+   "reason": "凍結（K-563・追加項目に移した・D-150.46）。口もコードも使わない"
   },
   {
    "entity": "class_values",
    "field": "label",
    "consumed_by_screens": [],
    "internal": true,
-   "reason": "凍結（K-563・会社が足す項目に移した・D-150.46）。口もコードも使わない"
+   "reason": "凍結（K-563・追加項目に移した・D-150.46）。口もコードも使わない"
   },
   {
    "entity": "class_values",
    "field": "color",
    "consumed_by_screens": [],
    "internal": true,
-   "reason": "凍結（K-563・会社が足す項目に移した・D-150.46）。口もコードも使わない"
+   "reason": "凍結（K-563・追加項目に移した・D-150.46）。口もコードも使わない"
   },
   {
    "entity": "class_values",
    "field": "position",
    "consumed_by_screens": [],
    "internal": true,
-   "reason": "凍結（K-563・会社が足す項目に移した・D-150.46）。口もコードも使わない"
+   "reason": "凍結（K-563・追加項目に移した・D-150.46）。口もコードも使わない"
   },
   {
    "entity": "ticket_class_values",

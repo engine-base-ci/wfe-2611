@@ -6,7 +6,7 @@ REQUIRED_INPUTS = {
 NO_REQUIRED_INPUTS = {}
 PATH_PATTERNS = {}
 VALUE_RANGES = {
-    "decideOAuthConsent": {"decision": {"enum": ["allow", "deny"]}},
+    "decideOAuthConsent": {"decision": {"enum": ["allow", "deny"]}, "confirm_mode": {"enum": ["ask", "all"]}},
 }
 UNEXPRESSIBLE_422 = {
     "decideOAuthConsent": ["allow のときだけ workspace_id が要る（decision の値で必須が変わる。hooks が 422 欄 workspace_id）"],

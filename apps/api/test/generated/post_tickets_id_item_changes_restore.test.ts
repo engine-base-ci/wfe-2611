@@ -1,5 +1,5 @@
 // 生成物（scripts/ci/gen_ears_tests.mjs ← 07_qa/test-plan/ears-test-mapping.json・ears-elsewhere.json）。手で直さない。POST /api/v1/tickets/:id/item-changes/restore
-// 項目を点の形に戻すは、本物の DB のやり取りの更新の行の並び・各組の関数（期限・優先度・予定時間・会社の項目）の決まり・完了したチケット・書ける人の判定・1 つの取引で答えが変わる。生成の試験の偽のセッションでは作れない（K-576）
+// 項目を点の形に戻すは、本物の DB のやり取りの更新の行の並び・各組の関数（期限・優先度・予定時間・追加項目）の決まり・完了したチケット・書ける人の判定・1 つの取引で答えが変わる。生成の試験の偽のセッションでは作れない（K-576）
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 

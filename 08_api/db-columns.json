@@ -2279,6 +2279,40 @@
     "nullable": false
    }
   },
+  "embedding_models": {
+   "artifact_url": {
+    "type": "text",
+    "nullable": true
+   },
+   "created_at": {
+    "type": "timestamp with time zone",
+    "nullable": false
+   },
+   "dim": {
+    "type": "integer",
+    "nullable": false
+   },
+   "key": {
+    "type": "text",
+    "nullable": false
+   },
+   "label": {
+    "type": "text",
+    "nullable": false
+   },
+   "sha256": {
+    "type": "text",
+    "nullable": true
+   },
+   "state_id": {
+    "type": "text",
+    "nullable": false
+   },
+   "updated_at": {
+    "type": "timestamp with time zone",
+    "nullable": false
+   }
+  },
   "erasure_certificates": {
    "content_hash": {
     "type": "text",
@@ -6587,6 +6621,64 @@
    "ticket_prefix": {
     "type": "text",
     "nullable": true
+   },
+   "updated_at": {
+    "type": "timestamp with time zone",
+    "nullable": false
+   },
+   "updated_by": {
+    "type": "uuid",
+    "nullable": true
+   }
+  },
+  "search_embeddings": {
+   "chunk_no": {
+    "type": "integer",
+    "nullable": false
+   },
+   "content_hash": {
+    "type": "text",
+    "nullable": false
+   },
+   "created_at": {
+    "type": "timestamp with time zone",
+    "nullable": false
+   },
+   "created_by": {
+    "type": "uuid",
+    "nullable": true
+   },
+   "deleted_at": {
+    "type": "timestamp with time zone",
+    "nullable": true
+   },
+   "embedding": {
+    "type": "vector",
+    "nullable": false
+   },
+   "id": {
+    "type": "uuid",
+    "nullable": false
+   },
+   "model_id": {
+    "type": "text",
+    "nullable": false
+   },
+   "scope_id": {
+    "type": "uuid",
+    "nullable": false
+   },
+   "target_id": {
+    "type": "uuid",
+    "nullable": false
+   },
+   "target_type_id": {
+    "type": "text",
+    "nullable": false
+   },
+   "tenant_id": {
+    "type": "uuid",
+    "nullable": false
    },
    "updated_at": {
     "type": "timestamp with time zone",

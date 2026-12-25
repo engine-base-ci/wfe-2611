@@ -5,6 +5,8 @@
 import type { Theme } from "@/lib/theme";
 import type { MockEntry } from "./types";
 import { NOTICE_RENDERS } from "./states/notice";
+import { GANTT_CTX_MOCKS } from "./states/gantt-ctx";
+import { LIST_TREE_MOCKS } from "./states/list-tree";
 import { OVERVIEW_MOCKS } from "./states/overview";
 import { SAVED_MOCKS } from "./states/saved";
 import { STOPPED_MOCKS } from "./states/stopped";
@@ -13,7 +15,12 @@ export type { MockEntry } from "./types";
 
 const BODIES: Record<string, MockEntry["render"]> = {
   ...NOTICE_RENDERS,
-  ...Object.fromEntries([...OVERVIEW_MOCKS, ...SAVED_MOCKS, ...STOPPED_MOCKS].map((m) => [m.id, m.render])),
+  ...Object.fromEntries(
+    [...OVERVIEW_MOCKS, ...GANTT_CTX_MOCKS, ...LIST_TREE_MOCKS, ...SAVED_MOCKS, ...STOPPED_MOCKS].map((m) => [
+      m.id,
+      m.render,
+    ]),
+  ),
 };
 
 function renderOf(id: string): MockEntry["render"] {
@@ -143,6 +150,26 @@ export const MOCKS: readonly MockEntry[] = [
     render: renderOf("f7-search-mobile"),
   },
   {
+    id: "f7-search-excerpt",
+    screen: "shell",
+    label:
+      "結果：本文だけで当たったチケットの行（題名の下に前後の抜き書き・当たった言葉は題名と同じ印・幅 375 でも切らずに折り返す）",
+    ticket: "K-1610",
+    leaf: "K-1610",
+    widths: [375, 1440],
+    render: renderOf("f7-search-excerpt"),
+  },
+  {
+    id: "f7-search-lexical",
+    screen: "shell",
+    label:
+      "結果：言葉の一致だけで探した時（本人の PC がつながらない間など）。結果の上に「いまは言葉の一致だけで探しています」の 1 行",
+    ticket: "K-1614",
+    leaf: "K-1614",
+    widths: [375, 1440],
+    render: renderOf("f7-search-lexical"),
+  },
+  {
     id: "f7-mine",
     screen: "tickets",
     label: "自分に関わるもの（札 4・絞りの札 5・期限で区切った表・右の列）",
@@ -163,7 +190,7 @@ export const MOCKS: readonly MockEntry[] = [
   {
     id: "f7-overview",
     screen: "tickets",
-    label: "概要（最近の更新・状態の内訳・節目 0 件・残りの量と分類ごとは空の枠）",
+    label: "概要（最近の更新・状態の内訳・マイルストーン 0 件・残りの量と分類ごとは空の枠）",
     ticket: "K-480",
     leaf: "K-480",
     widths: [375, 1440],
@@ -199,7 +226,7 @@ export const MOCKS: readonly MockEntry[] = [
   {
     id: "f7-gantt",
     screen: "tickets",
-    label: "ガント（日／週／月・まとめ方 親子・節目の旗・今日・スマホは出さない）",
+    label: "ガント（日／週／月・まとめ方 親子・マイルストーンの旗・今日・スマホは出さない）",
     ticket: "K-482",
     leaf: "K-482",
     widths: [1440],
@@ -222,6 +249,26 @@ export const MOCKS: readonly MockEntry[] = [
     leaf: "K-482",
     widths: [1440],
     render: renderOf("f7-gantt-nodate"),
+  },
+  {
+    id: "f7-gantt-ctx",
+    screen: "tickets",
+    label:
+      "絞り込みの外の親（字を薄く・点線の帯・親子の段はそのまま・押すと開く・期間は動かせない・期間は開始から期限まで）",
+    ticket: "K-1592",
+    leaf: "K-1592",
+    widths: [1440],
+    render: renderOf("f7-gantt-ctx"),
+  },
+  {
+    id: "f7-list-tree",
+    screen: "tickets",
+    label:
+      "一覧の親子の木（親の下に子と孫を段で・題名の列のつまみで開け閉め・子の数・絞り込みの外の親は薄く点線の札で残す・件数は条件に合う行だけ）",
+    ticket: "K-1594",
+    leaf: "K-1594",
+    widths: [375, 1440],
+    render: renderOf("f7-list-tree"),
   },
   {
     id: "f7-hold-view",

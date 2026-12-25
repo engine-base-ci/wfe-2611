@@ -126,7 +126,7 @@ body:has(#kn-tg-search:checked) .kn-bar>:not(span[style*="margin-left: auto"]),b
     <div style="display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px">
      <label style="display: flex; flex-direction: column; gap: 3px; font-size: 12px; color: #4A5563">種別<select><option>すべて</option></select></label>
      <label style="display: flex; flex-direction: column; gap: 3px; font-size: 12px; color: #4A5563">分類<select><option>すべて</option></select></label>
-     <label style="display: flex; flex-direction: column; gap: 3px; font-size: 12px; color: #4A5563">節目<select><option>11月 月次の締め</option></select></label>
+     <label style="display: flex; flex-direction: column; gap: 3px; font-size: 12px; color: #4A5563">マイルストーン<select><option>11月 月次の締め</option></select></label>
      <label style="display: flex; flex-direction: column; gap: 3px; font-size: 12px; color: #4A5563">担当者<select><option>すべて</option></select></label>
      <label style="display: flex; flex-direction: column; gap: 3px; font-size: 12px; color: #4A5563">AI に任せている<select><option>どちらも</option><option>任せている</option><option>任せていない</option></select></label>
      <label style="display: flex; flex-direction: column; gap: 3px; font-size: 12px; color: #4A5563">言葉<input type="text" placeholder="題名・本文・番号"></label>
@@ -145,7 +145,7 @@ body:has(#kn-tg-search:checked) .kn-bar>:not(span[style*="margin-left: auto"]),b
     </div>
     <div style="overflow-x: auto">
      <table style="border-collapse: collapse; width: 100%">
-      <thead><tr><th><input type="checkbox" aria-label="すべて選ぶ"></th><th>種別</th><th>番号</th><th>題名</th><th>状態</th><th>担当者</th><th>分類</th><th>節目</th><th>開始日</th><th>期限 ▾</th><th>予定</th><th>実績</th><th>更新</th></tr></thead>
+      <thead><tr><th><input type="checkbox" aria-label="すべて選ぶ"></th><th>種別</th><th>番号</th><th>題名</th><th>状態</th><th>担当者</th><th>分類</th><th>マイルストーン</th><th>開始日</th><th>期限 ▾</th><th>予定</th><th>実績</th><th>更新</th></tr></thead>
       <tbody>
        <sc-for list="{{rows}}" as="r" hint-placeholder-count="16">
         <tr style="{{r.rowStyle}}">

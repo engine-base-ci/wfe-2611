@@ -155,7 +155,7 @@ describe("項目（list・create・update・delete・reorder）", () => {
       409,
       "E-FMS-001",
     );
-    expect(text).toBe("同じ名前の項目がすでにあります");
+    expect(text).toBe("同じ名前の追加項目がすでにあります");
     expect((await liveFields(w)).length).toBe(n1);
   });
 
@@ -220,7 +220,7 @@ describe("項目（list・create・update・delete・reorder）", () => {
       409,
       "E-FMS-005",
     );
-    expect(text).toBe("選ぶ型でない項目には、選ぶ物を付けられません");
+    expect(text).toBe("選ぶ型でない追加項目には、選ぶ物を付けられません");
     expect((await liveFields(w)).find((x) => x.id === f["id"])).toMatchObject({ field_type: "short_text" });
   });
 
@@ -238,7 +238,7 @@ describe("項目（list・create・update・delete・reorder）", () => {
       409,
       "E-FMS-002",
     );
-    expect(text).toBe("値が入っている項目は、型を変えられません");
+    expect(text).toBe("値が入っている追加項目は、型を変えられません");
     expect((await liveFields(w)).find((x) => x.id === f["id"])).toMatchObject({ field_type: "short_text" });
   });
 
@@ -293,7 +293,7 @@ describe("項目（list・create・update・delete・reorder）", () => {
       409,
       "E-FMS-003",
     );
-    expect(text).toBe("並びが今の項目と合いません");
+    expect(text).toBe("並びが今の追加項目と合いません");
     expect((await liveFields(w)).map((f) => f.id)).toEqual(before);
   });
 });

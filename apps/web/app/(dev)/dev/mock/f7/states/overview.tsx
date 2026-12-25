@@ -3,7 +3,7 @@
 //   本番と同じ部品（features/F7/overview・calendar・gantt と、前からの features/F4/ticket-list・components/k）を、作り物の値で並べるだけ。
 //   値はキャンバス（Main・MobileList・Overview・Calendar・CalDay・Gantt・GtMove・GtNoDate）の字と数のとおり。曜日は暦に合わせて直した（2026-11-02＝月曜）。
 //   自分に関わるものの表の日付は「今日」からの差で作る（表の区切り：期限切れ・今日まで・今週・来週以降は今の日付で決まるため）。行は描くたびに作り、更新の時刻は日本の今日の正午から引く（ファイルの頭で時計の分から 1 回だけ作ると、サーバーと画面で日付が日本の 0 時をまたいで食い違い React #418 になる・葉の CI 47871531807 の K460-UI-005）。
-//   概要は契約どおり（P5）：「残りの量」「分類ごと」は空の枠のグレー・節目は 0 件。ガントの節目の旗は部品の見本として 2 つ置く
+//   概要は契約どおり（P5）：「残りの量」「分類ごと」は空の枠のグレー・マイルストーンは 0 件。ガントのマイルストーンの旗は部品の見本として 2 つ置く
 import type { ReactNode } from "react";
 import { Toaster, Shell, type Crumb, type Group } from "@/components/k";
 import { MineChips, NumberCards, type MineChip } from "@/features/F7/due/views";
@@ -48,9 +48,9 @@ const GROUPS: Group[] = [
   { code: "KR", name: "経理", count: 9, href: HREFS.overview ?? "#", tone: "amber" },
 ];
 const MINE_CRUMBS: Crumb[] = [{ label: "チケット", href: "/tickets" }, { label: "自分に関わるもの" }];
-const groupCrumbs = (last: string): Crumb[] => [{ label: "営業", href: HREFS.overview ?? "#" }, { label: last }];
+export const groupCrumbs = (last: string): Crumb[] => [{ label: "営業", href: HREFS.overview ?? "#" }, { label: last }];
 
-function Frame({
+export function Frame({
   theme,
   crumbs,
   children,
@@ -83,7 +83,7 @@ function Frame({
 }
 
 /** グループの見え方の頭（営業）：見出しは前からの一覧と同じ「営業（EG）」。メンバーの顔・人数は口に値が無いので出さない */
-function GroupHead({ view }: { view: ViewKey }) {
+export function GroupHead({ view }: { view: ViewKey }) {
   return (
     <ScopeHead
       title="営業"
@@ -727,7 +727,7 @@ export const OVERVIEW_MOCKS: readonly MockEntry[] = [
   {
     id: "f7-overview",
     screen: "tickets",
-    label: "概要（最近の更新・状態の内訳・節目 0 件・残りの量と分類ごとは空の枠）",
+    label: "概要（最近の更新・状態の内訳・マイルストーン 0 件・残りの量と分類ごとは空の枠）",
     ticket: "K-480",
     leaf: "K-480",
     widths: ALL,
@@ -797,7 +797,7 @@ export const OVERVIEW_MOCKS: readonly MockEntry[] = [
   {
     id: "f7-gantt",
     screen: "tickets",
-    label: "ガント（日／週／月・まとめ方 親子・節目の旗・今日・スマホは出さない）",
+    label: "ガント（日／週／月・まとめ方 親子・マイルストーンの旗・今日・スマホは出さない）",
     ticket: "K-482",
     leaf: "K-482",
     widths: [1440],

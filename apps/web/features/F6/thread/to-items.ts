@@ -143,11 +143,11 @@ const DECISION_NOTE: Record<string, string> = {
 /** どの規則にも当たらない欄の見せる名前が無いときの字（欄の鍵は出さない・K-574） */
 const UNKNOWN_FIELD = "項目";
 
-/** 段 5 の欄の名前の引き先が無いとき（会社の項目は「会社の項目」の字になる） */
+/** 段 5 の欄の名前の引き先が無いとき（追加項目は「追加項目」の字になる） */
 const NO_CTX: ChangeCtx = { fieldName: () => null };
 
 /** 変更だけの行の文（名前は頭に 1 回・欄ごとの字を「・」でつなぐ。口の葉 K-387・K-388・K-390・K-391 が書く changes の形）。
- *  段 5 の欄（確認項目・本文・会社の項目・固定の欄・項目を戻した）は K-574 の表が先に字を作り、当たらない欄だけ段 7 の字にする */
+ *  段 5 の欄（確認項目・本文・追加項目・固定の欄・項目を戻した）は K-574 の表が先に字を作り、当たらない欄だけ段 7 の字にする */
 function changeParts(changes: readonly ChangeView[], ctx: ChangeCtx): ReactNode[] {
   const by = new Map(changes.map((c) => [c.field, c]));
   const reason = by.get("hold_reason");
@@ -285,7 +285,7 @@ function itemOf(it: TimelineItem, ctx: ChangeCtx, at: At, openRun?: (runId: stri
 }
 
 /** 答え（古い順）を、日付の区切りを入れた並びに直す（古い順のまま。並びの逆は部品が持つ）。
- *  ctx は会社の項目の名前の引き先（詳細の答えの fields から makeChangeCtx で作る・K-574） */
+ *  ctx は追加項目の名前の引き先（詳細の答えの fields から makeChangeCtx で作る・K-574） */
 export function toItems(
   items: readonly TimelineItem[],
   openRun?: (runId: string) => void,

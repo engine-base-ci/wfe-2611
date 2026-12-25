@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { useEffect } from "react";
 import type { Doc } from "@kaname/contracts";
 import { NoticeBox, errorText } from "@/components/k";
+import { mayTakeFocus } from "@/lib/focus-claim";
 import { PageEdit } from "./page-views";
 import { usePublishGate } from "./publish-gate";
 import { placeOf, type PageAnswer } from "./shape";
@@ -28,20 +29,24 @@ export function savedLabel(kind: SavedKind, at: string | null): string {
   return Number.isNaN(d.getTime()) ? "" : `自動で保存しました（${JST_TIME.format(d)}）`;
 }
 
-/** 開いたとき本文に焦点を置く（本文の部品は遅れて読まれるので、出てくるまで待つ） */
+/** 開いたとき本文に焦点を置く（本文の部品は遅れて読まれるので、出てくるまで待つ）。
+ *   待つ間に人が題名・説明などへ焦点を置いていたら奪わない（打っている途中の字が本文に入るため・K-1615） */
 function useFocusBody(): void {
   useEffect(() => {
     const find = () => document.querySelector<HTMLElement>(`${EDIT_SEL} [role="textbox"][aria-label="本文"]`);
+    const focus = (el: HTMLElement): void => {
+      if (mayTakeFocus(document.activeElement, EDIT_SEL)) el.focus();
+    };
     const now = find();
     if (now) {
-      now.focus();
+      focus(now);
       return;
     }
     const obs = new MutationObserver(() => {
       const el = find();
       if (!el) return;
       obs.disconnect();
-      el.focus();
+      focus(el);
     });
     obs.observe(document.body, { childList: true, subtree: true });
     return () => obs.disconnect();

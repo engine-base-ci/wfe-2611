@@ -206,7 +206,7 @@ test("K1446-UI-010 分類と節目は押せない形（ネイティブの disabl
 }) => {
   const { m } = await setup(page);
   const calls = m.listCalls.length;
-  for (const name of ["分類", "節目"]) {
+  for (const name of ["分類", "マイルストーン"]) {
     await expectDisabled(field(page, name), name);
     await field(page, name).click({ force: true });
     await expect(kList(page), name).toBeHidden();
@@ -353,7 +353,7 @@ test("K1446-UI-018 幅 375：項目は 1 列に並び、選ぶ欄の左の端が
 }) => {
   await setup(page, ALL, { width: 375 });
   const xs: number[] = [];
-  for (const name of ["種別", "優先度", "分類", "節目", "担当者", "AI に任せている"]) {
+  for (const name of ["種別", "優先度", "分類", "マイルストーン", "担当者", "AI に任せている"]) {
     const b = await field(page, name).boundingBox();
     expect(b, name).not.toBeNull();
     xs.push(b!.x);

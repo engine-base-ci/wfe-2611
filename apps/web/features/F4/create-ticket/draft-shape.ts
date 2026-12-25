@@ -1,5 +1,5 @@
 // 作る面の下書きの形と読み方（K-442・D-128.138）。純粋な関数だけ（@/ を読まない・単体の試験が直に読む）。
-//   本文は 1 枚の木と、触ったか・ひな形を消したか（create-body の BodyState）。会社の項目は 項目の id → 値・確認項目は文の並び。
+//   本文は 1 枚の木と、触ったか・ひな形を消したか（create-body の BodyState）。追加項目は 項目の id → 値・確認項目は文の並び。
 //   足したつながり links は create-links-model の読み方（形の違う行だけ捨てる・20 件まで・K-580）。
 //   古い形の鍵 sections（区画の入力）は読み捨てる（本文に入れない）。形の違う欄はその欄だけ捨て、残りは残す
 import type { Doc } from "@kaname/contracts";
@@ -20,7 +20,7 @@ export interface DraftBody {
   parent_ticket_id?: string | null;
   /** 人が選んだ状態（会社の状態のマスタの段の id・K-1442・D-128.213）。無ければ口の既定（マスタの先頭の段） */
   stage_id?: string | null;
-  /** 人が選んだ節目（会社の節目の id・K-1442・D-128.213）。無ければ節目なし */
+  /** 人が選んだマイルストーン（会社のマイルストーンの id・K-1442・D-128.213）。無ければマイルストーンなし */
   milestone_id?: string | null;
   /** 予定時間（時間の字のまま。作るとき分に直す） */
   estimate?: string;

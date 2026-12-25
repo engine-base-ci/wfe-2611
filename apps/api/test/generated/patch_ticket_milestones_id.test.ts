@@ -1,11 +1,11 @@
 // 生成物（scripts/ci/gen_ears_tests.mjs ← 07_qa/test-plan/ears-test-mapping.json・ears-elsewhere.json）。手で直さない。PATCH /api/v1/ticket_milestones/:id
-// 節目を書く口は権限（ticket_milestones の edit）・名前の一意・数の上限・使っているチケットの数で答えが変わる。生成の試験の偽のセッションでは作れない（K-1491）
+// マイルストーンを書く口は権限（ticket_milestones の edit）・名前の一意・数の上限・使っているチケットの数で答えが変わる。生成の試験の偽のセッションでは作れない（K-1491）
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 describe("PATCH /api/v1/ticket_milestones/:id", () => {
   it("test_patch_ticket_milestones_id_ok", () => {
-    // EVENT-DRIVEN: WHEN PATCH /api/v1/ticket_milestones/:id が「種別・状態・項目を、タブごとに足す・直す・並べる・消す」として呼ばれたとき THEN Kaname は「使っているチケットがある種別・状態は消せない。消した項目の値は見えなくなる」を行い 2xx を返す
+    // EVENT-DRIVEN: WHEN PATCH /api/v1/ticket_milestones/:id が「種別・状態・追加項目を、タブごとに足す・直す・並べる・消す」として呼ばれたとき THEN Kaname は「使っているチケットがある種別・状態は消せない。消した項目の値は見えなくなる」を行い 2xx を返す
     // 本物の試験：apps/api/test/features/F9/ticket-milestones-write.test.ts の「K1491-API-006」（同じ CI の G3 で流れる）
     expect(readFileSync("apps/api/test/features/F9/ticket-milestones-write.test.ts", "utf8")).toContain("K1491-API-006");
   });
@@ -20,7 +20,7 @@ describe("PATCH /api/v1/ticket_milestones/:id", () => {
     expect(readFileSync("apps/api/test/features/F9/ticket-milestones-write.test.ts", "utf8")).toContain("K1491-API-015");
   });
   it("test_patch_ticket_milestones_id_not_found", () => {
-    // UNWANTED: IF 節目が無いか見えないなら、Kaname は 404 と E-PAGE-001 を返し、在るかを漏らさず何も変えない
+    // UNWANTED: IF マイルストーンが無いか見えないなら、Kaname は 404 と E-PAGE-001 を返し、在るかを漏らさず何も変えない
     // 本物の試験：apps/api/test/features/F9/ticket-milestones-write.test.ts の「K1491-API-007」（同じ CI の G3 で流れる）
     expect(readFileSync("apps/api/test/features/F9/ticket-milestones-write.test.ts", "utf8")).toContain("K1491-API-007");
   });
@@ -30,12 +30,12 @@ describe("PATCH /api/v1/ticket_milestones/:id", () => {
     expect(readFileSync("apps/api/test/features/F9/ticket-milestones-write.test.ts", "utf8")).toContain("K1491-API-006");
   });
   it("test_patch_ticket_milestones_id_conflict", () => {
-    // UNWANTED: IF ほかの節目と同じ名前なら、Kaname は 409 と E-MIL-001 を返し、節目を変えない
+    // UNWANTED: IF ほかのマイルストーンと同じ名前なら、Kaname は 409 と E-MIL-001 を返し、マイルストーンを変えない
     // 本物の試験：apps/api/test/features/F9/ticket-milestones-write.test.ts の「K1491-API-006」（同じ CI の G3 で流れる）
     expect(readFileSync("apps/api/test/features/F9/ticket-milestones-write.test.ts", "utf8")).toContain("K1491-API-006");
   });
   it("test_patch_ticket_milestones_id_session_unresolved", () => {
-    // UNWANTED: IF 書けないなら、Kaname は 503 と E-PAGE-003 を返し、節目もチケットも証跡も前のまま残す
+    // UNWANTED: IF 書けないなら、Kaname は 503 と E-PAGE-003 を返し、マイルストーンもチケットも証跡も前のまま残す
     // 本物の試験：apps/api/test/features/F9/ticket-milestones-write.test.ts の「K1491-API-020」（同じ CI の G3 で流れる）
     expect(readFileSync("apps/api/test/features/F9/ticket-milestones-write.test.ts", "utf8")).toContain("K1491-API-020");
   });

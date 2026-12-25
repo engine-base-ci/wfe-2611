@@ -659,8 +659,8 @@ components:
     textColor: "{colors.on-surface-variant}"
   detail-fields:        # 項目名と値の格子（項目名の列の幅は detail-fields-label）
     gap: "{spacing.sm}"
-  detail-fields-label:  # 項目名の列の幅（grid の列）
-    width: "72px"
+  detail-fields-label:  # 項目名の列の幅（grid の列）。印と「マイルストーン」（7 字）が 1 行に収まる幅（K-1595・前は 72）
+    width: "112px"
   detail-due:           # 期限を変える（▾）の最小の幅（min-width）
     width: "28px"
   detail-who:           # 担当者（頭文字の丸と名前）
@@ -1487,10 +1487,51 @@ components:
     padding: "0 8px"
     border: "1px solid {colors.line}"
     rounded: "{rounded.field}"
-  filter-label-narrow:  # 767 以下の帯の項目名の列（96）
-    width: "96px"
+  filter-label-narrow:  # 767 以下の帯の項目名の列（112。「マイルストーン」「AI に任せている」が 1 行に収まる幅・K-1595・前は 96）
+    width: "112px"
   list-pick:            # 表の行の頭の選ぶ印の列（幅 32）
     width: "32px"
+  list-tree:            # 一覧の親子の木（features/F4/ticket-list の list-tree.css・K-1594）：字下げの 1 段（PC 20）と、題名の列の中の物の間（4）
+    width: "20px"
+    gap: "4px"
+  list-tree-phone:      # 木：スマホ（767 以下）の字下げの 1 段（12・2 段で止める・K-1594）
+    width: "12px"
+  list-tree-title-phone: # 木：スマホの題名の列の幅の上限（240・越えたら「…」・K-1594）
+    width: "240px"
+  list-tree-toggle:     # 木の開け閉めのつまみ（押せる面は list-target の 24×24・角丸 sm・矢印の絵 16・K-1594）
+    width: "16px"
+    height: "16px"
+    rounded: "{rounded.sm}"
+  list-tree-toggle-phone: # 木：スマホ（767 以下）のつまみの押せる範囲（44×44・見た目は 24 のまま・K-1594）
+    width: "44px"
+    height: "44px"
+  list-tree-all-icon:   # 木：「すべて閉じる／開く」の絵（14・下絵 tickets-list-tree の .tool svg・K-1594）
+    width: "14px"
+    height: "14px"
+  list-tree-kids:       # 木：子の数「子 N」（淡い地・丸・高さ 18・行の高さ 18・左右 6・K-1594）
+    backgroundColor: "{colors.surface-variant}"
+    textColor: "{colors.on-surface-variant}"
+    rounded: "{rounded.full}"
+    height: "18px"
+    lineHeight: "18px"
+    padding: "0 6px"
+  list-tree-ctx:        # 木：札「絞り込みの外」（左右 6・印と字の間 2・行の高さ 16。線はガントの案 A と同じ state-empty の点線・K-1594）
+    padding: "0 6px"
+    gap: "2px"
+    lineHeight: "16px"
+  list-tree-ctx-phone:  # 木：スマホの札「絞り込みの外」（印だけ・左右 4・K-1594）
+    padding: "0 4px"
+  list-tree-note:       # 木：上限で止めた一言の帯（表の箱の中・道具の行の上。淡い primary の地・下に線・余白 6 12・印 14・K-1594）
+    backgroundColor: "{colors.primary-soft}"
+    textColor: "{colors.primary}"
+    borderBottom: "1px solid {colors.line}"
+    padding: "6px 12px"
+    gap: "6px"
+    width: "14px"
+    height: "14px"
+  list-tree-ctx-icon:   # 木：札「絞り込みの外」の印の大きさ（10・札の線と字はガントの案 A と同じ state-empty の点線・K-1594）
+    width: "10px"
+    height: "10px"
   list-detail-side-title: # 窓（K-1411）の中の詳細の題名（h2・18px・700・余白は詳細の題名の行と同じ）
     typography: "{typography.h2}"
     fontWeight: 700
@@ -1656,6 +1697,42 @@ components:
   datefield-ring:       # 日付の欄：日の丸の外のキーボードの焦点の輪（outline と outline-offset・K-1436）
     border: "2px solid {colors.primary}"
     margin: "1px"
+  quiet-block:          # 静かにする時間の「夜と休みの日」の欄の箱（features/F10/account の quiet-hours・K-1593・D-192.11）：淡い地・淡い線・上下 12 左右 14・行の間 12
+    backgroundColor: "{colors.table-head}"
+    border: "1px solid {colors.line-soft}"
+    rounded: "{rounded.field}"
+    padding: "12px 14px"
+    gap: "12px"
+  quiet-label:          # 夜と休みの日：行の名前の列の幅（112・箱が 470 以下では縦に積む・K-1593）
+    width: "112px"
+  quiet-time:           # 夜と休みの日：時刻の選ぶ欄の決まった幅（6.75 字分・縮めない。▾ は欄の右の端・K-1593）
+    width: "6.75em"
+  quiet-days:           # 夜と休みの日：曜日の札 7 つの列の幅の上限（いつも 1 列・K-1593）
+    width: "330px"
+    gap: "4px"
+  day-toggle:           # 曜日の札（押すと入る・aria-pressed。幅は列を 7 等分して 44 まで・高さ 34・丸・K-1593）
+    width: "44px"
+    height: "34px"
+    border: "1px solid {colors.line}"
+    rounded: "{rounded.full}"
+  day-toggle-on:        # 曜日の札の入（紺の淡い地・紺の淡い線・紺の字・K-1593）
+    backgroundColor: "{colors.primary-soft}"
+    border: "1px solid {colors.primary-line}"
+    textColor: "{colors.primary}"
+  quiet-summary:        # 夜と休みの日：まとめの 1 行（紺の淡い地・上下 8 左右 10・K-1593）
+    backgroundColor: "{colors.primary-soft}"
+    border: "1px solid {colors.primary-line}"
+    textColor: "{state.on-progress-container}"
+    rounded: "{rounded.field}"
+    padding: "8px 10px"
+  quiet-summary-off:    # まとめの 1 行：何も止めない（白地・ふつうの線・K-1593）
+    backgroundColor: "{colors.card}"
+    border: "1px solid {colors.line}"
+    textColor: "{colors.on-surface-variant}"
+  quiet-summary-warn:   # まとめの 1 行：7 日とも止める（注意の淡い地・K-1593）
+    backgroundColor: "{state.warning-soft}"
+    border: "1px solid {state.warning-line}"
+    textColor: "{state.on-warning-container}"
 # 暗いテーマ（D-128.55 の「見た目：システム・明るい・暗い」・2026-11-03 高本さん了承・K-24）。明るいテーマと同じ名前を全部持つ。
 # 文字と地の組み合わせ 41 組を WCAG で確かめた（全部 AA 以上・最低 6.36:1）。値を変えたら 04_design/gen_tokens.py の確かめが赤になる
 dark:

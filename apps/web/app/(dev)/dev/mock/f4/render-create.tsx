@@ -53,7 +53,7 @@ const COPIES: CopyRow[] = [
     note: "本文の中のチェックの箱は外して写します。日付や金額は、写したあとで直してください",
   },
   { key: "people", label: "担当者・承認する人", checked: true },
-  { key: "fields", label: "項目（期限・優先度・会社の項目）", checked: true },
+  { key: "fields", label: "項目（期限・優先度・追加項目）", checked: true },
   { key: "spec", label: "確認項目", checked: true, note: "チェックは外して写します" },
   { key: "links", label: "つながり", checked: true },
   { key: "children", label: "子チケット（0 件）", checked: true },

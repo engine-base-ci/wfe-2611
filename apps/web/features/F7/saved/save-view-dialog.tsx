@@ -11,7 +11,7 @@ import type { CallErr } from "@/lib/api/call";
 import { filtersOf, lookNow, paramsOfSearch } from "./open-view";
 import { Seg, SwitchRow } from "./parts";
 import { summaryOf, type NamedItem } from "./summary";
-import { useListNames, useStageNames } from "./use-list-names";
+import { useListFields, useListNames, useStageNames } from "./use-list-names";
 import { useTicketMilestones } from "@/features/F9/settings/use-milestones";
 import { useSavedViewWrites, useSavedViews, useUrlSearch } from "./use-saved-views";
 
@@ -224,8 +224,10 @@ function SaveFlow({
   const names = useListNames() as { people?: unknown; kinds?: unknown };
   const stageNames = useStageNames(true) as { stages?: unknown };
   const priorityNames = useTicketPriorities("tickets") as { data?: unknown };
-  // 節目のマスタ（帯と同じ鍵 MILESTONES_KEY＝口を増やさない・K-1495）。読めていなければ要約は「節目：指定あり」
+  // マイルストーンのマスタ（帯と同じ鍵 MILESTONES_KEY＝口を増やさない・K-1495）。読めていなければ要約は「マイルストーン：指定あり」
   const milestoneRows = useTicketMilestones("tickets").data;
+  // 会社の追加項目のマスタ（種別の名前と同じ鍵＝口を増やさない・K-1596）
+  const customFields = useListFields().fields;
   const { createView } = useSavedViewWrites();
   const [name, setName] = useState("");
   const [share, setShare] = useState<"self" | "group">("self");
@@ -253,8 +255,9 @@ function SaveFlow({
         density: snap.density,
         priorities: keyed(priorityNames.data),
         ...(milestoneRows ? { milestones: milestoneRows } : {}),
+        customFields,
       }),
-    [snap, q, names.people, names.kinds, stages, priorityNames.data, milestoneRows],
+    [snap, q, names.people, names.kinds, stages, priorityNames.data, milestoneRows, customFields],
   );
   const submit = async () => {
     if (sending.current) return;

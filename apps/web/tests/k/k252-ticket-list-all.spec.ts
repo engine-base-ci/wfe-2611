@@ -5,6 +5,8 @@
 //   キャンバスに在ってまだ使えない物はグレーで押せない（D-145.9）。本当の値が無い数は空（総数は返さない・K-92）。
 //   行を押して開く詳細：v1.0.4 で横の詳細（D-128.165・D-128.14）から 3 段の窓に替わった（K-1411・R6・R11）。
 //     押した後の動き・URL（open=<番号>）・幅・閉じ方の行（前の K252-UI-001〜003・011〜013・018・019）は K-1411 の試験が持つ。ここに残すのは窓の中身の形（UI-016）と横溢れ（UI-006）
+//   v1.0.7 K-1594：一覧・グループの一覧は親子の木が既定（全部のページを読む・件数が出る・「もっと見る」は「まとめる＝なし」のときだけ）。
+//     UI-006 は一覧の 2 つの道で 51 行・UI-008 の件数は「3 件」・UI-009 と UI-020 は「まとめる＝なし」で前のとおり見る（木の行は K-1594 の試験が持つ）
 //   テストはチケットを作る人が書き、実装する人は変えない（D-128.125）
 import { expect, test, type Page } from "@playwright/test";
 import {
@@ -90,8 +92,9 @@ test("K252-UI-006 一覧・グループの一覧・横の詳細を 320・375・7
       await open(page, path, w);
       // ?open= の道では窓が開く。① は modal でない（背は aria-hidden にならない）が ② は modal で背の一覧が aria-hidden になるので、
       //   どちらでも通る CSS の的で行を数える（v1.0.4・K-1411・answer=202d095f085f）
+      // K-1594：一覧・グループの一覧（親子の木）は続きのページまで読むので 51 行。自分に関わるもの（?open= だけの道）は前のとおり 50 行
       await expect(page.locator('table.k-list-table[aria-label="チケットの一覧"] tbody tr[data-ticket]')).toHaveCount(
-        50,
+        path.includes("view=all") || path.includes("scope=") ? 51 : 50,
       );
       const o = await overflowX(page);
       if (o !== 0) bad.push(`${path} 幅 ${w}：${o}px`);
@@ -122,12 +125,12 @@ for (const path of PATHS) {
       await expect(box.getByRole("combobox", { name: t, exact: true }), t).toBeEnabled();
     // 畳むは押せない字（aria-disabled）。分類・節目は共通の選ぶ欄（KSelect）のネイティブの disabled（v1.0.4 K-1446・D-128.191）
     await expectDisabled(page, box.locator('[aria-disabled="true"]', { hasText: "畳む" }).first(), "畳む");
-    for (const t of ["分類", "節目"])
+    for (const t of ["分類", "マイルストーン"])
       await expectHydratedDisabled(box.getByRole("combobox", { name: t, exact: true }), t);
     expect(m.otherCalls.filter((c) => !c.startsWith("GET "))).toEqual([]);
   });
 
-  test(`K252-UI-008 ${path} 表の上の道具：まとめて操作・CSV で取り込むと行を選ぶ印はグレーで押せない・表示設定は押せる・件数の札は 1 つで空（総数を返さない）・見出しは 9 列で選ぶ印の列の頭は数えない・期限の区切りの見出しは無い`, async ({
+  test(`K252-UI-008 ${path} 表の上の道具：まとめて操作・CSV で取り込むと行を選ぶ印はグレーで押せない・表示設定は押せる・件数の札は 1 つで「3 件」（K-1594：親子の木は全部読むので数が出る）・見出しは 9 列で選ぶ印の列の頭は数えない・期限の区切りの見出しは無い`, async ({
     page,
   }) => {
     await mockList(page);
@@ -139,7 +142,7 @@ for (const path of PATHS) {
     await expect(tools.locator('[aria-disabled="true"]', { hasText: "表示設定" })).toHaveCount(0);
     await expect(rowsOf(page)).toHaveCount(3);
     await expect(tools.locator("[data-value]")).toHaveCount(1);
-    expect((await tools.locator("[data-value]").innerText()).trim()).toBe("");
+    await expect(tools.locator("[data-value]")).toHaveText("3 件");
     await expect(heads(page)).toHaveText(COLUMNS);
     await expect(table(page).locator("tr.k-list-section")).toHaveCount(0);
     const picks = table(page).getByRole("checkbox");
@@ -152,6 +155,8 @@ for (const path of PATHS) {
 }
 
 test("K252-UI-009 幅 375・1440：本文の押せるもの（行のリンク・もっと見る・言葉の欄）は 24px 以上", async ({ page }) => {
+  // K-1594：一覧は親子の木が既定（全部読む・「もっと見る」は無い）。ここは「まとめる＝なし」（前の平らな一覧・50 件ずつ）を見る
+  await page.addInitScript(() => window.localStorage.setItem("kaname.ticket-list.group", "none"));
   await mockList(page, { list: () => ok(items(50), { next_cursor: "c1" }) });
   for (const w of [375, 1440]) {
     await open(page, "/tickets?view=all", w);
@@ -298,6 +303,8 @@ for (const path of PATHS) {
 test("K252-UI-020 言葉を替えた直後の「もっと見る」：読み直している間は押せず口も呼ばない。先に押した「もっと見る」の答えが言葉を替えた後に届いても、新しい一覧に混ぜない", async ({
   page,
 }) => {
+  // K-1594：一覧は親子の木が既定（全部読む・「もっと見る」は無い）。ここは「まとめる＝なし」（前の平らな一覧・50 件ずつ）を見る
+  await page.addInitScript(() => window.localStorage.setItem("kaname.ticket-list.group", "none"));
   const more = gate();
   const word = gate();
   const m = await mockList(page, {

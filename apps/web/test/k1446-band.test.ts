@@ -11,11 +11,12 @@ const ids = (n: number) =>
   Array.from({ length: n }, (_, i) => `33333333-0000-4000-8000-${String(i).padStart(12, "0")}`);
 
 describe("URL の組と帯の値（band-params.ts）", () => {
-  it("K1446-UN-001 帯の欄は 9 つ（stage_id・done・kind_ids・kind_id・assignee_ids・assignee_id・priority・delegated・milestone_id は K-1495）。listOf は並びと前の 1 個の欄を重なりなく並べ、withList は並びに寄せて前の 1 個の欄を外す（空なら欄ごと外す）", () => {
+  it("K1446-UN-001 帯の欄は 10（stage_id・done・kind_ids・kind_id・assignee_ids・assignee_id・priority・delegated・milestone_id は K-1495・cf は K-1596）。listOf は並びと前の 1 個の欄を重なりなく並べ、withList は並びに寄せて前の 1 個の欄を外す（空なら欄ごと外す）", () => {
     expect([...BAND_KEYS].sort()).toEqual(
       [
         "assignee_id",
         "assignee_ids",
+        "cf",
         "delegated",
         "done",
         "kind_id",

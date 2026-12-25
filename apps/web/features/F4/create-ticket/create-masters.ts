@@ -1,5 +1,5 @@
 "use client";
-// 作る面の状態と節目の選択肢（K-1442・D-128.198・D-128.199）。会社の状態のマスタ（listTicketStages・K-705）と会社の節目（listTicketMilestones・K-1490）を読む。
+// 作る面の状態とマイルストーンの選択肢（K-1442・D-128.198・D-128.199）。会社の状態のマスタ（listTicketStages・K-705）と会社のマイルストーン（listTicketMilestones・K-1490）を読む。
 //   作る面の最初の段（tickets-page.tsx の loadChoices）で種別・人と同時に先読みし、欄はそのキャッシュを読む（直列の段を増やさない・K-235）。
 //   読めなくても作る面は止めない（欄ごとに押せない形と「もう一度読む」）。自動で読み直さない：retry: false・失敗のキャッシュを描いたときに読み直さない。
 //   読み直すのは「もう一度読む」と、作る口の 409 E-CONF-040 の後（状態のマスタ）だけ
@@ -19,7 +19,7 @@ export interface StageChoice {
   name: string;
   lock: string | null;
 }
-/** 会社の節目の 1 つ（口の答えのうち、作る面が読む所） */
+/** 会社のマイルストーンの 1 つ（口の答えのうち、作る面が読む所） */
 export interface MilestoneChoice {
   id: string;
   name: string;
@@ -75,7 +75,7 @@ export function useCreateStages() {
   return { stages: q.data ?? [], state: stateOf(q), retry: () => void q.refetch() };
 }
 
-/** 会社の節目（答えの並びのまま）。retry は「もう一度読む」だけ */
+/** 会社のマイルストーン（答えの並びのまま）。retry は「もう一度読む」だけ */
 export function useCreateMilestones() {
   const q = useQuery({ queryKey: CREATE_MILESTONES_KEY, queryFn: readMilestones, ...NO_AUTO });
   return { milestones: q.data ?? [], state: stateOf(q), retry: () => void q.refetch() };
@@ -84,14 +84,14 @@ export function useCreateMilestones() {
 /** 作るときに選べない段（仕組みの段・完了・保留。K-1488 の 409 E-CONF-040 と同じ決まり） */
 export const notCreatable = (s: StageChoice): boolean => s.lock === "system" || s.lock === "end" || s.key === "hold";
 
-/** 期日 YYYY-MM-DD → MM/DD（節目の顔の期日） */
+/** 期日 YYYY-MM-DD → MM/DD（マイルストーンの顔の期日） */
 export const monthDay = (ymd: string): string => ymd.slice(5, 10).replace("-", "/");
 
-/** 節目を作れる役（チケットの設定を開ける管理者・K-1493 の設定の頁と同じ見分け・D-128.213） */
+/** マイルストーンを作れる役（チケットの設定を開ける管理者・K-1493 の設定の頁と同じ見分け・D-128.213） */
 const ADMIN_ROLES = ["R1", "R2"];
 
 /**
- * 節目を作れるか。作る面の入口（loadChoices）が先に読んだ本人（外枠と同じ鍵 ["me"]）の role_id から決める。
+ * マイルストーンを作れるか。作る面の入口（loadChoices）が先に読んだ本人（外枠と同じ鍵 ["me"]）の role_id から決める。
  * session（/api/auth/get-session）は読まない：作る面の口の台帳に無い口を増やさない（K235・K237）。読めるまでは作れない形
  */
 export function useCanMakeMilestone(): boolean {

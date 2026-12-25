@@ -203,7 +203,7 @@ export const TABLE: readonly {
     readOnly: true,
     destructive: false,
     group: "view",
-    card: "list",
+    card: null, // K-1606：読むだけの道具はカードを出さない（前は list）
     operationIds: ["listTickets"],
   },
   {
@@ -211,8 +211,8 @@ export const TABLE: readonly {
     readOnly: true,
     destructive: false,
     group: "view",
-    card: "ticket",
-    operationIds: ["getTicket"],
+    card: null, // K-1606：読むだけの道具はカードを出さない（前は ticket）
+    operationIds: ["getTicket", "listTickets"], // K-1603：直の子の並びを一覧の口で 1 回読む
   },
   {
     name: "create_ticket",
@@ -220,7 +220,15 @@ export const TABLE: readonly {
     destructive: false,
     group: "create",
     card: "confirm",
-    operationIds: ["createTicket", "createTicketImport", "getTicketImport", "commitTicketImport", "listScopes"],
+    // K-1608：下書きの名前の表（draft.labels）のために人の一覧 listMembers を足した
+    operationIds: [
+      "createTicket",
+      "createTicketImport",
+      "getTicketImport",
+      "commitTicketImport",
+      "listScopes",
+      "listMembers",
+    ],
   },
   {
     name: "update_ticket",
@@ -228,7 +236,17 @@ export const TABLE: readonly {
     destructive: false,
     group: "update",
     card: "confirm",
-    operationIds: ["updateTicket", "bulkUpdateTickets", "previewTicketKindChange", "getTicket"],
+    // K-1608：使っていない bulkUpdateTickets を外し、下書きの名前の表（draft.labels）のための一覧の口を足した
+    operationIds: [
+      "updateTicket",
+      "previewTicketKindChange",
+      "getTicket",
+      "listScopes",
+      "listTicketKinds",
+      "listTicketStages",
+      "listTicketPriorities",
+      "listTicketMilestones",
+    ],
   },
   {
     name: "update_ticket_body",

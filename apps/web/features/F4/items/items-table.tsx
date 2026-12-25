@@ -1,9 +1,9 @@
 "use client";
 // 項目の表（K-569・作る面の 2 列の表）。並びと部品は下絵 features/F4/doc/views.tsx の ItemsTable と同じ：
-//   用意してある 9 行（状態・担当者・優先度・節目・開始日・期限・予定時間・実績時間・親）→ 会社の項目（見出しで分けない）→ 全幅の確認項目。
+//   用意してある 9 行（状態・担当者・優先度・マイルストーン・開始日・期限・予定時間・実績時間・親）→ 追加項目（見出しで分けない）→ 全幅の確認項目。
 //   行ごとの差し込み口（slots）があれば中身をそれに替え、無ければ作る面の既定の中身を出す（K-442 が作る面に組む）。
 //   look="props"（K-1460・作る面）は Notion の頁の作法の属性の並び：section.k-props（region「属性」）の中に K-1454 の行の部品 PropRow を
-//   詳細と同じ順（状態 → 担当者 → 優先度〔→ 理由〕→ 種別 → 期限 → 開始日 → 予定時間 → 節目 → グループ → 親 → 会社の項目）で並べる。
+//   詳細と同じ順（状態 → 担当者 → 優先度〔→ 理由〕→ 種別 → 期限 → 開始日 → 予定時間 → マイルストーン → グループ → 親 → 追加項目）で並べる。
 //   実績時間と確認項目の行は出さない（確認項目は作る面の本文の列）。種別・グループの行は差し込み口を渡したときだけ。
 //   詳細の右のパネルは別の部品（K-1153 の ItemsPanel）。
 //   優先度は会社の優先度のマスタの段（K-1427・D-150.62）：共通の選ぶ欄 KSelect（K-1435）で顔（K-1434 の Face）・既定は is_default の段・
@@ -39,7 +39,7 @@ import {
 } from "./field-values";
 import type { FieldsState } from "./use-ticket-fields";
 
-/** 既定の行の値の鍵（values の中で会社の項目の id と並ぶ） */
+/** 既定の行の値の鍵（values の中で追加項目の id と並ぶ） */
 export type CoreKey = "assignee" | "priority" | "priority_reason" | "start" | "estimate";
 /** 差し込み口の行の鍵（kind・group は look="props" の作る面だけが渡す・K-1460） */
 export type SlotKey =
@@ -66,7 +66,7 @@ export interface Person {
 export interface ItemsTableProps {
   mode?: "create";
   look?: ItemsLook;
-  /** 今の種別の会社の項目（答えの並びのまま） */
+  /** 今の種別の会社の追加項目（答えの並びのまま） */
   fields: readonly TicketField[];
   values: Readonly<Record<string, FieldValue>>;
   errors?: Readonly<Record<string, string>>;
@@ -76,7 +76,7 @@ export interface ItemsTableProps {
   people?: readonly Person[];
   /** 自分の member_id（担当者の既定・「私が担当」） */
   me?: string | null;
-  /** 会社の項目の読みの状態（読み中は行を出さない・読めなければ赤い箱と「読み直す」） */
+  /** 追加項目の読みの状態（読み中は行を出さない・読めなければ赤い箱と「読み直す」） */
   customState?: FieldsState;
   onRetry?: () => void;
   /** 会社の優先度の段（口の答えの並びのまま・読めていなければ null） */
@@ -155,11 +155,18 @@ const PROPS_ORDER: readonly Row["key"][] = [
   "parent",
 ];
 
-/** 差し込み口が無いときの節目の欄（まだ選べない）。差し込み口の無い呼び手（下絵の置き場だけ）は押せない欄。本番の作る面は会社の節目から選ぶ（K-1442） */
+/** 差し込み口が無いときのマイルストーンの欄（まだ選べない）。差し込み口の無い呼び手（下絵の置き場だけ）は押せない欄。本番の作る面は会社のマイルストーンから選ぶ（K-1442） */
 function MilestoneOff() {
   return (
     <span title="まだ使えません">
-      <KSelect label="節目" name="c_milestone" value={null} options={[]} disabled onChange={() => undefined} />
+      <KSelect
+        label="マイルストーン"
+        name="c_milestone"
+        value={null}
+        options={[]}
+        disabled
+        onChange={() => undefined}
+      />
     </span>
   );
 }
@@ -254,7 +261,7 @@ function rowsOf(p: ItemsTableProps, st: StageState): Partial<Record<Row["key"], 
         </>
       ),
     },
-    milestone: { key: "milestone", name: "節目", icon: Milestone, node: slots.milestone ?? <MilestoneOff /> },
+    milestone: { key: "milestone", name: "マイルストーン", icon: Milestone, node: slots.milestone ?? <MilestoneOff /> },
     start: {
       key: "start",
       name: "開始日",
@@ -338,11 +345,11 @@ function rowsOf(p: ItemsTableProps, st: StageState): Partial<Record<Row["key"], 
   return rows;
 }
 
-/** 会社の項目を読めなかったときの行の中身 */
+/** 追加項目を読めなかったときの行の中身 */
 function CustomError({ onRetry }: { onRetry: (() => void) | undefined }) {
   return (
     <Callout tone="danger">
-      会社の項目を読めませんでした
+      追加項目を読めませんでした
       <Button variant="outlined" size="sm" type="button" onClick={onRetry}>
         読み直す
       </Button>
@@ -380,7 +387,7 @@ export function ItemsTable(p: ItemsTableProps) {
         ))}
         {custom}
         {customState === "error" ? (
-          <PropRow icon={Building2} name="会社の項目" propKey="fields" full>
+          <PropRow icon={Building2} name="追加項目" propKey="fields" full>
             <CustomError onRetry={onRetry} />
           </PropRow>
         ) : null}
@@ -396,7 +403,7 @@ export function ItemsTable(p: ItemsTableProps) {
       ))}
       {custom}
       {customState === "error" ? (
-        <Pair name="会社の項目" full>
+        <Pair name="追加項目" full>
           <CustomError onRetry={onRetry} />
         </Pair>
       ) : null}
@@ -407,7 +414,7 @@ export function ItemsTable(p: ItemsTableProps) {
   );
 }
 
-/** 表の行の名前の並び（誤りの最初の欄にキーボードの場所を移すため・既定の行と会社の項目）。reasonRow は今の理由の欄の名前 */
+/** 表の行の名前の並び（誤りの最初の欄にキーボードの場所を移すため・既定の行と追加項目）。reasonRow は今の理由の欄の名前 */
 export const rowNameOf = (
   fields: readonly TicketField[],
   key: string,

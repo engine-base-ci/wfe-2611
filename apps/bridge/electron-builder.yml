@@ -17,6 +17,17 @@ asarUnpack:
   - "**/node_modules/@playwright/mcp/**"
   - "**/node_modules/playwright/**"
   - "**/node_modules/playwright-core/**"
+  # 検索の埋め込みの実行の部品（K-1613）。onnxruntime-node と sharp は OS ごとの中身（.node・.dylib・.dll）を持つので asar の外に置く。
+  # onnxruntime-web は WASM のファイルを自分の場所から読むので同じく外に置く
+  - "**/node_modules/onnxruntime-node/**"
+  - "**/node_modules/onnxruntime-web/**"
+  - "**/node_modules/onnxruntime-common/**"
+  - "**/node_modules/@img/**"
+  - "**/node_modules/sharp/**"
+# 検索のモデル（K-1613）と実行の部品のライセンスの知らせ。配布物の Resources/licenses に写す（モデルの本体は配布物に入れず、後から受け取る）
+extraResources:
+  - from: build/licenses
+    to: licenses
 # 画面のボタン 1 つで起こすための登録（kaname-bridge://）。入れた時点で OS が覚える
 protocols:
   - name: Kaname Bridge

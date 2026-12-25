@@ -609,6 +609,8 @@ test("K251-UI-030 幅 375：一番下までスクロールしても、一覧（?
       const at = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
       return at !== null && (at === e || e.contains(at));
     });
+  // K-1594：一覧は親子の木が既定（全部読む・「もっと見る」は無い）。ここは「まとめる＝なし」（前の平らな一覧・50 件ずつ）を見る
+  await page.addInitScript(() => window.localStorage.setItem("kaname.ticket-list.group", "none"));
   await mockList(page, { list: () => ok(items(50), { next_cursor: "c1" }) });
   await open(page, "/tickets?view=all", 375);
   await expect(rowsOf(page)).toHaveCount(50);
@@ -864,7 +866,8 @@ test("K251-UI-039 一覧（?view=all）を直に開いて 0 件：会社に 0 �
   await page.waitForLoadState("networkidle");
   await expect.poll(() => m.listCalls).toHaveLength(1);
   await expect.poll(() => m.listCalls[0]?.get("view")).toBe("all");
-  await expect.poll(() => m.listCalls[0]?.get("limit")).toBe("50");
+  // K-1594：一覧は親子の木が既定で、1 回 100 件ずつ読む（0 件なら 1 回で終わる）
+  await expect.poll(() => m.listCalls[0]?.get("limit")).toBe("100");
 });
 
 test("K251-UI-040 一覧（?view=all）の表示設定の箱：名前は「一覧の見え方」で、表に出す列の 9 つのチェックだけ。自分に関わるものの項目（上の数字など）は無い", async ({

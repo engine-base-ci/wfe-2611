@@ -1,4 +1,4 @@
-// 設定の書く口で共にする「DB の関数を呼ぶ → 口の答えにする」部品（状態 K-705 の stages.ts・節目 K-1491 の milestones.ts）。
+// 設定の書く口で共にする「DB の関数を呼ぶ → 口の答えにする」部品（状態 K-705 の stages.ts・マイルストーン K-1491 の milestones.ts）。
 //   関数の答え（Outcome）は { data } か { error, field?, ticket_count? }。断りの言葉 → 番号の表は口ごとに渡す。
 //   not_found＝404 E-PAGE-001（欄・details なし）／forbidden＝403／invalid＝422（欄つき）／表に無い言葉・想定外の例外＝503 E-PAGE-003。
 //   ログに名前や説明を出さない（口の名前と例外の種類だけ）

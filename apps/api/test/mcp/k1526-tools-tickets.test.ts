@@ -245,7 +245,8 @@ describe("K-1526 create_ticket（下書き → 押して作る・D-191.11）", (
     const input = createInput(w, "下書きのチケット");
     const r = await run(tool("create_ticket"), w.boss, input, seen);
     expect(r.isError ?? false).toBe(false);
-    expect(seen).toEqual(["listScopes"]);
+    // K-1608：担当者の名前（draft.labels）のために人の一覧も読む
+    expect(seen).toEqual(["listScopes", "listMembers"]);
     expect(await countTitle(w.tenantId, "下書きのチケット")).toBe(0);
     expect(sc(r)["draft"]).toBeDefined();
     expect(draftOf(r)["tool"]).toBe("create_ticket");
@@ -330,7 +331,8 @@ describe("K-1526 create_ticket（下書き → 押して作る・D-191.11）", (
     const input = { ...createInput(w, "閲覧のみの人の下書き"), assignee_member_id: v.id };
     const r = await run(tool("create_ticket"), v, input, seen);
     expect(r.isError ?? false).toBe(false);
-    expect(seen).toEqual(["listScopes"]);
+    // K-1608：担当者の名前（draft.labels）のために人の一覧も読む
+    expect(seen).toEqual(["listScopes", "listMembers"]);
     expect(draftOf(r)["tool"]).toBe("create_ticket");
     expect(draftOf(r)["input"]).toEqual(input);
     expect(draftOf(r)["can_apply"]).toBe(false);
@@ -370,7 +372,8 @@ describe("K-1526 create_ticket（下書き → 押して作る・D-191.11）", (
       const seen: string[] = [];
       const r = await run(tool("create_ticket"), c.who, c.input, seen);
       expect(r.isError ?? false).toBe(false);
-      expect(seen).toEqual(["listScopes"]);
+      // K-1608：担当者の名前（draft.labels）のために人の一覧も読む
+      expect(seen).toEqual(["listScopes", "listMembers"]);
       expect(draftOf(r)["tool"]).toBe("create_ticket");
       expect(draftOf(r)["input"]).toEqual(c.input);
       expect(draftOf(r)["can_apply"]).toBe(false);

@@ -3,15 +3,15 @@
 //   前は右のパネル（detail-panel.tsx）の「項目」タブにあった差し込み口を、そのまま ItemsPanel に渡すだけ（行を描くのは items-panel.tsx）。
 //   値と差し込み口の動きは今のまま：状態は段 7 の F6.StageSlot（段の札・詳細の本体が包んで渡す）・担当者は段 9 の F8.AssigneeSlot・期限は段 8 の F7.DueSlot（K-1455 の DuePropValue）
 //   （小窓の重ね先 k-f7-due-anchor は属性の並びに付ける・K-599）・予定時間と実績時間は F6.EstimateSlot・F6.ActualTimeSlot・親は ParentRowSlot。
-//   口が返さない値（節目）は空（嘘の値を書かない・選ぶ欄は K-1458）。グループは外枠と同じ問い合わせの答えから引き、読めなければ行を出さない（G-16）。
+//   口が返さない値（マイルストーン）は空（嘘の値を書かない・選ぶ欄は K-1458）。グループは外枠と同じ問い合わせの答えから引き、読めなければ行を出さない（G-16）。
 //   答えが届くまでは行を空の値で置いて場所を取る（届いてから行を差し込むと帯・本文・確認項目が 1 行ぶん下へずれる）
 // 題名の下の属性の並び（K-1454 が section.k-props と行 PropRow を置く）のうち、その場で直せる 4 行の値（K-1455・R15・下絵 v104-notion-prop-stage・-due）。
 //   状態＝F6.StageSlot（選ぶ欄 KSelect・書けない人は字の札・仕組みの段は鍵の札）／優先度＝PriorityField（マスタの顔の選ぶ欄・理由の小窓）／
 //   期限＝炎（F7.DueSlot の中）→ 日付の欄 → 過ぎた日数「N 日過ぎ」（[data-over]）／開始日＝F7.StartSlot（日付の欄・なくせる）。
 //   どれも頁と右の窓で同じ（layout で分けない）。担当者は F8.AssigneeSlot のまま（この葉は触らない・D-128.202・D-148.3）
-//   K-1458：種別・グループ・節目の行の値を選ぶ欄に（items/kind-group-fields.tsx・書ける人だけ欄・ほかは顔の字）
+//   K-1458：種別・グループ・マイルストーンの行の値を選ぶ欄に（items/kind-group-fields.tsx・書ける人だけ欄・ほかは顔の字）
 //   K-1501：グループの欄に詳細の child_count（見える直接の子の数）を渡す（1 以上なら移し方の小窓を開く）
-//   K-1455 の値（期限・開始日・優先度）と K-1458 の値（種別・グループ・節目）は DetailProps の行に差し込む。状態は詳細の本体が F6.StageSlot で包んで渡す（stageSlot）。
+//   K-1455 の値（期限・開始日・優先度）と K-1458 の値（種別・グループ・マイルストーン）は DetailProps の行に差し込む。状態は詳細の本体が F6.StageSlot で包んで渡す（stageSlot）。
 import type { ComponentProps, ReactNode } from "react";
 import * as F6 from "@/features/F6/detail-slots";
 import * as F7 from "@/features/F7/detail-slots";
@@ -143,7 +143,7 @@ export function GroupPropValue({ slot }: { slot: SlotTicket }): ReactNode {
   );
 }
 
-/** 属性「節目」の値（選ぶ欄 combobox「節目」・K-1458） */
+/** 属性「マイルストーン」の値（選ぶ欄 combobox「マイルストーン」・K-1458） */
 export function MilestonePropValue({ slot }: { slot: SlotTicket }): ReactNode {
   return (
     <MilestoneField ticketId={slot.id} milestone={milestoneNow(slot)} canEdit={canWrite(slot)} reload={slot.reload} />
@@ -171,9 +171,9 @@ export interface DetailPropsProps {
   scopes: ScopeRow[] | null;
   /** グループの答えがまだ届いていない（チケットにグループがあれば行を空で置いておく） */
   scopesPending: boolean;
-  /** 会社の項目（getTicket の fields・並びの順） */
+  /** 追加項目（getTicket の fields・並びの順） */
   fields: DetailField[];
-  /** 詳細を読み直す（会社の項目が消されたとき・K-1153） */
+  /** 詳細を読み直す（追加項目が消されたとき・K-1153） */
   onReload: () => void;
   /** 差し込み口に渡す値（K-380） */
   slot: SlotTicket;

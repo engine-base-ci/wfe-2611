@@ -1,4 +1,5 @@
 // access-matrix の種（表ごと）。migration で表を足したら、ここに種を足す（無いと G33 が FAIL）。
+import { randomUUID } from "node:crypto";
 import type pg from "pg";
 import type { Seeded } from "./matrix.js";
 import { seedGenericRows } from "./seed_generic.js";
@@ -317,19 +318,19 @@ async function seedMatrixRows(c: pg.PoolClient): Promise<Seeded> {
       visible: "human",
       hiddenLayer: null,
       other: "human",
-      insert: () => ({ key: `k9-${Math.random().toString(36).slice(2, 8)}`, label: "x" }),
+      insert: () => ({ key: `k9-${randomUUID().slice(0, 6)}`, label: "x" }),
     },
     target_kinds: {
       visible: "goal",
       hiddenLayer: null,
       other: "goal",
-      insert: () => ({ key: `k9-${Math.random().toString(36).slice(2, 8)}`, label: "x" }),
+      insert: () => ({ key: `k9-${randomUUID().slice(0, 6)}`, label: "x" }),
     },
     abilities: {
       visible: "view",
       hiddenLayer: null,
       other: "view",
-      insert: () => ({ key: `k9-${Math.random().toString(36).slice(2, 8)}`, label: "x" }),
+      insert: () => ({ key: `k9-${randomUUID().slice(0, 6)}`, label: "x" }),
     },
     audit_events: {
       visible: auditA,
@@ -372,7 +373,7 @@ async function seedMatrixRows(c: pg.PoolClient): Promise<Seeded> {
         tenant_id: t,
         member_id: t === tenantA ? staffA : bossB,
         kind_id: "web",
-        auth_session_id: `m-${t.slice(0, 8)}-${Math.random().toString(36).slice(2)}`,
+        auth_session_id: `m-${t.slice(0, 8)}-${randomUUID()}`,
       }),
     },
     invitations: {
@@ -382,7 +383,7 @@ async function seedMatrixRows(c: pg.PoolClient): Promise<Seeded> {
       insert: (t) => ({
         tenant_id: t,
         email: "x@example.test",
-        token_hash: `h-${t.slice(0, 8)}-${Math.random().toString(36).slice(2)}`,
+        token_hash: `h-${t.slice(0, 8)}-${randomUUID()}`,
         expires_at: new Date(Date.now() + 3600e3),
       }),
     },
@@ -390,13 +391,13 @@ async function seedMatrixRows(c: pg.PoolClient): Promise<Seeded> {
       visible: "web",
       hiddenLayer: null,
       other: "web",
-      insert: () => ({ key: `k9-${Math.random().toString(36).slice(2, 8)}`, label: "x" }),
+      insert: () => ({ key: `k9-${randomUUID().slice(0, 6)}`, label: "x" }),
     },
     revoke_reasons: {
       visible: "logout",
       hiddenLayer: null,
       other: "logout",
-      insert: () => ({ key: `k9-${Math.random().toString(36).slice(2, 8)}`, label: "x" }),
+      insert: () => ({ key: `k9-${randomUUID().slice(0, 6)}`, label: "x" }),
     },
     export_jobs: {
       visible: expA,
@@ -419,10 +420,11 @@ async function seedMatrixRows(c: pg.PoolClient): Promise<Seeded> {
   const generic = await seedGenericRows(
     c,
     { tenantA, tenantB, bossA, bossB, scopeRootA, scopeRootB, opsTenant, opsMember: opsId, opsScope },
-    new Set(Object.keys(explicit)),
+    new Set([...Object.keys(explicit), ...AFTER_GENERIC]),
   );
   await seedKnowledgeForStaff(c, generic, { tenantA, scopeDeptA, staffA });
   const notices = await withFreshNotices(c, generic);
+  const embeddings = await seedSearchEmbeddings(c, generic, { tenantA, tenantB, scopeRootA, scopeRootB });
   return {
     tenantA,
     tenantB,
@@ -432,7 +434,46 @@ async function seedMatrixRows(c: pg.PoolClient): Promise<Seeded> {
     scopeDeptA,
     opsId,
     opsTenant,
-    rows: { ...generic, ...notices, ...explicit },
+    rows: { ...generic, ...notices, ...embeddings, ...explicit },
+  };
+}
+
+/** 汎用の種が作らず、汎用の種の後に作る表（元の行の種が先に要る） */
+const AFTER_GENERIC = ["search_embeddings"] as const;
+const SEED_EMBEDDING_DIM = 768;
+const SEED_CONTENT_HASH = "0".repeat(64);
+
+/**
+ * 検索用のベクトルの種（K-1612）。見えるかは元のチケットで決まるので、汎用の種のチケット（会社 a・会社 b）を指す行を 1 つずつ作る。
+ * 汎用の種では作れない（元の行は外部キーでなく、ベクトルの列は型の既定値が無い）。書く守りは無いので足す見本（insert）は持たない
+ */
+async function seedSearchEmbeddings(
+  c: pg.PoolClient,
+  rows: Record<string, Seeded["rows"][string]>,
+  b: { tenantA: string; tenantB: string; scopeRootA: string; scopeRootB: string },
+): Promise<Record<string, Seeded["rows"][string]>> {
+  const tickets = rows["tickets"];
+  if (!tickets) throw new Error("検索用のベクトルの種：チケットの種が無い");
+  const model = (
+    await c.query<{ key: string; dim: number }>("select key, dim from embedding_models where state_id = 'active'")
+  ).rows[0];
+  if (!model || model.dim !== SEED_EMBEDDING_DIM)
+    throw new Error("検索用のベクトルの種：使用中のモデルが無いか次元が違う");
+  const vector = `[${Array.from({ length: SEED_EMBEDDING_DIM }, (_, i) => (i === 0 ? 1 : 0)).join(",")}]`;
+  const one = async (tenant: string, scope: string, ticket: string) =>
+    (
+      await c.query<{ id: string }>(
+        "insert into search_embeddings (tenant_id, scope_id, target_type_id, target_id, model_id, chunk_no, content_hash, embedding) values ($1, $2, 'tickets', $3, $4, 0, $5, $6::vector) returning id",
+        [tenant, scope, ticket, model.key, SEED_CONTENT_HASH, vector],
+      )
+    ).rows[0]!.id;
+  return {
+    search_embeddings: {
+      visible: await one(b.tenantA, b.scopeRootA, tickets.visible),
+      hiddenLayer: null,
+      other: await one(b.tenantB, b.scopeRootB, tickets.other),
+      insert: null,
+    },
   };
 }
 

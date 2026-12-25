@@ -9,14 +9,17 @@ import { loginHref, signOut } from "@/lib/auth";
 import {
   AGAIN_TEXT,
   DCR_TEXT,
+  DEFAULT_MODE,
   DENY_FAILED_TEXT,
   FAILED_TEXT,
+  isConfirmMode,
   isRequestId,
   offOf,
   pickDefault,
   readConsent,
   safeRedirect,
   type CapOff,
+  type ConfirmMode,
   type ConsentData,
   type ConsentWorkspace,
 } from "./caps";
@@ -68,11 +71,14 @@ export interface ConsentState {
   view: ConsentView;
   selected: ConsentWorkspace | null;
   off: CapOff;
+  /** 確かめのしかた（K-1601・既定は ask＝毎回確かめる） */
+  mode: ConfirmMode;
   notes: string[];
   busy: Decision | null;
   error: string | null;
   stepUp: boolean;
   pick: (id: string) => void;
+  pickMode: (v: string) => void;
   decide: (d: Decision) => void;
   reload: () => void;
   stepUpDone: () => void;
@@ -86,6 +92,7 @@ export function useConsent(request: string | null, error: string | null): Consen
   const usable = !error && isRequestId(request);
   const [view, setView] = useState<ConsentView>(usable ? { kind: "checking" } : { kind: "bad" });
   const [pickedId, setPickedId] = useState<string | null>(null);
+  const [mode, setMode] = useState<ConfirmMode>(DEFAULT_MODE);
   const [busy, setBusy] = useState<Decision | null>(null);
   const [banner, setBanner] = useState<string | null>(null);
   const [stepUp, setStepUp] = useState(false);
@@ -133,7 +140,10 @@ export function useConsent(request: string | null, error: string | null): Consen
       setBusy(d);
       setBanner(null);
       const failed = d === "allow" ? FAILED_TEXT : DENY_FAILED_TEXT;
-      const body = d === "allow" ? { request, decision: d, workspace_id: selected!.id } : { request, decision: d };
+      const body =
+        d === "allow"
+          ? { request, decision: d, workspace_id: selected!.id, confirm_mode: mode }
+          : { request, decision: d };
       try {
         const r = await call("decideOAuthConsent", { body, screenId: SCREEN });
         if (r.ok) {
@@ -154,7 +164,7 @@ export function useConsent(request: string | null, error: string | null): Consen
         setBusy(null);
       }
     },
-    [data, request, selected],
+    [data, request, selected, mode],
   );
 
   const toLogin = useCallback(async () => {
@@ -167,6 +177,7 @@ export function useConsent(request: string | null, error: string | null): Consen
     view,
     selected,
     off,
+    mode,
     notes,
     busy,
     error: banner,
@@ -174,6 +185,9 @@ export function useConsent(request: string | null, error: string | null): Consen
     pick: (id) => {
       setPickedId(id);
       setBanner(null);
+    },
+    pickMode: (v) => {
+      if (isConfirmMode(v)) setMode(v);
     },
     decide: (d) => void send(d),
     reload: read,

@@ -184,6 +184,7 @@ export default function SearchLive({ query, onQuery, onClose, focusTick, apiRef 
       }}
       groups={groups}
       status={status}
+      lexicalOnly={read.mode === "lexical"}
       activeId={active?.id}
       placement="overlay"
       inputRef={inputRef}

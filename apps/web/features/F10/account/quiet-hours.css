@@ -1,0 +1,146 @@
+/* 静かにする時間の「夜と休みの日」（quiet-hours.tsx・K-1593・D-192.11）。値は正本のトークン（--k-*・部品 quiet-*・day-toggle*）だけ。クラスの頭は k-f10a-q
+   並び（iPhone の 320〜430 と PC で崩さない）：
+   ・時刻の欄は決まった幅（縮めない・▾ は欄の右の端）。「欄＋から」「翌日＋欄＋まで」の 2 つの塊を折り返す列に置き、狭い幅では 2 行になる（字に重ならない）
+   ・曜日の札 7 つはいつも 1 列（折り返さない・7 等分で 44 まで）。「祝日も」はどの幅でも札の列の下の行（縦に積む箱 k-f10a-qstack） */
+.k-f10a-qblock {
+  flex: 1 1 100%;
+  container-type: inline-size;
+  display: grid;
+  gap: var(--k-c-quiet-block-gap);
+  min-width: 0;
+  padding: var(--k-c-quiet-block-pad);
+  border: var(--k-c-quiet-block-border);
+  border-radius: var(--k-c-quiet-block-radius);
+  background: var(--k-c-quiet-block-bg);
+}
+.k-f10a-qline {
+  display: grid;
+  grid-template-columns: var(--k-c-quiet-label-width) minmax(0, 1fr);
+  gap: var(--k-s-sm) var(--k-c-pc-row-gap);
+  align-items: center;
+}
+@container (max-width: 470px) {
+  .k-f10a-qline {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--k-s-xs);
+  }
+}
+.k-f10a-qlabel {
+  display: flex;
+  align-items: center;
+  gap: var(--k-s-xs);
+  color: var(--k-on-surface-variant);
+  font-size: var(--k-text-body-sm);
+}
+.k-f10a-qctrl {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--k-s-sm);
+  min-width: 0;
+}
+.k-f10a-qpair {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--k-s-sm);
+  min-width: 0;
+}
+/* 欄とその字の 1 塊（中では折り返さない） */
+.k-f10a-qseg {
+  display: inline-flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: var(--k-s-xs);
+  white-space: nowrap;
+}
+.k-f10a-qword {
+  flex: none;
+  color: var(--k-on-surface-variant);
+  font-size: var(--k-text-body-sm);
+  white-space: nowrap;
+}
+/* 時刻の欄：決まった幅で縮めない（em は欄の字の大きさで数える） */
+.k-f10a-qsel {
+  flex: none;
+  width: var(--k-c-quiet-time-width);
+  min-width: var(--k-c-quiet-time-width);
+  font-size: var(--k-c-input-text);
+}
+.k-f10a-qerr {
+  display: flex;
+  align-items: center;
+  gap: var(--k-s-xs);
+}
+/* 札の列と「祝日も」を縦に積む（横に並ぶ余りがあっても「祝日も」は下の行） */
+.k-f10a-qstack {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: start;
+  gap: var(--k-s-sm);
+  min-width: 0;
+}
+.k-f10a-qdays {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: var(--k-c-quiet-days-gap);
+  width: 100%;
+  min-width: 0;
+  max-width: var(--k-c-quiet-days-width);
+}
+.k-f10a-day {
+  flex: 1 1 0;
+  min-width: 0;
+  max-width: var(--k-c-day-toggle-width);
+  height: var(--k-c-day-toggle-height);
+  padding: 0;
+  border: var(--k-c-day-toggle-border);
+  border-radius: var(--k-c-day-toggle-radius);
+  background: var(--k-card);
+  color: var(--k-on-surface-variant);
+  font: inherit;
+  font-size: var(--k-text-body-sm);
+  font-weight: var(--k-fw-label-md);
+  cursor: pointer;
+}
+.k-f10a-day:hover {
+  background: var(--k-select);
+}
+.k-f10a-day[aria-pressed="true"] {
+  border: var(--k-c-day-toggle-on-border);
+  background: var(--k-c-day-toggle-on-bg);
+  color: var(--k-c-day-toggle-on-fg);
+  font-weight: var(--k-fw-h3);
+}
+.k-f10a-qsum {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--k-s-sm);
+  padding: var(--k-c-quiet-summary-pad);
+  border: var(--k-c-quiet-summary-border);
+  border-radius: var(--k-c-quiet-summary-radius);
+  background: var(--k-c-quiet-summary-bg);
+  color: var(--k-c-quiet-summary-fg);
+  font-size: var(--k-text-body-sm);
+}
+.k-f10a-qsum > svg {
+  flex: none;
+  margin-top: var(--k-s-xs);
+}
+.k-f10a-qsum strong {
+  color: var(--k-primary);
+  font-weight: var(--k-fw-h3);
+}
+.k-f10a-qsum[data-tone="off"] {
+  border: var(--k-c-quiet-summary-off-border);
+  background: var(--k-c-quiet-summary-off-bg);
+  color: var(--k-c-quiet-summary-off-fg);
+}
+.k-f10a-qsum[data-tone="warn"] {
+  border: var(--k-c-quiet-summary-warn-border);
+  background: var(--k-c-quiet-summary-warn-bg);
+  color: var(--k-c-quiet-summary-warn-fg);
+}
+.k-f10a-qsum[data-tone="warn"] strong {
+  color: inherit;
+}

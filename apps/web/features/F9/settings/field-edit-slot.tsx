@@ -1,5 +1,5 @@
 "use client";
-// チケットの設定「項目」の差し込み（K-720）：「項目を足す」「この項目を消す…」に動きを渡し、小窓（field-dialogs.tsx）を重ねる。
+// チケットの設定「項目」の差し込み（K-720）：「追加項目を足す」「この追加項目を消す…」に動きを渡し、小窓（field-dialogs.tsx）を重ねる。
 //   fields-slots.ts の FIELD_SLOTS に 1 行で入る。入れ物の描きのたびに同じ順で呼ばれる（中で React のフックを使う）
 import { FieldAddDialog, FieldDeleteDialog } from "./field-dialogs";
 import { deleteCaution } from "./field-edit-shape";

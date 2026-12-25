@@ -148,6 +148,15 @@ export const MOCKS: readonly MockEntry[] = [
     ticket: "K-1599",
     leaf: "K-1599",
   },
+  // 下の 1 つは、書いている画面で本文の部品が出る前に題名へ焦点を置いた形（K-1615・見た目は kn-write と同じ・前からの部品だけ）
+  {
+    id: "kn-write-focus",
+    no: "2-2",
+    screen: "knowledge",
+    label: "ナレッジ：ページを書いている（本文が出る前に題名を打ち始めた・焦点は題名のまま）",
+    ticket: "K-1615",
+    leaf: "K-1615",
+  },
   {
     id: "tk-guard",
     no: "12",
@@ -192,16 +201,16 @@ export const MOCKS: readonly MockEntry[] = [
     id: "set-fields",
     no: "17",
     screen: "masters",
-    label: "設定：項目（会社が足す項目）",
+    label: "設定：追加項目（会社が足す欄）",
     ticket: "K-709",
     leaf: "K-709",
   },
-  // 下の 2 つは下絵 v2 に無かった状態（代表がまだ見ていない絵・字は仮）。項目を足す・消す（K-720）
+  // 下の 2 つは下絵 v2 に無かった状態（代表がまだ見ていない絵・字は仮）。追加項目を足す・消す（K-720）
   {
     id: "set-field-add",
     no: "17-2",
     screen: "masters",
-    label: "設定：項目を足す小窓",
+    label: "設定：追加項目を足す小窓",
     ticket: "K-720",
     leaf: "K-720",
   },
@@ -209,7 +218,7 @@ export const MOCKS: readonly MockEntry[] = [
     id: "set-field-delete",
     no: "17-3",
     screen: "masters",
-    label: "設定：項目を消す確かめの小窓（値が見えなくなる）",
+    label: "設定：追加項目を消す確かめの小窓（値が見えなくなる）",
     ticket: "K-720",
     leaf: "K-720",
   },

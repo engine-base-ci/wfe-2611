@@ -5,16 +5,16 @@
   "D-128.129"
  ],
  "counts": {
-  "api": 359,
-  "api_built": 317,
+  "api": 363,
+  "api_built": 321,
   "api_only_later_phase": 20,
   "legacy_routes": 16,
-  "db": 166,
+  "db": 170,
   "ui": 26,
   "packages": 13,
   "errors": 541,
-  "stack": 84,
-  "env": 48
+  "stack": 85,
+  "env": 49
  },
  "api": [
   {
@@ -890,6 +890,74 @@
    "status": "作った",
    "owner_tickets": [
     "K-1510"
+   ]
+  },
+  {
+   "op": "getBridgeEmbeddingModel",
+   "method": "GET",
+   "path": "/api/v1/bridge/embedding-model",
+   "what": "取得（bridge）— 自分の PC をつなぐ",
+   "flows": [
+    "F3"
+   ],
+   "only_later_phase": false,
+   "tables": [
+    "sessions"
+   ],
+   "status": "作った",
+   "owner_tickets": [
+    "K-1613"
+   ]
+  },
+  {
+   "op": "takeEmbeddingQueries",
+   "method": "POST",
+   "path": "/api/v1/bridge/embedding-queries/take",
+   "what": "作成・実行（bridge）— 自分の PC をつなぐ",
+   "flows": [
+    "F3"
+   ],
+   "only_later_phase": false,
+   "tables": [
+    "sessions"
+   ],
+   "status": "作った",
+   "owner_tickets": [
+    "K-1613"
+   ]
+  },
+  {
+   "op": "putTicketEmbedding",
+   "method": "POST",
+   "path": "/api/v1/bridge/embeddings",
+   "what": "作成・実行（bridge）— 自分の PC をつなぐ",
+   "flows": [
+    "F3"
+   ],
+   "only_later_phase": false,
+   "tables": [
+    "sessions"
+   ],
+   "status": "作った",
+   "owner_tickets": [
+    "K-1613"
+   ]
+  },
+  {
+   "op": "takeEmbeddingTargets",
+   "method": "POST",
+   "path": "/api/v1/bridge/embeddings/take",
+   "what": "作成・実行（bridge）— 自分の PC をつなぐ",
+   "flows": [
+    "F3"
+   ],
+   "only_later_phase": false,
+   "tables": [
+    "sessions"
+   ],
+   "status": "作った",
+   "owner_tickets": [
+    "K-1613"
    ]
   },
   {
@@ -3876,7 +3944,7 @@
    "op": "listOpsTemplates",
    "method": "GET",
    "path": "/api/v1/ops/templates",
-   "what": "取得（distributions）— 運営のひな形（種別・状態・項目）を決まった並びで見る（今の版・使っている会社の数・知らせた会社のうち変えた数）",
+   "what": "取得（distributions）— 運営のひな形（種別・状態・追加項目）を決まった並びで見る（今の版・使っている会社の数・知らせた会社のうち変えた数）",
    "flows": [
     "F12"
    ],
@@ -4532,7 +4600,7 @@
    "op": "listTicketFieldMaster",
    "method": "GET",
    "path": "/api/v1/ticket-field-master",
-   "what": "取得（custom_fields）— 会社の項目を並びの順に全部見る（型・必須・説明・選ぶ物・どの種別で出すか・値の数）",
+   "what": "取得（custom_fields）— 追加項目を並びの順に全部見る（型・必須・説明・選ぶ物・どの種別で出すか・値の数）",
    "flows": [
     "F9"
    ],
@@ -4549,7 +4617,7 @@
    "op": "listTicketFields",
    "method": "GET",
    "path": "/api/v1/ticket-fields",
-   "what": "取得（custom_fields）— その種別で出す会社の項目を並びの順に見る（型・必須・説明・選択肢）",
+   "what": "取得（custom_fields）— その種別で出す追加項目を並びの順に見る（型・必須・説明・選択肢）",
    "flows": [
     "F4"
    ],
@@ -4566,7 +4634,7 @@
    "op": "createTicketField",
    "method": "POST",
    "path": "/api/v1/ticket-fields",
-   "what": "作成・実行（ticket-fields）— チケットの設定を整える（種別・状態・項目）",
+   "what": "作成・実行（ticket-fields）— チケットの設定を整える（種別・状態・追加項目）",
    "flows": [
     "F9"
    ],
@@ -4583,7 +4651,7 @@
    "op": "updateTicketField",
    "method": "PATCH",
    "path": "/api/v1/ticket-fields/:id",
-   "what": "更新（ticket-fields）— チケットの設定を整える（種別・状態・項目）",
+   "what": "更新（ticket-fields）— チケットの設定を整える（種別・状態・追加項目）",
    "flows": [
     "F9"
    ],
@@ -4600,7 +4668,7 @@
    "op": "deleteTicketField",
    "method": "DELETE",
    "path": "/api/v1/ticket-fields/:id",
-   "what": "削除（ticket-fields）— チケットの設定を整える（種別・状態・項目）",
+   "what": "削除（ticket-fields）— チケットの設定を整える（種別・状態・追加項目）",
    "flows": [
     "F9"
    ],
@@ -4617,7 +4685,7 @@
    "op": "reorderTicketFields",
    "method": "POST",
    "path": "/api/v1/ticket-fields/order",
-   "what": "作成・実行（ticket-fields）— チケットの設定を整える（種別・状態・項目）",
+   "what": "作成・実行（ticket-fields）— チケットの設定を整える（種別・状態・追加項目）",
    "flows": [
     "F9"
    ],
@@ -4844,7 +4912,7 @@
    "op": "createTicketKind",
    "method": "POST",
    "path": "/api/v1/ticket_kinds",
-   "what": "作成・実行（ticket_kinds）— チケットの設定を整える（種別・状態・項目）",
+   "what": "作成・実行（ticket_kinds）— チケットの設定を整える（種別・状態・追加項目）",
    "flows": [
     "F9"
    ],
@@ -4861,7 +4929,7 @@
    "op": "updateTicketKind",
    "method": "PATCH",
    "path": "/api/v1/ticket_kinds/:id",
-   "what": "更新（ticket_kinds）— チケットの設定を整える（種別・状態・項目）",
+   "what": "更新（ticket_kinds）— チケットの設定を整える（種別・状態・追加項目）",
    "flows": [
     "F9"
    ],
@@ -4878,7 +4946,7 @@
    "op": "deleteTicketKind",
    "method": "DELETE",
    "path": "/api/v1/ticket_kinds/:id",
-   "what": "削除（ticket_kinds）— チケットの設定を整える（種別・状態・項目）",
+   "what": "削除（ticket_kinds）— チケットの設定を整える（種別・状態・追加項目）",
    "flows": [
     "F9"
    ],
@@ -4895,7 +4963,7 @@
    "op": "reorderTicketKinds",
    "method": "POST",
    "path": "/api/v1/ticket_kinds/order",
-   "what": "作成・実行（ticket_kinds）— チケットの設定を整える（種別・状態・項目）",
+   "what": "作成・実行（ticket_kinds）— チケットの設定を整える（種別・状態・追加項目）",
    "flows": [
     "F9"
    ],
@@ -5015,7 +5083,7 @@
    "op": "listTicketMilestones",
    "method": "GET",
    "path": "/api/v1/ticket_milestones",
-   "what": "取得（ticket_milestones）— チケットの設定を整える（種別・状態・項目）",
+   "what": "取得（ticket_milestones）— チケットの設定を整える（種別・状態・追加項目）",
    "flows": [
     "F9"
    ],
@@ -5032,7 +5100,7 @@
    "op": "createTicketMilestone",
    "method": "POST",
    "path": "/api/v1/ticket_milestones",
-   "what": "作成・実行（ticket_milestones）— チケットの設定を整える（種別・状態・項目）",
+   "what": "作成・実行（ticket_milestones）— チケットの設定を整える（種別・状態・追加項目）",
    "flows": [
     "F9"
    ],
@@ -5049,7 +5117,7 @@
    "op": "updateTicketMilestone",
    "method": "PATCH",
    "path": "/api/v1/ticket_milestones/:id",
-   "what": "更新（ticket_milestones）— チケットの設定を整える（種別・状態・項目）",
+   "what": "更新（ticket_milestones）— チケットの設定を整える（種別・状態・追加項目）",
    "flows": [
     "F9"
    ],
@@ -5066,7 +5134,7 @@
    "op": "deleteTicketMilestone",
    "method": "DELETE",
    "path": "/api/v1/ticket_milestones/:id",
-   "what": "削除（ticket_milestones）— チケットの設定を整える（種別・状態・項目）",
+   "what": "削除（ticket_milestones）— チケットの設定を整える（種別・状態・追加項目）",
    "flows": [
     "F9"
    ],
@@ -5083,7 +5151,7 @@
    "op": "reorderTicketMilestones",
    "method": "POST",
    "path": "/api/v1/ticket_milestones/order",
-   "what": "作成・実行（ticket_milestones）— チケットの設定を整える（種別・状態・項目）",
+   "what": "作成・実行（ticket_milestones）— チケットの設定を整える（種別・状態・追加項目）",
    "flows": [
     "F9"
    ],
@@ -5100,7 +5168,7 @@
    "op": "listTicketPriorities",
    "method": "GET",
    "path": "/api/v1/ticket_priorities",
-   "what": "取得（ticket_priorities）— チケットの設定を整える（種別・状態・項目）",
+   "what": "取得（ticket_priorities）— チケットの設定を整える（種別・状態・追加項目）",
    "flows": [
     "F9"
    ],
@@ -5117,7 +5185,7 @@
    "op": "createTicketPriority",
    "method": "POST",
    "path": "/api/v1/ticket_priorities",
-   "what": "作成・実行（ticket_priorities）— チケットの設定を整える（種別・状態・項目）",
+   "what": "作成・実行（ticket_priorities）— チケットの設定を整える（種別・状態・追加項目）",
    "flows": [
     "F9"
    ],
@@ -5134,7 +5202,7 @@
    "op": "updateTicketPriority",
    "method": "PATCH",
    "path": "/api/v1/ticket_priorities/:id",
-   "what": "更新（ticket_priorities）— チケットの設定を整える（種別・状態・項目）",
+   "what": "更新（ticket_priorities）— チケットの設定を整える（種別・状態・追加項目）",
    "flows": [
     "F9"
    ],
@@ -5151,7 +5219,7 @@
    "op": "deleteTicketPriority",
    "method": "DELETE",
    "path": "/api/v1/ticket_priorities/:id",
-   "what": "削除（ticket_priorities）— チケットの設定を整える（種別・状態・項目）",
+   "what": "削除（ticket_priorities）— チケットの設定を整える（種別・状態・追加項目）",
    "flows": [
     "F9"
    ],
@@ -5168,7 +5236,7 @@
    "op": "reorderTicketPriorities",
    "method": "POST",
    "path": "/api/v1/ticket_priorities/order",
-   "what": "作成・実行（ticket_priorities）— チケットの設定を整える（種別・状態・項目）",
+   "what": "作成・実行（ticket_priorities）— チケットの設定を整える（種別・状態・追加項目）",
    "flows": [
     "F9"
    ],
@@ -5202,7 +5270,7 @@
    "op": "createTicketStage",
    "method": "POST",
    "path": "/api/v1/ticket_stages",
-   "what": "作成・実行（ticket_stages）— チケットの設定を整える（種別・状態・項目）",
+   "what": "作成・実行（ticket_stages）— チケットの設定を整える（種別・状態・追加項目）",
    "flows": [
     "F9"
    ],
@@ -5219,7 +5287,7 @@
    "op": "updateTicketStage",
    "method": "PATCH",
    "path": "/api/v1/ticket_stages/:id",
-   "what": "更新（ticket_stages）— チケットの設定を整える（種別・状態・項目）",
+   "what": "更新（ticket_stages）— チケットの設定を整える（種別・状態・追加項目）",
    "flows": [
     "F9"
    ],
@@ -5236,7 +5304,7 @@
    "op": "deleteTicketStage",
    "method": "DELETE",
    "path": "/api/v1/ticket_stages/:id",
-   "what": "削除（ticket_stages）— チケットの設定を整える（種別・状態・項目）",
+   "what": "削除（ticket_stages）— チケットの設定を整える（種別・状態・追加項目）",
    "flows": [
     "F9"
    ],
@@ -5253,7 +5321,7 @@
    "op": "reorderTicketStages",
    "method": "POST",
    "path": "/api/v1/ticket_stages/order",
-   "what": "作成・実行（ticket_stages）— チケットの設定を整える（種別・状態・項目）",
+   "what": "作成・実行（ticket_stages）— チケットの設定を整える（種別・状態・追加項目）",
    "flows": [
     "F9"
    ],
@@ -5270,7 +5338,7 @@
    "op": "listTickets",
    "method": "GET",
    "path": "/api/v1/tickets",
-   "what": "取得（tickets）— チケットの一覧を見る（自分に関わるもの・すべて・グループ・題名か番号・担当者・段・種別・取引先・完了・期限と開始の範囲・期限切れ・炎・親・期限なし・AI に任せている・自分が承認で絞る・並べる・見せる欄を足す・期限",
+   "what": "取得（tickets）— チケットの一覧を見る（自分に関わるもの・すべて・グループ・題名か番号・担当者・段・種別・取引先・完了・期限と開始の範囲・期限切れ・炎・親・期限なし・AI に任せている・自分が承認で絞る・並べる・見せる欄を足す・id",
    "flows": [
     "F4",
     "F7"
@@ -6559,6 +6627,30 @@
    "boundary": false
   },
   {
+   "table": "embedding_models",
+   "class": "internal",
+   "why": "口は無いがコードが使う（検索用のベクトルを作るモデルのマスタ・K-1612。Bridge の口 K-1613 と探す口 K-1614 が読む）",
+   "writes": [],
+   "reads": [],
+   "boundary": false
+  },
+  {
+   "table": "embedding_queries",
+   "class": "internal",
+   "why": "探している間だけ在る検索語と、その PC が返したベクトル（app スキーマ・アプリの役は触れない）。関数 app.embedding_query_ask が置き、本人の PC だけが app.bridge_embedding_queries_take で受け取り、app.embedding_query_result が受け取った行を消す。1 分を過ぎた行は片づける（K-1613）",
+   "writes": [],
+   "reads": [],
+   "boundary": false
+  },
+  {
+   "table": "embedding_workers",
+   "class": "internal",
+   "why": "検索語の取り口を待っている PC（Bridge）の印（app スキーマ・アプリの役は触れない）。関数 app.bridge_embedding_queries_take が書き、app.embedding_query_ask が「本人の PC が 45 秒の内に待っているか」を見る（K-1613）",
+   "writes": [],
+   "reads": [],
+   "boundary": false
+  },
+  {
    "table": "erasure_certificates",
    "class": "frozen",
    "why": "どの口もコードも使わない。後のフェーズ用に先に作ってあった表（D-128.127）",
@@ -7283,6 +7375,14 @@
    "boundary": false
   },
   {
+   "table": "search_embeddings",
+   "class": "internal",
+   "why": "口は無いがコードが使う（検索用のベクトル・K-1612。Bridge の口 K-1613 が書き、探す口 K-1614 が読む）",
+   "writes": [],
+   "reads": [],
+   "boundary": false
+  },
+  {
    "table": "security_events",
    "class": "skeleton",
    "why": "第1フェーズの口が使う（08_api/endpoints.json）",
@@ -7616,7 +7716,7 @@
   {
    "table": "ticket_milestones",
    "class": "skeleton",
-   "why": "第1フェーズの口が使う（08_api/endpoints.json・節目のマスタ K-1490）",
+   "why": "第1フェーズの口が使う（08_api/endpoints.json・マイルストーンのマスタ K-1490）",
    "writes": [
     "F9"
    ],
@@ -7752,7 +7852,7 @@
    "exports": [
     "KSelect"
    ],
-   "what": "選ぶ欄（v1.0.4・K-1435・D-128.191・要望 R3）。全部のプルダウンをこれ 1 つにする（状態・担当者・優先度・種別・節目・グループ・並べ方 …）。"
+   "what": "選ぶ欄（v1.0.4・K-1435・D-128.191・要望 R3）。全部のプルダウンをこれ 1 つにする（状態・担当者・優先度・種別・マイルストーン・グループ・並べ方 …）。"
   },
   {
    "file": "apps/web/components/k/choice",
@@ -7928,7 +8028,7 @@
     "Face",
     "PersonTag"
    ],
-   "what": "色の札と人の丸（v1.0.4・K-1434・D-128.190）。状態・種別・優先度・節目・人を、どこでも同じ形で出す（選ぶ欄の中・選んだ形・一覧の札）。"
+   "what": "色の札と人の丸（v1.0.4・K-1434・D-128.190）。状態・種別・優先度・マイルストーン・人を、どこでも同じ形で出す（選ぶ欄の中・選んだ形・一覧の札）。"
   },
   {
    "file": "apps/web/components/k/date-field",
@@ -8057,6 +8157,10 @@
    {
     "package": "@hookform/resolvers",
     "for": "入力の形を Zod で確かめる"
+   },
+   {
+    "package": "@huggingface/transformers",
+    "for": "本人の PC（Bridge）で検索の埋め込みを作る（Ruri v3 の ONNX を onnxruntime-node で動かす・駄目なら WASM・K-1613）"
    },
    {
     "package": "@playwright/mcp",
@@ -8507,6 +8611,10 @@
    {
     "name": "BRIDGE_RELEASE_BASE",
     "what": "空＝まだ配布していない（画面は「まだ配布していません」と言い、自動更新も見に行かない）"
+   },
+   {
+    "name": "BRIDGE_MODEL_BASE",
+    "what": "空＝まだ配っていない（本人の PC は埋め込みを作らず、探す口は言葉の検索だけ）。配るファイルの名前と指紋は表 embedding_models の行が持つ"
    },
    {
     "name": "KANAME_EDGE_SECRET",

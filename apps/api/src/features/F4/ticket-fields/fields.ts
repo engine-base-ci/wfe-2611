@@ -1,4 +1,4 @@
-// 欄の組「会社の項目の値」（K-564・段 5 F4「チケットを作って中身を決める」）。チケットを直す口（updateTicket）の欄ごとの処理の表に登録する（ticket-update/fields.ts）。
+// 欄の組「追加項目の値」（K-564・段 5 F4「チケットを作って中身を決める」）。チケットを直す口（updateTicket）の欄ごとの処理の表に登録する（ticket-update/fields.ts）。
 //   欄は fields = { "<項目の id（uuid）>": 値 }（送った項目だけ変える。空にするのは null）。
 //   前処理（inputIssues）：契約に書ける形の決まり（422・欄 fields）だけを、DB を引かずに断る：
 //     object で 1 つ以上・鍵は uuid（大文字小文字違いで重ならない）・値は文字・数・真偽・文字の並び・null のどれか・文字に NUL を含まない。
@@ -41,7 +41,7 @@ export function fieldsIssues(raw: Row): HookReply | null {
 type Written = Row & { error?: unknown };
 
 async function apply(cl: pg.PoolClient, ticketId: string, input: Row): Promise<GroupResult> {
-  const where = "会社の項目の値を書く";
+  const where = "追加項目の値を書く";
   const r = (
     await cl.query<{ v: Written | null }>("select app.ticket_fields_set($1, $2::jsonb) as v", [
       ticketId,

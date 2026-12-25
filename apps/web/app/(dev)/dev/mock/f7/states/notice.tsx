@@ -162,6 +162,35 @@ const GROUPS_ALL: readonly SearchGroupView[] = [
   },
 ];
 
+// v1.0.7 K-1610：本文だけで当たったチケットの行（D-193.1）。1 行目は題名で当たった行（抜き書きなし）、2 行目は本文だけで当たった行
+//   （題名の下に、最初の一致の前後 30 字の抜き書き。切った側に「…」）。GROUPS_ALL は f7-search-results の正の絵なので変えない
+const QUERY_EXCERPT = "請求書";
+const GROUPS_EXCERPT: readonly SearchGroupView[] = [
+  {
+    kind: "ticket",
+    hits: [
+      {
+        id: "x1",
+        kind: "ticket",
+        lead: "EG-128",
+        title: "セイコー様へ 11月分の請求書を送る",
+        tag: { label: "承認待ち", tone: "warning" },
+        href: "#ticket",
+      },
+      {
+        id: "x2",
+        kind: "ticket",
+        lead: "EG-140",
+        title: "月末の作業",
+        tag: { label: "作業中", tone: "progress" },
+        snippet:
+          "…締めの後に、取引先ごとの金額を確かめます。月末にセイコー様へ請求書を送り、控えを経理のフォルダに置きます。送った日をチケットに…",
+        href: "#ticket",
+      },
+    ],
+  },
+];
+
 const GROUPS: Group[] = [
   { code: "EG", name: "営業", count: 18, href: "/tickets?scope=eg", tone: "teal" },
   { code: "JD", name: "受託開発", count: 42, href: "/tickets?scope=jd", tone: "plum" },
@@ -302,8 +331,10 @@ interface SearchOpts {
   groups?: readonly SearchGroupView[];
   activeId?: string;
   placement?: "overlay" | "inline";
+  /** 言葉の一致だけで探した時の 1 行を出す（K-1614） */
+  lexicalOnly?: boolean;
 }
-function Search({ query = QUERY, kind = "all", status, groups = [], activeId, placement }: SearchOpts) {
+function Search({ query = QUERY, kind = "all", status, groups = [], activeId, placement, lexicalOnly }: SearchOpts) {
   return (
     <SearchPanel
       query={query}
@@ -312,13 +343,14 @@ function Search({ query = QUERY, kind = "all", status, groups = [], activeId, pl
       status={status}
       {...(activeId ? { activeId } : {})}
       {...(placement ? { placement } : {})}
+      {...(lexicalOnly ? { lexicalOnly } : {})}
       onRetry={noop}
       loadingDelayMs={0}
     />
   );
 }
 
-// ---------------------------------------------------------------- 状態の一覧（下絵の状態の一覧 5 章の #1〜#11）
+// ---------------------------------------------------------------- 状態の一覧（下絵の状態の一覧 5 章の #1〜#11・#11b・#11c）
 export const NOTICE_RENDERS: Record<string, (theme: Theme) => ReactNode> = {
   "f7-bell-open": (theme) => (
     <Frame theme={theme}>
@@ -384,6 +416,19 @@ export const NOTICE_RENDERS: Record<string, (theme: Theme) => ReactNode> = {
     <Frame theme={theme}>
       <OpenMobileSearch query={QUERY} />
       <Search status="ready" groups={GROUPS_ALL} />
+    </Frame>
+  ),
+  "f7-search-excerpt": (theme) => (
+    <Frame theme={theme}>
+      <OpenMobileSearch query={QUERY_EXCERPT} />
+      <Search query={QUERY_EXCERPT} status="ready" groups={GROUPS_EXCERPT} />
+    </Frame>
+  ),
+  // v1.0.7 K-1614：本人の PC がつながらない間など、言葉の一致だけで探した時（D-193.4・D-098.7）。結果の上に 1 行。結果の絵は f7-search-results と同じ
+  "f7-search-lexical": (theme) => (
+    <Frame theme={theme}>
+      <OpenMobileSearch query={QUERY} />
+      <Search status="ready" groups={GROUPS_ALL} lexicalOnly />
     </Frame>
   ),
 };

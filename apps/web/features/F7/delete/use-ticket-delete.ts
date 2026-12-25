@@ -113,7 +113,7 @@ function undoOf(info: Info, router: Router, peek: PeekActions | null): () => voi
       .catch(() => null)
       .then((r) => {
         if (r?.ok) {
-          if (peek) peek.reload?.();
+          if (peek) peek.reload?.({ id: info.id });
           else router.push(`/tickets/${info.id}` as Route);
           notify(`${info.number} を元に戻しました`);
           return;
@@ -213,7 +213,7 @@ export function useTicketDelete(ticket: SlotTicket | undefined) {
       setForm(EMPTY);
       if (peek) {
         peek.close();
-        peek.reload?.();
+        peek.reload?.({ id: ticket.id });
       } else router.push("/tickets" as Route);
       return;
     }

@@ -9,7 +9,7 @@ import { SkelBar as Bar } from "@/components/k/skeleton";
 import "@/features/F4/create-ticket/ticket-detail.css";
 import "./notion.css";
 
-/** 属性の並びの行の数（下絵の属性の並び：状態・担当者・優先度・種別・期限・開始日・節目・グループ・PJコード） */
+/** 属性の並びの行の数（下絵の属性の並び：状態・担当者・優先度・種別・期限・開始日・マイルストーン・グループ・PJコード） */
 const PROP_ROWS = 9;
 /** 右のパネルのやり取りの棒の数 */
 const TALK_ROWS = 5;

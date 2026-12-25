@@ -68,7 +68,7 @@ async function put(
 ): Promise<string> {
   const t = await row<{ id: string }>(
     `insert into tickets (tenant_id, scope_id, number, kind_id, stage_id, title, created_by, milestone_id, deleted_at)
-     select $1, $2, '', k.id, s.id, '節目の見積', $3, $4, case when $6::boolean then now() end
+     select $1, $2, '', k.id, s.id, 'マイルストーンの見積', $3, $4, case when $6::boolean then now() end
        from ticket_kinds k, ticket_stages s
       where k.tenant_id = $1 and k.name = 'タスク' and k.deleted_at is null and s.tenant_id = $1 and s.key = $5
      returning id`,
@@ -147,7 +147,7 @@ describe("K-1497 概要の節目の進み（getScopeOverview の milestones）",
   it("K1497-API-004 数えない物：消したチケット・他の人の取り込みの下書き・節目の無いチケット。チケットが 1 つも無い節目は出さない", async () => {
     const p = await place("数えない");
     const dec = await milestone(p, "12 月の締め", "2026-12-25");
-    await milestone(p, "使っていない節目", "2026-12-01");
+    await milestone(p, "使っていないマイルストーン", "2026-12-01");
     await put(p, p.child, dec);
     await put(p, p.child, dec, { deleted: true });
     await put(p, p.child, dec, { draft: true });

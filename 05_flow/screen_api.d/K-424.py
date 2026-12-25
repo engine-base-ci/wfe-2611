@@ -4,6 +4,6 @@
 #   K-475 の createSavedView と同じく、その口の 422 の説明と x-unexpressible-422 に書き、schemathesis.toml でこの口に限って 422 を受け付けと数えない
 UNEXPRESSIBLE_422 = {
     "createTicket": ["区画（sections）の欄の名前の決まり（英小文字で始まる英小文字・数字・_ の 41 字まで）",
-                     "会社の項目（fields）の欄の名前の決まり（項目の id の uuid）"],
-    "updateTicket": ["会社の項目（fields）の欄の名前の決まり（項目の id の uuid）"],
+                     "追加項目（fields）の欄の名前の決まり（項目の id の uuid）"],
+    "updateTicket": ["追加項目（fields）の欄の名前の決まり（項目の id の uuid）"],
 }

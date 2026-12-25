@@ -94,7 +94,7 @@ async function world(): Promise<World> {
   return { tenantId: c.tenantId, root: c.rootScope, kindId, boss, sato, viewer, stranger };
 }
 const mk = (w: World, o: { stage?: string; assignee?: string | null } = {}) =>
-  mkTicket(f, w, { title: "節目を付けるチケット", stage: o.stage ?? "doing", assignee: o.assignee });
+  mkTicket(f, w, { title: "マイルストーンを付けるチケット", stage: o.stage ?? "doing", assignee: o.assignee });
 /** 節目の行を DB に直に足す（K-1491 の口を使わない） */
 const addMile = async (w: { tenantId: string }, name: string, o: { due?: string; deleted?: boolean } = {}) =>
   (
@@ -135,7 +135,7 @@ const detail = async (who: Person, id: string): Promise<Json> => {
 const createBody = (w: World, extra: Json = {}): Json => ({
   scope_id: w.root,
   kind_id: w.kindId,
-  title: "節目つきで作る",
+  title: "マイルストーンつきで作る",
   assignee_member_id: w.boss.id,
   due_on: jstDay(3),
   ...extra,
@@ -208,7 +208,7 @@ describe("K-1492 節目の組（updateTicket・本物の DB）", () => {
     expect(rows[0]!.changes).toEqual([
       { field: "milestone", from: null, to: "12 月の締め", raw_from: null, raw_to: m },
     ]);
-    expect(rows[0]!.body).toBe("高本 が節目を変えた");
+    expect(rows[0]!.body).toBe("高本 がマイルストーンを変えた");
     expect(rows[0]!.author_member_id).toBe(w.boss.id);
     const audits = await ticketAudits(f, t.id);
     expect(audits.filter((a) => a.action === "ticket.change")).toHaveLength(1);
@@ -256,15 +256,15 @@ describe("K-1492 節目の組（updateTicket・本物の DB）", () => {
   it("K1492-API-004 選べない節目：無い id・消した節目・別の会社の節目は 404 E-PAGE-001（体に field・details・detail が無い）。列・更新の行は前のまま", async () => {
     const w = await world();
     const other = await world();
-    const keep = await addMile(w, "今の節目");
+    const keep = await addMile(w, "今のマイルストーン");
     const t = await mkWith(w, keep);
     const rows = (await mileRows(t.id)).length;
-    const gone = await addMile(w, "消した節目", { deleted: true });
-    const theirs = await addMile(other, "他社の節目");
+    const gone = await addMile(w, "消したマイルストーン", { deleted: true });
+    const theirs = await addMile(other, "他社のマイルストーン");
     for (const [id, label] of [
       [randomUUID(), "無い id"],
-      [gone, "消した節目"],
-      [theirs, "別の会社の節目"],
+      [gone, "消したマイルストーン"],
+      [theirs, "別の会社のマイルストーン"],
     ] as const) {
       const r = await patch(w.boss, t.id, { milestone_id: id });
       expect(r.status, label).toBe(404);
@@ -365,7 +365,7 @@ describe("K-1492 節目の組（updateTicket・本物の DB）", () => {
   it("K1492-API-009 失敗（手順 S1）：節目の列を書く所で DB が落ちる → 503・E-PAGE-003・列・更新の行・証跡は前のまま・答えとログに節目の名前が出ない。戻れば同じ要求が 200", async () => {
     const w = await world();
     const t = await mk(w);
-    const m = await addMile(w, "落ちる節目の名前");
+    const m = await addMile(w, "落ちるマイルストーンの名前");
     const spy = vi.spyOn(console, "error").mockImplementation(() => undefined);
     try {
       await failMilestoneUpdate(w.tenantId, async () => {
@@ -373,10 +373,10 @@ describe("K-1492 節目の組（updateTicket・本物の DB）", () => {
         const text = await r.text();
         expect(r.status).toBe(503);
         expect((JSON.parse(text) as Json)["code"]).toBe("E-PAGE-003");
-        expect(text).not.toContain("落ちる節目の名前");
+        expect(text).not.toContain("落ちるマイルストーンの名前");
         expect(text).not.toContain("わざと落とした");
       });
-      expect(spy.mock.calls.flat().map(String).join("\n")).not.toContain("落ちる節目の名前");
+      expect(spy.mock.calls.flat().map(String).join("\n")).not.toContain("落ちるマイルストーンの名前");
     } finally {
       spy.mockRestore();
     }
@@ -405,8 +405,8 @@ describe("K-1492 節目の組（updateTicket・本物の DB）", () => {
     const other = await world();
     const t = await mk(w);
     const m = await addMile(w, "12 月の締め");
-    const gone = await addMile(w, "消した節目", { deleted: true });
-    const theirs = await addMile(other, "他社の節目");
+    const gone = await addMile(w, "消したマイルストーン", { deleted: true });
+    const theirs = await addMile(other, "他社のマイルストーン");
     const stopped = await f.person(w.tenantId, w.root, { name: "止められた人", ticketAbility: "edit" });
     await f.admin.query("update members set suspended_at = now(), suspended_by = id where id = $1", [stopped.id]);
     expect((await milestoneSet(w.viewer, t.id, { milestone_id: m }))["error"]).toBe("not_writable");
@@ -430,7 +430,7 @@ describe("K-1492 節目の組（updateTicket・本物の DB）", () => {
     )) as {
       replyOf: (r: { error?: unknown; field?: unknown }, where: string) => { status: number; body: unknown };
     };
-    const where = "節目を変える";
+    const where = "マイルストーンを変える";
     const spy = vi.spyOn(console, "error").mockImplementation(() => undefined);
     try {
       for (const word of ["not_found", "milestone_gone"]) {
@@ -507,13 +507,13 @@ describe("K-1492 節目の組（updateTicket・本物の DB）", () => {
   it("K1492-API-016 作る：無い id・消した節目・別の会社の節目は 404 E-PAGE-001（欄・明細なし）・uuid でない字は 422（欄 milestone_id）。どれもチケットは増えない", async () => {
     const w = await world();
     const other = await world();
-    const gone = await addMile(w, "消した節目", { deleted: true });
-    const theirs = await addMile(other, "他社の節目");
+    const gone = await addMile(w, "消したマイルストーン", { deleted: true });
+    const theirs = await addMile(other, "他社のマイルストーン");
     const before = await ticketCount(w);
     for (const [v, label] of [
       [randomUUID(), "無い id"],
-      [gone, "消した節目"],
-      [theirs, "別の会社の節目"],
+      [gone, "消したマイルストーン"],
+      [theirs, "別の会社のマイルストーン"],
     ] as const) {
       const r = await create(w, { milestone_id: v });
       expect(r.status, label).toBe(404);
@@ -536,7 +536,7 @@ describe("K-1492 節目の組（updateTicket・本物の DB）", () => {
       "insert into permissions (tenant_id, grantee_member_id, target_kind_id, ability_id, scope_id) select $1, $2, key, 'edit', null from target_kinds where key = 'ticket_milestones'",
       [w.tenantId, w.boss.id],
     );
-    const m = await addMile(w, "消える節目");
+    const m = await addMile(w, "消えるマイルストーン");
     const t = await mk(w);
     let pending: Promise<Response>[] = [];
     await withTenant(f.pool, ctxOf(w.boss), async (cl) => {
@@ -603,9 +603,9 @@ describe("K-1492 節目の組（updateTicket・本物の DB）", () => {
     const copied = await madeId(await create(w, { duplicate_of: src, copy: ["fields"] }));
     expect(await mileOf(copied)).toBe(a);
     const srcWins = await madeId(await create(w, { duplicate_of: src, copy: ["fields"], milestone_id: b }));
-    expect(await mileOf(srcWins), "fields を写すと元の節目が勝つ").toBe(a);
+    expect(await mileOf(srcWins), "fields を写すと元のマイルストーンが勝つ").toBe(a);
     const noneWins = await madeId(await create(w, { duplicate_of: bare, copy: ["fields"], milestone_id: b }));
-    expect(await mileOf(noneWins), "元が節目なしなら送っても節目なし").toBeNull();
+    expect(await mileOf(noneWins), "元がマイルストーンなしなら送ってもマイルストーンなし").toBeNull();
     const own = await madeId(await create(w, { duplicate_of: src, copy: ["body"], milestone_id: b }));
     expect(await mileOf(own)).toBe(b);
     const plain = await madeId(await create(w, { duplicate_of: src, copy: ["body"] }));
@@ -633,10 +633,10 @@ describe("K-1492 節目の組（updateTicket・本物の DB）", () => {
     };
     const upd = trigger404(readFileSync(join(ROOT, "05_flow", "screen_api.d", "K-387.py"), "utf-8"), "updateTicket");
     expect(upd, "updateTicket の 404 の trigger が在る").toBeTruthy();
-    expect(upd).toContain("節目");
+    expect(upd).toContain("マイルストーン");
     const crt = trigger404(readFileSync(join(ROOT, "05_flow", "screen_api.py"), "utf-8"), "createTicket");
     expect(crt, "createTicket の 404 の trigger が在る").toBeTruthy();
-    expect(crt).toContain("節目");
+    expect(crt).toContain("マイルストーン");
   });
 });
 
@@ -645,8 +645,8 @@ describe("K-1492 作る・複製・詳細の DB の関数（本物の DB）", ()
     const w = await world();
     const other = await world();
     const m = await addMile(w, "12 月の締め");
-    const gone = await addMile(w, "消した節目", { deleted: true });
-    const theirs = await addMile(other, "他社の節目");
+    const gone = await addMile(w, "消したマイルストーン", { deleted: true });
+    const theirs = await addMile(other, "他社のマイルストーン");
     const base = {
       scope_id: w.root,
       kind_id: w.kindId,

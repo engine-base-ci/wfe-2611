@@ -1,4 +1,4 @@
-/* チケットの設定（種別・状態・項目）の下絵。色・字・角丸・余白は正本のトークン（--k-*）だけ。クラスの頭は k-f9s- */
+/* チケットの設定（種別・状態・追加項目）の下絵。色・字・角丸・余白は正本のトークン（--k-*）だけ。クラスの頭は k-f9s- */
 
 .k-page.k-me-page.k-f9s-page {
   max-width: none;
@@ -290,6 +290,19 @@
 }
 
 @media (max-width: 767px) {
+  /* タブ 5 つ（種別・状態・優先度・マイルストーン・追加項目）を幅 320 でも横に送らずに全部見せる（K-1595）：
+     本文の箱の左右の余白を md に詰め、タブの間を無くし、タブの左右の余白を xs・字を body に下げる */
+  .k-page.k-me-page.k-f9s-page {
+    padding-inline: var(--k-s-md);
+  }
+  .k-f9s-page .k-tabs-list {
+    gap: 0;
+  }
+  .k-f9s-page .k-tab {
+    padding: 0 var(--k-s-xs);
+    font-size: var(--k-text-body);
+    white-space: nowrap;
+  }
   .k-f9s-md {
     grid-template-columns: minmax(0, 1fr);
   }
