@@ -8,6 +8,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { errorCodeOf } from "@/components/k";
 import { call } from "@/lib/api/call";
+import { CALENDAR_KEY } from "@/lib/api/master-keys";
 import type { ListItem } from "@/features/F4/ticket-list/use-ticket-list";
 import { gridRange } from "./month";
 
@@ -103,14 +104,14 @@ export function useCalendarData(q: CalendarQuery): CalendarData {
   const { from, to } = gridRange(q.year, q.month);
   const sig = bandSig(q.band);
   const month = useQuery({
-    queryKey: ["f7-calendar", "month", q.scopeId, from, to, sig, q.q.trim()],
+    queryKey: [...CALENDAR_KEY, "month", q.scopeId, from, to, sig, q.q.trim()],
     queryFn: () => readMonth(q),
     ...OWN,
     // 前に見た月へ戻ったときは読み直す（覚えた答えを先に出し、裏で読み直す・K481-UI-003）。全体の既定の 5 秒は使わない
     staleTime: 0,
   });
   const none = useQuery({
-    queryKey: ["f7-calendar", "none", q.scopeId, sig, q.q.trim()],
+    queryKey: [...CALENDAR_KEY, "none", q.scopeId, sig, q.q.trim()],
     queryFn: () => readNone(q),
     ...OWN,
   });

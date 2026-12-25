@@ -30,6 +30,7 @@ import { PAGE_ERROR, errorCodeOf } from "@/components/k/error-of";
 import * as F7 from "@/features/F7/list-slots";
 import { FILTER_KEYS } from "@/features/F7/saved/filter-params";
 import { getToken } from "@/lib/api/client";
+import { CALENDAR_KEY, GANTT_KEY } from "@/lib/api/master-keys";
 import { me } from "@/lib/auth/ext";
 import { SCOPES_KEY, readScopes, scopeTone, type ScopeRow } from "../create-ticket/ticket-shell";
 import { ShellFrame } from "../create-ticket/shell-host";
@@ -74,10 +75,6 @@ const VIEW_LABEL: Record<ListView, string> = {
   calendar: "カレンダー",
   gantt: "ガント",
 };
-
-/** カレンダー・ガントの区画の問い合わせの鍵の頭（use-calendar-data.ts・use-gantt-data.ts と同じ） */
-const CALENDAR_KEY = ["f7-calendar"] as const;
-const GANTT_KEY = ["f7-gantt"] as const;
 
 /** 窓から消した後・元に戻した後に読み直す、今の見え方の読み（概要は持たない）。
  *  一覧は、消した・戻したチケットの id が分かればその行だけを読み直す（木は全部を読み直さない・K-1594。平らな一覧は前のとおり 1 回の口） */

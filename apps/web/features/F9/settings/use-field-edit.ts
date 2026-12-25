@@ -9,14 +9,13 @@ import type { Ops } from "@kaname/contracts";
 import { CATALOG } from "@kaname/errors/catalog";
 import { PAGE_ERROR, errorCodeOf } from "@/components/k";
 import { call, type CallErr } from "@/lib/api/call";
+import { SETTINGS_KINDS_KEY, rereadMaster } from "@/lib/api/master-keys";
 import { fieldCreateBody, newFieldDraft } from "./field-edit-shape";
 import { addOption, fieldProblems, removeOption, type FieldAnswer, type FieldDraft } from "./fields-shape";
 import type { FieldCtx } from "./fields-slots";
 import { FIELDS_KEY, useFieldMaster } from "./use-fields";
 
 const SCREEN = "masters";
-/** 種別の読みの鍵（K-707 の useKinds と分け合う） */
-const KINDS_KEY = ["k707", "kinds"] as const;
 /** 欄に結ぶ断り（それ以外は赤い箱） */
 const FIELD_OF: Record<string, "name" | "options"> = { "E-FMS-001": "name", "E-FMS-004": "options" };
 
@@ -132,14 +131,14 @@ export function useFieldEdit(ctx: FieldCtx) {
         if (r.ok) {
           setDialog({ kind: "none" });
           ctx.notify(`追加項目「${body.name}」を足しました`);
-          await qc.invalidateQueries({ queryKey: FIELDS_KEY });
+          await rereadMaster(qc, FIELDS_KEY);
           const id = (r.data as { id?: string } | undefined)?.id;
           if (id) ctx.select(id);
           return;
         }
         const at = FIELD_OF[r.code];
         if (at) return setAddError({ errors: { [at]: msgOf(r.code) } });
-        if (r.status === 404) void qc.invalidateQueries({ queryKey: KINDS_KEY }); // 開いている間に種別が消された
+        if (r.status === 404) void rereadMaster(qc, SETTINGS_KINDS_KEY); // 開いている間に種別が消された
         setAddError({ error: msgOf(failureCode(r)) });
       },
       () => setAddError({ error: msgOf(failureCode(null)) }),
@@ -166,12 +165,12 @@ export function useFieldEdit(ctx: FieldCtx) {
         if (r.ok) {
           setDialog({ kind: "none" });
           ctx.notify(`追加項目「${trimText(name)}」を消しました`);
-          await qc.invalidateQueries({ queryKey: FIELDS_KEY });
+          await rereadMaster(qc, FIELDS_KEY);
           const rest = byPosition(qc.getQueryData<FieldAnswer[]>(FIELDS_KEY) ?? []);
           if (rest[0]) ctx.select(rest[0].id);
           return;
         }
-        if (r.status === 404) void qc.invalidateQueries({ queryKey: FIELDS_KEY }); // もう消されていた
+        if (r.status === 404) void rereadMaster(qc, FIELDS_KEY); // もう消されていた
         setDeleteError(msgOf(failureCode(r)));
       },
       () => setDeleteError(msgOf(failureCode(null))),

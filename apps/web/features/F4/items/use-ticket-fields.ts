@@ -4,6 +4,7 @@
 //   種別の口は頁の中で 1 回だけ読んで共有する（鍵 ["ticket_kinds"]・K-442 の種別の欄も同じ道具）。失敗で自動に読み直さず、「読み直す」で 1 回
 import { useQuery } from "@tanstack/react-query";
 import { call } from "@/lib/api/call";
+import { TICKET_KINDS_KEY } from "@/lib/api/master-keys";
 import type { TicketField } from "./field-values";
 
 export interface KindWithFields {
@@ -12,7 +13,7 @@ export interface KindWithFields {
   fields: TicketField[];
 }
 
-export const TICKET_KINDS_KEY = ["ticket_kinds"] as const;
+export { TICKET_KINDS_KEY };
 
 class KindsError extends Error {
   constructor(readonly status: number) {

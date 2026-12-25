@@ -1,18 +1,19 @@
 // チケットの設定「状態」の口（K-708・口は K-705）：読む useStages と、書く 4 つ（直す・足す・消す・並べる）。
 //   読むのは 1 画面 1 回（StrictMode でも 1 回・窓に戻っても読み直さない）。タブの入れ物が外れたら答えを捨てる（戻ると新しく読む）。
-//   書いて通ったら invalidate で 1 回読み直す。並べ替えは押した直後に答えを書き換え（見える変化）、失敗したら元に戻す。
+//   書いて通ったら rereadMaster で 1 回読み直す（一覧の帯・詳細・作る面の覚えも古い印にする・lib/api/master-keys.ts）。並べ替えは押した直後に答えを書き換え（見える変化）、失敗したら元に戻す。
 //   書く口の答えは「通った／断られた（CallErr）／網が切れた（null）」の 3 つで返し、出し分けは画面が決める
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect } from "react";
 import type { Ops } from "@kaname/contracts";
 import { call, type CallErr } from "@/lib/api/call";
+import { SETTINGS_STAGES_KEY, rereadMaster } from "@/lib/api/master-keys";
 import type { ToneKey } from "./kinds-shape";
 import { reorderedAnswer, type StageAnswer, type StagePatch } from "./stages-shape";
 import { SCREEN, readList, useWriteThen, type KindsLoadError, type WriteOutcome } from "./use-kinds";
 
 const notFound = (e: CallErr): boolean => e.status === 404;
 
-export const STAGES_KEY = ["k708", "stages"] as const;
+export const STAGES_KEY = SETTINGS_STAGES_KEY;
 
 /** いま出ている状態の欄の数（StrictMode の付け外しで捨てないよう、外れきってから捨てる） */
 let mounted = 0;
@@ -71,11 +72,11 @@ export function useReorderStages() {
         r = null;
       }
       if (r && r.ok) {
-        await qc.invalidateQueries({ queryKey: STAGES_KEY });
+        await rereadMaster(qc, STAGES_KEY);
         return { ok: true, data: r.data };
       }
       if (before) qc.setQueryData<StageAnswer[]>(STAGES_KEY, before);
-      if (rereadAfter(r)) await qc.invalidateQueries({ queryKey: STAGES_KEY });
+      if (rereadAfter(r)) await rereadMaster(qc, STAGES_KEY);
       return { ok: false, err: r };
     },
     [qc],
