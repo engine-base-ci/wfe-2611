@@ -237,14 +237,17 @@ describe("K-1673 一覧：直す前と同じ答え", () => {
     const p = await listOk(f, w.me, "view=mine&limit=100");
     expect(p.meta.counts!.overdue).toBe(1);
     const stages = (
-      await f.admin.query<{ id: string; name: string; key: string }>(
-        "select id, name, key from ticket_stages where tenant_id = $1",
+      await f.admin.query<{ id: string; name: string; key: string; color_key: string }>(
+        "select id, name, key, color_key from ticket_stages where tenant_id = $1",
         [w.tenantId],
       )
     ).rows;
+    const kind = (
+      await f.admin.query<{ color_key: string }>("select color_key from ticket_kinds where id = $1", [w.task.id])
+    ).rows[0]!;
     for (const row of p.data) {
       expect(row.stage).toEqual(stages.find((s) => s.id === row.stage.id));
-      expect(row.kind).toEqual({ id: w.task.id, name: "タスク" });
+      expect(row.kind).toEqual({ id: w.task.id, name: "タスク", color_key: kind.color_key });
       expect(row.overdue).toBe(row.id === late);
     }
     expect(p.data.find((r) => r.id === lateDone)!.stage.key).toBe("done");
@@ -360,13 +363,13 @@ describe("K-1673 行の守りの関数がチケットごとに何度も呼ばれ
     return { w, deep, seed };
   }
 
-  it("K1673-API-009 外枠：4 段に重なったグループのいちばん下にチケットを足しても、守りの関数の呼び出しは 1 枚あたり約 1 回（直す前は、重なりの数 × チケットと段の 2 回）。段の表を読むのは 1 回", async () => {
+  it("K1673-API-009 外枠：4 段に重なったグループのいちばん下にチケットを足しても、守りの関数の呼び出しはチケットの数で増えない（K-1674 で文の中で 1 回になった。その前は 1 枚あたり約 1 回）。段の表を読むのは 1 回", async () => {
     const { w, deep, seed } = await deepWorld();
     const few = (await seenIn("calls", "getShell", shellHooks, "/shell", w.me)).calls;
     await addMany(w, deep, seed, N, "KNB");
     const more = (await seenIn("calls", "getShell", shellHooks, "/shell", w.me)).calls;
-    expect(few, "数え器が空振りしている").toBeGreaterThan(N / 2);
-    expect((more - few) / N).toBeLessThanOrEqual(1.5);
+    expect(few, "数え器が空振りしている").toBeGreaterThan(0);
+    expect((more - few) / N).toBeLessThanOrEqual(0.5);
     const { loops } = await seenIn("loops", "getShell", shellHooks, "/shell", w.me);
     expect(loops["ticket_stages"]).toBe(1);
   });
