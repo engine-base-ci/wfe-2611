@@ -2,7 +2,7 @@
 // 詳細・確認項目に足した状態の部品（段 5・K-450・K-569・K-447）：確認項目の文をその場で直す・作る面のチェックの箱は押せない形・
 //   詳細のパネルで追加項目の値をその場で直す・本文を直す入口と帯と確かめの小窓。見た目だけ（値は props・口は呼ばない）
 import type { ReactNode } from "react";
-import { Band, Button, Checkbox, Dialog, NoticeBox, Select, TextArea, TextField } from "@/components/k";
+import { Band, Button, Checkbox, ColorTag, Dialog, NoticeBox, Select, TextArea, TextField } from "@/components/k";
 import type { SpecLine } from "./views";
 import "./extra.css";
 
@@ -110,16 +110,16 @@ export function SpecAddErrorDialog() {
 }
 
 // ---------------------------------------------------------------- 詳細のパネルで追加項目の値をその場で直す
-const val = (t: string): ReactNode => (
+const val = (t: string, face: ReactNode = t): ReactNode => (
   <button type="button" className="k-f4d-valbtn" aria-label={`${t}を直す`}>
-    {t}
+    {face}
   </button>
 );
 const BASE_VALUES: Record<string, ReactNode> = {
   支払期日: val("12/15（火）"),
-  PJコード: val("SK-2026-11"),
+  PJコード: val("SK-2026-11", <ColorTag color="gray">SK-2026-11</ColorTag>),
   請求額: val("95,000 円"),
-  分類: val("請求"),
+  分類: val("請求", <ColorTag color="blue">請求</ColorTag>),
 };
 const PJ = [
   { value: "a", label: "SK-2026-11 セイコー商事 保守" },

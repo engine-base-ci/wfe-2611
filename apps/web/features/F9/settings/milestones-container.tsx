@@ -131,7 +131,8 @@ export function MilestonesContainer({ onForbidden }: SettingsPanelProps) {
   }, [forbidden, onForbidden]);
 
   const baseRow = edit ? rows.find((r) => r.id === edit.id) : undefined;
-  const patch = baseRow && edit ? milestonePatch(milestoneDraftOf(baseRow), edit.draft) : {};
+  const savedColorKey = edit ? answer.find((m) => m.id === edit.id)?.color_key : undefined;
+  const patch = baseRow && edit ? milestonePatch(milestoneDraftOf(baseRow), edit.draft, savedColorKey) : {};
   const dirty = Object.keys(patch).length > 0;
   useEffect(() => {
     setDirty(dirty);
@@ -196,7 +197,12 @@ export function MilestonesContainer({ onForbidden }: SettingsPanelProps) {
     setAddNotice(undefined);
     const name = trimName(addDraft.name);
     const description = trimName(addDraft.description);
-    const r = await create({ name, due_on: addDraft.due, ...(description ? { description } : {}) });
+    const r = await create({
+      name,
+      due_on: addDraft.due,
+      ...(description ? { description } : {}),
+      ...(addDraft.tone ? { color_key: addDraft.tone } : {}),
+    });
     adding.current = false;
     setAddBusy(false);
     if (r.ok) {

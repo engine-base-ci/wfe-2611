@@ -19,7 +19,7 @@ export interface DetailField {
   field_type: DetailFieldType;
   required: boolean;
   description: string | null;
-  options: { id: string; name: string; position: number }[];
+  options: { id: string; name: string; position: number; color_key?: string | null }[];
   position: number;
   value: unknown;
 }

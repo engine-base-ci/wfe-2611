@@ -4,7 +4,7 @@
 //   書く口の答えは「通った／断られた（CallErr）／網が切れた（null）」の 3 つで返し、出し分けは画面が決める
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback } from "react";
-import type { Ops } from "@kaname/contracts";
+import type { ColorKey, Ops } from "@kaname/contracts";
 import { call, type CallErr } from "@/lib/api/call";
 import { MILESTONES_KEY, rereadMaster } from "@/lib/api/master-keys";
 import type { MilestoneAnswer, MilestonePatch } from "./milestones-shape";
@@ -30,6 +30,7 @@ export interface MilestoneCreate {
   name: string;
   due_on: string;
   description?: string;
+  color_key?: ColorKey;
 }
 
 export const useCreateMilestone = () =>

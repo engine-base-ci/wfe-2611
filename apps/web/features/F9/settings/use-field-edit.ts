@@ -5,13 +5,20 @@
 //   どの失敗でも小窓は閉じず、入れた中身は残る。通ったら項目を 1 回読み直す（種別は読み直さない）
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
-import type { Ops } from "@kaname/contracts";
+import type { ColorKey, Ops } from "@kaname/contracts";
 import { CATALOG } from "@kaname/errors/catalog";
 import { PAGE_ERROR, errorCodeOf } from "@/components/k";
 import { call, type CallErr } from "@/lib/api/call";
 import { SETTINGS_KINDS_KEY, rereadMaster } from "@/lib/api/master-keys";
 import { fieldCreateBody, newFieldDraft } from "./field-edit-shape";
-import { addOption, fieldProblems, removeOption, type FieldAnswer, type FieldDraft } from "./fields-shape";
+import {
+  addOption,
+  fieldProblems,
+  removeOption,
+  setOptionColor,
+  type FieldAnswer,
+  type FieldDraft,
+} from "./fields-shape";
 import type { FieldCtx } from "./fields-slots";
 import { FIELDS_KEY, useFieldMaster } from "./use-fields";
 
@@ -190,6 +197,8 @@ export function useFieldEdit(ctx: FieldCtx) {
     setType: (type: string) => change({ type }, "options"),
     setOption: (i: number, name: string) =>
       change({ options: (addDraft?.options ?? []).map((o, j) => (j === i ? { ...o, name } : o)) }, "options"),
+    setOptionColor: (i: number, color: ColorKey) =>
+      change({ options: setOptionColor(addDraft?.options ?? [], i, color) }),
     addOption: () => {
       const next = addOption(addDraft?.options ?? []);
       change({ options: next }, "options");

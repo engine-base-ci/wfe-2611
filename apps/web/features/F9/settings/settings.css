@@ -179,12 +179,17 @@
 }
 .k-f9s-options li {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--k-s-xs);
 }
 .k-f9s-options li .k-input {
   flex: 1;
   min-width: 0;
+}
+/* 選ぶ物の色の選びは、行の下に全幅で開く（K-1626） */
+.k-f9s-options li .k-color-pick {
+  flex-basis: 100%;
 }
 /* 印と字のそろえ方は共通の部品（.k-choice・K-642）が持つ。ここは種別のタグを 1 行の高さの真ん中に置くだけ（K-1312） */
 .k-f9s-check .k-choice-text {

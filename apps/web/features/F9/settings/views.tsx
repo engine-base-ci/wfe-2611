@@ -3,22 +3,15 @@
 //   前の「チケットの形（区画を足す）」は無い（本文が自由な 1 枚になったので要らない）。
 //   見た目は props の値だけ（口は呼ばない）。項目の欄は live を渡すと値と動きを持つ（K-709・渡さない呼び方＝モックは見た目だけ）
 import { GripVertical, Plus } from "lucide-react";
-import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
+import { type MouseEvent, type ReactNode } from "react";
 import { Badge, Button, Checkbox, Loading, NoticeBox, Select, Tabs, TextField } from "@/components/k";
 import { ColorPick } from "@/components/k/color-pick";
 import { ColorFace, type ColorLook } from "@/components/k/color-tag";
 import type { ColorKey } from "@/components/k/color-of";
 import type { Block, Doc } from "@kaname/contracts";
 import { DocEditor } from "@/features/F4/doc/editor";
-import {
-  FIELD_TYPE_OPTIONS,
-  addOption,
-  isChoiceType,
-  moveOption,
-  removeOption,
-  typeKey,
-  type FieldOption,
-} from "./fields-shape";
+import { FIELD_TYPE_OPTIONS, isChoiceType, typeKey, type FieldOption } from "./fields-shape";
+import { OptionColorButton, OptionsEditor } from "./options-editor";
 import { EditRowForm, MockEditRow } from "./row-parts";
 import { dropProps, gripProps, type GripLive } from "./use-grip-order";
 import "./settings.css";
@@ -383,7 +376,8 @@ export interface FieldRow {
   desc: string;
   /** どの種別で出すか（種別の id） */
   kinds: readonly string[];
-  options?: readonly string[];
+  /** 選ぶ物（名前だけか、色つき）。読むだけの見た目（下絵）が使う */
+  options?: readonly (string | FieldOption)[];
 }
 
 /** 項目の欄で直している値（K-709 の FieldDraft と同じ形） */
@@ -436,105 +430,6 @@ const press = (inert: boolean, go: (() => void) | undefined) => ({
   ...(inert ? { "aria-disabled": true as const } : {}),
   onClick: go ? () => (inert ? undefined : go()) : undefined,
 });
-
-/** 選ぶ物の欄（つまみはキーボードで並べ替え：Enter でつかむ → ↑↓ → Enter で落とす・Esc で戻す） */
-function OptionsEditor({
-  options,
-  error,
-  onChange,
-}: {
-  options: readonly FieldOption[];
-  error?: string | undefined;
-  onChange: (next: readonly FieldOption[]) => void;
-}) {
-  const [grab, setGrab] = useState<{ at: number; before: readonly FieldOption[] } | null>(null);
-  const grips = useRef<(HTMLButtonElement | null)[]>([]);
-  const inputs = useRef<(HTMLInputElement | null)[]>([]);
-  const focusLast = useRef(false);
-  useEffect(() => {
-    if (grab) grips.current[grab.at]?.focus();
-  }, [grab]);
-  useEffect(() => {
-    if (!focusLast.current) return;
-    focusLast.current = false;
-    inputs.current[options.length - 1]?.focus();
-  }, [options.length]);
-
-  const onKey = (i: number) => (e: KeyboardEvent<HTMLButtonElement>) => {
-    if (e.key === "Enter" || e.key === " ") {
-      e.preventDefault();
-      setGrab(grab ? null : { at: i, before: options });
-      return;
-    }
-    if (!grab) return;
-    if (e.key === "Escape") {
-      e.preventDefault();
-      onChange(grab.before);
-      setGrab(null);
-      return;
-    }
-    const to = e.key === "ArrowUp" ? grab.at - 1 : e.key === "ArrowDown" ? grab.at + 1 : null;
-    if (to === null) return;
-    e.preventDefault();
-    if (to < 0 || to >= options.length) return;
-    onChange(moveOption(options, grab.at, to));
-    setGrab({ ...grab, at: to });
-  };
-
-  return (
-    <fieldset className="k-f9s-options">
-      <legend className="k-label">選ぶ物</legend>
-      <ul>
-        {options.map((o, i) => (
-          <li key={i}>
-            <button
-              type="button"
-              className="k-f9s-grip"
-              aria-label={`${o.name}を並べ替える`}
-              aria-pressed={grab?.at === i ? "true" : "false"}
-              ref={(el) => {
-                grips.current[i] = el;
-              }}
-              onKeyDown={onKey(i)}
-            >
-              <GripVertical size={16} aria-hidden="true" />
-            </button>
-            <input
-              className="k-input"
-              value={o.name}
-              aria-label={`選ぶ物：${o.name}`}
-              aria-invalid={error ? true : undefined}
-              ref={(el) => {
-                inputs.current[i] = el;
-              }}
-              onChange={(e) => onChange(options.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)))}
-            />
-            <Button
-              variant="ghost"
-              size="sm"
-              aria-label={`${o.name}を外す`}
-              onClick={() => onChange(removeOption(options, i))}
-            >
-              外す
-            </Button>
-          </li>
-        ))}
-      </ul>
-      <Button
-        variant="outlined"
-        size="sm"
-        icon={<Plus size={14} />}
-        onClick={() => {
-          focusLast.current = true;
-          onChange(addOption(options));
-        }}
-      >
-        選ぶ物を足す
-      </Button>
-      {error ? <span className="k-err">{error}</span> : null}
-    </fieldset>
-  );
-}
 
 /** 型の欄（部品 Select：値が入っている項目は押せない形と訳・口の断りは欄の下に） */
 function TypeField({
@@ -642,17 +537,21 @@ function FieldsMockForm({ f, kinds }: { f: FieldRow; kinds: readonly KindRow[] }
         <fieldset className="k-f9s-options">
           <legend className="k-label">選ぶ物</legend>
           <ul>
-            {f.options.map((o) => (
-              <li key={o}>
-                <button type="button" className="k-f9s-grip" aria-label={`${o}を並べ替える`}>
-                  <GripVertical size={16} aria-hidden="true" />
-                </button>
-                <input className="k-input" defaultValue={o} aria-label={`選ぶ物：${o}`} readOnly />
-                <Button variant="ghost" size="sm" aria-label={`${o}を外す`}>
-                  外す
-                </Button>
-              </li>
-            ))}
+            {f.options.map((x, i) => {
+              const o = typeof x === "string" ? { name: x } : x;
+              return (
+                <li key={o.name}>
+                  <button type="button" className="k-f9s-grip" aria-label={`${o.name}を並べ替える`}>
+                    <GripVertical size={16} aria-hidden="true" />
+                  </button>
+                  <input className="k-input" defaultValue={o.name} aria-label={`選ぶ物：${o.name}`} readOnly />
+                  <OptionColorButton option={o} index={i} open={false} />
+                  <Button variant="ghost" size="sm" aria-label={`${o.name}を外す`}>
+                    外す
+                  </Button>
+                </li>
+              );
+            })}
           </ul>
           <Button variant="outlined" size="sm" icon={<Plus size={14} />}>
             選ぶ物を足す

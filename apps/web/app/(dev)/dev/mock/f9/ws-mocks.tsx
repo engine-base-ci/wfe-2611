@@ -37,7 +37,7 @@ const FIELDS: readonly FieldRow[] = [
     required: true,
     desc: "どの案件の仕事かを選びます",
     kinds: ["k-task", "k-bill"],
-    options: ["SK-2026-11（セイコー商事）", "MN-2026-08（ミナト工業）", "社内"],
+    options: ["SK-2026-11（セイコー商事）", "MN-2026-08（ミナト工業）", { name: "社内", color_key: "orange" }],
   },
   { id: "f-amount", name: "請求額", type: "金額", required: false, desc: "税を含まない額", kinds: ["k-bill"] },
   { id: "f-pay", name: "支払期日", type: "日付", required: true, desc: "取引先が支払う日", kinds: ["k-bill"] },
@@ -48,7 +48,10 @@ const FIELDS: readonly FieldRow[] = [
     required: false,
     desc: "",
     kinds: ["k-task"],
-    options: ["経理", "営業"],
+    options: [
+      { name: "経理", color_key: "orange" },
+      { name: "営業", color_key: "teal-light" },
+    ],
   },
   { id: "f-note", name: "備考", type: "複数行", required: false, desc: "", kinds: ["k-task", "k-ask"] },
 ];
@@ -149,7 +152,7 @@ export function renderWorkspace(id: string, theme: Theme): ReactNode | null {
             <FieldAddDialog
               name="取引先の区分"
               type="1 つ選ぶ"
-              options={["既存", "新規"]}
+              options={[{ name: "既存", color_key: "teal" }, { name: "新規" }]}
               required={false}
               desc=""
               kinds={KINDS}

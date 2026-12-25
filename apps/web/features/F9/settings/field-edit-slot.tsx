@@ -16,7 +16,7 @@ function Overlay({ e, kinds }: { e: FieldEdit; kinds: readonly KindRow[] }) {
       <FieldAddDialog
         name={e.draft.name}
         type={typeLabel(e.draft.type)}
-        options={e.draft.options.map((o) => o.name)}
+        options={e.draft.options}
         required={e.draft.required}
         desc={e.draft.description}
         kinds={kinds}
@@ -27,6 +27,7 @@ function Overlay({ e, kinds }: { e: FieldEdit; kinds: readonly KindRow[] }) {
         onName={e.setName}
         onType={(t) => e.setType(typeKey(t))}
         onOption={e.setOption}
+        onOptionColor={e.setOptionColor}
         onAddOption={e.addOption}
         onRemoveOption={e.removeOption}
         onRequired={e.setRequired}
