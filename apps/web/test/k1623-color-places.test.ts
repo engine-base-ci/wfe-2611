@@ -94,7 +94,8 @@ const bar = (choices: Partial<FilterChoices> = {}, value: Partial<FilterValue> =
 /** 帯の状態の札（ボタンの字）と、その中の色 */
 const chipsOf = (s: string): { name: string; color: string | null }[] =>
   [...s.matchAll(/<button[^>]*class="k-filter-stage"[^>]*>([\s\S]*?)<\/button>/g)].map((m) => ({
-    name: m[1]!.replace(/<[^>]*>/g, ""),
+    // 札の中の字だけ（タグの外にある字をつなぐ）
+    name: [...`>${m[1]!}<`.matchAll(/>([^<]*)</g)].map((x) => x[1]!).join(""),
     color: tagsOf(m[1]!)[0]?.color ?? null,
   }));
 

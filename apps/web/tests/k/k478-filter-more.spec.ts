@@ -314,10 +314,10 @@ test("K478-UI-027 URL に絞りの欄が付いて直に開く：かんたんの�
     .toMatchObject({ view: "all", stage_id: STAGE_DOING });
   const states = box(p2).getByRole("group", { name: "状態", exact: true });
   await expect(states.locator('[aria-pressed="true"]')).toHaveText(["作業中"]);
-  expect(m2.reads.stages).toBe(1);
+  await expect.poll(() => m2.reads.stages).toBe(1);
   await states.getByRole("button", { name: "すべて", exact: true }).click();
   await expect.poll(() => lastQueryCalls(m2)["stage_id"]).toBeUndefined();
-  expect(m2.reads.stages).toBe(1);
+  await expect.poll(() => m2.reads.stages).toBe(1);
 });
 
 // ---------------------------------------------------------------- 幅・書く口・口の数・モック

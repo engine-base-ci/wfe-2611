@@ -84,9 +84,10 @@ async function choose(page: Page, box: Locator, key: ColorKey, shown: string): P
 
 /** 保存した色で、一覧と詳細に同じ色で出るか（K-1623 のタグ） */
 async function expectEverywhere(browser: Browser, s: Settings, key: Readonly<Record<Tab, ColorKey>>): Promise<void> {
+  await expect.poll(() => s.mk.stages.find((x) => x.id === S_WAIT)?.color_key).toBe(key.stages);
+  await expect.poll(() => s.mk.kinds.find((x) => x.id === K_BILL)?.color_key).toBe(key.kinds);
   const stage = s.mk.stages.find((x) => x.id === S_WAIT)!;
   const kind = s.mk.kinds.find((x) => x.id === K_BILL)!;
-  expect([stage.color_key, kind.color_key]).toEqual([key.stages, key.kinds]);
   const refs = {
     stage: { id: stage.id, key: stage.key, name: stage.name, color_key: stage.color_key },
     kind: { id: kind.id, name: kind.name, color_key: kind.color_key },

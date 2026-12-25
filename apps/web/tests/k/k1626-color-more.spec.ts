@@ -81,8 +81,8 @@ async function openSettings(page: Page, tab: "milestones" | "fields", query = ""
 
 /** 保存した色が、概要・詳細・選ぶ欄に同じ色で出るか */
 async function expectMilestone(browser: Browser, mk: MMock, key: ColorKey): Promise<void> {
+  await expect.poll(() => mk.rows.find((r) => r.id === M_DEC)?.color_key).toBe(key);
   const m = mk.rows.find((r) => r.id === M_DEC)!;
-  expect(m.color_key).toBe(key);
   const ref = { id: m.id, name: m.name, due_on: m.due_on, color_key: m.color_key };
 
   const over = await wide(browser);
@@ -129,7 +129,7 @@ test("K1626-E2E-001 マイルストーンの色を 16 色から選ぶと、見�
   await choose(page, colors(edit), "pink", "12 月の締め");
   await save(edit).click();
   await expect.poll(() => mk.last("update")).toMatchObject({ id: M_DEC });
-  expect(mk.last("update")?.body).toEqual({ color_key: "pink" });
+  await expect.poll(() => mk.last("update")?.body).toEqual({ color_key: "pink" });
   await expect(edit).toHaveCount(0);
   await expectTag(page, line.locator(".k-f9s-stage-row .k-color-tag"), "pink", "設定の一覧");
 
@@ -152,10 +152,12 @@ test("K1626-E2E-002 追加項目の選択肢の色を選ぶと、送る体の色
   await choose(page, form.getByRole("group", { name: "社内の色", exact: true }), "orange", "社内");
   await save(form).click();
   await expect.poll(() => mk.last("updateField")?.id).toBe(F_PJ);
-  const sent = mk.last("updateField")!.body["options"] as Record<string, unknown>[];
-  expect(sent.map((o) => o["color_key"])).toEqual([undefined, undefined, "orange"]);
-  const inside = mk.fields.find((f) => f.id === F_PJ)!.options.find((o) => o.name === "社内")!;
-  expect(inside.color_key).toBe("orange");
+  await expect
+    .poll(() => (mk.last("updateField")?.body["options"] as Record<string, unknown>[]).map((o) => o["color_key"]))
+    .toEqual([undefined, undefined, "orange"]);
+  const insideNow = () => mk.fields.find((f) => f.id === F_PJ)?.options.find((o) => o.name === "社内");
+  await expect.poll(() => insideNow()?.color_key).toBe("orange");
+  const inside = insideNow()!;
 
   const detail = await wide(browser);
   const base = fieldOf(2, "PJコード", "select", inside.id);
