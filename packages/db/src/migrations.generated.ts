@@ -379,4 +379,7 @@ export const MIGRATIONS = [
   "20261224173100_ops_template_field_name.sql",
   "20261224173200_item_restore_added_field_wording.sql",
   "20261224180000_ticket_list_due_desc_idx.sql",
+  "20261225143000_approval_history_ticket.sql",
+  "20261225143100_ops_invoices_totals.sql",
+  "20261225143200_member_usable.sql",
 ] as const;

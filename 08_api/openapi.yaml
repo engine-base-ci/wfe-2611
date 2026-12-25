@@ -26899,7 +26899,7 @@ paths:
   /api/v1/approvals/history:
     get:
       operationId: listApprovalHistory
-      summary: 取得（approvals）— 自分が決めた AI の成果物の承認を、決めた新しい順に読む（決めと期間で絞る・取り下げられるかの印）
+      summary: 取得（approvals）— 自分が決めた AI の成果物の承認を、決めた新しい順に読む（決め・期間・チケットで絞る・取り下げられるかの印）
       tags:
       - approvals
       x-acts:
@@ -26954,6 +26954,12 @@ paths:
           type: string
           format: date
           pattern: ^(?!0000-)[0-9]{4}-[0-9]{2}-[0-9]{2}$
+      - name: ticket_id
+        in: query
+        allowEmptyValue: true
+        schema:
+          type: string
+          format: uuid
       - name: cursor
         in: query
         allowEmptyValue: true
@@ -42246,6 +42252,13 @@ paths:
         allowEmptyValue: true
         schema:
           type: string
+      - name: usable
+        in: query
+        allowEmptyValue: true
+        schema:
+          type: string
+          enum:
+          - 'true'
       - name: cursor
         in: query
         allowEmptyValue: true
@@ -44387,6 +44400,11 @@ paths:
                       $ref: '#/components/schemas/OpsInvoiceRow'
                   meta:
                     type: object
+                    properties:
+                      counts:
+                        type: object
+                      amounts:
+                        type: object
         '401':
           description: UNAUTHENTICATED
           content:

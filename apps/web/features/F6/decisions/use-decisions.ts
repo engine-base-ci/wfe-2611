@@ -5,6 +5,7 @@ import { useQuery, useQueryClient, type UseQueryOptions } from "@tanstack/react-
 import { useCallback, useRef, useState } from "react";
 import { catalogMessage } from "@/features/F5/approve-complete/message";
 import { call } from "@/lib/api/call";
+import { USABLE_MEMBERS_QUERY, usablePeople } from "@/lib/api/usable-members";
 import { me } from "@/lib/auth/ext";
 import { timelineKey } from "../thread/use-timeline";
 import type { DecisionFormValues, PersonOption } from "./views";
@@ -68,14 +69,6 @@ export function useDecisions(id: string): DecisionsRead {
   return { status, rows: q.data?.rows ?? [], canWrite: q.data?.canWrite ?? false, reload };
 }
 
-interface Member {
-  id: string;
-  display_name: string;
-  deleted_at?: string | null;
-  suspended_at?: string | null;
-  kind_id?: string;
-}
-
 export interface AddDecision {
   open: boolean;
   busy: boolean;
@@ -114,18 +107,16 @@ export function useAddDecision(
     queryKey: ["f6", "decision-members"],
     enabled: wantMembers,
     queryFn: async () => {
-      const r = await call("listMembers", { query: { limit: 200 }, screenId: SCREEN });
+      const r = await call("listMembers", { query: USABLE_MEMBERS_QUERY, screenId: SCREEN });
       if (!r.ok) throw new Error(`メンバーを読めませんでした（${r.status}）`);
-      return r.data as unknown as Member[];
+      return usablePeople(r.data);
     },
     ...ONCE,
   });
   const meId = who.data?.member_id ?? "";
   const meName = who.data?.display_name ?? myName;
   const self: PersonOption[] = meId ? [{ value: meId, label: meName }] : [];
-  const listed: PersonOption[] = (members.data ?? [])
-    .filter((m) => !m.deleted_at && !m.suspended_at && (m.kind_id ?? "human") === "human")
-    .map((m) => ({ value: m.id, label: m.display_name }));
+  const listed: PersonOption[] = (members.data ?? []).map((m) => ({ value: m.id, label: m.display_name }));
   const people = members.isSuccess ? (listed.some((p) => p.value === meId) ? listed : [...self, ...listed]) : self;
 
   const close = useCallback(() => {

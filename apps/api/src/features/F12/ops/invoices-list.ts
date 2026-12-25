@@ -1,6 +1,7 @@
 // 運営の請求の一覧の口（K-983・listOpsInvoices・GET /api/v1/ops/invoices・関門 C2・D-156.24・D-156.29・D-156.44・D-156.54）。
 //   振る舞いの本体は DB の関数 app.ops_invoices（20261128012300_ops_invoices_list.sql）：同じ取引の中で、まだ知らせていない
 //   期限を過ぎた請求書の管理者に鈴を 1 回だけ書き（時間で動く仕組みは作らない）、その月の請求書と、前の月の分でも期限を過ぎた物を上に返す。
+//   件数と合計（meta.counts・meta.amounts）は、上限で切る前の全部の行から関数が数える（K-1676・画面は切れた行から計算しない）。
 //   上限・認証・お金を持つ運営の人だけ（ops:money）・問い合わせの値の形は契約の入口（op.ts）が先に確かめる。
 //   ここでも値の形を確かめ（入口に頼らない 2 層目）、opsTx の 1 取引で関数を 1 回呼ぶ。DB の断りは opsErrorReply（K-947）：
 //   落ちたら 503 E-PAGE-003（中身を返さない・鈴も印も記録も同じ取引で戻る）
@@ -16,6 +17,12 @@ const MONTH = /^[0-9]{4}-(0[1-9]|1[0-2])$/;
 interface Issue {
   field: string;
   message: string;
+}
+/** 関数の答え。counts と amounts は上限で切る前の全部の行から（金額は税込の円） */
+interface InvoicesAnswer {
+  data: unknown[];
+  counts: Record<"total" | "unpaid" | "paid" | "overdue" | "month", number>;
+  amounts: Record<"month" | "overdue", number>;
 }
 export interface InvoicesQuery {
   /** YYYY-MM。null は日本の先月（関数が決める） */
@@ -59,15 +66,15 @@ export function createListOpsInvoices(appPool: pg.Pool): (a: HookArgs) => Promis
       return { status: 422, body: { error: "validation_failed", code: "VALIDATION_ERROR", details: parsed.details } };
     const v = parsed.value;
     try {
-      const data = await opsTx(appPool, a.ctx, async (cl: pg.PoolClient) => {
-        const r = await cl.query<{ j: { data: unknown[] } }>("select app.ops_invoices($1, $2, $3) as j", [
+      const { data, counts, amounts } = await opsTx(appPool, a.ctx, async (cl: pg.PoolClient) => {
+        const r = await cl.query<{ j: InvoicesAnswer }>("select app.ops_invoices($1, $2, $3) as j", [
           v.month,
           v.state,
           v.limit,
         ]);
-        return r.rows[0]!.j.data;
+        return r.rows[0]!.j;
       });
-      return { status: 200, body: { data } };
+      return { status: 200, body: { data, meta: { counts, amounts } } };
     } catch (e) {
       return opsErrorReply(e, "invoices-list");
     }
