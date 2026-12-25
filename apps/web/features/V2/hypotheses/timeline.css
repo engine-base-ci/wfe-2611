@@ -30,6 +30,7 @@
   width: 100%;
   border: 0;
   border-top: var(--k-c-dialog-group-border);
+  border-radius: var(--k-r-sm);
   background: transparent;
   color: var(--k-on-surface);
   font: inherit;
@@ -141,6 +142,6 @@
 }
 @media (max-width: 767px) {
   .k-v2tl-in {
-    min-width: 220%;
+    min-width: var(--k-c-auth-card-wide-width);
   }
 }

@@ -2,8 +2,9 @@
 // 仮説と施策 /hypotheses の見た目（K-2002）。入力は props だけ（口を呼ばない）。元の下絵 06_mockup/v1/v1-hypotheses.html の 検証の表・タイムライン・採ったあと。
 //   その場の切り替えは部品が持つ（検証の表／タイムライン＝Tabs・タイムラインの行を選ぶ＝timeline の TimelinePanel）。
 import { FlaskConical, Plus, Sparkles } from "lucide-react";
-import { Badge, Button, Callout, Empty, NoAccess, Table, Tabs, type BadgeTone, type Column } from "@/components/k";
+import { Button, Callout, Empty, NoAccess, Table, Tabs, type BadgeTone, type Column } from "@/components/k";
 import { PageBody, PageHeader, Row, Section, TextLink } from "@/components/k";
+import { ToneBadge } from "@/features/V2/parts";
 import { Card, KV, Note, Split, Stack, Stat, Text } from "@/features/V2/parts";
 import { TimelinePanel, type TimelineData } from "./timeline";
 import "./hypotheses.css";
@@ -118,7 +119,7 @@ const COLUMNS: Column<Hypothesis>[] = [
       </span>
     ),
   },
-  { key: "status", header: "状態", cell: (h) => <Badge tone={STATUS[h.status].tone}>{STATUS[h.status].label}</Badge> },
+  { key: "status", header: "状態", cell: (h) => <ToneBadge of={STATUS[h.status]} /> },
   {
     key: "metric",
     header: "見る数字 · 今 → 目標",

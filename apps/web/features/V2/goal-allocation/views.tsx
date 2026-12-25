@@ -6,6 +6,7 @@ import { Badge, Band, Button, Callout, Dialog, Empty } from "@/components/k";
 import { PageBody, PageHeader, Row, Table, Tabs } from "@/components/k";
 import { TextField, TextLink, type BadgeTone } from "@/components/k";
 import { type Column } from "@/components/k";
+import { ToneBadge } from "@/features/V2/parts";
 import { Card, Grid, Item, List, Meter, Note, Stack, Stat, Text } from "@/features/V2/parts";
 
 export type AllocTab = "alloc" | "unassigned" | "visibility" | "units" | "mode";
@@ -137,7 +138,7 @@ function AllocPanel(p: GoalAllocationViewProps) {
       </Grid>
       <Grid cols={3}>
         {p.rows.map((r) => (
-          <Card key={r.id} title={r.who} acts={<Badge tone={r.status.tone}>{r.status.label}</Badge>}>
+          <Card key={r.id} title={r.who} acts={<ToneBadge of={r.status} />}>
             <Note>{r.layer}</Note>
             <TextField
               label={`配る数（${r.unit}）`}

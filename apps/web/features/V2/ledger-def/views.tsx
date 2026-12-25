@@ -76,7 +76,9 @@ function Fields({ fields }: { fields: readonly LedgerField[] }) {
     {
       key: "acts",
       header: "操作",
-      cell: (f) => <Button variant="ghost" size="sm" aria-label={`項目「${f.name}」を消す`} icon={<X size={16} />} />,
+      cell: (f) => (
+        <Button variant="ghost" size="sm" aria-label={`追加項目「${f.name}」を消す`} icon={<X size={16} />} />
+      ),
     },
   ];
   return <Table caption="項目の一覧" columns={columns} rows={[...fields]} rowKey={(f) => f.id} />;
@@ -147,7 +149,7 @@ export function LedgerDefView(p: LedgerDefViewProps) {
               <Fields fields={p.fields} />
               <div>
                 <Button variant="outlined" size="sm" icon={<Plus size={16} />}>
-                  項目を足す
+                  追加項目を足す
                 </Button>
               </div>
             </Section>

@@ -3,6 +3,7 @@ import { Plus, Send, Undo2, Upload } from "lucide-react";
 import { Badge, Button, Callout, Empty, PageBody } from "@/components/k";
 import { PageHeader, Section, Table, TextLink } from "@/components/k";
 import { type BadgeTone, type Column } from "@/components/k";
+import { ToneBadge } from "@/features/V2/parts";
 import { KV, Note, Stack } from "@/features/V2/parts";
 
 export type DisclosureStatus = "draft" | "live" | "old";
@@ -55,7 +56,7 @@ const VERSION_COLUMNS: Column<DisclosureVersionRow>[] = [
     header: "お知らせ",
     cell: (r) => (r.noticedAt ? <Badge tone="success">{r.noticedAt}</Badge> : <Badge>未送付</Badge>),
   },
-  { key: "status", header: "状態", cell: (r) => <Badge tone={STATUS[r.status].tone}>{STATUS[r.status].label}</Badge> },
+  { key: "status", header: "状態", cell: (r) => <ToneBadge of={STATUS[r.status]} /> },
   {
     key: "act",
     header: "操作",

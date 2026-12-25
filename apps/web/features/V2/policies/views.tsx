@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { Badge, Button, Callout, ColorTag, Dialog, PageBody, PageHeader } from "@/components/k";
 import { Section, Select, Table, TextArea, TextField, TextLink } from "@/components/k";
 import type { BadgeTone, ColorKey, Column, SelectOption } from "@/components/k";
+import { ToneBadge } from "@/features/V2/parts";
 import { Bar, Card, Grid, Item, KV, List, Note, Stack, Text } from "@/features/V2/parts";
 import "./policies.css";
 
@@ -104,7 +105,7 @@ function ScopeCard({ s }: { s: PolicyScope }) {
               note={r.note}
               side={
                 <>
-                  <Badge tone={KIND[r.kind].tone}>{KIND[r.kind].label}</Badge>
+                  <ToneBadge of={KIND[r.kind]} />
                   {canAdd ? (
                     <Button variant="ghost" size="sm" icon={<Pencil size={14} />}>
                       直す
@@ -141,7 +142,7 @@ function LadderSection({ l }: { l: PolicyLadder }) {
         <Note>4 段です。上の段ほど AI が自分で進めます。ルールはこの段を動かします。</Note>
         <KV
           items={l.levels.map((lv) => ({
-            k: <Badge tone={KIND[lv.kind].tone}>{KIND[lv.kind].label}</Badge>,
+            k: <ToneBadge of={KIND[lv.kind]} />,
             v: (
               <span className="k-v2po-chips">
                 {lv.items.map((x) => (

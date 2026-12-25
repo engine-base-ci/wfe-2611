@@ -1,9 +1,10 @@
 // 取り込み /import の見た目だけの部品（K-2005）。入力は props だけ（口を呼ばない）。仮の値は sample.ts
 //   元の下絵 06_mockup/v1/v1-import.html：取り込む（落とす所）→ 読んだ結果（自分のAIの案・人が押すまで本番に入らない）→ 取り込み済み
 import { Upload } from "lucide-react";
-import { Badge, Button, Callout, Empty, NoAccess, Table } from "@/components/k";
+import { Button, Callout, Empty, NoAccess, Table } from "@/components/k";
 import { PageBody, PageHeader, Row, Section } from "@/components/k";
 import type { BadgeTone, Column } from "@/components/k";
+import { ToneBadge } from "@/features/V2/parts";
 import { Card, KV, Note, Stack, Text } from "@/features/V2/parts";
 import "./import.css";
 
@@ -54,7 +55,7 @@ const FINDING_COLUMNS: Column<ImportFinding>[] = [
   { key: "file", header: "入れたもの", cell: (r) => r.file },
   { key: "found", header: "読んで分かったこと", cell: (r) => r.found },
   { key: "proposal", header: "案", cell: (r) => r.proposal },
-  { key: "status", header: "状態", cell: (r) => <Badge tone={STATUS[r.status].tone}>{STATUS[r.status].label}</Badge> },
+  { key: "status", header: "状態", cell: (r) => <ToneBadge of={STATUS[r.status]} /> },
   {
     key: "act",
     header: "操作",

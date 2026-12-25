@@ -4,6 +4,7 @@ import { ArrowRight, Building2, Check, Download, Laptop, Sparkles, X } from "luc
 import { Badge, Button, Callout, PageBody, PageHeader } from "@/components/k";
 import { Row, Section, Table, TextLink, type BadgeTone } from "@/components/k";
 import { type Column } from "@/components/k";
+import { ToneBadge } from "@/features/V2/parts";
 import { Card, Grid, Item, List, Note, Stack, Stat, Text } from "@/features/V2/parts";
 import "./security-brief.css";
 
@@ -68,7 +69,8 @@ const SEND_TONE: Record<BriefSend, BadgeTone> = {
 };
 const PLACE_ICON = { pc: Laptop, kaname: Building2, model: Sparkles } as const;
 
-const cell = (c: BriefCell) => (c.kind === "none" ? c.text : <Badge tone={SEND_TONE[c.kind]}>{c.text}</Badge>);
+const cell = (c: BriefCell) =>
+  c.kind === "none" ? c.text : <ToneBadge of={{ tone: SEND_TONE[c.kind], label: c.text }} />;
 const COLUMNS: Column<BriefDataRow>[] = [
   { key: "data", header: "データ", cell: (r) => r.data },
   { key: "server", header: "Kaname のサーバーへ", cell: (r) => cell(r.server) },

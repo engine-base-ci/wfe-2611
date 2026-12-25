@@ -141,7 +141,7 @@ export function TodayView(p: TodayViewProps) {
 
 // ---- 昨日の会話をまとめた ----
 
-export interface DigestItemData {
+export interface EveningItemData {
   id: string;
   title: string;
   note: string;
@@ -150,7 +150,7 @@ export interface DigestItemData {
 export interface DigestGroupData {
   key: string;
   title: string;
-  items: readonly DigestItemData[];
+  items: readonly EveningItemData[];
 }
 export interface TodayDigestViewProps {
   date: string;

@@ -2,6 +2,7 @@
 //   ボタン・札・表・タブ・小窓・知らせ・入力は components/k の部品を使う。ここに在るのは、それらを並べる箱だけ。
 //   同じ並べ方を画面ごとに書かない（写しの検査 ci/dup-check.json）。足りない箱はここに足す（K-2000 の持ち物）
 import type { ReactNode } from "react";
+import { Badge, type BadgeTone } from "@/components/k";
 import "./v2.css";
 
 export type V2Tone = "warning" | "danger" | "success" | "ai" | "quiet";
@@ -221,4 +222,9 @@ export function Steps({ items, now }: { items: readonly string[]; now: number })
 /** 外枠なしの画面の、真ん中の細い箱（ログインの外の画面） */
 export function Center({ children }: { children: ReactNode }) {
   return <main className="k-root k-v2-center">{children}</main>;
+}
+
+/** 意味の色の札（色と字を 1 組で受ける）。進み・結果などの意味の色に使う。チケットの状態・種別・優先度の色（ColorTag）には使わない */
+export function ToneBadge({ of }: { of: { tone: BadgeTone; label: ReactNode } }) {
+  return <Badge tone={of.tone}>{of.label}</Badge>;
 }

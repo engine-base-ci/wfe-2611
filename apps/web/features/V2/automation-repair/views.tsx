@@ -1,7 +1,8 @@
 // 覚え直させる /automations/:id/repair の見た目（K-2007）。入力は props だけ（口を呼ばない）。仮の値は sample.ts
 import { Play, Wrench } from "lucide-react";
-import { Badge, Button, Callout, Empty, PageBody, PageHeader, Radio, RadioGroup } from "@/components/k";
+import { Button, Callout, Empty, PageBody, PageHeader, Radio, RadioGroup } from "@/components/k";
 import { Section, Table, TextLink, type BadgeTone, type Column } from "@/components/k";
+import { ToneBadge } from "@/features/V2/parts";
 import { Card, Grid, Note, Stack, Text } from "@/features/V2/parts";
 import "./automation-repair.css";
 
@@ -63,7 +64,7 @@ const STEP_COLUMNS: Column<RepairStep>[] = [
   {
     key: "status",
     header: "状態",
-    cell: (r) => <Badge tone={STEP_BADGE[r.status].tone}>{STEP_BADGE[r.status].label}</Badge>,
+    cell: (r) => <ToneBadge of={STEP_BADGE[r.status]} />,
   },
 ];
 
