@@ -26,6 +26,7 @@ import {
   encodeCursor,
   FILTERS,
   IS_FIRE,
+  LOOKUP_CTES,
   parseListQuery,
   SORTS,
   type Cursor,
@@ -87,9 +88,9 @@ function afterCursor(d: SortDef): string {
   return `(${d.expr} ${op} ${v0} or (${d.expr} = ${v0} and (t.updated_at < ${v1} or (t.updated_at = ${v1} and ${idAfter}))))`;
 }
 /** チケットを置いたグループ { id, name, code }（K-560・いつも選ぶ）。自分に見えるグループだけ（scopes の行の守りは会社の中の全員に読ませるので
- *  visible_scopes で絞る・見えなければ null）。code は頭文字 ticket_prefix（空文字・null はどちらも null） */
+ *  visible_scopes で絞る・見えなければ null・見える範囲は文の中で 1 回だけ引く K-1673）。code は頭文字 ticket_prefix（空文字・null はどちらも null） */
 const SCOPE_EXPR =
-  "(select jsonb_build_object('id', sc.id, 'name', sc.name, 'code', nullif(sc.ticket_prefix, '')) from scopes sc where sc.id = t.scope_id and sc.id = any(visible_scopes(app.user_id())))";
+  "(select jsonb_build_object('id', sc.id, 'name', sc.name, 'code', nullif(sc.ticket_prefix, '')) from scopes sc where sc.id = t.scope_id and sc.id = any((select visible_scopes(app.user_id()))::uuid[]))";
 /** 見せる欄の select の式（鍵の名前 → 式）。scope はいつも選ぶので、ここでは足さない（extraFields が外す） */
 const FIELDS: Readonly<Record<FieldKey, string>> = {
   start_on: "t.start_on::text",
@@ -133,7 +134,8 @@ const sqlFor = (
   counts: boolean,
   custom: string | null,
 ): string => `
-with recursive scope_down(id) as (
+with recursive ${LOOKUP_CTES}
+scope_down(id) as (
   select s.id from scopes s where $5::uuid is not null and s.id = $5::uuid
   union all
   select s.id from scopes s join scope_down d on s.parent_id = d.id
@@ -173,11 +175,11 @@ ${
   counts
     ? `  from cnt c
   left join page p on true
-  left join ticket_kinds k on k.id = p.kind_id
-  left join ticket_stages s on s.id = p.stage_id`
+  left join kind_rows k on k.id = p.kind_id
+  left join stage_rows s on s.id = p.stage_id`
     : `  from page p
-  join ticket_kinds k on k.id = p.kind_id
-  join ticket_stages s on s.id = p.stage_id`
+  join kind_rows k on k.id = p.kind_id
+  join stage_rows s on s.id = p.stage_id`
 }
   left join members m on m.id = p.assignee_member_id
  order by ${orderBy(d, "p")}`;
