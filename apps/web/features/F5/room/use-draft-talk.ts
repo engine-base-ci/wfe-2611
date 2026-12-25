@@ -17,6 +17,7 @@ import { call, type CallErr } from "@/lib/api/call";
 import { catalogText, editedOf, passedText, type DraftNow } from "./draft-words";
 import { itemsOf, type ProposalInput } from "./proposal-apply";
 import type { ComposerMode, Entry } from "./talk";
+import { pageHidden } from "./page-visible";
 import { openTalkStream } from "./talk-stream";
 import { POLL_MS } from "./use-talk";
 import { jstDay, toEntries, type MessageView as TalkMessage, type WorkView } from "./talk-words";
@@ -132,11 +133,15 @@ export function useDraftTalk({ noPc = false }: { noPc?: boolean } = {}): DraftTa
   const [started, setStarted] = useState(false);
   const idRef = useRef<string | null>(null);
   const busy = useRef(false);
+  /** 最後に読んだ会話（流れが「答えを受けている最中か」を今の値で見る・K-1671） */
+  const viewRef = useRef<ConversationView | null>(null);
   const prev = useRef<DraftNow | null>(null);
 
   const read = useCallback(async (id: string) => {
     const r = await call("getConversation", { params: { id }, screenId: SCREEN }).catch(() => null);
-    if (r?.ok && idRef.current === id) setView(r.data);
+    if (!r?.ok || idRef.current !== id) return;
+    viewRef.current = r.data;
+    setView(r.data);
   }, []);
 
   // 流れ：開いている会話ごとに 1 本（最初の ready では読み直さない・2 回目からの ready と change は onRefresh・K-762 の talk-stream の形）
@@ -147,18 +152,22 @@ export function useDraftTalk({ noPc = false }: { noPc?: boolean } = {}): DraftTa
     setPoll(false);
     return openTalkStream(convId, {
       onRefresh: () => void read(convId),
-      onDown: () => {
+      onDown: (woke) => {
         setPoll(true);
-        void read(convId);
+        if (!woke) void read(convId); // 見えて開き直した流れなら、すぐ後の onRefresh が読む
       },
       onLive: () => setPoll(false),
       onSignedOut: () => undefined,
+      busy: () => busy.current || isWorking(viewRef.current),
     });
   }, [convId, read]);
   const working = isWorking(view);
   useEffect(() => {
     if (!convId || !poll || !working) return;
-    const t = window.setInterval(() => void read(convId), POLL_MS);
+    // 隠れている間は見に行かない（見えたら流れの側が 1 回読む・K-1671）
+    const t = window.setInterval(() => {
+      if (!pageHidden()) void read(convId);
+    }, POLL_MS);
     return () => window.clearInterval(t);
   }, [convId, poll, working, read]);
 
@@ -208,6 +217,7 @@ export function useDraftTalk({ noPc = false }: { noPc?: boolean } = {}): DraftTa
   const restart = useCallback(() => {
     idRef.current = null;
     prev.current = null;
+    viewRef.current = null;
     setConvId(null);
     setView(null);
     setBlock(null);
@@ -216,6 +226,7 @@ export function useDraftTalk({ noPc = false }: { noPc?: boolean } = {}): DraftTa
   const reset = useCallback(() => {
     idRef.current = null;
     prev.current = null;
+    viewRef.current = null;
     setConvId(null);
     setView(null);
     setBlock(null);

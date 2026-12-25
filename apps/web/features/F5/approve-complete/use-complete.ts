@@ -10,12 +10,14 @@
 //   更新は新しい値を作って入れ替える
 //   K-703：読んだ確認項目に「必ず守る」から入った未チェックの行（source_page が在る）があれば、口を呼ばず段 5 の小窓も出さず、
 //   小窓「まだ完了にできません」（F9 の CompleteBlockedDialog）を出す。完了の口が 409 E-KNW-240 を返したときも、読めれば同じ小窓（読めなければ前の知らせ）
+import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useSyncExternalStore } from "react";
 import { isUuid } from "@kaname/contracts";
 import { PAGE_ERROR } from "@/components/k/error-of";
 import { call, type CallErr } from "@/lib/api/call";
 import type { Problem } from "./complete-model";
 import { catalogMessage, messageOf } from "./message";
+import { settleDecided } from "./settle";
 import { uncheckedSpecs, uncheckedTasks } from "./unchecked";
 import { blockingOf, dialogRows, leftFromConflict, type DialogRow } from "@/features/F9/knowledge/spec-guard-shape";
 
@@ -87,6 +89,10 @@ export interface CompleteDeps {
   /** 完了した・断られた：チケットと実行を読み直す */
   onChanged: () => Promise<void>;
 }
+/** 完了の口が答えた（左のメニューの数を合わせる・K-1671）を足した物 */
+interface Flow extends CompleteDeps {
+  onAnswer: (r: { ok: boolean; status: number }) => void;
+}
 
 /** 口が断った（小窓の外に出す物）：閉じて知らせを出し、読み直す。401 は入り直し（共通の扱い） */
 async function refused(d: CompleteDeps, r: CallErr, reload: boolean): Promise<void> {
@@ -109,7 +115,7 @@ async function reach<T>(run: () => Promise<T>): Promise<T | null> {
   }
 }
 
-async function send(d: CompleteDeps, fromDialog: boolean): Promise<void> {
+async function send(d: Flow, fromDialog: boolean): Promise<void> {
   write(d.ticketId, { phase: "sending", dialog: fromDialog });
   const r = await reach(() =>
     call("completeTicket", {
@@ -119,6 +125,7 @@ async function send(d: CompleteDeps, fromDialog: boolean): Promise<void> {
     }),
   );
   if (!r) return unreachable(d.ticketId);
+  d.onAnswer(r);
   if (r.ok) {
     write(d.ticketId, { ...IDLE });
     await d.onChanged();
@@ -139,7 +146,7 @@ async function send(d: CompleteDeps, fromDialog: boolean): Promise<void> {
 }
 
 /** 「完了にする」：確認項目を 1 回読んで数え、小窓か、そのまま完了か */
-async function start(d: CompleteDeps): Promise<void> {
+async function start(d: Flow): Promise<void> {
   if (read(d.ticketId).phase !== "idle") return; // 読んでいる・送っている間の 2 回目は送らない
   write(d.ticketId, { ...IDLE, phase: "reading" });
   const r = await reach(() => call("listTestSpecs", { params: { id: d.ticketId }, screenId: "tickets" }));
@@ -160,7 +167,7 @@ async function start(d: CompleteDeps): Promise<void> {
 }
 
 /** 小窓の「このまま完了にする」（送っている間の 2 回目は送らない。止める小窓からは送らない） */
-async function go(d: CompleteDeps): Promise<void> {
+async function go(d: Flow): Promise<void> {
   const s = read(d.ticketId);
   if (s.phase !== "open" || s.blocked) return;
   await send(d, true);
@@ -172,9 +179,17 @@ function back(ticketId: string): void {
   write(ticketId, { ...IDLE });
 }
 
+/** 前の流れの状態を捨てる（ほかの画面からそのチケットへ移る時・K-1671） */
+export function forgetComplete(ticketId: string): void {
+  if (!states.delete(ticketId)) return;
+  listeners.get(ticketId)?.forEach((l) => l());
+}
+
 /** 流れの状態と操作。題の行のボタンと帯が同じ store を読む */
-export function useComplete(d: CompleteDeps) {
-  const { ticketId } = d;
+export function useComplete(deps: CompleteDeps) {
+  const { ticketId } = deps;
+  const qc = useQueryClient();
+  const d: Flow = { ...deps, onAnswer: (r) => settleDecided(qc, "tickets", r) };
   const sub = useCallback((l: () => void) => subscribe(ticketId, l), [ticketId]);
   const state = useSyncExternalStore(
     sub,

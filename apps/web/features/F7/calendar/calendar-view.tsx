@@ -4,6 +4,7 @@
 //   日を動かすのは 2 つの道：日の小窓の「日を動かす」（キーボード・スマホも同じ道）と、項目をつかんで日のセルへ落とす。どちらも同じ editor が開く。
 //   落とした時点では口に何も送らない（理由を入れて「動かす」を押すと送る）
 //   上に一覧と同じ検索条件の帯（FilterBand・K-1446）を置き、帯の欄（URL）と言葉（この見え方の状態・URL に載せない）を月と期限なしの両方の読みに付ける（K-1447・D-128.195）
+//   見えるグループかを確かめている間（waiting・K-1672）：月と期限なしの口は始めるが、答えも失敗も出さず渡された形だけを描く（帯のマスタは今までどおり帯を出してから読む）
 import { useMemo, useState, type ReactNode } from "react";
 import { ErrorState, LoadingBody, errorText, PAGE_ERROR } from "@/components/k";
 import { BAND_KEYS } from "@/features/F4/ticket-list/band-params";
@@ -24,6 +25,8 @@ export interface CalendarViewProps {
   scopeId: string | null;
   /** チケットを窓で開く（一覧と同じ ① 右の窓・K-1412）。無ければ項目は href で移る */
   onOpen?: (t: PeekTarget) => void;
+  /** 見えるグループかを確かめている間だけ、本体の代わりに描く物（K-1672） */
+  waiting?: ReactNode;
 }
 
 const hrefOf = (r: ListItem) => `/tickets/${encodeURIComponent(r.id)}`;
@@ -58,7 +61,7 @@ function byDayOf(rows: readonly ListItem[], m: MonthView): Record<number, CalIte
   return out;
 }
 
-export function CalendarView({ scopeId, onOpen }: CalendarViewProps) {
+export function CalendarView({ scopeId, onOpen, waiting }: CalendarViewProps) {
   const today = jstToday(new Date());
   const [month, setMonth] = useState<MonthView>(() => monthOf(today));
   // 一度格子を出したら、空になっても格子を出したまま（空の画面は最初に開いたときだけ。
@@ -158,6 +161,8 @@ export function CalendarView({ scopeId, onOpen }: CalendarViewProps) {
     </>
   );
 
+  // 待つ間は答えも失敗も出さない（hook を全部呼んだ後に返す＝答えの後も同じ部品のまま・口を読み直さない）
+  if (waiting) return waiting;
   if (data.month.state === "error") {
     return framed(<ErrorState code={data.month.code} acts={[data.reloadMonth]} />);
   }
