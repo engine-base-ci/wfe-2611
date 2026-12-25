@@ -30,6 +30,7 @@ import "../../F4/ticket-list/ticket-list.css";
 import { stageTone } from "@/components/k/tone";
 import "../overview/tones.css";
 import "./gantt.css";
+import { barLabelOf } from "./gantt-label";
 import { CTX_LABEL } from "./gantt-period";
 import { CELL_WIDTH_TOKEN, readLen } from "./read-len";
 import type { GanttMove, GanttScale, GanttScroll } from "./gantt-inner";
@@ -44,11 +45,13 @@ export type { GanttMove, GanttScale, GanttScroll } from "./gantt-inner";
 
 export interface GanttRow {
   id: string;
-  /** 「EG-126」（親・マイルストーンは無し） */
+  /** 「EG-126」（マイルストーンは無し） */
   number?: string;
   /** 件名の字（「EG-126 更新の見積を作る」「【親】…」） */
   title: string;
   owner: string;
+  /** 担当の id（丸いアイコンの色を決める・K-1677）。無ければ名前で決める（下絵の見本の行だけ） */
+  ownerId?: string;
   /** 状態の名前（stageTone の 1 つ目） */
   stage: string;
   /** 状態の鍵（ticket_stages.key・stageTone の 2 つ目。名前を替えた既定の段も鍵の色・v1.0.4 K-1439） */
@@ -94,7 +97,9 @@ export function toTasks(rows: readonly GanttRow[]): ITask[] {
     const base = {
       id: num.get(r.id) ?? 0,
       text: r.title,
+      label: barLabelOf(r),
       owner: r.owner,
+      ownerId: r.ownerId ?? "",
       stage: r.stage,
       stageKey: r.stageKey ?? "",
       number: r.number ?? "",
