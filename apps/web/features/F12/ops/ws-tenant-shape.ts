@@ -2,6 +2,8 @@
 //   画面の外の純粋な関数（@/ を読まない）。答えの形は 11_tickets/K-1006.md・K-1005.md の「画面が使う答えの形」。
 //   字は下絵（ops-sample.ts・tenant-tabs.tsx）が正。時刻の字は日本時間（Asia/Tokyo）
 
+import { initialOf } from "../../../components/k/tone";
+
 // ---------------------------------------------------------------- 口の答えの形（使う欄だけ）
 export interface WsDetail {
   id: string;
@@ -89,10 +91,6 @@ function md(v: string | null | undefined): string | null {
   return d ? `${pad2(d.getUTCMonth() + 1)}/${pad2(d.getUTCDate())}` : null;
 }
 const head = (s: string) => Array.from(s)[0] ?? "";
-/** 会社の印の字：頭の会社の種類（合同会社・株式会社 など）を除いた最初の 1 字（下絵「合同会社ミナト企画」→「ミ」） */
-const CORP_FORM =
-  /^(?:株式会社|合同会社|有限会社|合資会社|合名会社|一般社団法人|一般財団法人|[(（]株[)）]|[(（]同[)）]|[(（]有[)）])\s*/;
-const markOf = (name: string) => head(name.replace(CORP_FORM, "")) || head(name);
 
 // ---------------------------------------------------------------- 頭・いまの状態・右の情報
 export type FrameTone = "success" | "warning" | "danger";
@@ -105,7 +103,7 @@ export interface FrameView {
   stopped: boolean;
 }
 export function frameView(ws: WsDetail): FrameView {
-  const base = { name: ws.name, mark: markOf(ws.name), sub: subOf(ws) };
+  const base = { name: ws.name, mark: initialOf(ws.name), sub: subOf(ws) };
   if (ws.state === "stopped") {
     const since = md(ws.stop?.stop_on) ?? md(ws.stop?.stopped_at);
     return { ...base, status: since ? `止めている（${since}〜）` : "止めている", tone: "danger", stopped: true };

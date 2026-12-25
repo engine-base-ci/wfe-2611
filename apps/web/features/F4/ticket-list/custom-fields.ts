@@ -13,6 +13,8 @@ export type CustomFieldType =
 export interface CustomOption {
   id: string;
   name: string;
+  /** 選択肢の色の鍵（口の答えに在るときだけ・K-1626） */
+  color_key?: string;
 }
 /** 追加項目のマスタの 1 行（画面が使う鍵） */
 export interface CustomFieldDef {
@@ -59,7 +61,11 @@ function optionsOf(raw: unknown): CustomOption[] {
     .filter((o) => typeof o["id"] === "string" && typeof o["name"] === "string")
     .map((o, i) => ({ o, i }))
     .sort((a, b) => posOf(a.o) - posOf(b.o) || a.i - b.i)
-    .map(({ o }) => ({ id: String(o["id"]).toLowerCase(), name: String(o["name"]) }));
+    .map(({ o }) => ({
+      id: String(o["id"]).toLowerCase(),
+      name: String(o["name"]),
+      ...(typeof o["color_key"] === "string" ? { color_key: o["color_key"] } : {}),
+    }));
 }
 
 /** 種別の口の答え（data）→ 追加項目のマスタ（重なりなく・position の順・同じなら答えに出た順）。形の外の行は捨てる */
@@ -167,18 +173,23 @@ export const customColumnsOf = (visible: readonly string[], defs: readonly Custo
 /** セルに出す形：字（文字・数・金額・日付・チェック）か、選択肢の名前の並び（選ぶ型）。値が無ければ null */
 export type CustomCell = { kind: "text"; text: string } | { kind: "options"; names: string[] } | null;
 
-const optionName = (def: CustomFieldDef, id: string): string =>
-  def.options.find((o) => o.id === id.toLowerCase())?.name ?? MISSING_OPTION;
+const optionOf = (def: CustomFieldDef, id: string): Pick<CustomOption, "name" | "color_key"> =>
+  def.options.find((o) => o.id === id.toLowerCase()) ?? { name: MISSING_OPTION };
+
+/** 選ぶ型の値 → 選んだ選択肢の並び（色つき・K-1626）。無い選択肢は「見つからない」の名前で色なし。選ばない型・値が無い・形が合わないときは空 */
+export function customOptionsOf(def: CustomFieldDef, value: unknown): Pick<CustomOption, "name" | "color_key">[] {
+  if (def.type === "select") return typeof value === "string" ? [optionOf(def, value)] : [];
+  if (def.type !== "multi_select" || !Array.isArray(value)) return [];
+  return value.filter((v): v is string => typeof v === "string").map((v) => optionOf(def, v));
+}
 
 /** 行の custom の値（口の答えのまま）→ セルに出す形。型に合わない値は出さない（null） */
 export function customCellOf(def: CustomFieldDef, value: unknown): CustomCell {
   if (value === null || value === undefined) return null;
   switch (def.type) {
     case "select":
-      return typeof value === "string" ? { kind: "options", names: [optionName(def, value)] } : null;
     case "multi_select": {
-      if (!Array.isArray(value)) return null;
-      const names = value.filter((v): v is string => typeof v === "string").map((v) => optionName(def, v));
+      const names = customOptionsOf(def, value).map((o) => o.name);
       return names.length ? { kind: "options", names } : null;
     }
     case "check":

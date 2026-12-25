@@ -88,7 +88,12 @@ export async function loadChoices(qc: QueryClient): Promise<Load> {
   const kindRows = kinds.data as unknown as (KindChoice & { fields?: unknown })[];
   qc.setQueryData(
     TICKET_KINDS_KEY,
-    kindRows.map((k) => ({ id: k.id, name: k.name, fields: Array.isArray(k.fields) ? k.fields : [] })),
+    kindRows.map((k) => ({
+      id: k.id,
+      name: k.name,
+      color_key: k.color_key ?? null,
+      fields: Array.isArray(k.fields) ? k.fields : [],
+    })),
   );
   const all = scopes.value.rows;
   const writableIds = new Set(scopes.value.writable);
@@ -102,7 +107,12 @@ export async function loadChoices(qc: QueryClient): Promise<Load> {
       scopes: all
         .filter((s) => writableIds.has(s.id))
         .map((s) => ({ id: s.id, name: s.name, ticket_prefix: s.ticket_prefix ?? null })),
-      kinds: kindRows.map((k) => ({ id: k.id, name: k.name, body_template: k.body_template ?? null })),
+      kinds: kindRows.map((k) => ({
+        id: k.id,
+        name: k.name,
+        color_key: k.color_key ?? null,
+        body_template: k.body_template ?? null,
+      })),
       // 担当者に選べるのは、抜けていない・止められていない人だけ
       members: (
         members.data as unknown as {

@@ -10,6 +10,7 @@ import {
   Band,
   BandLine,
   Button,
+  ColorTag,
   Dialog,
   Menu,
   MenuItem,
@@ -17,18 +18,20 @@ import {
   MenuTrigger,
   TextArea,
   TextField,
+  colorOf,
 } from "@/components/k";
-import { stageTone } from "@/components/k/tone";
 import { checkHold, type HoldErrors } from "./hold-fields";
-import "@/features/F7/overview/tones.css";
+import type { StageColors } from "./use-stage-colors";
 import "./progress.css";
 
 export interface StageView {
   key: string;
   name: string;
+  /** 色の鍵（口の color_key・画面は colorOf で読む）。無ければ灰 */
+  color_key?: string | null;
 }
 
-/** 人が動かせる作業の段（札の色は components/k/tone.ts の stageTone(名前, 鍵) → .k-detail-stage[data-f7-tone]） */
+/** 人が動かせる作業の段。色は持たない（会社の状態のマスタから引く・use-stage-colors.ts） */
 export const STAGES = {
   todo: { key: "todo", name: "未着手" },
   doing: { key: "doing", name: "作業中" },
@@ -36,11 +39,17 @@ export const STAGES = {
   done: { key: "done", name: "完了" },
 } as const satisfies Record<string, StageView>;
 
-/** 段の札（頭の行の札と同じ形と色・押せない字の札） */
+/** 段に会社の色を付ける（マスタに無い鍵は色なし＝灰） */
+export const withColor = (stage: StageView, colors: StageColors | undefined): StageView => ({
+  ...stage,
+  color_key: colors?.[stage.key] ?? stage.color_key ?? null,
+});
+
+/** 状態のタグ（どの画面とも同じ形・押せない字の札）。data-stage は段の鍵 */
 export function StageTag({ stage }: { stage: StageView }) {
   return (
-    <span className="k-detail-stage" data-stage={stage.key} data-f7-tone={stageTone(stage.name, stage.key)}>
-      {stage.name}
+    <span data-stage={stage.key}>
+      <ColorTag color={colorOf(stage)}>{stage.name}</ColorTag>
     </span>
   );
 }
@@ -60,6 +69,8 @@ export interface StageMenuProps {
   onPick?: (pick: StagePick) => void;
   /** 送っている間：札を押せない（MenuTrigger の disabled・焦点は札に残る） */
   busy?: boolean;
+  /** 選ぶ段の色（鍵 → 色の鍵）。無ければ灰 */
+  colors?: StageColors;
   /** 完了にできるか（口の can.complete）。false なら作業中でも「完了」は押せない（既定は true） */
   canComplete?: boolean;
 }
@@ -68,30 +79,36 @@ export interface StageMenuProps {
 export type StagePick = "todo" | "doing" | "hold" | "complete" | "reopen";
 
 /** 頭の行の段の札。押すとメニュー（未着手・作業中・保留…・完了にする…／完了なら 開き直す） */
-export function StageMenu({ stage, canChange, locked, open, onPick, busy, canComplete = true }: StageMenuProps) {
+export function StageMenu({
+  stage,
+  canChange,
+  locked,
+  open,
+  onPick,
+  busy,
+  colors,
+  canComplete = true,
+}: StageMenuProps) {
   if (locked)
     return (
       <span
-        className="k-detail-stage k-prog-stage-locked"
+        className="k-prog-stage-locked"
         data-stage={stage.key}
-        data-f7-tone={stageTone(stage.name, stage.key)}
         data-part="stage"
         title={LOCKED_TEXT}
         aria-label={`${stage.name}（${LOCKED_TEXT}）`}
       >
-        {stage.name}
-        <Lock size={11} aria-hidden="true" />
+        {/* 左の丸の代わりに鍵の印（幅は鍵の無いタグと同じ・K-1100） */}
+        <ColorTag color={colorOf(stage)} mark="none">
+          <Lock className="k-prog-stage-lock" aria-hidden="true" />
+          {stage.name}
+        </ColorTag>
       </span>
     );
   if (!canChange)
     return (
-      <span
-        className="k-detail-stage"
-        data-stage={stage.key}
-        data-f7-tone={stageTone(stage.name, stage.key)}
-        data-part="stage"
-      >
-        {stage.name}
+      <span data-stage={stage.key} data-part="stage">
+        <ColorTag color={colorOf(stage)}>{stage.name}</ColorTag>
       </span>
     );
   const done = stage.key === "done";
@@ -103,19 +120,17 @@ export function StageMenu({ stage, canChange, locked, open, onPick, busy, canCom
       className="k-prog-item"
       onSelect={() => onPick?.(pick)}
     >
-      <StageTag stage={to} />
+      <StageTag stage={withColor(to, colors)} />
       {to.key === stage.key && !note ? <span aria-label="いまの段">✓</span> : null}
       {note ? <span className="k-prog-item-note">{note}</span> : null}
     </MenuItem>
   );
   return (
     <Menu defaultOpen={open ?? false}>
-      <MenuTrigger
-        className="k-detail-stage k-prog-stage-btn"
-        label={`状態：${stage.name}（変える）`}
-        disabled={busy ?? false}
-      >
-        <span data-part="stage">{stage.name}</span>
+      <MenuTrigger className="k-prog-stage-btn" label={`状態：${stage.name}（変える）`} disabled={busy ?? false}>
+        <span data-part="stage">
+          <ColorTag color={colorOf(stage)}>{stage.name}</ColorTag>
+        </span>
         <span aria-hidden="true">▾</span>
       </MenuTrigger>
       <MenuPopup className="k-prog-menu">

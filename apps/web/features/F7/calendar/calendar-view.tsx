@@ -5,10 +5,9 @@
 //   落とした時点では口に何も送らない（理由を入れて「動かす」を押すと送る）
 //   上に一覧と同じ検索条件の帯（FilterBand・K-1446）を置き、帯の欄（URL）と言葉（この見え方の状態・URL に載せない）を月と期限なしの両方の読みに付ける（K-1447・D-128.195）
 import { useMemo, useState, type ReactNode } from "react";
-import { ErrorState, LoadingBody, errorText, PAGE_ERROR } from "@/components/k";
+import { ErrorState, LoadingBody, colorOf, errorText, PAGE_ERROR } from "@/components/k";
 import { BAND_KEYS } from "@/features/F4/ticket-list/band-params";
 import { FilterBand, useUrlExtra } from "@/features/F4/ticket-list/filter-band";
-import { kindTone, stageTone } from "@/components/k/tone";
 import type { ListItem } from "@/features/F4/ticket-list/use-ticket-list";
 import type { PeekTarget } from "@/features/F4/ticket-peek/use-peek";
 import { jstToday, monthOf, shiftMonth, type MonthView } from "../due/due-dates";
@@ -27,19 +26,22 @@ export interface CalendarViewProps {
 }
 
 const hrefOf = (r: ListItem) => `/tickets/${encodeURIComponent(r.id)}`;
-const calItem = (r: ListItem): CalItem => ({
+/** 行 → 格子の項目。色は口の color_key だけで決まる（colorOf・K-1624） */
+export const calItem = (r: ListItem): CalItem => ({
   number: r.number,
   title: r.title,
-  kindTone: kindTone(r.kind?.name ?? ""),
+  kindColor: colorOf(r.kind),
   late: r.overdue,
   href: hrefOf(r),
 });
-const dayItem = (r: ListItem): DayItem => ({
+/** 行 → 日の小窓の 1 行（種別と状態のタグ） */
+export const dayItem = (r: ListItem): DayItem => ({
   number: r.number,
   title: r.title,
-  kindTone: kindTone(r.kind?.name ?? ""),
+  kind: r.kind?.name ?? "",
+  kindColor: colorOf(r.kind),
   stage: r.stage?.name ?? "",
-  stageTone: stageTone(r.stage?.name ?? "", r.stage?.key),
+  stageColor: colorOf(r.stage),
   owner: r.assignee?.display_name ?? "",
   href: hrefOf(r),
 });

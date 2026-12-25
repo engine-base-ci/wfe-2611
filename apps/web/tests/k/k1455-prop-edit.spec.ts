@@ -443,9 +443,9 @@ test("K1455-UI-025 優先度のマスタを読んでいる間・読めない（5
     await openNotion(page, 1440);
     const box = combo(page, "優先度");
     await expectDisabled(box);
-    if (want) await expect(box.locator(".k-face", { hasText: want })).toBeVisible();
+    if (want) await expect(box.locator(".k-color-tag", { hasText: want })).toBeVisible();
     else {
-      await expect(box.locator(".k-face")).toHaveCount(0);
+      await expect(box.locator(".k-color-tag")).toHaveCount(0);
       await expect(box).not.toContainText(/高|中|低/);
     }
     await box.click({ force: true });

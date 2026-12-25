@@ -7,6 +7,7 @@
 //   K-1404 の置き場 /dev/mock/v104-loading とは別。1 つの id ＝ 1 つの状態。状態の並びは { id, screen, label, ticket, leaf } の順と引用符を崩さない（機械が読む）
 import type { ReactNode } from "react";
 import { LoadingBody, MeSub, PageBody, Shell, SkelBar, Toaster, type Crumb, type ShellProps } from "@/components/k";
+import { GroupMark } from "@/components/k/color-tag";
 import { WsHead, WsSub } from "@/features/F10/invite/views";
 import { LogPage } from "@/features/F10/ws/log";
 import { SettingsLoading, SettingsPage } from "@/features/F10/ws/settings";
@@ -130,9 +131,9 @@ function ListHead({ view }: { view: "calendar" | "gantt" }) {
   return (
     <header className="k-page-head k-list-head">
       <div className="k-list-head-row">
-        <span className="k-list-scope-mark" data-tone="teal" aria-hidden="true">
+        <GroupMark color="teal" className="k-list-scope-mark">
           EG
-        </span>
+        </GroupMark>
         <h1 id="tickets-title">営業</h1>
         <span className="k-list-dim">（EG）</span>
       </div>

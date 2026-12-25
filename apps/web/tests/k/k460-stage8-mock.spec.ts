@@ -266,7 +266,6 @@ const TONES = [
   "coral",
   "sage",
 ];
-
 test("K460-DS-001 正本（DESIGN-kaname.md の components）と生成物（k-tokens.css）に、足す値 14 の部品・17 の欄が入っている（値は下絵が借りていた値のまま）", () => {
   const design = readFileSync(DESIGN, "utf8");
   const tokens = readFileSync(TOKENS, "utf8");

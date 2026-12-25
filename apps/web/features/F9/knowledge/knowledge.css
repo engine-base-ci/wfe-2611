@@ -251,18 +251,8 @@
   min-width: var(--k-s-lg);
   height: calc(var(--k-s-md) + var(--k-s-xs));
   border-radius: var(--k-r-sm);
-  color: var(--k-on-primary);
   font-size: var(--k-text-label-xs);
   font-weight: var(--k-fw-label-xs);
-}
-.k-f9-code[data-tone="teal"] {
-  background: var(--k-d-teal);
-}
-.k-f9-code[data-tone="plum"] {
-  background: var(--k-d-plum);
-}
-.k-f9-code[data-tone="amber"] {
-  background: var(--k-d-amber);
 }
 .k-f9-shared {
   flex: none;

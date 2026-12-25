@@ -18,11 +18,11 @@ import { MEMBERS } from "../features/F12/ops/ops-sample";
 import { WS_AUDIT, WS_INQUIRIES, WS_MEMBERS, wsBillingOf, wsOf } from "../tests/k/ops-ws-answers";
 
 describe("K-971 頭といまの状態", () => {
-  it("K971-UN-001 頭と 4 つの数：名前・印「ミ」・使っている（success）・「チーム ・ 8 人」（人数は members.count・PC の数ではない）。PC 6 / 8・今月の実行 1,284（上限は持たないので sub なし・D-156.63）・止まった実行 3（先週は 0・warn）・ファイル 2.1 GB（上限の sub なし）。最近のことの 2 行目は口の detail（無ければ無し・D-156.47）。止めている会社は「止めている（MM/DD〜）」danger", () => {
+  it("K971-UN-001 頭と 4 つの数：名前・印「合」（名前の最初の 1 字・K-1690）・使っている（success）・「チーム ・ 8 人」（人数は members.count・PC の数ではない）。PC 6 / 8・今月の実行 1,284（上限は持たないので sub なし・D-156.63）・止まった実行 3（先週は 0・warn）・ファイル 2.1 GB（上限の sub なし）。最近のことの 2 行目は口の detail（無ければ無し・D-156.47）。止めている会社は「止めている（MM/DD〜）」danger", () => {
     const f = frameView(wsOf());
     expect([f.name, f.mark, f.status, f.tone, f.sub]).toEqual([
       "合同会社ミナト企画",
-      "ミ",
+      "合",
       "使っている",
       "success",
       "チーム ・ 8 人",

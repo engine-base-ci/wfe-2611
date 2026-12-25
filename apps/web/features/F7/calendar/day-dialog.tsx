@@ -2,19 +2,20 @@
 // 日の小窓（キャンバス CalDay・K-481）：その日のチケットの一覧と、その日が期限のチケットを作る行。
 //   期限を動かすときは理由が必須（D-151.11）：各行の「日を動かす」を開くと、動かす先と理由の欄が出る（案）。理由は変更の 1 行に残り、担当者に知らせが出る。
 //   形は共通の小窓（components/k の Dialog）。開閉・戻り先は Dialog が持つ
-import { Button, Dialog, NoticeBox, TextArea, TextField } from "@/components/k";
+import { Button, ColorTag, Dialog, NoticeBox, TextArea, TextField, type ColorKey } from "@/components/k";
 import "../../F4/ticket-list/ticket-list.css";
-import "../overview/tones.css";
 import "./calendar.css";
-import type { Tone } from "../overview/head";
 import { openItemClick } from "./calendar-grid";
 
 export interface DayItem {
   number: string;
   title: string;
-  kindTone: Tone;
+  /** 種別の名前と色の鍵（colorOf の答え・K-1624） */
+  kind: string;
+  kindColor: ColorKey;
+  /** 状態の名前と色の鍵 */
   stage: string;
-  stageTone: Tone;
+  stageColor: ColorKey;
   /** 担当者の名前（理由の補足「担当の〇〇さんに知らせる」） */
   owner: string;
   href?: string;
@@ -102,30 +103,59 @@ function MoveEditor({ item, move, acts }: { item: DayItem; move: DayMove; acts?:
   );
 }
 
+/** 1 件の行：種別のタグ・題名（押すと窓で開く）・状態のタグ・日を動かす */
+export function DayRow({
+  item: i,
+  expanded = false,
+  onMoveOpen,
+  onOpenItem,
+}: {
+  item: DayItem;
+  /** この行の「日を動かす」を開いているか */
+  expanded?: boolean;
+  onMoveOpen?: (number: string) => void;
+  onOpenItem?: (number: string) => void;
+}) {
+  return (
+    <div className="k-f7-calendar-day-row">
+      {i.kind ? (
+        <ColorTag color={i.kindColor} size="sm">
+          {i.kind}
+        </ColorTag>
+      ) : null}
+      <a className="k-f7-calendar-day-main" href={i.href ?? "#"} {...openItemClick(i.number, onOpenItem)}>
+        <span className="k-list-dim">{i.number}</span> {i.title}
+      </a>
+      {i.stage ? (
+        <ColorTag color={i.stageColor} size="sm">
+          {i.stage}
+        </ColorTag>
+      ) : null}
+      <button
+        type="button"
+        className="k-list-tool"
+        aria-expanded={expanded}
+        aria-label={`${i.number} の日を動かす`}
+        {...(onMoveOpen ? { onClick: () => onMoveOpen(i.number) } : {})}
+      >
+        日を動かす
+      </button>
+    </div>
+  );
+}
+
 export function DayDialog({ open, onOpenChange, title, note, items, moving, acts, onOpenItem }: DayDialogProps) {
   return (
     <Dialog open={open} onOpenChange={(o) => onOpenChange?.(o)} title={title} {...(note ? { subtitle: note } : {})}>
       <ul className="k-f7-calendar-day-list">
         {items.map((i) => (
           <li key={i.number}>
-            <div className="k-f7-calendar-day-row">
-              <span className="k-f7-calendar-dot" data-f7-tone={i.kindTone} aria-hidden="true" />
-              <a className="k-f7-calendar-day-main" href={i.href ?? "#"} {...openItemClick(i.number, onOpenItem)}>
-                <span className="k-list-dim">{i.number}</span> {i.title}
-              </a>
-              <span className="k-f7-calendar-stage" data-f7-tone={i.stageTone}>
-                {i.stage}
-              </span>
-              <button
-                type="button"
-                className="k-list-tool"
-                aria-expanded={moving?.number === i.number}
-                aria-label={`${i.number} の日を動かす`}
-                {...(acts ? { onClick: () => acts.onMoveOpen(i.number) } : {})}
-              >
-                日を動かす
-              </button>
-            </div>
+            <DayRow
+              item={i}
+              expanded={moving?.number === i.number}
+              {...(acts ? { onMoveOpen: acts.onMoveOpen } : {})}
+              {...(onOpenItem ? { onOpenItem } : {})}
+            />
             {moving?.number === i.number ? <MoveEditor item={i} move={moving} acts={acts} /> : null}
           </li>
         ))}

@@ -1,5 +1,5 @@
 "use client";
-// メンバー（K-420・K-818・画面 members・道 /members）。外枠（TicketShell）の中に、ワークスペースの管理の頭（WsHead）・第 2 ナビ（WsSub）・本文（F10 の MembersPage）。
+// メンバー（K-420・K-818・画面 members・道 /members）。外枠（TicketShell）の中に、ワークスペースの管理の枠（AdminFrame：頭と第 2 ナビ）・本文（F10 の MembersPage）。
 //   K-818：本文を段 11 の部品 features/F10/members に替えた。グループごとの行（初めは自分の主のグループだけ開く・読み直しでは触らない）・役割の ▾（use-role-change.ts）・
 //   行の「⋯」（行き先はメンバーの 1 人の画面 /members/<id>・?do=…）・最後に使った日・上の 1 行（members-shape.ts）。見られない人（管理者でない）は外枠の中に NoAccess（並びの口を呼ばない）
 //   見た目はモック /dev/mock/f8/inv-* と同じ部品（views.tsx）。動き：getWorkspaceMembers（K-419）を 1 回読む → グループごとの並び。
@@ -27,6 +27,7 @@ import { RequireRole, useMyRoles } from "@/lib/auth/role";
 import { StepUp } from "@/features/F1/security/step-up";
 import { ONCE } from "@/features/F4/create-ticket/ticket-shell";
 import { NoShell, ShellFrame } from "@/features/F4/create-ticket/shell-host";
+import { AdminFrame } from "@/features/F10/ws/admin-frame";
 import { MEMBERS_KEY, SCREEN, useMembers } from "./use-members";
 import {
   CLOSED,
@@ -62,15 +63,7 @@ import {
 import { GuestGroupDialog } from "./guest-group-views";
 import { GuestTabContent, useGuestGroupEditing } from "./guest-tab";
 import { createGuestGroup, GUEST_GROUPS_KEY, GuestGroupsError, useGuestGroups } from "./use-guest-groups";
-import {
-  GUEST_ROLE,
-  InviteDialog,
-  MembersBody as GuestsBody,
-  WsHead,
-  WsSub,
-  type InviteValues,
-  type MemberGroup,
-} from "./views";
+import { GUEST_ROLE, InviteDialog, MembersBody as GuestsBody, type InviteValues, type MemberGroup } from "./views";
 import { bandOf, initialOpen, toGroups } from "@/features/F10/members/members-shape";
 import { useRoleChange, type RoleResult } from "@/features/F10/members/use-role-change";
 import type { MoreAction } from "@/features/F10/members/person-row";
@@ -90,10 +83,8 @@ const PENDING: readonly PendingButton[] = [];
 /** 見られる役（管理者・R1・R2） */
 const CAN_SEE = ["R1", "R2"];
 /** 「⋯」の行き先（メンバーの 1 人の画面・小窓は K-819 の ?do=） */
-const DO_OF: Record<Exclude<MoreAction, "role">, string> = {
-  tickets: "",
-  move: "?do=move",
-  also: "?do=also",
+const DO_OF: Record<MoreAction, string> = {
+  detail: "",
   suspend: "?do=suspend",
   resume: "?do=resume",
   remove: "?do=remove",
@@ -117,21 +108,17 @@ export function Tabs({ guest, members, guests }: { guest: boolean; members?: num
 
 /** 読み込み中の形（R13・K-1404）：会社の帯・見出し・頭のボタン（どれも押せない）・タブ（数なし）は出したまま、並びの所だけ表の形の棒。
  *  known＝false（役がまだ分からない）は「あなたは管理者」と第 2 ナビを出さない。会社名が空なら名前の所は棒 */
-function MembersLoading({ company, known, guestTab }: { company: string; known: boolean; guestTab: boolean }) {
+function MembersLoading({ known, guestTab }: { known: boolean; guestTab: boolean }) {
   const tabs = <Tabs guest={guestTab} />;
   const body = <LoadingBody shape="table" />;
   return (
-    <>
-      <WsHead name={company} initial={company.slice(0, 1)} known={known} />
-      <div className="k-me-wrap">
-        {known ? <WsSub /> : null}
-        {guestTab ? (
-          <GuestsBody groups={[]} guest title={GUEST_TITLE} sub={GUEST_SUB} tabs={tabs} inviteDisabled content={body} />
-        ) : (
-          <MembersBody groups={[]} open={[]} tabs={tabs} inviteDisabled content={body} />
-        )}
-      </div>
-    </>
+    <AdminFrame active="members" known={known}>
+      {guestTab ? (
+        <GuestsBody groups={[]} guest title={GUEST_TITLE} sub={GUEST_SUB} tabs={tabs} inviteDisabled content={body} />
+      ) : (
+        <MembersBody groups={[]} open={[]} tabs={tabs} inviteDisabled content={body} />
+      )}
+    </AdminFrame>
   );
 }
 
@@ -150,7 +137,7 @@ export function MembersPage() {
     return (
       <ShellFrame screen="members" crumbs={[{ label: "ワークスペースの管理", disabled: true }, { label: "メンバー" }]}>
         {/* 役が分からない間：会社名は棒・役の項目は出さない（K138-SH-021）・メンバーの口は呼ばない */}
-        <MembersLoading company="" known={false} guestTab={guestTab} />
+        <MembersLoading known={false} guestTab={guestTab} />
       </ShellFrame>
     );
   if (!roles.some((r) => CAN_SEE.includes(r)))
@@ -264,12 +251,8 @@ function MembersScreen() {
         to,
       });
     },
-    onMore: (_g: GroupData, row: { id: string }, a: MoreAction) => {
-      if (a !== "role") router.push(`/members/${row.id}${DO_OF[a]}`);
-    },
+    onMore: (_g: GroupData, row: { id: string }, a: MoreAction) => router.push(`/members/${row.id}${DO_OF[a]}`),
   };
-
-  const company = (who.data as { workspace_name?: string | null } | undefined)?.workspace_name?.trim() ?? "";
 
   const reset = () => {
     setLocalErr(null);
@@ -524,83 +507,79 @@ function MembersScreen() {
   return (
     <ShellFrame screen="members" crumbs={[{ label: "ワークスペースの管理", disabled: true }, { label: "メンバー" }]}>
       {members.isPending || who.isPending ? (
-        <MembersLoading company={company} known guestTab={guestTab} />
+        <MembersLoading known guestTab={guestTab} />
       ) : (
-        <>
-          <WsHead name={company} initial={company.slice(0, 1)} />
-          <div className="k-me-wrap">
-            <WsSub members={view?.count ?? 0} />
-            {guestTab ? (
-              <GuestsBody
-                groups={gview?.groups ?? []}
-                guest
-                title={GUEST_TITLE}
-                sub={GUEST_SUB}
-                tabs={tabs}
-                inviteDisabled={!view}
-                onInvite={() => openDialog()}
-                onCreateGroup={() => openCreate(false)}
-                onInviteGroup={(g) => openDialog(g)}
-                onRenameGroup={(g) => {
-                  const a = gview?.raw.find((x) => x.id === g.id);
-                  if (a) editing.startRename(a);
-                }}
-                onDeleteGroup={(g) => {
-                  const a = gview?.raw.find((x) => x.id === g.id);
-                  if (a) editing.startDelete(a);
-                }}
-                onGuestAct={(act, r) => editing.startGuest(act, r)}
-                {...(guests.isPending
-                  ? { content: <Loading /> }
-                  : guestState
-                    ? { content: <GuestTabContent state={guestState} onRetry={() => void guests.refetch()} /> }
-                    : {})}
-              />
-            ) : (
-              <MembersBody
-                groups={groups}
-                tabs={tabs}
-                open={opened}
-                onToggle={toggle}
-                band={band ? <Band tone="wait" title={band.title} {...(band.sub ? { sub: band.sub } : {})} /> : null}
-                emptyText={EMPTY_GROUP}
-                disabledButtons={PENDING}
-                inviteDisabled={!view}
-                onInvite={() => openDialog()}
-                onAddGroup={groupAdd.open /* K-805 */}
-                addGroupDisabled={!view /* K-805：並びが読めない間は押せない */}
-                onEditGroup={groupEdit.openEdit /* K-806：鍵は groupKey */}
-                onReorder={groupEdit.openOrder /* K-806 */}
-                rowActs={rowActs}
-                {...(roleNote || rows.notice || groupEdit.pageNotice
-                  ? {
-                      notice: (
-                        <>
-                          {
-                            groupEdit.pageNotice ? (
-                              <Callout tone="danger">{groupEdit.pageNotice}</Callout>
-                            ) : null /* K-806 */
-                          }
-                          {rows.notice ? <Callout tone={rows.notice.tone}>{rows.notice.text}</Callout> : null}
-                          {roleNote ? (
-                            <Callout tone="danger" {...(roleNote.title ? { title: roleNote.title } : {})}>
-                              {roleNote.text}
-                            </Callout>
-                          ) : null}
-                        </>
-                      ),
-                    }
+        <AdminFrame active="members" members={view?.count ?? 0}>
+          {guestTab ? (
+            <GuestsBody
+              groups={gview?.groups ?? []}
+              guest
+              title={GUEST_TITLE}
+              sub={GUEST_SUB}
+              tabs={tabs}
+              inviteDisabled={!view}
+              onInvite={() => openDialog()}
+              onCreateGroup={() => openCreate(false)}
+              onInviteGroup={(g) => openDialog(g)}
+              onRenameGroup={(g) => {
+                const a = gview?.raw.find((x) => x.id === g.id);
+                if (a) editing.startRename(a);
+              }}
+              onDeleteGroup={(g) => {
+                const a = gview?.raw.find((x) => x.id === g.id);
+                if (a) editing.startDelete(a);
+              }}
+              onGuestAct={(act, r) => editing.startGuest(act, r)}
+              {...(guests.isPending
+                ? { content: <Loading /> }
+                : guestState
+                  ? { content: <GuestTabContent state={guestState} onRetry={() => void guests.refetch()} /> }
                   : {})}
-                onInviteGroup={inviteGroup}
-                onResend={(id) => void rows.resend(id, emailOf(id))}
-                onRevoke={(id) => rows.askRevoke(id, emailOf(id))}
-                resentIds={rows.resentIds}
-                busyId={rows.busyId}
-                {...(members.isError ? { failure: { text: LOAD_FAILED, onRetry: () => void members.refetch() } } : {})}
-              />
-            )}
-          </div>
-        </>
+            />
+          ) : (
+            <MembersBody
+              groups={groups}
+              tabs={tabs}
+              open={opened}
+              onToggle={toggle}
+              band={band ? <Band tone="wait" title={band.title} {...(band.sub ? { sub: band.sub } : {})} /> : null}
+              emptyText={EMPTY_GROUP}
+              disabledButtons={PENDING}
+              inviteDisabled={!view}
+              onInvite={() => openDialog()}
+              onAddGroup={groupAdd.open /* K-805 */}
+              addGroupDisabled={!view /* K-805：並びが読めない間は押せない */}
+              onEditGroup={groupEdit.openEdit /* K-806：鍵は groupKey */}
+              onReorder={groupEdit.openOrder /* K-806 */}
+              rowActs={rowActs}
+              {...(roleNote || rows.notice || groupEdit.pageNotice
+                ? {
+                    notice: (
+                      <>
+                        {
+                          groupEdit.pageNotice ? (
+                            <Callout tone="danger">{groupEdit.pageNotice}</Callout>
+                          ) : null /* K-806 */
+                        }
+                        {rows.notice ? <Callout tone={rows.notice.tone}>{rows.notice.text}</Callout> : null}
+                        {roleNote ? (
+                          <Callout tone="danger" {...(roleNote.title ? { title: roleNote.title } : {})}>
+                            {roleNote.text}
+                          </Callout>
+                        ) : null}
+                      </>
+                    ),
+                  }
+                : {})}
+              onInviteGroup={inviteGroup}
+              onResend={(id) => void rows.resend(id, emailOf(id))}
+              onRevoke={(id) => rows.askRevoke(id, emailOf(id))}
+              resentIds={rows.resentIds}
+              busyId={rows.busyId}
+              {...(members.isError ? { failure: { text: LOAD_FAILED, onRetry: () => void members.refetch() } } : {})}
+            />
+          )}
+        </AdminFrame>
       )}
       <InviteDialog
         open={open && !stepUp && !create.open}

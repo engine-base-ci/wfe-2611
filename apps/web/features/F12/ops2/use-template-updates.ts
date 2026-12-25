@@ -3,6 +3,7 @@
 //   読めないとき：403 は「見えない」、ほか（503・網の切れ・形が違う）は「読めなかった」（ふつうに見せない・G-15）
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { call, type CallArgs, type CallErr, type CallResult } from "@/lib/api/call";
+import { rereadTemplateMasters } from "@/lib/api/master-keys";
 import { ONCE } from "@/features/F4/create-ticket/ticket-shell";
 import { updateOf, type KindTemplateUpdateIn } from "./template-update-shape";
 import type { TemplateChoice } from "./views-skills";
@@ -56,7 +57,8 @@ export function useApplyUpdate() {
     } catch {
       return { ok: false, err: null };
     }
-    await qc.invalidateQueries({ queryKey: UPDATES_KEY });
+    // 受けたら会社の状態・種別・追加項目も替わる：覚えている読みを古い印にする（K-1623）
+    await Promise.all([qc.invalidateQueries({ queryKey: UPDATES_KEY }), ...(r.ok ? [rereadTemplateMasters(qc)] : [])]);
     return r.ok ? { ok: true } : { ok: false, err: r };
   };
 }

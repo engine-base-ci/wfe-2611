@@ -18,7 +18,7 @@ import { COND_KEYS, without, withParams } from "@/features/F7/saved/filter-param
 import { SaveViewButton } from "@/features/F7/saved/save-view-dialog";
 import { useListDensity } from "@/features/F7/saved/use-list-density";
 import { useListFields, useListNames, useStageNames } from "@/features/F7/saved/use-list-names";
-import { FilterBand } from "./filter-band";
+import { FilterBand, type FilterBandProps } from "./filter-band";
 import { STAGE_ALL } from "./filter-bar";
 import { ColumnSettings, type Columns } from "./list-columns";
 import type { ListGroup } from "./use-list-group";
@@ -125,7 +125,13 @@ export function ListSearch({
   query = "",
   extra = NONE_EXTRA,
   onExtra,
-}: { onQuery: (q: string) => void; query?: string } & ExtraProps) {
+  sampleStages,
+}: {
+  onQuery: (q: string) => void;
+  query?: string;
+  /** 下絵の状態のマスタの見本（本番は口から読む） */
+  sampleStages?: FilterBandProps["sampleStages"];
+} & ExtraProps) {
   const live = onExtra !== undefined;
   const set = (next: ListExtra) => onExtra?.(next);
   const [advanced, setAdvanced] = useState(false);
@@ -149,6 +155,7 @@ export function ListSearch({
         where="一覧"
         extra={extra}
         {...(onExtra ? { onExtra } : {})}
+        {...(sampleStages ? { sampleStages } : {})}
         query={query}
         onQuery={sendQuery}
         head={<SearchHead advanced={advanced} onAdvanced={setAdvanced} q={text} />}

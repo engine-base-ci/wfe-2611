@@ -64,7 +64,7 @@ const SAMPLE_STOP: TenantStopBand = { reason: "請求が払われない", since:
 
 const SAMPLE_VIEW: FrameView = {
   name: "合同会社ミナト企画",
-  mark: "ミ",
+  mark: "合",
   status: "使っている",
   tone: "success",
   sub: "チーム ・ 8 人",

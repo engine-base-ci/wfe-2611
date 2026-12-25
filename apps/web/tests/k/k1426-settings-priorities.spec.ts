@@ -22,13 +22,13 @@ const overflowX = (p: Page) =>
 const row = (page: Page, name: string) =>
   page
     .locator(`${LIST} li.k-f9s-stage`)
-    .filter({ has: page.locator(".k-face-text", { hasText: new RegExp(`^${name}$`) }) });
+    .filter({ has: page.locator(".k-f9s-stage-row .k-color-tag-text", { hasText: new RegExp(`^${name}$`) }) });
 const editBtn = (page: Page, name: string) => page.getByRole("button", { name: `${name}を直す`, exact: true });
 const delBtn = (page: Page, name: string) => page.getByRole("button", { name: `${name}を消す`, exact: true });
 const grip = (page: Page, name: string) => page.getByRole("button", { name: `${name}を並べ替える`, exact: true });
 const edit = (page: Page, name: string) => row(page, name).locator(".k-f9s-stage-edit");
 /** 一覧の段の名前（待つ形で見る：toHaveText は読み直しが終わるまで待つ） */
-const faces = (page: Page) => page.locator(`${LIST} .k-f9s-stage-row .k-face-text`);
+const faces = (page: Page) => page.locator(`${LIST} .k-f9s-stage-row .k-color-tag-text`);
 const names = (page: Page) => faces(page).allTextContents();
 
 let owner: Awaited<ReturnType<typeof signupViaApi>>;
@@ -56,7 +56,7 @@ for (const w of WS_WIDTHS) {
     ["priorities-edit", async (p: Page) => editBtn(p, "高").click()],
     ["priorities-delete", async (p: Page) => delBtn(p, "低").click()],
   ] as const) {
-    test(`K1426-UI-001 ${id} 幅 ${w}：一覧（つまみ・色と印の顔・理由が必須と既定の札・使っている数・直す・消す）・直す欄（名前・色 10・印 4・理由を必須にする・やめる・保存する）・消す小窓（移す先・N 件を移して消す）・「優先度を足す」の位置と大きさと字がモックと同じ（matchWs の bad が 0）`, async ({
+    test(`K1426-UI-001 ${id} 幅 ${w}：一覧（つまみ・色と印の顔・理由が必須と既定の札・使っている数・直す・消す）・直す欄（名前・色 16・印 4・理由を必須にする・やめる・保存する）・消す小窓（移す先・N 件を移して消す）・「優先度を足す」の位置と大きさと字がモックと同じ（matchWs の bad が 0）`, async ({
       browser,
     }: {
       browser: Browser;
@@ -107,14 +107,14 @@ test("K1426-UI-002 タブ「優先度」が種別・状態の次に在り（項�
   await expect(page.locator(LIST)).toBeVisible();
 });
 
-test("K1426-UI-003 一覧：上から 高・中・低・顔は色と印（高＝danger と上向き・中＝amber と横・低＝neutral と下向き）・高に「理由が必須」・中に「既定」・「8 件で使用中」「41 件で使用中」「12 件で使用中」・説明文", async ({
+test("K1426-UI-003 一覧：上から 高・中・低・顔は色と印（高＝red と上向き・中＝amber と横・低＝gray と下向き）・高に「理由が必須」・中に「既定」・「8 件で使用中」「41 件で使用中」「12 件で使用中」・説明文", async ({
   page,
 }) => {
   await open(page);
   await expect(faces(page)).toHaveText(["高", "中", "低"]);
-  await expect(row(page, "高").locator(".k-face")).toHaveAttribute("data-f7-tone", "danger");
-  await expect(row(page, "中").locator(".k-face")).toHaveAttribute("data-f7-tone", "amber");
-  await expect(row(page, "低").locator(".k-face")).toHaveAttribute("data-f7-tone", "neutral");
+  await expect(row(page, "高").locator(".k-f9s-stage-row .k-color-tag")).toHaveAttribute("data-color", "red");
+  await expect(row(page, "中").locator(".k-f9s-stage-row .k-color-tag")).toHaveAttribute("data-color", "amber");
+  await expect(row(page, "低").locator(".k-f9s-stage-row .k-color-tag")).toHaveAttribute("data-color", "gray");
   await expect(row(page, "高")).toContainText("理由が必須");
   await expect(row(page, "中")).toContainText("既定");
   await expect(row(page, "低")).not.toContainText("既定");
@@ -141,14 +141,14 @@ test("K1426-UI-004 既定の段（中）の「消す」は押せない形（titl
 });
 
 // ---------------------------------------------------------------- 直す
-test("K1426-UI-005 「直す」で行が開き、名前（今の名前）・色 10（今の色「赤」が選ばれる）・印 4（今の「上向き」が選ばれる）・「理由を必須にする」（高は入っている）・やめる・保存する・開くのは 1 行だけ・「やめる」は口を呼ばず閉じる", async ({
+test("K1426-UI-005 「直す」で行が開き、名前（今の名前）・色 16（今の色「赤」が選ばれる）・印 4（今の「上向き」が選ばれる）・「理由を必須にする」（高は入っている）・やめる・保存する・開くのは 1 行だけ・「やめる」は口を呼ばず閉じる", async ({
   page,
 }) => {
   const mk = await open(page);
   await editBtn(page, "高").click();
   const e = edit(page, "高");
   await expect(e.getByRole("textbox", { name: "名前", exact: true })).toHaveValue("高");
-  await expect(e.locator(".k-f9s-swatch")).toHaveCount(10);
+  await expect(e.locator(".k-color-swatch")).toHaveCount(16);
   await expect(e.getByRole("radio", { name: "赤", exact: true })).toBeChecked();
   await expect(e.getByRole("group", { name: "印", exact: true }).getByRole("radio")).toHaveCount(4);
   await expect(e.getByRole("radio", { name: "上向き", exact: true })).toBeChecked();
@@ -180,7 +180,7 @@ test("K1426-UI-006 名前・色・印・理由を直して保存：書く口 1 �
     });
   await expect(page.getByRole("status").filter({ hasText: "優先度「最低」を保存しました" })).toBeVisible();
   await expect(page.locator(`${LIST} .k-f9s-stage-edit`)).toHaveCount(0);
-  await expect(row(page, "最低").locator(".k-face")).toHaveAttribute("data-f7-tone", "indigo");
+  await expect(row(page, "最低").locator(".k-f9s-stage-row .k-color-tag")).toHaveAttribute("data-color", "indigo");
   await expect(row(page, "最低")).toContainText("理由が必須");
   await expect.poll(() => mk.count("list")).toBe(2);
 });
@@ -286,7 +286,7 @@ test("K1426-UI-010 「優先度を足す」の小窓（名前・色〔初めは�
   await expect.poll(() => mk.count("create")).toBe(2);
   await expect
     .poll(() => mk.last("create")?.body)
-    .toEqual({ name: "最優先", color_key: "danger", dir: "up2", reason_required: true });
+    .toEqual({ name: "最優先", color_key: "red", dir: "up2", reason_required: true });
   await expect(page.locator(DLG)).toHaveCount(0);
   await expect(faces(page)).toHaveText(["高", "中", "低", "最優先"]);
   await expect(page.getByRole("status").filter({ hasText: "優先度「最優先」を足しました" })).toBeVisible();

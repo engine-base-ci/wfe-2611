@@ -26,7 +26,7 @@ const tree = (extra: { keiri?: NodeIn[]; company?: NodeIn[] } = {}): TreeIn =>
         id: GA,
         name: "営業",
         code: "EG",
-        tone: "teal",
+        color_key: "teal",
         shared: false,
         nodes: [folder("g1", "営業の資料", [page("p3", "提案書")])],
       },

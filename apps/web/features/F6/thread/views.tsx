@@ -6,7 +6,7 @@ import { Fragment, type ChangeEvent, type KeyboardEvent, type ReactNode, type Re
 import { Button, Callout, Confirm, Menu, MenuItem, MenuPopup, MenuTrigger, TextArea, TextField } from "@/components/k";
 import { InertButton } from "@/features/F4/create-ticket/detail-head";
 import { TicketAiTabButtonSlot } from "@/features/F5/more/slots";
-import { STAGES, StageTag, type StageView } from "@/features/F6/progress/views";
+import { STAGE_CHOICES, StageSelect, type StageChoice } from "./stage-select";
 import "./thread.css";
 
 export type Tone = "lavender" | "indigo" | "teal";
@@ -523,8 +523,7 @@ export function ThreadFailed({ onRetry }: { onRetry?: () => void }) {
   );
 }
 
-export const STAGE_CHOICES = ["変えない", "未着手", "作業中", "保留…"] as const;
-export type StageChoice = (typeof STAGE_CHOICES)[number];
+export { STAGE_CHOICES, StageSelect, type StageChoice };
 
 export interface ComposerProps {
   text?: string;
@@ -562,57 +561,6 @@ export interface ComposerProps {
   stageSlot?: ReactNode;
   /** あれば保留の 2 つの欄の代わりに置く */
   holdSlot?: ReactNode;
-}
-
-const STAGE_OF: Record<Exclude<StageChoice, "変えない">, StageView> = {
-  未着手: STAGES.todo,
-  作業中: STAGES.doing,
-  "保留…": STAGES.hold,
-};
-
-export function StageSelect({
-  stage,
-  locked,
-  open,
-  onPick,
-  disabledChoices,
-  busy,
-}: {
-  stage: StageChoice;
-  locked?: boolean;
-  open?: boolean;
-  onPick?: (c: StageChoice) => void;
-  /** 選べない項目（押せない形） */
-  disabledChoices?: readonly StageChoice[];
-  /** 送っている間（開く手を止める） */
-  busy?: boolean;
-}) {
-  if (locked)
-    return (
-      <InertButton size="sm" label="状態 変えない（変えられません）">
-        状態 変えない ▾
-      </InertButton>
-    );
-  // 選ぶ物は頭の段の札と同じ色つきの札（代表の直し 2026-11-20）。「変えない」だけは字
-  return (
-    <Menu defaultOpen={open ?? false}>
-      <MenuTrigger className="k-talk-stage-btn" label={`状態 ${stage}`} disabled={busy ?? false}>
-        状態 {stage === "変えない" ? <b>変えない</b> : <StageTag stage={STAGE_OF[stage]} />} ▾
-      </MenuTrigger>
-      <MenuPopup align="start" className="k-talk-menu">
-        {STAGE_CHOICES.map((c) => {
-          const off = disabledChoices?.includes(c) ?? false;
-          return (
-            <MenuItem key={c} className="k-talk-stage-item" disabled={off} onSelect={() => onPick?.(c)}>
-              {c === "変えない" ? "変えない" : <StageTag stage={STAGE_OF[c]} />}
-              {c === stage ? <span aria-label="選んでいる">✓</span> : null}
-              {c === "保留…" && !off ? <span className="k-talk-sub">理由を書く</span> : null}
-            </MenuItem>
-          );
-        })}
-      </MenuPopup>
-    </Menu>
-  );
 }
 
 /** 保留の 2 つの欄（理由・再開の条件） */

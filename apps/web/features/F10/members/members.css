@@ -55,6 +55,19 @@
   color: inherit;
   text-decoration: none;
 }
+/* 人を押すと 1 人の画面へ（K-1700）：名前のリンクの当たりを行いっぱいに広げる。役割の欄と操作は後ろに並ぶので、位置を持たせて当たりの上に出す */
+.k-f10m-row {
+  position: relative;
+}
+.k-f10m-row .k-inv-name a::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+.k-f10m-row .k-inv-role-cell,
+.k-f10m-row .k-f10m-acts {
+  position: relative;
+}
 .k-f10m-row .k-inv-name a:hover,
 .k-f10m-row .k-inv-name a:focus-visible {
   text-decoration: underline;

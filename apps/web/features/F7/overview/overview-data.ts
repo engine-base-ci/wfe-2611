@@ -1,11 +1,13 @@
 // 概要の口の答え → 部品の値（K-480）。時計は引数で受ける純関数（試験は page.clock で今を固定する）。日付と時刻は日本時間
-import { personTone, stageTone, type Tone } from "@/components/k/tone";
+import { colorOf, type ColorKey } from "@/components/k";
 import type { MilestoneRow, StatusBarProps, UpdateDay, UpdateFilter, UpdateItem } from "./panels";
 
 export interface OverviewStage {
   id: string;
   key: string | null;
   name: string;
+  /** 状態の色の鍵（口の color_key・無ければ gray・K-1624） */
+  color: ColorKey;
   count: number;
 }
 export interface OverviewEvent {
@@ -21,6 +23,8 @@ export interface OverviewMilestone {
   id: string;
   name: string;
   due: string;
+  /** マイルストーンの色の鍵（口の color_key・無ければ gray） */
+  color: ColorKey;
   total: number;
   done: number;
 }
@@ -49,7 +53,7 @@ function milestoneOf(x: unknown): OverviewMilestone | null {
   if (typeof id !== "string" || typeof name !== "string" || typeof due !== "string" || !DUE_RE.test(due)) return null;
   if (typeof total !== "number" || !Number.isInteger(total) || total < 1) return null;
   if (typeof done !== "number" || !Number.isInteger(done) || done < 0 || done > total) return null;
-  return { id, name, due, total, done };
+  return { id, name, due, color: colorOf(m), total, done };
 }
 
 /** 答えの data を形のそろった値にする（無い・形が違う欄は空・0 にする。画面で落とさない） */
@@ -61,6 +65,7 @@ export function overviewOf(data: unknown): Overview {
       id: str(s["id"]),
       key: typeof s["key"] === "string" ? s["key"] : null,
       name: str(s["name"]),
+      color: colorOf(s),
       count: num(rec(x)["count"]),
     };
   });
@@ -94,7 +99,7 @@ export function milestoneRowsOf(ms: readonly OverviewMilestone[], scopeId: strin
       name: m.name,
       percent: Math.floor((m.done * 100) / m.total),
       end: finished ? `${md} 終了` : `${md} まで ・ 残り ${m.total - m.done} 件`,
-      done: finished,
+      color: m.color,
       href: `/tickets?${q.toString()}`,
     };
   });
@@ -107,7 +112,7 @@ export function statusOf(stages: readonly OverviewStage[], total: number): Statu
     total > 0 ? `${Math.floor((done / total) * 100)}% 完了（${total} 件中 ${done}）` : "チケットはまだありません";
   return {
     summary,
-    counts: stages.map((s) => ({ label: s.name, count: s.count, tone: stageTone(s.name, s.key) })),
+    counts: stages.map((s) => ({ label: s.name, count: s.count, color: s.color })),
   };
 }
 
@@ -145,10 +150,10 @@ export const FEED_FILTERS: readonly { key: FeedFilter | "decision"; label: strin
   { key: "decision", label: "決定" },
 ];
 
-const KIND_VIEW: Readonly<Record<OverviewEvent["kind"], { verb: string; tag: string; tone: Tone }>> = {
-  post: { verb: "チケットに", tag: "書き込み", tone: "neutral" },
-  change: { verb: "チケットを", tag: "変更", tone: "indigo" },
-  system: { verb: "チケットで", tag: "仕組み", tone: "hold" },
+const KIND_VIEW: Readonly<Record<OverviewEvent["kind"], { verb: string; tag: string }>> = {
+  post: { verb: "チケットに", tag: "書き込み" },
+  change: { verb: "チケットを", tag: "変更" },
+  system: { verb: "チケットで", tag: "仕組み" },
 };
 
 const pass = (e: OverviewEvent, f: FeedFilter): boolean =>
@@ -159,11 +164,11 @@ function itemOf(e: OverviewEvent, now: number): UpdateItem {
   const who = e.by?.display_name || "仕組み";
   return {
     initial: e.by ? (Array.from(who)[0] ?? "") : "仕",
-    avatarTone: e.by ? personTone(e.by.id) : "hold",
+    personId: e.by?.id ?? null,
     who,
     verb: k.verb,
     tag: k.tag,
-    tagTone: k.tone,
+    kind: e.kind,
     when: whenOf(e.at, now),
     number: e.ticket.number,
     title: e.ticket.title,

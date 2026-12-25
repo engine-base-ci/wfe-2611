@@ -1,10 +1,10 @@
 "use client";
-// メンバーの 1 人（K-819・画面 member-detail・道 /members/<id>）。外枠（TicketShell）の中に、ワークスペースの管理の頭（WsHead）・
-//   第 2 ナビ（WsSub・「メンバー」が今の場所）・本文（MemberPage）。モック /dev/mock/f10 の md-* の WsFrame と同じ組み立て。
+// メンバーの 1 人（K-819・画面 member-detail・道 /members/<id>）。外枠（TicketShell）の中に、ワークスペースの管理の枠（AdminFrame：頭と
+//   第 2 ナビ・「メンバー」が今の場所）・本文（MemberBody → MemberPage）。モック /dev/mock/f10 の md-* の WsFrame と同じ組み立て。
 //   管理者（R1・R2）だけ：役を読み終えるまでは読み込み中、見られない人は「この画面を見る権限がありません」（E-PAGE-002）で、口は呼ばない。
 //   口 getMember を 1 回読む。404・422＝見つかりません（E-PAGE-001・メンバーへ）・403＝権限が無い・ほか＝読めない（もう一度読む）。
 //   操作の小窓は detail-dialogs.tsx の登録（K-820〜K-822 が足す）。登録の無い操作は押せない形。?do=<キー> で開く
-//   K-820：自分のとき、グループを移す・兼ねる（move・also）は ?do= でも開かない（口 409 E-MEM-003 を待たない）
+//   K-820：自分のとき、兼ねる（also）は ?do= でも開かない（口 409 E-MEM-003 を待たない）
 //   K-822：自分は外せない（押せない形・title は部品の「自分は外せません…」）。登録の無い操作に足して渡す。外す小窓の中身は detail-dialogs.tsx の RemoveBox
 import { useRouter } from "next/navigation";
 import { useCallback, useState, type ReactNode } from "react";
@@ -12,12 +12,11 @@ import { Button, ErrorState, NoAccess, PAGE_ERROR, errorCodeOf, type Crumb } fro
 import { useMyRoles } from "@/lib/auth/role";
 import { BUILT_ROUTES } from "@/lib/built-routes";
 import { ShellFrame } from "@/features/F4/create-ticket/shell-host";
-import { WsSub } from "@/features/F10/invite/views";
-import { AdminHead } from "@/features/F10/ws/admin-head";
+import { AdminFrame } from "@/features/F10/ws/admin-frame";
 import { DO_DIALOGS, unregistered, useDoParam } from "./detail-dialogs";
-import { toDetailData } from "./member-shape";
+import { MemberBody } from "./member-body";
 import { MemberLoadError, SCREEN, useMember } from "./use-member";
-import { MemberLoading, MemberPage, type Action } from "./views";
+import { MemberLoading, type Action } from "./views";
 
 const ADMIN_ROLES = ["R1", "R2"];
 const MEMBERS_PATH = "/members";
@@ -25,7 +24,7 @@ const AUDIT_PATH = "/audit";
 const RETRY = "もう一度読む";
 const SECTION_LABEL = "メンバーの 1 人";
 /** 自分のときは開かない小窓（K-820。止める・外すの自分の扱いは本文の部品が持つ） */
-const SELF_BLOCKED: readonly Action[] = ["move", "also"];
+const SELF_BLOCKED: readonly Action[] = ["also"];
 
 const crumbsOf = (name?: string): Crumb[] => [
   { label: "ワークスペースの管理", disabled: true },
@@ -54,12 +53,9 @@ export function MemberDetailPage({ id }: { id: string }) {
   if (roles === undefined)
     // 役が分かるまで「あなたは管理者」と第 2 ナビは出さない（K-1405・K-1404 と同じ）。人の口も呼ばない
     body = (
-      <>
-        <AdminHead known={false} />
-        <div className="k-me-wrap">
-          <MemberLoading />
-        </div>
-      </>
+      <AdminFrame active="members" known={false}>
+        <MemberLoading />
+      </AdminFrame>
     );
   else if (forbidden)
     body = (
@@ -98,9 +94,10 @@ function AdminBody({ id, member }: { id: string; member: ReturnType<typeof useMe
   else if (member.isError) main = <Failure error={member.error} onRetry={() => void member.refetch()} />;
   else
     main = (
-      <MemberPage
-        d={toDetailData(member.data)}
+      <MemberBody
+        answer={member.data}
         notice={notice}
+        onNotice={setNotice}
         disabledActions={disabled /* K-822 */}
         onAction={(a) => {
           if (DO_DIALOGS[a]) setOpen(a);
@@ -112,12 +109,7 @@ function AdminBody({ id, member }: { id: string; member: ReturnType<typeof useMe
 
   return (
     <>
-      <AdminHead />
-      <div className="k-me-wrap">
-        {/* 1 人の画面からの「メンバー」は一覧へ（既定の #members は一覧の画面の中の道） */}
-        <WsSub active="members" items={{ members: { href: MEMBERS_PATH } }} />
-        {main}
-      </div>
+      <AdminFrame active="members">{main}</AdminFrame>
       {Dialog && member.data ? (
         <Dialog id={id} answer={member.data} onClose={() => setOpen(null)} onNotice={setNotice} />
       ) : null}

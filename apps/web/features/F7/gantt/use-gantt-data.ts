@@ -21,6 +21,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { PAGE_ERROR, errorCodeOf, useNotify } from "@/components/k";
 import { waitText } from "@/features/F1/sign-up/wait-text";
 import { call } from "@/lib/api/call";
+import { GANTT_KEY } from "@/lib/api/master-keys";
 import type { Row } from "./gantt-period";
 import { patchOne, readBars, type Bars, type ListFn, type PatchOutcome } from "./gantt-read";
 
@@ -124,7 +125,7 @@ export function useGanttData({ scopeId, band, q, enabled }: GanttDataArgs): Gant
   );
   // 鍵ごとに答えを持つので、遅れて届いた前の帯の答えは今の帯に描かれない。読んでいる間は前の答えの行を残す
   //   （鍵に期間を入れない＝横に送っても目盛りを替えても読み直さない・K-1592）
-  const barsKey = useMemo(() => ["f7-gantt", "bars", scopeId, sig, q] as const, [scopeId, sig, q]);
+  const barsKey = useMemo(() => [...GANTT_KEY, "bars", scopeId, sig, q] as const, [scopeId, sig, q]);
   const bars = useQuery({
     queryKey: barsKey,
     queryFn: ({ signal }) => readBars(listTickets, base, signal),
@@ -135,7 +136,7 @@ export function useGanttData({ scopeId, band, q, enabled }: GanttDataArgs): Gant
     staleTime: BARS_STALE_MS,
   });
   const none = useQuery({
-    queryKey: ["f7-gantt", "none", scopeId, sig, q],
+    queryKey: [...GANTT_KEY, "none", scopeId, sig, q],
     queryFn: ({ signal }) => readNone(base, signal),
     enabled,
     // 帯・言葉を替えて読み直す間は前の答えを残す（ガント全体を読み込み中に戻さない。日を入れて外した行は dropped が落とす）
@@ -177,7 +178,7 @@ export function useGanttData({ scopeId, band, q, enabled }: GanttDataArgs): Gant
         .then((outcome) => {
           // ほかの帯の手元の答えには当てていない：古い印だけ付ける（今は読まない・戻ったときに読み直す）
           void qc.invalidateQueries({
-            queryKey: ["f7-gantt", "bars"],
+            queryKey: [...GANTT_KEY, "bars"],
             predicate: (query) => query.queryKey.join("\u0000") !== barsKey.join("\u0000"),
             refetchType: "none",
           });

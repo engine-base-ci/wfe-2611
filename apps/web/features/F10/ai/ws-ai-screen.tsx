@@ -9,8 +9,7 @@ import { Empty, ErrorState, LoadingBody, NoAccess, PAGE_ERROR, SearchField, type
 import { SettingCard, SettingNote, SettingRow } from "@/components/k/setting-parts";
 import { useMyRoles } from "@/lib/auth/role";
 import { ShellFrame } from "@/features/F4/create-ticket/shell-host";
-import { WsSub } from "@/features/F10/invite/views";
-import { AdminHead } from "@/features/F10/ws/admin-head";
+import { AdminFrame } from "@/features/F10/ws/admin-frame";
 import { GrantRow, useRevokeFlow } from "./ai-parts";
 import { filterByName, rowOf } from "./ai-shape";
 import { revokeConnection, useAiConnections } from "./use-ai-connections";
@@ -18,7 +17,6 @@ import { revokeConnection, useAiConnections } from "./use-ai-connections";
 const ADMIN_ROLE = "R1";
 const SCREEN = "members";
 const CRUMBS: Crumb[] = [{ label: "ワークスペースの管理", disabled: true }, { label: "つないだ AI" }];
-const SUB_ITEMS = { members: { href: "/members" } };
 const LOADING = "つないだ AI を読み込んでいます…";
 const NOTE = "取り消すと、その人にお知らせで伝える。その人は Claude からつなぎ直せる";
 const CAPPED = "多いので、最後に使った新しい順に 500 件まで出しています";
@@ -37,9 +35,7 @@ function Denied() {
 function Assembled({ children, dialog }: { children: ReactNode; dialog?: ReactNode }) {
   return (
     <ShellFrame screen={SCREEN} crumbs={CRUMBS}>
-      <AdminHead />
-      <div className="k-me-wrap">
-        <WsSub active="ai" items={SUB_ITEMS} />
+      <AdminFrame active="ai">
         <section className="k-root k-page k-me-page k-inv-page" aria-labelledby="ws-ai-title">
           <header className="k-page-head">
             <h1 id="ws-ai-title">つないだ AI</h1>
@@ -47,7 +43,7 @@ function Assembled({ children, dialog }: { children: ReactNode; dialog?: ReactNo
           </header>
           {children}
         </section>
-      </div>
+      </AdminFrame>
       {dialog}
     </ShellFrame>
   );

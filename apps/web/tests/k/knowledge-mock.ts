@@ -66,7 +66,14 @@ export interface TNode {
 export interface TreeAnswer {
   company_name: string;
   company_nodes: TNode[];
-  groups: { id: string; name: string; code: string | null; tone: string; shared: boolean; nodes: TNode[] }[];
+  groups: {
+    id: string;
+    name: string;
+    code: string | null;
+    color_key: string | null;
+    shared: boolean;
+    nodes: TNode[];
+  }[];
   my_nodes: TNode[];
   can_write: { company: boolean; group_ids: string[]; me: boolean };
   admin_counts: { approvals: number; review: number } | null;
@@ -115,7 +122,7 @@ export function treeTaka(): TreeAnswer {
         id: G_SALES,
         name: "営業",
         code: "EG",
-        tone: "teal",
+        color_key: "teal",
         shared: false,
         nodes: [
           {
@@ -131,7 +138,7 @@ export function treeTaka(): TreeAnswer {
         id: G_DEV,
         name: "受託開発",
         code: "JD",
-        tone: "plum",
+        color_key: "plum",
         shared: true,
         nodes: [{ ...pg(uid(0xa009), "納品の前の確かめ"), must: true }],
       },
@@ -157,7 +164,7 @@ export function treeSuzu(): TreeAnswer {
 export const treeEmpty = (): TreeAnswer => ({
   ...treeTaka(),
   company_nodes: [],
-  groups: [{ id: G_SALES, name: "営業", code: "EG", tone: "teal", shared: false, nodes: [] }],
+  groups: [{ id: G_SALES, name: "営業", code: "EG", color_key: "teal", shared: false, nodes: [] }],
   my_nodes: [],
   admin_counts: { approvals: 0, review: 0 },
 });

@@ -1,12 +1,12 @@
 // 月のカレンダーの格子（日曜はじまり）を作る。口を呼ばない・日付の計算だけ（日本時間でなく、渡された Date の暦をそのまま使う）。
-import type { Tone } from "../overview/head";
+import type { ColorKey } from "@/components/k";
 
 export interface CalItem {
   number: string;
   title: string;
-  /** 種別の色の段（タスク teal・QA danger・課題 warning・会議 tertiary） */
-  kindTone: Tone;
-  /** 期限切れ（淡い赤の面） */
+  /** 種別の色の鍵（colorOf の答え・K-1624） */
+  kindColor: ColorKey;
+  /** 期限切れ（炎の印と読み上げの字） */
   late?: boolean;
   href?: string;
 }

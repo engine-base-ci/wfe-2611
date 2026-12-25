@@ -21,6 +21,7 @@ W1 だけは、ほかに 2 つの所も見る（W1_ONLY）：キャンバス（0
      ほかの意味の決まった句（ALLOW_W3：台帳に項目を足す・戻せなかった項目「…」）も通す
   W4 会社が足す項目だけを扱うファイル（FIELD_ONLY）の、注でない行に「追加項目」「確認項目」でない「項目」がある
      （このファイルに出る「項目」は全部、会社が足す項目のこと。字を足すときに「追加項目」と書かせる）
+  W5 ひらがなの「くわし」（くわしく・くわしい）がある（注の中も・K-1701）。「詳しく」「詳しい」と書く
 """
 from __future__ import annotations
 
@@ -94,6 +95,7 @@ W1 = re.compile(r"節目(?![①②③])")
 W2 = re.compile(r"(?<!の)会社の項目|会社[がで]足(?:す|した)項目|ユーザー定義の?項目|カスタム項目|独自項目")
 W3 = re.compile(r"(?<!追加)(?<!確認)(?:この項目を消す|項目を足す|項目「)")
 W4 = re.compile(r"(?<!追加)(?<!確認)項目")
+W5 = re.compile(r"くわし")
 COMMENT_LINE = re.compile(r"^\s*(?://|\*|/\*|\{/\*)")
 TAIL_COMMENT = re.compile(r"\s//\s.*$")
 
@@ -146,7 +148,7 @@ def scan(root: Path) -> list[dict]:
         allow = ALLOW_W1.get(rel, ())
         field_only = not w1_only and any(fnmatch.fnmatch(rel, g) for g in FIELD_ONLY)
         for i, raw in enumerate(lines, 1):
-            if "節目" not in raw and "項目" not in raw:
+            if "節目" not in raw and "項目" not in raw and "くわし" not in raw:
                 continue
             line = raw
             for a in allow:
@@ -163,6 +165,8 @@ def scan(root: Path) -> list[dict]:
                 hits.append("W3")
             if field_only and not COMMENT_LINE.match(line) and W4.search(TAIL_COMMENT.sub("", line)):
                 hits.append("W4")
+            if not w1_only and W5.search(line):
+                hits.append("W5")
             for rule in hits:
                 found.append({"rule": rule, "file": rel, "line": i, "text": raw.strip()[:120]})
     return found
@@ -174,6 +178,7 @@ FIX = {
     "W2": "会社が足す項目は「追加項目」と書く",
     "W3": "「追加項目を足す」「追加項目「…」」「この追加項目を消す」と書く",
     "W4": "このファイルの「項目」は会社が足す項目のこと。「追加項目」と書く",
+    "W5": "「くわしく」→「詳しく」（漢字で書く）",
 }
 
 
@@ -181,7 +186,7 @@ def report(found: list[dict]) -> int:
     for f in found:
         print(f"{f['rule']} {f['file']}:{f['line']}  {f['text']}\n    直し方：{FIX[f['rule']]}")
     if found:
-        print(f"wording_gate：赤 {len(found)}（決め D-192.12・K-1595）")
+        print(f"wording_gate：赤 {len(found)}（決め D-192.12・K-1595・K-1701）")
         return 1
     return 0
 
@@ -251,6 +256,8 @@ CASES: list[tuple[str, str, str | bytes, list[str]]] = [
         'const T = "この項目は必須です";\n',
         ["W4"],
     ),
+    ("ひらがなのくわしく", "apps/web/features/F10/u.tsx", "<b>くわしく</b>\n", ["W5"]),
+    ("漢字の詳しくは通す", "apps/web/features/F10/v.tsx", "<b>詳しく</b>\n", []),
     ("設定の追加項目の口のファイルの裸の項目", "apps/api/src/features/F9/settings/fields.ts", 'const T = "項目が無い";\n', ["W4"]),
 ]
 

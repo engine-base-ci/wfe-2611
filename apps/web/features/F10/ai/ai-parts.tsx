@@ -3,7 +3,7 @@
 //   useRevokeFlow（確かめ → 取り消す → 知らせか赤い箱）。本人の画面・管理者の画面・下絵（/dev/mock/f10 の ai-*）が同じ物を使う
 import { Bot, Copy } from "lucide-react";
 import { useCallback, useRef, useState, type ReactNode } from "react";
-import { Avatar, Callout, Confirm, useNotify } from "@/components/k";
+import { Avatar, Callout, Confirm, PersonName, useNotify } from "@/components/k";
 import { Pill, RowButton, SettingCard, SettingRow } from "@/components/k/setting-parts";
 import { apiBase } from "@/lib/api/client";
 import { revokeTexts, type AiRow } from "./ai-shape";
@@ -30,12 +30,24 @@ function rowPills(row: AiRow): ReactNode {
   );
 }
 
+/** 行の名前：管理者の行は人の名前だけをその人の色にする（row.name は「<人の名前> ・ <AI>」・K-1690） */
+function rowName(row: AiRow): ReactNode {
+  const m = row.member;
+  if (!m || !row.name.startsWith(m.name)) return row.name;
+  return (
+    <>
+      <PersonName id={m.id} name={m.name} avatar={false} />
+      {row.name.slice(m.name.length)}
+    </>
+  );
+}
+
 /** 1 つのつなぎの行（管理者の行は人の丸・本人の行は AI の絵） */
 export function GrantRow({ row, onRevoke }: { row: AiRow; onRevoke: (row: AiRow) => void }) {
   return (
     <SettingRow
       icon={row.member ? <Avatar id={row.member.id} name={row.member.name} size="sm" /> : <Bot size={16} />}
-      name={row.name}
+      name={rowName(row)}
       detail={row.detail}
       pill={rowPills(row)}
       actions={<RowButton onClick={() => onRevoke(row)}>取り消す</RowButton>}

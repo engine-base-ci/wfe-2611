@@ -110,7 +110,7 @@ test("K1435-UI-003 押して選ぶ：作業中を押すと一覧が閉じ、引�
   await b.click();
   await kList(page).getByRole("option", { name: "作業中", exact: true }).click();
   await expect(kList(page)).toBeHidden();
-  await expect(b.locator(".k-chip")).toHaveText("作業中");
+  await expect(b.locator(".k-color-tag")).toHaveText("作業中");
   await expect(out(page, "stage")).toHaveText("doing");
   await b.click();
   const sel = kList(page).getByRole("option", { name: "作業中", exact: true });
@@ -170,7 +170,7 @@ test("K1435-UI-007 いくつも選ぶ（種別）：3 つ選んだ形は 札 2 �
 }) => {
   await open(page);
   const b = box(page, "種別");
-  await expect(b.locator(".k-chip")).toHaveText(["タスク", "QA"]);
+  await expect(b.locator(".k-color-tag")).toHaveText(["タスク", "QA"]);
   await expect(b.locator(".k-kselect-more")).toHaveText("＋1");
   await b.click();
   await kList(page).getByRole("option", { name: "会議", exact: true }).click();
@@ -297,7 +297,7 @@ test("K1435-UI-012 表の行の中（size=row・labelHidden）：名前「佐藤
   await b.click();
   await kList(page).getByRole("option", { name: "マネージャー", exact: true }).click();
   await expect(out(page, "role")).toHaveText("マネージャー");
-  await expect(b.locator(".k-chip")).toHaveText("マネージャー");
+  await expect(b.locator(".k-color-tag")).toHaveText("マネージャー");
 });
 
 test("K1435-UI-013 誤りと必須（優先度）：項目名に「*」、欄の下に「優先度を選んでください」（.k-err）が見え、欄は data-invalid。高を押すと誤りの字は消える", async ({

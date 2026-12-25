@@ -79,7 +79,7 @@ test("K1495-UI-001 一覧の帯の節目は押せる形で、開くと「すべ�
   await expect(opts).toHaveCount(4);
   const names = ["すべて", "12 月の締め", "保守契約の更新", "新年度の準備"];
   for (const [i, name] of names.entries()) await expect(opts.nth(i), name).toContainText(name);
-  await expect(opts.nth(1).locator("svg.k-face-icon")).toBeVisible();
+  await expect(opts.nth(1).locator("svg.k-color-tag-icon")).toBeVisible();
   await expect(opts.nth(1)).toContainText("12/25");
   await expect(opts.nth(2)).toContainText("01/15");
   await page.keyboard.press("Escape");

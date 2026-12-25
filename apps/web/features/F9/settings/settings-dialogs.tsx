@@ -3,8 +3,16 @@
 //   名前と色を入れて足す小窓（NameColorDialog）・消す確かめ（DeleteConfirm）・保存していない変更の小窓（DiscardConfirm）。
 //   字のうち下絵に無い物は仮（代表に確認中）
 import type { FormEvent, ReactNode } from "react";
-import { Button, Confirm, Dialog, NoticeBox, TextField } from "@/components/k";
-import { ColorPick, type Tone } from "./views";
+import {
+  Button,
+  ColorPick,
+  Confirm,
+  Dialog,
+  NoticeBox,
+  TextField,
+  type ColorKey,
+  type ColorLook,
+} from "@/components/k";
 
 // ---------------------------------------------------------------- 名前と色で足す
 export interface NameColorDialogProps {
@@ -12,7 +20,9 @@ export interface NameColorDialogProps {
   /** 見出し（「種別を足す」など） */
   title: string;
   name: string;
-  tone: Tone;
+  tone: ColorKey;
+  /** 「見え方」に出すタグの物（種別・状態） */
+  lookKind: Extract<ColorLook["kind"], "kind" | "stage">;
   /** 色のラジオの名前（画面の中で一意） */
   toneName: string;
   /** 名前の欄の下の赤字 */
@@ -21,7 +31,7 @@ export interface NameColorDialogProps {
   notice?: string | undefined;
   busy: boolean;
   onName: (v: string) => void;
-  onTone: (t: Tone) => void;
+  onTone: (t: ColorKey) => void;
   onSubmit: () => void;
   onClose: () => void;
 }
@@ -37,7 +47,12 @@ export function NameColorDialog(p: NameColorDialogProps) {
         error={p.nameError}
         onChange={(e) => p.onName(e.target.value)}
       />
-      <ColorPick value={p.tone} name={p.toneName} onChange={p.onTone} />
+      <ColorPick
+        value={p.tone}
+        name={p.toneName}
+        lookOf={(color) => ({ kind: p.lookKind, name: p.name, color })}
+        onChange={p.onTone}
+      />
     </AddDialog>
   );
 }

@@ -8,9 +8,9 @@ import { WsFrame } from "../f9/ws-frame";
 import { TODAY } from "./data";
 
 const ROWS: readonly MilestoneRow[] = [
-  { id: "ms-1", name: "12 月の締め", due: "2026-12-25", dueMmdd: "12/25", description: "", used: 14 },
-  { id: "ms-2", name: "保守契約の更新", due: "2027-01-15", dueMmdd: "01/15", description: "", used: 6 },
-  { id: "ms-3", name: "新年度の準備", due: "2027-03-31", dueMmdd: "03/31", description: "", used: 0 },
+  { id: "ms-1", name: "12 月の締め", due: "2026-12-25", dueMmdd: "12/25", description: "", tone: "indigo", used: 14 },
+  { id: "ms-2", name: "保守契約の更新", due: "2027-01-15", dueMmdd: "01/15", description: "", tone: "sage", used: 6 },
+  { id: "ms-3", name: "新年度の準備", due: "2027-03-31", dueMmdd: "03/31", description: "", tone: "pink", used: 0 },
 ];
 
 export function MilestonesMock({ theme, editing, deleting }: { theme: Theme; editing?: string; deleting?: string }) {

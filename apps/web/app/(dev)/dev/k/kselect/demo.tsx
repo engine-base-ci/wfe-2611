@@ -2,21 +2,27 @@
 // 選ぶ欄 KSelect の見本の中身（K-1435・D-128.191）。状態を持つので client。部品は components/k の入口から読む。
 //   どの見本も、選んだ値を [data-value] の出力に出す（試験が onChange の結果を読む）。口は呼ばない
 import { useState } from "react";
-import { KSelect, Select, type KOption } from "@/components/k";
+import { KSelect, Select, colorOf, type KOption } from "@/components/k";
+import { SAMPLE_PRIORITIES, sampleKind, sampleStage } from "@/features/F4/ticket-list/sample-masters";
 import "./demo.css";
 
 const STAGES: readonly KOption[] = [
-  { value: "todo", label: "未着手", look: { kind: "stage", name: "未着手" } },
-  { value: "doing", label: "作業中", look: { kind: "stage", name: "作業中" } },
-  { value: "review", label: "確認中", look: { kind: "stage", name: "確認中" } },
-  { value: "done", label: "完了", look: { kind: "stage", name: "完了" } },
-  { value: "hold", label: "保留", look: { kind: "stage", name: "保留" }, disabled: true },
+  { value: "todo", label: "未着手", look: { kind: "stage", name: "未着手", color: colorOf(sampleStage("未着手")) } },
+  { value: "doing", label: "作業中", look: { kind: "stage", name: "作業中", color: colorOf(sampleStage("作業中")) } },
+  { value: "review", label: "確認中", look: { kind: "stage", name: "確認中", color: colorOf(sampleStage("確認中")) } },
+  { value: "done", label: "完了", look: { kind: "stage", name: "完了", color: colorOf(sampleStage("完了")) } },
+  {
+    value: "hold",
+    label: "保留",
+    look: { kind: "stage", name: "保留", color: colorOf(sampleStage("保留")) },
+    disabled: true,
+  },
 ];
 const KINDS: readonly KOption[] = [
-  { value: "task", label: "タスク", look: { kind: "kind", name: "タスク" } },
-  { value: "qa", label: "QA", look: { kind: "kind", name: "QA" } },
-  { value: "issue", label: "課題", look: { kind: "kind", name: "課題" } },
-  { value: "meeting", label: "会議", look: { kind: "kind", name: "会議" } },
+  { value: "task", label: "タスク", look: { kind: "kind", name: "タスク", color: colorOf(sampleKind("タスク")) } },
+  { value: "qa", label: "QA", look: { kind: "kind", name: "QA", color: colorOf(sampleKind("QA")) } },
+  { value: "issue", label: "課題", look: { kind: "kind", name: "課題", color: colorOf(sampleKind("課題")) } },
+  { value: "meeting", label: "会議", look: { kind: "kind", name: "会議", color: colorOf(sampleKind("会議")) } },
 ];
 const person = (id: string, name: string): KOption => ({ value: id, label: name, look: { kind: "person", id, name } });
 const PEOPLE: readonly KOption[] = [
@@ -32,13 +38,17 @@ const ROLES: readonly KOption[] = ["管理者", "マネージャー", "メンバ
   label: n,
   look: { kind: "role", name: n },
 }));
-const PRIORITIES: readonly KOption[] = [
-  { value: "high", label: "高", look: { kind: "priority", key: "high", name: "高" } },
-  { value: "mid", label: "中", look: { kind: "priority", key: "mid", name: "中" } },
-  { value: "low", label: "低", look: { kind: "priority", key: "low", name: "低" } },
-];
+const PRIORITIES: readonly KOption[] = SAMPLE_PRIORITIES.map((p) => ({
+  value: p.key,
+  label: p.name,
+  look: { kind: "priority", name: p.name, color: colorOf(p), dir: p.dir },
+}));
 const MILESTONES: readonly KOption[] = [
-  { value: "m1", label: "12 月の締め", look: { kind: "milestone", name: "12 月の締め", due: "12/25" } },
+  {
+    value: "m1",
+    label: "12 月の締め",
+    look: { kind: "milestone", name: "12 月の締め", color: "indigo", due: "12/25" },
+  },
 ];
 const AI_LEFT: readonly KOption[] = [
   { value: "any", label: "どちらも", look: { kind: "plain", name: "どちらも" } },

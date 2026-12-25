@@ -11,6 +11,7 @@ import type { Route } from "next";
 import type { FormEvent, ReactNode } from "react";
 import { Button, PasswordField, TextField } from "@/components/k";
 import { NoteBox, ResultBox } from "@/components/k/auth-parts";
+import { initialOf } from "@/components/k/tone";
 import { AuthFrame, DEFAULT_TERMS_LINKS, type TermsLinks } from "../../F1/sign-up/frame";
 import "../../F1/login/login.css";
 import "../../F1/login/views.css";
@@ -103,8 +104,6 @@ export interface InviteAcceptProps {
 /** 招いた人の呼び方（名前があれば「〈名前〉 さん」・無ければ「招待した人」） */
 const inviterOf = (p: InvitePreview): string => (p.inviterName ? `${p.inviterName} さん` : "招待した人");
 
-const initialOf = (s: string): string => [...s.replace(/^(株式会社|有限会社|合同会社)\s*/, "").trim()][0] ?? "?";
-
 /** 頭：頭文字の印・「〈ワークスペース〉に招待されています」・招いた人とグループと役割・ひとこと */
 function InviteHead({ p, title }: { p: InvitePreview; title?: string }) {
   const group = p.groupName ? `${p.groupName}の ` : "";
@@ -112,7 +111,7 @@ function InviteHead({ p, title }: { p: InvitePreview; title?: string }) {
     <>
       <div className="k-login-center">
         <span className="k-auth-mark" aria-hidden="true">
-          {initialOf(p.workspaceName)}
+          {initialOf(p.workspaceName) || "?"}
         </span>
       </div>
       <h1>{title ?? `${p.workspaceName} に招待されています`}</h1>

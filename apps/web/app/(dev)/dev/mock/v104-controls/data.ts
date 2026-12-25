@@ -1,6 +1,7 @@
 // v1.0.4 の選ぶ欄・日付・検索条件の下絵の見本の値（D2）。全部の状態で同じ人・同じ会社にそろえる。今日は 2026-12-02（水）で止める
-import type { KOption } from "@/components/k";
+import { colorOf, type KOption } from "@/components/k";
 import type { CustomFieldDef } from "@/features/F4/ticket-list/custom-fields";
+import { SAMPLE_KINDS, SAMPLE_PRIORITIES, SAMPLE_STAGES } from "@/features/F4/ticket-list/sample-masters";
 import type { FilterChoices, FilterValue } from "@/features/F4/ticket-list/filter-bar";
 
 export const TODAY = "2026-12-02";
@@ -16,46 +17,33 @@ export const PEOPLE = [
   { id: "watanabe", name: "渡辺 さくら" },
 ] as const;
 
-export const STAGE_NAMES = ["未着手", "作業中", "確認中", "承認待ち", "実行中", "渡し中", "完了", "保留"] as const;
-export const KIND_NAMES = ["タスク", "課題", "QA", "会議"] as const;
-
-export const STAGE_OPTIONS: KOption[] = STAGE_NAMES.map((n) => ({
-  value: n,
-  label: n,
-  look: { kind: "stage", name: n },
+/** 作る面の状態（K-1442・D-128.198）：会社の状態のマスタの既定の 7 つの並び（0071 の初めの段。完了は並べ替えで最後に固定）。
+ *  作るときに選べるのは未着手と作業中（保留・仕組みの段・完了は押せない形・K-1488） */
+export const CREATE_STAGE_OPTIONS: KOption[] = SAMPLE_STAGES.map((s) => ({
+  value: s.name,
+  label: s.name,
+  look: { kind: "stage", name: s.name, color: colorOf(s) },
+  ...(s.key === "todo" || s.key === "doing" ? {} : { disabled: true }),
 }));
-/** 作る面の状態（K-1442・D-128.198）：会社の状態のマスタの既定の 7 つの並び（0071 の初めの段：未着手・作業中・保留・確認中・承認待ち・実行中・完了。
- *  完了は並べ替えで最後に固定）。作るときに選べるのは未着手と作業中（保留・仕組みの段・完了は押せない形・K-1488）。鍵 key は本物の ticket_stages.key */
-const CREATE_STAGES = [
-  ["未着手", "todo"],
-  ["作業中", "doing"],
-  ["保留", "hold"],
-  ["確認中", "checking"],
-  ["承認待ち", "awaiting_approval"],
-  ["実行中", "running"],
-  ["完了", "done"],
-] as const;
-export const CREATE_STAGE_OPTIONS: KOption[] = CREATE_STAGES.map(([name, key]) => ({
-  value: name,
-  label: name,
-  look: { kind: "stage", name, key },
-  ...(key === "todo" || key === "doing" ? {} : { disabled: true }),
+export const KIND_OPTIONS: KOption[] = SAMPLE_KINDS.map((k) => ({
+  value: k.name,
+  label: k.name,
+  look: { kind: "kind", name: k.name, color: colorOf(k) },
 }));
-export const KIND_OPTIONS: KOption[] = KIND_NAMES.map((n) => ({ value: n, label: n, look: { kind: "kind", name: n } }));
-export const PRIORITY_OPTIONS: KOption[] = [
-  { value: "high", label: "高", look: { kind: "priority", key: "high", name: "高" } },
-  { value: "mid", label: "中", look: { kind: "priority", key: "mid", name: "中" } },
-  { value: "low", label: "低", look: { kind: "priority", key: "low", name: "低" } },
-];
+export const PRIORITY_OPTIONS: KOption[] = SAMPLE_PRIORITIES.map((p) => ({
+  value: p.key,
+  label: p.name,
+  look: { kind: "priority", name: p.name, color: colorOf(p), dir: p.dir },
+}));
 export const MILESTONES = [
-  { id: "ms-1", name: "12 月の締め", due: "12/25" },
-  { id: "ms-2", name: "保守契約の更新", due: "01/15" },
-  { id: "ms-3", name: "新年度の準備", due: "03/31" },
+  { id: "ms-1", name: "12 月の締め", due: "12/25", color_key: "indigo" },
+  { id: "ms-2", name: "保守契約の更新", due: "01/15", color_key: "indigo" },
+  { id: "ms-3", name: "新年度の準備", due: "03/31", color_key: "indigo" },
 ] as const;
 export const MILESTONE_OPTIONS: KOption[] = MILESTONES.map((m) => ({
   value: m.id,
   label: m.name,
-  look: { kind: "milestone", name: m.name, due: m.due },
+  look: { kind: "milestone", name: m.name, color: colorOf(m), due: m.due },
 }));
 export const PEOPLE_OPTIONS: KOption[] = PEOPLE.map((p) => ({
   value: p.id,
@@ -71,8 +59,9 @@ export const GROUP_OPTIONS: KOption[] = [
 export const FILTER_CHOICES: FilterChoices = {
   me: ME,
   people: PEOPLE,
-  kinds: KIND_NAMES.map((n) => ({ id: n, name: n })),
-  priorities: PRIORITY_OPTIONS.map((o) => ({ key: o.value, name: o.label })),
+  stages: SAMPLE_STAGES,
+  kinds: SAMPLE_KINDS.map((k) => ({ ...k, id: k.name })),
+  priorities: SAMPLE_PRIORITIES,
   milestones: MILESTONES,
 };
 export const FILTER_EMPTY: FilterValue = {

@@ -141,8 +141,8 @@ interface DetailExtras {
   k: string[] | null;
   /** 本文・追加項目・確認項目の数・親・子とつながりの数・結果の場所（K-560・app.ticket_read_adds。見えなければ null） */
   f: TicketReadAdds | null;
-  /** 今のマイルストーン（K-1492・app.ticket_milestone_of。名前と期日はいつも今の値・due_on は YYYY-MM-DD。無い・見えなければ null） */
-  m: { id: string; name: string; due_on: string } | null;
+  /** 今のマイルストーン（K-1492・app.ticket_milestone_of。名前と期日と色はいつも今の値・due_on は YYYY-MM-DD・color_key は K-1621。無い・見えなければ null） */
+  m: { id: string; name: string; due_on: string; color_key: string } | null;
 }
 /** 詳細に足す読み（DB の app.ticket_read_adds の答え・K-560） */
 interface TicketReadAdds {
@@ -420,8 +420,17 @@ export function createTicketHooks(appPool: pg.Pool): Record<string, Hook> {
           body: {
             data: {
               ticket: withoutFrozen(t),
-              kind: kind ? { id: kind["id"], name: kind["name"], color: kind["color"] ?? null } : null,
-              stage: stage ? { id: stage["id"], key: stage["key"], name: stage["name"] } : null,
+              kind: kind
+                ? {
+                    id: kind["id"],
+                    name: kind["name"],
+                    color: kind["color"] ?? null,
+                    color_key: kind["color_key"] ?? null,
+                  }
+                : null,
+              stage: stage
+                ? { id: stage["id"], key: stage["key"], name: stage["name"], color_key: stage["color_key"] ?? null }
+                : null,
               assignee: assignee ? { id: assignee["id"], display_name: assignee["display_name"] } : null,
               ...detailExtras(extras, t),
             },

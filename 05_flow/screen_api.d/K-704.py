@@ -21,7 +21,7 @@ PERMS = {
     "reorderTicketKinds": ("write", _WHO, False),
 }
 
-_COLOR_KEYS = ["indigo", "teal", "amber", "coral", "sage", "plum", "lavender", "teal-light"]
+_COLOR_KEYS = ["gray", "brown", "red", "coral", "orange", "amber", "sage", "green", "teal", "teal-light", "blue", "indigo", "violet", "lavender", "plum", "pink"]
 INPUTS = {
     "createTicketKind": ("TicketKindCreateInput", {"name": "string", "color_key": "string", "body_template": "object?"}),
     "updateTicketKind": ("TicketKindUpdateInput", {"name": "string", "color_key": "string", "body_template": "object?"}),

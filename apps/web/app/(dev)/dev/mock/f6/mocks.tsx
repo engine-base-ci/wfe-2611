@@ -9,9 +9,9 @@
 import { PanelRight } from "lucide-react";
 import type { ReactNode } from "react";
 import { Band, Prose, Shell, Toaster } from "@/components/k";
-import { kindTone } from "@/components/k/tone";
-import { InertButton } from "@/features/F4/create-ticket/detail-head";
+import { InertButton, KindPill } from "@/features/F4/create-ticket/detail-head";
 import "@/features/F4/create-ticket/ticket-detail.css";
+import { SAMPLE_STAGES, sampleKind } from "@/features/F4/ticket-list/sample-masters";
 import { completedLine } from "@/features/F5/approve-complete/complete-model";
 import {
   ActualTime,
@@ -22,6 +22,7 @@ import {
   StageMenu,
   type StageView,
 } from "@/features/F6/progress/views";
+import type { StageColors } from "@/features/F6/progress/use-stage-colors";
 import {
   Composer,
   DeleteMessageConfirm,
@@ -230,13 +231,19 @@ export const MOCKS: readonly MockEntry[] = [
 // ---- 見本の値 ----
 const ME = "高本";
 const TITLE = "セイコー様へ 11 月分の請求書を送る";
-const ST: Record<string, StageView> = {
-  todo: { key: "todo", name: "未着手" },
-  doing: { key: "doing", name: "作業中" },
-  hold: { key: "hold", name: "保留" },
-  awaiting: { key: "awaiting_approval", name: "承認待ち" },
-  done: { key: "done", name: "完了" },
+const stageOf = (name: string): StageView => {
+  const s = SAMPLE_STAGES.find((x) => x.name === name);
+  return { key: s?.key ?? "todo", name, color_key: s?.color_key ?? null };
 };
+const ST: Record<string, StageView> = {
+  todo: stageOf("未着手"),
+  doing: stageOf("作業中"),
+  hold: stageOf("保留"),
+  awaiting: stageOf("承認待ち"),
+  done: stageOf("完了"),
+};
+/** 選ぶ段の色（本番は会社の状態のマスタから読む） */
+const COLORS: StageColors = Object.fromEntries(SAMPLE_STAGES.map((s) => [s.key, s.color_key]));
 const DEFAULT_NOTIFY = ["鈴木", "佐藤"] as const; // 担当者と承認する人（自分は除く）
 
 // ---- 詳細の並び（本番の DetailView と同じクラス） ----
@@ -335,11 +342,7 @@ function Page({ theme, ps, stage, band, tab = "talk", count, panel, decisions, d
           <NotionColumn
             title={TITLE}
             stage={stage}
-            kind={
-              <span data-part="kind" className="k-detail-kind" data-f7-tone={kindTone("タスク")}>
-                タスク
-              </span>
-            }
+            kind={<KindPill kind={{ name: "タスク", ...sampleKind("タスク") }} />}
             assignee="高本 聖斗"
             start="10/30（金）"
             due="11/05（木）"
@@ -382,7 +385,7 @@ function Page({ theme, ps, stage, band, tab = "talk", count, panel, decisions, d
   );
 }
 
-const menu = (stage: StageView, open = false) => <StageMenu stage={stage} canChange open={open} />;
+const menu = (stage: StageView, open = false) => <StageMenu stage={stage} canChange open={open} colors={COLORS} />;
 
 /** 1 つの状態。製品の時点を data-ps に出す（[id]/page.tsx は server なので、MOCKS の値はここで読む） */
 export function MockView({ id, theme }: { id: string; theme: Theme }) {

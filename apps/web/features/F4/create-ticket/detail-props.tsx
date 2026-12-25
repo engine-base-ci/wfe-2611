@@ -13,6 +13,7 @@
 //   K-1501：グループの欄に詳細の child_count（見える直接の子の数）を渡す（1 以上なら移し方の小窓を開く）
 //   K-1455 の値（期限・開始日・優先度）と K-1458 の値（種別・グループ・マイルストーン）は DetailProps の行に差し込む。状態は詳細の本体が F6.StageSlot で包んで渡す（stageSlot）。
 import type { ComponentProps, ReactNode } from "react";
+import { ColorTag, colorOf } from "@/components/k";
 import * as F6 from "@/features/F6/detail-slots";
 import * as F7 from "@/features/F7/detail-slots";
 import * as F8 from "@/features/F8/handover/detail-slots";
@@ -35,6 +36,7 @@ import type { ScopeRow } from "./ticket-shell";
 export interface PropStage {
   key: string | null;
   name: string;
+  color_key?: string | null;
 }
 
 /** 属性「状態」の値。children に渡す字の札は書けない人に出る（[data-part="stage"]） */
@@ -42,8 +44,8 @@ export function StagePropValue({ slot, stage }: { slot: SlotTicket; stage: PropS
   return (
     <F6.StageSlot ticket={slot}>
       {stage ? (
-        <span className="k-detail-stage" data-stage={stage.key ?? "custom"} data-part="stage">
-          {stage.name}
+        <span data-stage={stage.key ?? "custom"} data-part="stage">
+          <ColorTag color={colorOf(stage)}>{stage.name}</ColorTag>
         </span>
       ) : (
         ""
@@ -113,16 +115,16 @@ function kindNow(slot: SlotTicket): KindNow | null {
   const id = str(ticketOf(slot)["kind_id"]) ?? (isObj(k) ? str(k["id"]) : null);
   const name = isObj(k) ? str(k["name"]) : null;
   if (!id || !name || !isObj(k)) return null;
-  return { id, name, color: str(k["color"]) };
+  return { id, name, color_key: str(k["color_key"]) };
 }
 
-/** getTicket の milestone（{id, name, due_on} | null・K-1492） */
+/** getTicket の milestone（{id, name, due_on, color_key} | null・K-1492・K-1621） */
 function milestoneNow(slot: SlotTicket): MilestoneNow | null {
   const m = slot.detail["milestone"];
   if (!isObj(m)) return null;
   const id = str(m["id"]);
   const name = str(m["name"]);
-  return id && name ? { id, name, due_on: str(m["due_on"]) } : null;
+  return id && name ? { id, name, due_on: str(m["due_on"]), color_key: str(m["color_key"]) } : null;
 }
 
 /** 属性「種別」の値（選ぶ欄 combobox「種別」・K-1458） */

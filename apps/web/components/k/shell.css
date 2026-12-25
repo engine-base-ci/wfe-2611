@@ -210,32 +210,7 @@ button.k-ws-switch {
   overflow: hidden;
   white-space: nowrap;
   border-radius: var(--k-r-sm);
-  color: var(--k-card);
   font-size: var(--k-text-label-xs);
-}
-.k-group-mark[data-tone="indigo"] {
-  background: var(--k-d-indigo);
-}
-.k-group-mark[data-tone="teal"] {
-  background: var(--k-d-teal);
-}
-.k-group-mark[data-tone="amber"] {
-  background: var(--k-d-amber);
-}
-.k-group-mark[data-tone="coral"] {
-  background: var(--k-d-coral);
-}
-.k-group-mark[data-tone="sage"] {
-  background: var(--k-d-sage);
-}
-.k-group-mark[data-tone="plum"] {
-  background: var(--k-d-plum);
-}
-.k-group-mark[data-tone="lavender"] {
-  background: var(--k-d-lavender);
-}
-.k-group-mark[data-tone="teal-light"] {
-  background: var(--k-d-teal-light);
 }
 .k-nav-count {
   margin-left: auto;
@@ -484,8 +459,9 @@ button.k-ws-switch {
   width: 28px;
   height: 28px;
   border-radius: var(--k-r-full);
-  background: var(--k-d-lavender);
-  color: var(--k-card);
+  /* だれか分かる前は色の無い灰（前は薄紫で、答えが来ると本人の色に替わってちらついた・K-1690） */
+  background: var(--k-surface-variant);
+  color: var(--k-on-surface-variant);
   font-size: var(--k-text-body-sm);
 }
 /* 人の色（K-1438・D-128.189）：人の id から personTone の段で塗る。外枠の自分の丸（id があるときだけ）。一覧の担当者の丸は features/F4/ticket-list/list-avatar-tone.css */

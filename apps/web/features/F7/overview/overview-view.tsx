@@ -6,7 +6,7 @@
 import { useState } from "react";
 import { ErrorState, Loading } from "@/components/k";
 import { PAGE_ERROR, errorCodeOf } from "@/components/k/error-of";
-import { scopeTone } from "@/features/F4/create-ticket/ticket-shell";
+import { colorOf } from "@/components/k/color-of";
 import { feedDaysOf, filtersOf, milestoneRowsOf, statusOf, type FeedFilter } from "./overview-data";
 import { OverviewPanels } from "./panels";
 import { OverviewPickGroup } from "./pick-group";
@@ -41,7 +41,7 @@ function PickGroup() {
     code: g.ticket_prefix || g.name.slice(0, 1),
     name: g.name,
     count: g.open_count,
-    tone: scopeTone(data.rows, g.id),
+    tone: colorOf(g),
   }));
   const role = data.member.role_id;
   const canCreate = role !== null && CAN_CREATE.includes(role);

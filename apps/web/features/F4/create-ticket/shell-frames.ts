@@ -36,6 +36,8 @@ export const SHELL_FRAMES: readonly (readonly [string, ShellScreen])[] = [
   ["/inquiry", "notices"],
   ["/inquiry/:id", "notices"],
   ["/settings/template-updates", "masters"],
+  // K-1690（漏れていた 1 画面：ここに無いと、このタブへ移るたびに外枠ごと作り直していた）
+  ["/workspace/ai", "members"],
 ];
 
 const escape = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");

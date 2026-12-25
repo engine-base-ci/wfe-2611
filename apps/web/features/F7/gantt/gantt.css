@@ -68,15 +68,25 @@
   align-items: center;
   gap: var(--k-s-xs);
 }
+/* 凡例の四角：状態の濃い色。完了は棒と同じ淡い地＋線、期限切れは赤い輪（K-1624） */
 .k-f7-gantt-swatch {
+  flex: none;
   width: var(--k-s-sm);
   height: var(--k-s-sm);
   border-radius: var(--k-r-sm);
-  background: var(--k-f7-tone);
+  background: var(--k-tag-solid);
+}
+.k-f7-gantt-swatch[data-done] {
+  background: var(--k-tag-soft);
+  box-shadow: inset 0 0 0 calc(var(--k-s-xs) / 4) var(--k-tag-solid);
 }
 .k-f7-gantt-swatch[data-late] {
   background: transparent;
   box-shadow: inset 0 0 0 calc(var(--k-s-xs) / 2) var(--k-error);
+}
+/* 選んだ色の濃い色で塗る svg の四角（概要の状態の内訳・マイルストーンの進み。gantt-bar.tsx の ColorRect） */
+.k-f7-gantt-fill {
+  fill: var(--k-tag-solid);
 }
 /* 絞り込みの外の親（K-1592・下絵 gantt-range-parents の案 A：点線＝「ここには無い」の正本の線） */
 .k-f7-gantt-swatch[data-ctx] {
@@ -152,12 +162,15 @@
   --wx-gantt-border: var(--k-c-list-td-border-bottom);
   --wx-gantt-bar-border-radius: var(--k-r-sm);
   --wx-gantt-bar-shadow: none;
-  --wx-gantt-task-color: var(--k-d-indigo);
-  --wx-gantt-task-fill-color: var(--k-d-indigo);
-  --wx-gantt-task-border-color: var(--k-d-indigo);
-  --wx-gantt-summary-color: var(--k-primary);
-  --wx-gantt-summary-fill-color: var(--k-primary);
-  --wx-gantt-summary-border-color: var(--k-primary);
+  /* 棒の外側（svar の箱）は地も枠も塗らない。色は中身（k-f7-gantt-bar）だけが持つ（K-1624） */
+  --wx-gantt-task-color: transparent;
+  --wx-gantt-task-fill-color: transparent;
+  --wx-gantt-task-border-color: transparent;
+  --wx-gantt-task-border: calc(var(--k-s-xs) / 4) solid transparent;
+  --wx-gantt-summary-color: transparent;
+  --wx-gantt-summary-fill-color: transparent;
+  --wx-gantt-summary-border-color: transparent;
+  --wx-gantt-summary-border: calc(var(--k-s-xs) / 4) solid transparent;
   --wx-gantt-milestone-color: var(--k-st-warning);
   --wx-gantt-select-color: var(--k-select);
   --wx-gantt-holiday-background: var(--k-table-head);
@@ -174,8 +187,9 @@
   background: var(--k-primary-soft);
 }
 
-/* ---- 棒：外側は透明にして、中身（k-f7-gantt-bar）が状態の色を塗る ---- */
-.k-f7-gantt-body .wx-bar.wx-task {
+/* ---- 棒：外側は透明にして、中身（k-f7-gantt-bar）が状態の濃い色を塗り、字は暗い字（K-1624・下絵 ticket-colors の 6） ---- */
+.k-f7-gantt-body .wx-bar.wx-task,
+.k-f7-gantt-body .wx-bar.wx-summary {
   border-color: transparent;
   background: transparent;
 }
@@ -184,24 +198,46 @@
   inset: 0;
   display: flex;
   align-items: center;
+  gap: var(--k-s-xs);
   box-sizing: border-box;
   padding: 0 var(--k-s-sm);
   overflow: hidden;
   border-radius: inherit;
-  background: var(--k-f7-tone);
-  color: var(--k-on-primary);
+  background: var(--k-tag-solid);
+  color: var(--k-on-palette-solid);
   font-size: var(--k-text-label-md);
+  font-weight: var(--k-fw-label-md);
   white-space: nowrap;
 }
+/* 親の帯：親の状態の濃い色の細い帯（行の真ん中） */
 .k-f7-gantt-bar[data-kind="parent"] {
+  height: var(--k-s-sm);
+  margin-block: auto;
   padding: 0;
-  background: none;
 }
-.k-f7-gantt-bar[data-late] {
-  box-shadow: inset 0 0 0 calc(var(--k-s-xs) / 2) var(--k-error);
-}
+/* 完了：淡い地＋濃い線＋濃い字（番号の前にチェック） */
 .k-f7-gantt-bar[data-done] {
-  opacity: var(--k-c-button-disabled-opacity);
+  background: var(--k-tag-soft);
+  color: var(--k-tag-ink);
+  box-shadow: inset 0 0 0 calc(var(--k-s-xs) / 4) var(--k-tag-solid);
+}
+/* 期限切れ：棒の外側に赤い輪（番号の前に炎）。地の色は状態のまま */
+.k-f7-gantt-bar[data-late] {
+  outline: calc(var(--k-s-xs) / 2) solid var(--k-error);
+  outline-offset: calc(var(--k-s-xs) / 4);
+}
+/* 外側の輪を、svar の棒の中身の箱（overflow: hidden）で切らない */
+.k-f7-gantt-body .wx-bar:has(.k-f7-gantt-bar[data-late]) .wx-content {
+  overflow: visible;
+}
+/* 番号の前の印（チェック・炎）。色は棒の字と同じ */
+.k-f7-gantt-mark {
+  flex: none;
+  display: inline-flex;
+}
+.k-f7-gantt-mark svg {
+  width: var(--k-c-color-tag-icon-width);
+  height: var(--k-c-color-tag-icon-height);
 }
 /* 絞り込みの外の親の棒：外側（svar の親の帯）は塗らず、中身を点線の帯に。つまみは無く、指の形は押す形（つかむ形にしない） */
 .k-f7-gantt-body .wx-bar:has(.k-f7-gantt-bar[data-ctx]) {
@@ -212,6 +248,8 @@
 /* 線と矢印の色は --k-on-surface-variant（明るい画面でも暗い画面でも下地から見分けられる濃さ。--k-neutral-strong は暗い画面で薄い） */
 .k-f7-gantt-bar[data-ctx] {
   inset: var(--k-s-xs) 0;
+  height: auto;
+  margin-block: 0;
   overflow: visible;
   border: var(--k-c-state-empty-border);
   border-color: var(--k-on-surface-variant);
@@ -289,16 +327,7 @@
 }
 
 /* ---- 左の表の状態の札・詰まりの印 ---- */
-.k-f7-gantt-stage {
-  display: inline-block;
-  padding: var(--k-c-list-tag-pad);
-  border-radius: var(--k-c-list-tag-radius);
-  background: var(--k-f7-tone);
-  color: var(--k-on-primary);
-  font-size: var(--k-c-list-tag-text);
-  font-weight: var(--k-c-list-tag-fw);
-  white-space: nowrap;
-}
+/* 状態の札は色のタグ（components/k の ColorTag・小） */
 /* 絞り込みの外の親の左の表：字を薄く・横に「絞り込みの外」の札（点線）・状態の札は塗らず線だけ */
 .k-f7-gantt-ctx-text {
   color: var(--k-on-surface-variant);
@@ -313,9 +342,14 @@
   color: var(--k-on-surface-variant);
   font-size: var(--k-text-label-md);
 }
-.k-f7-gantt-stage[data-ctx] {
-  background: transparent;
+.k-f7-gantt-ctx-tag {
+  display: inline-block;
+  padding: var(--k-c-list-tag-pad);
+  border-radius: var(--k-c-list-tag-radius);
   color: var(--k-on-surface-variant);
+  font-size: var(--k-c-list-tag-text);
+  font-weight: var(--k-c-list-tag-fw);
+  white-space: nowrap;
   box-shadow: inset 0 0 0 calc(var(--k-s-xs) / 4) var(--k-on-surface-variant);
 }
 .k-f7-gantt-stuck {

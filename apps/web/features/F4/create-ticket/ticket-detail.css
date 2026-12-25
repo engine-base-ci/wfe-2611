@@ -47,19 +47,6 @@
   padding: var(--k-c-detail-meta-pad);
   line-height: var(--k-c-detail-meta-lh);
 }
-.k-detail-kind {
-  padding: var(--k-c-detail-kind-pad);
-  border-radius: var(--k-c-detail-kind-radius);
-  background: var(--k-secondary);
-  color: var(--k-on-secondary);
-  font-size: var(--k-c-detail-kind-text);
-  font-weight: var(--k-c-detail-kind-fw);
-  white-space: nowrap;
-}
-/* 種別の塗り：components/k/tone.ts の kindTone(名前, 色の値) の答え（data-f7-tone → tones.css の --k-f7-tone・v1.0.4 K-1439） */
-.k-detail-kind[data-f7-tone] {
-  background: var(--k-f7-tone);
-}
 .k-detail-number {
   color: var(--k-on-surface-variant);
 }
@@ -99,21 +86,6 @@
 .k-detail-meta-side b[data-over] {
   color: var(--k-st-danger);
   font-weight: var(--k-fw-h1);
-}
-/* 段の札（段ごとの塗りに白字。色は状態の色とデータの色の段から・キャンバス TicketDetail・StRunning・StFailed・K-219・Gantt） */
-.k-detail-stage {
-  padding: var(--k-c-detail-stage-pad);
-  border-radius: var(--k-c-detail-stage-radius);
-  background: var(--k-neutral-strong);
-  color: var(--k-on-primary);
-  font-size: var(--k-c-detail-stage-text);
-  line-height: var(--k-c-detail-stage-lh);
-  font-weight: var(--k-c-detail-stage-fw);
-  white-space: nowrap;
-}
-/* 段の塗り：components/k/tone.ts の stageTone(名前, 鍵) の答え（鍵 → 名前 → 中立・v1.0.4 K-1439） */
-.k-detail-stage[data-f7-tone] {
-  background: var(--k-f7-tone);
 }
 
 /* ---- 題名の行（ページの型の帯の線と地を外す） ---- */

@@ -33,14 +33,14 @@ const overflowX = (p: Page) =>
 const row = (page: Page, name: string) =>
   page
     .locator(`${LIST} li.k-f9s-stage`)
-    .filter({ has: page.locator(".k-f9s-pill", { hasText: new RegExp(`^${name}$`) }) });
+    .filter({ has: page.locator(".k-f9s-stage-row .k-color-tag-text", { hasText: new RegExp(`^${name}$`) }) });
 const editBtn = (page: Page, name: string) => page.getByRole("button", { name: `${name}を直す`, exact: true });
 const delBtn = (page: Page, name: string) => page.getByRole("button", { name: `${name}を消す`, exact: true });
 const grip = (page: Page, name: string) => page.getByRole("button", { name: `${name}を並べ替える`, exact: true });
 const edit = (page: Page, name: string) => row(page, name).locator(".k-f9s-stage-edit");
 const nameBox = (page: Page, name: string) => edit(page, name).getByRole("textbox", { name: "名前", exact: true });
 const save = (page: Page, name: string) => edit(page, name).getByRole("button", { name: "保存する", exact: true });
-const names = (page: Page) => page.locator(`${LIST} .k-f9s-pill`).allTextContents();
+const names = (page: Page) => page.locator(`${LIST} .k-f9s-stage-row .k-color-tag-text`).allTextContents();
 
 let owner: Awaited<ReturnType<typeof signupViaApi>>;
 test.beforeAll(async () => {
@@ -111,7 +111,10 @@ test("K708-UI-003 一覧：上から 未着手・作業中・先方の返事待�
   expect(await names(page)).toEqual(["未着手", "作業中", "先方の返事待ち", "保留", "完了"]);
   await expect(page.locator(LIST)).not.toContainText("確認中");
   await expect(page.locator(LIST)).not.toContainText("実行中");
-  await expect(row(page, "先方の返事待ち").locator(".k-f9s-pill")).toHaveAttribute("data-tone", "amber");
+  await expect(row(page, "先方の返事待ち").locator(".k-f9s-stage-row .k-color-tag")).toHaveAttribute(
+    "data-color",
+    "amber",
+  );
   await expect(row(page, "未着手")).toContainText("始めの状態なので消せません");
   await expect(row(page, "完了")).toContainText("終わりの状態なので消せません");
   await expect(row(page, "保留").locator(".k-f9s-lock")).toHaveCount(0);
@@ -179,7 +182,10 @@ test("K708-UI-007 色を替えて保存：体は color_key だけ（鍵の字）
   await save(page, "先方の返事待ち").click();
   await expect(page.locator(".k-toast")).toContainText("状態「先方の返事待ち」を保存しました");
   await expect.poll(() => mk.last("updateStage")?.body).toEqual({ color_key: "sage" });
-  await expect(row(page, "先方の返事待ち").locator(".k-f9s-pill")).toHaveAttribute("data-tone", "sage");
+  await expect(row(page, "先方の返事待ち").locator(".k-f9s-stage-row .k-color-tag")).toHaveAttribute(
+    "data-color",
+    "sage",
+  );
 });
 
 test("K708-UI-008 名前の入力：空・全角空白だけ →「名前を入れてください」・21 字 →「名前は 20 字までです」・口を呼ばず aria-invalid・直すと消える（ブラウザ標準の確かめに奪われない）", async ({
@@ -505,7 +511,9 @@ test("K708-UI-022 状態の名前に HTML が入っていても文字として�
   stages.find((x) => x.id === S_DOING)!.name = '<img src=x onerror="window.__x=1">作業中';
   await mockSettings(page, { stages });
   await openStages(page);
-  await expect(page.locator(`${LIST} .k-f9s-pill`).nth(1)).toHaveText('<img src=x onerror="window.__x=1">作業中');
+  await expect(page.locator(`${LIST} .k-f9s-stage-row .k-color-tag-text`).nth(1)).toHaveText(
+    '<img src=x onerror="window.__x=1">作業中',
+  );
   expect(await page.evaluate(() => (window as unknown as { __x?: number }).__x)).toBeUndefined();
   expect(await page.locator(`${LIST} img`).count()).toBe(0);
 });

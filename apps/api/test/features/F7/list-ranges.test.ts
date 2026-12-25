@@ -315,7 +315,7 @@ describe("K-473 親・並び・見せる欄", () => {
     ).rows[0]!;
     const base = (await L(w, "view=all")).data[0]!;
     expect(Object.keys(base)).toHaveLength(13);
-    expect(base["scope"]).toEqual({ id: w.root, name: rootScope.name, code: rootScope.code });
+    expect(base["scope"]).toEqual({ id: w.root, name: rootScope.name, code: rootScope.code, color_key: null });
     const one = (await L(w, "view=all&fields=start_on,priority")).data[0]!;
     expect(one["start_on"]).toBe("2026-12-02");
     expect(one["priority"]).toBe("high");
@@ -324,7 +324,7 @@ describe("K-473 親・並び・見せる欄", () => {
       .data[0]!;
     expect(all["estimate_minutes"]).toBe(90);
     expect(all["actual_minutes"]).toBe(30);
-    expect(all["scope"]).toEqual({ id: w.root, name: rootScope.name, code: rootScope.code });
+    expect(all["scope"]).toEqual({ id: w.root, name: rootScope.name, code: rootScope.code, color_key: null });
     expect(Object.keys(all)).toHaveLength(17);
     const blank = (await L(w, "view=all&fields=")).data[0]!;
     expect(Object.keys(blank)).toHaveLength(13);
@@ -379,7 +379,7 @@ describe("K-473 親・並び・見せる欄", () => {
     expect(set(ids(plain))).toEqual(set([seen.id, viaAssignee.id]));
     expect(ids(withScope)).toEqual(ids(plain));
     const scopeOf = Object.fromEntries(withScope.data.map((x) => [x.id, x["scope"]]));
-    expect(scopeOf[seen.id]).toEqual({ id: w.root, name: rootScope.name, code: rootScope.code });
+    expect(scopeOf[seen.id]).toEqual({ id: w.root, name: rootScope.name, code: rootScope.code, color_key: null });
     expect(scopeOf[viaAssignee.id]).toBeNull();
     expect(JSON.stringify(withScope)).not.toContain("経理だけのグループ");
     // fields を付けなくても同じ（いつも付く）

@@ -140,21 +140,21 @@ test("K1442-UI-003 グループが 1 つ：グループの欄は出ない（前�
   await expect.poll(() => m.creates[0]?.scope_id).toBe(SCOPE);
 });
 
-test("K1442-UI-004 種別：顔は種別の色の札（タスク teal・課題 warning・QA danger・会議 tertiary）。課題を選ぶと本文が課題のひな形（「起きていること」）に替わり、作る口の kind_id は課題", async ({
+test("K1442-UI-004 種別：顔は種別の色の札（種別のマスタの色：タスク teal・課題 orange・QA red・会議 violet）。課題を選ぶと本文が課題のひな形（「起きていること」）に替わり、作る口の kind_id は課題", async ({
   page,
 }) => {
   const m = await openV104Create(page);
-  await expect(pick(page, "種別").locator(".k-chip")).toHaveAttribute("data-f7-tone", "teal");
+  await expect(pick(page, "種別").locator(".k-color-tag")).toHaveAttribute("data-color", "teal");
   await pick(page, "種別").click();
   await expect(kList(page)).toBeVisible();
   await expect(kList(page).getByRole("option")).toHaveCount(4);
   const tones = await kList(page)
-    .locator(".k-kselect-item .k-chip")
-    .evaluateAll((els) => els.map((e) => `${e.textContent?.trim()}:${e.getAttribute("data-f7-tone")}`));
-  expect(tones).toEqual(["タスク:teal", "課題:warning", "QA:danger", "会議:tertiary"]);
+    .locator(".k-kselect-item .k-color-tag")
+    .evaluateAll((els) => els.map((e) => `${e.textContent?.trim()}:${e.getAttribute("data-color")}`));
+  expect(tones).toEqual(["タスク:teal", "課題:orange", "QA:red", "会議:violet"]);
   await kList(page).getByRole("option", { name: "課題", exact: true }).click();
   await expect(kList(page)).toBeHidden();
-  await expect(pick(page, "種別").locator(".k-chip")).toHaveAttribute("data-f7-tone", "warning");
+  await expect(pick(page, "種別").locator(".k-color-tag")).toHaveAttribute("data-color", "orange");
   await expect(page.getByRole("textbox", { name: "本文", exact: true })).toContainText("起きていること");
   await fillMin(page);
   await make(page).click();
@@ -199,7 +199,7 @@ test("K1442-UI-007 状態（下絵 create-stage-open）：会社の状態のマ�
   page,
 }) => {
   const m = await openV104Create(page);
-  await expect(pick(page, "状態").locator(".k-chip")).toHaveText("未着手");
+  await expect(pick(page, "状態").locator(".k-color-tag")).toHaveText("未着手");
   await pick(page, "状態").click();
   await expect(kList(page)).toBeVisible();
   await expect(kList(page).getByRole("option")).toHaveCount(STAGES.length);
@@ -213,7 +213,7 @@ test("K1442-UI-007 状態（下絵 create-stage-open）：会社の状態のマ�
   await expect(kList(page)).toBeVisible();
   await kList(page).getByRole("option", { name: "作業中", exact: true }).click();
   await expect(kList(page)).toBeHidden();
-  await expect(pick(page, "状態").locator(".k-chip")).toHaveText("作業中");
+  await expect(pick(page, "状態").locator(".k-color-tag")).toHaveText("作業中");
   await fillMin(page);
   await make(page).click();
   await expect.poll(() => m.creates[0]?.stage_id).toBe(STAGES[1].id);
@@ -410,7 +410,7 @@ test("K1442-UI-018 下書きから開く：残した状態（作業中）と節�
   await openDraft(page, D1);
   await loaded(page);
   await expect(form(page).getByRole("textbox", { name: "題名", exact: true })).toHaveValue("続き");
-  await expect(pick(page, "状態").locator(".k-chip")).toHaveText("作業中");
+  await expect(pick(page, "状態").locator(".k-color-tag")).toHaveText("作業中");
   await expect(pick(page, "マイルストーン")).toContainText("保守契約の更新");
   await expect(form(page).getByText(/消されたため、既定に戻しました/)).toHaveCount(0);
 });
@@ -434,7 +434,7 @@ test("K1442-UI-019 下書きに残した状態と節目が開くまでに消さ�
   await useV104Choices(page);
   await openDraft(page, D1);
   await loaded(page);
-  await expect(pick(page, "状態").locator(".k-chip")).toHaveText("未着手");
+  await expect(pick(page, "状態").locator(".k-color-tag")).toHaveText("未着手");
   await expect(pick(page, "マイルストーン")).toContainText("選ぶ");
   await expect(form(page).locator('.k-prop-row[data-prop="stage"]')).toContainText(
     "選んでいた状態は消されたため、既定に戻しました",

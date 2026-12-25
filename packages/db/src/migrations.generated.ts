@@ -375,8 +375,12 @@ export const MIGRATIONS = [
   "20261224110000_search_embeddings.sql",
   "20261224120000_bridge_embeddings.sql",
   "20261224121000_notify_quiet_free.sql",
+  "20261224130000_color_keys.sql",
+  "20261224130100_color_refs.sql",
   "20261224173000_wording_milestone_added_field.sql",
   "20261224173100_ops_template_field_name.sql",
   "20261224173200_item_restore_added_field_wording.sql",
   "20261224180000_ticket_list_due_desc_idx.sql",
+  "20261225100000_color_write_more.sql",
+  "20261225160000_member_detail_more.sql",
 ] as const;

@@ -4,13 +4,11 @@
 //   タブ（キャンバス Main の header nav）：自分に関わるもの・概要・一覧・カレンダー・ガント。今いるものに aria-current="page"。
 //   スマホ（767 以下）はガントのタブを出さない（キャンバス MobileList のとおり）
 import type { ReactNode } from "react";
-import type { Tone } from "@/components/k/tone";
+import type { ColorKey } from "@/components/k/color-of";
+import { GroupMark } from "@/components/k/color-tag";
 import "../../F4/ticket-list/ticket-list.css";
 import "./tones.css";
 import "./overview.css";
-
-/** 色の段と状態・種別の色の決めは components/k/tone.ts 1 か所（v1.0.4 K-1439・D-128.190）。ここは前の読み方のために書き出し直すだけ */
-export { KIND_TONE, STAGE_TONE, type Tone } from "@/components/k/tone";
 
 export type ViewKey = "mine" | "overview" | "list" | "calendar" | "gantt";
 
@@ -43,8 +41,8 @@ export function ViewTabs({ current, hrefs }: { current: ViewKey; hrefs?: Partial
 
 export interface ScopeHeadProps {
   title: string;
-  /** グループの印（頭字と色）。「すべてのグループ」の見出しには付けない */
-  mark?: { code: string; tone: Tone };
+  /** グループの印（頭字と、colorOf が決めた色の鍵）。「すべてのグループ」の見出しには付けない */
+  mark?: { code: string; tone: ColorKey };
   /** 見出しの右の補足（「すべてのグループ」「（EG）」）。メンバーの顔・人数は口に値が無いので出さない（D-144.3） */
   sub?: string;
   /** 見え方のタブ（ViewTabs） */
@@ -56,9 +54,9 @@ export function ScopeHead({ title, mark, sub, tabs }: ScopeHeadProps) {
     <header className="k-page-head k-list-head">
       <div className="k-list-head-row">
         {mark ? (
-          <span className="k-list-scope-mark" data-tone={mark.tone} aria-hidden="true">
+          <GroupMark color={mark.tone} className="k-list-scope-mark">
             {mark.code}
-          </span>
+          </GroupMark>
         ) : null}
         <h1 id="tickets-title">{title}</h1>
         {sub ? <span className="k-list-dim">{sub}</span> : null}

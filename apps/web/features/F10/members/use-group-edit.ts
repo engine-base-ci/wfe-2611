@@ -6,8 +6,10 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import { PAGE_ERROR, errorText, useNotify } from "@/components/k";
 import { MEMBERS_KEY } from "@/features/F10/invite/use-members";
+import { colorOf, type ColorKey } from "@/components/k/color-of";
 import { call, type CallErr } from "@/lib/api/call";
-import type { GroupFormErrors, GroupFormValues, GroupPerson, GroupTone, LayerRow, OrderRow } from "./group-dialogs";
+import { rereadMaster } from "@/lib/api/master-keys";
+import type { GroupFormErrors, GroupFormValues, GroupPerson, LayerRow, OrderRow } from "./group-dialogs";
 import { NAME_REQUIRED } from "./use-group-add";
 import { useLayers } from "./use-layers";
 import { siblingsOf, useScopes, type ScopeRow } from "./use-scopes";
@@ -39,7 +41,7 @@ export function charCount(v: string): number {
 }
 
 /** 送る体（契約 K-804・K-803 の欄。変えた欄だけ入る） */
-type ScopeBody = { name?: string; color?: GroupTone; manager_member_ids?: string[]; position?: number };
+type ScopeBody = { name?: string; color?: ColorKey; manager_member_ids?: string[]; position?: number };
 type LayerBody = { label?: string; order_no?: number };
 
 /** 並びの手順：口の並び（server）を、望む並び（desired）にするため、先頭から違う位置の物を 1 つずつその位置へ動かす */
@@ -57,12 +59,13 @@ export function orderSteps(server: readonly string[], desired: readonly string[]
   return steps;
 }
 
-/** 直す小窓の値 → 送る体（変えた欄だけ。何も変えていなければ null） */
-export function diffScope(row: ScopeRow, v: { name: string; manager: string; tone: GroupTone }): ScopeBody | null {
+/** 直す小窓の値 → 送る体（変えた欄だけ。何も変えていなければ null）。
+ *  tone は色を選び直したときだけ在る。見えている色でなく、保存されている色とそのまま比べる（色なしのグループで灰を選んだら送る） */
+export function diffScope(row: ScopeRow, v: { name: string; manager: string; tone?: ColorKey }): ScopeBody | null {
   const body: ScopeBody = {};
   const name = v.name.trim();
   if (name !== row.name) body.name = name;
-  if (v.tone !== row.color) body.color = v.tone;
+  if (v.tone !== undefined && v.tone !== row.color) body.color = v.tone;
   const first = row.managers[0]?.id ?? "";
   if (v.manager && v.manager !== first)
     body.manager_member_ids = [v.manager, ...row.managers.slice(1).map((m) => m.id)];
@@ -107,11 +110,7 @@ export function useGroupEdit({
 
   // ---- 直す
   const [row, setRow] = useState<ScopeRow | null>(null);
-  const [draft, setDraft] = useState<{ name: string; manager: string; tone: GroupTone }>({
-    name: "",
-    manager: "",
-    tone: "teal",
-  });
+  const [draft, setDraft] = useState<{ name: string; manager: string; tone?: ColorKey }>({ name: "", manager: "" });
   const [errors, setErrors] = useState<GroupFormErrors>({});
   const [notice, setNotice] = useState<string | undefined>(undefined);
   // ---- 並び
@@ -137,7 +136,7 @@ export function useGroupEdit({
       setBusy(false);
     }
   };
-  const reloadMembers = () => qc.invalidateQueries({ queryKey: MEMBERS_KEY });
+  const reloadMembers = () => rereadMaster(qc, MEMBERS_KEY);
 
   /** 「直す」：グループの鍵（groupKey＝口の id。id の無い行だけ短い名前）で行を引く */
   async function openEdit(key: string) {
@@ -149,7 +148,7 @@ export function useGroupEdit({
       return;
     }
     setRow(r);
-    setDraft({ name: r.name, manager: r.managers[0]?.id ?? "", tone: r.color });
+    setDraft({ name: r.name, manager: r.managers[0]?.id ?? "" });
     setErrors({});
     setNotice(undefined);
   }
@@ -191,7 +190,7 @@ export function useGroupEdit({
     manager: draft.manager,
     members: [],
     query: "",
-    tone: draft.tone,
+    tone: draft.tone ?? colorOf({ color_key: row?.color }),
   };
   const more = (row?.managers.length ?? 0) - 1;
 
@@ -295,7 +294,7 @@ export function useGroupEdit({
     id: r.id,
     code: r.ticket_prefix,
     name: r.name,
-    tone: r.color,
+    tone: colorOf({ color_key: r.color }),
     count: r.member_count,
   }));
   const layerView: LayerRow[] = layerRows.map((l) => ({
@@ -327,7 +326,7 @@ export function useGroupEdit({
         setErrors((e) => ({ ...e, name: undefined }) as GroupFormErrors);
       },
       onManager: (id: string | null) => setDraft((d) => ({ ...d, manager: id ?? "" })),
-      onTone: (t: GroupTone) => setDraft((d) => ({ ...d, tone: t })),
+      onTone: (t: ColorKey) => setDraft((d) => ({ ...d, tone: t })),
       onSubmit: () => void saveEdit(),
       onCancel: closeEdit,
     },

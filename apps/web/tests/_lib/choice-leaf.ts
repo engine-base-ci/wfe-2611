@@ -75,6 +75,8 @@ export const MOCK_OWNERS: Record<string, Leaf> = {
   // v1.0.5 の下絵の置き場 v105-claude-cards（Claude の中のカード・K-1519 ほか）も、版の下絵の置き場をまとめて測る K-1437 に
   //   （PM の決め 2026-12-10・束 v1.0.5-1 の赤 be83：置き場が在るのに測る葉が無く K642-UI-005 が赤）
   "v105-claude-cards": "K-1437",
+  // v1.0.6.1 の色のタグの下絵の置き場 v1061-colors（K-1620・K-1622・丸も四角も描かない）も、版の下絵の置き場をまとめて測る K-1437 に（K642-UI-005：受け持ちの無い流れを残さない）
+  "v1061-colors": "K-1437",
 };
 
 /**
@@ -273,7 +275,12 @@ export const CHOICE_FILES: Record<string, ChoiceFile> = {
   [`${W}features/F10/account/notify.tsx`]: { mark: "f10-notify", leaf: "K-1313", pages: [mock("f10")] },
   [`${W}features/F10/account/profile.tsx`]: { mark: "f10-profile", leaf: "K-1313", pages: [mock("f10")] },
   [`${W}features/F10/member/dialog-remove.tsx`]: { mark: "f10-remove", leaf: "K-1313", pages: [mock("f10")] },
-  [`${W}features/F10/members/group-dialogs.tsx`]: { mark: "f10-group", leaf: "K-1313", pages: [mock("f10")] },
+  [`${W}features/F10/members/group-dialogs.tsx`]: {
+    leaf: "K-1313",
+    pages: [],
+    norender:
+      "色の丸は共通の部品 ColorPick（components/k/color-pick.tsx・目印 color-pick）が描き、このファイルは丸・四角を描かない（K-1626）。置き場 f10 の gr-add・gr-edit の丸は、頁の受け持ち（K-1313）が測る",
+  },
   [`${W}features/F11/requests/dialogs.tsx`]: { mark: "f11-requests", leaf: "K-1314", pages: [mock("f11")] },
   [`${W}features/F11/share/views.tsx`]: { mark: "f11-share", leaf: "K-1314", pages: [mock("f11")] },
   [`${W}features/F12/help/views.tsx`]: { mark: "f12-help", leaf: "K-1314", pages: [mock("f12-user")] },

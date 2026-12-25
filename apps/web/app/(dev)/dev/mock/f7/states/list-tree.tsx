@@ -11,12 +11,13 @@ import { countTextOf } from "@/features/F4/ticket-list/list-tree";
 import { usePhoneWidth } from "@/features/F4/ticket-list/use-list-group";
 import { useListTree } from "@/features/F4/ticket-list/use-list-tree";
 import type { ListItem } from "@/features/F4/ticket-list/use-ticket-list";
+import { SAMPLE_KINDS, SAMPLE_STAGES, sampleStage } from "@/features/F4/ticket-list/sample-masters";
 import "@/features/F4/ticket-list/ticket-list.css";
 import type { MockEntry } from "../types";
 import { COLUMNS, Frame, GroupHead, groupCrumbs } from "./overview";
 
 const NOOP = () => undefined;
-const TASK = { id: "kind-task", name: "タスク" };
+const TASK = SAMPLE_KINDS[0];
 
 function row(o: {
   number: string;
@@ -34,7 +35,7 @@ function row(o: {
     number: o.number,
     title: o.title,
     kind: TASK,
-    stage: { id: `stage-${o.key}`, name: o.stage, key: o.key },
+    stage: { id: `stage-${o.key}`, name: o.stage, key: o.key, ...sampleStage(o.stage) },
     assignee: { id: `m-${o.who}`, display_name: o.who },
     delegated_to_clone: false,
     due_on: o.due,
@@ -157,7 +158,7 @@ function ListTreeBody() {
       <GroupHead view="list" />
       <div className="k-list-body">
         <section className="k-list-main" aria-label="営業の一覧">
-          <ListSearch onQuery={NOOP} />
+          <ListSearch onQuery={NOOP} sampleStages={SAMPLE_STAGES} />
           <div className="k-list-panel">
             <ListTools
               columns={COLUMNS}

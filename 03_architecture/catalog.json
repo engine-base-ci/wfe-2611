@@ -9,8 +9,8 @@
   "api_built": 321,
   "api_only_later_phase": 20,
   "legacy_routes": 16,
-  "db": 170,
-  "ui": 26,
+  "db": 171,
+  "ui": 30,
   "packages": 13,
   "errors": 541,
   "stack": 85,
@@ -6528,6 +6528,14 @@
    "boundary": false
   },
   {
+   "table": "color_keys",
+   "class": "internal",
+   "why": "選べる色 16 の鍵の表（app スキーマ・アプリの役は読むだけ）。色の列（ticket_kinds・ticket_stages・ticket_priorities・ticket_milestones の color_key と scopes.color）が外部キーで指す。行は移しが入れ、正本は 04_design/DESIGN-kaname.md の palette:（K-1620・D-192.13）",
+   "writes": [],
+   "reads": [],
+   "boundary": false
+  },
+  {
    "table": "conversations",
    "class": "skeleton",
    "why": "第1フェーズの口が使う（08_api/endpoints.json）",
@@ -8023,12 +8031,43 @@
   {
    "file": "apps/web/components/k/chip",
    "exports": [
-    "Chip",
     "Avatar",
     "Face",
+    "PersonName",
     "PersonTag"
    ],
-   "what": "色の札と人の丸（v1.0.4・K-1434・D-128.190）。状態・種別・優先度・マイルストーン・人を、どこでも同じ形で出す（選ぶ欄の中・選んだ形・一覧の札）。"
+   "what": "選ぶ物の顔と人の丸（v1.0.4・K-1434・D-128.190）。状態・種別・優先度・マイルストーンは色のタグ（color-tag.tsx の ColorFace・K-1623・D-192.13）、"
+  },
+  {
+   "file": "apps/web/components/k/company-mark",
+   "exports": [
+    "CompanyMark"
+   ],
+   "what": "会社の印の中身（K-1690）：ロゴの画像があれば画像、無ければ会社名の最初の 1 字。"
+  },
+  {
+   "file": "apps/web/components/k/color-tag",
+   "exports": [
+    "ColorTag",
+    "ColorFace",
+    "ColorSwatch",
+    "GroupMark"
+   ],
+   "what": "色のタグ（K-1622・D-192.13）。状態・種別・優先度・グループ・マイルストーン・追加項目の選択肢を、どこでも同じ 1 つの形で出す。"
+  },
+  {
+   "file": "apps/web/components/k/color-pick",
+   "exports": [
+    "ColorPick"
+   ],
+   "what": "色の選び（K-1625・D-192.13・下絵 ticket-colors）。状態・種別・優先度（と K-1626 のマイルストーン・グループ・選択肢）の色を、どこでも同じ 1 つの欄で選ぶ。"
+  },
+  {
+   "file": "apps/web/components/k/color-of",
+   "exports": [
+    "colorOf"
+   ],
+   "what": "色の鍵を決める、たった 1 つの関数（K-1622・D-192.13）。"
   },
   {
    "file": "apps/web/components/k/date-field",

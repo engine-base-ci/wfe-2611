@@ -1,14 +1,13 @@
 "use client";
 // チケットの設定「項目」の差し込み（K-720）：「追加項目を足す」「この追加項目を消す…」に動きを渡し、小窓（field-dialogs.tsx）を重ねる。
 //   fields-slots.ts の FIELD_SLOTS に 1 行で入る。入れ物の描きのたびに同じ順で呼ばれる（中で React のフックを使う）
+import { DEFAULT_COLOR_KEY } from "@kaname/contracts";
 import { FieldAddDialog, FieldDeleteDialog } from "./field-dialogs";
 import { deleteCaution } from "./field-edit-shape";
 import { typeKey, typeLabel } from "./fields-shape";
 import type { FieldCtx, FieldSlot } from "./fields-slots";
 import { useFieldEdit, type FieldEdit } from "./use-field-edit";
-import type { KindRow, Tone } from "./views";
-
-const DEFAULT_TONE: Tone = "indigo";
+import type { KindRow } from "./views";
 
 function Overlay({ e, kinds }: { e: FieldEdit; kinds: readonly KindRow[] }) {
   const d = e.dialog;
@@ -17,7 +16,7 @@ function Overlay({ e, kinds }: { e: FieldEdit; kinds: readonly KindRow[] }) {
       <FieldAddDialog
         name={e.draft.name}
         type={typeLabel(e.draft.type)}
-        options={e.draft.options.map((o) => o.name)}
+        options={e.draft.options}
         required={e.draft.required}
         desc={e.draft.description}
         kinds={kinds}
@@ -28,6 +27,7 @@ function Overlay({ e, kinds }: { e: FieldEdit; kinds: readonly KindRow[] }) {
         onName={e.setName}
         onType={(t) => e.setType(typeKey(t))}
         onOption={e.setOption}
+        onOptionColor={e.setOptionColor}
         onAddOption={e.addOption}
         onRemoveOption={e.removeOption}
         onRequired={e.setRequired}
@@ -56,7 +56,7 @@ function Overlay({ e, kinds }: { e: FieldEdit; kinds: readonly KindRow[] }) {
 export function useFieldEditSlot(ctx: FieldCtx): FieldSlot {
   const e = useFieldEdit(ctx);
   // 入れ物は種別の行（色つき）を渡す。色が無い形で来たときは既定の色にする
-  const kinds: KindRow[] = ctx.kinds.map((k) => ({ tone: DEFAULT_TONE, hasTemplate: false, ...k }));
+  const kinds: KindRow[] = ctx.kinds.map((k) => ({ tone: DEFAULT_COLOR_KEY, hasTemplate: false, ...k }));
   return {
     add: e.openAdd,
     delete: e.openDelete,

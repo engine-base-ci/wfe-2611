@@ -10,14 +10,14 @@
 //     更新の行と証跡は、取引の終わりに K-1490 の引き金 tickets_change_milestone が K-1462 の app.ticket_change_log で書く：
 //       changes [{ field: "milestone", from: 前の節目の名前か null, to: 今の名前か null, raw_from, raw_to }]・本文「〈名前〉 が節目を変えた」・証跡 ticket.change
 //   createTicket  POST /api/v1/tickets   body に milestone_id（uuid か null・省けば null）。無い・消した・別の会社は 404 E-PAGE-001・チケットは作らない
-//   getTicket     GET /api/v1/tickets/:id  data.milestone = { id, name, due_on } か null（今の名前と期日）
+//   getTicket     GET /api/v1/tickets/:id  data.milestone = { id, name, due_on, color_key } か null（今の名前と期日と色・color_key は K-1621）
 //   複製（duplicate_of・copy に fields）：元の節目も新しいチケットに入る
 // DB の関数（packages/db/migrations/20261202130200_ticket_milestone_set.sql）:
 //   app.ticket_milestone_set(p_ticket uuid, p jsonb) returns jsonb … p は { milestone_id }。
 //     答え { ticket, changed, message_id: null } か { error: not_member | not_found | not_writable | milestone_gone | bad_milestone | guard_failed, field? }
 //   app.ticket_create(jsonb)：milestone_id が選べなければ { ok: false, status: 404, code: 'MILESTONE_GONE', field: 'milestone_id' }
 //   app.ticket_duplicate_read：答えの src に milestone_id
-//   app.ticket_milestone_of(uuid)：詳細に出す { id, name, due_on } か null
+//   app.ticket_milestone_of(uuid)：詳細に出す { id, name, due_on, color_key } か null
 //
 // 口の振る舞い（K-387 の apps/api/src/hooks/ticket-update.ts の register）と errors.ts は、試験の本体（it の中）で 1 回だけ読む。
 //   まだ無いファイルを準備で読んで準備ごと落とさないため（準備の赤と本体の赤を分ける・answer=8f745003d023）。
@@ -486,12 +486,17 @@ describe("K-1492 節目の組（updateTicket・本物の DB）", () => {
     await patchOk(w.boss, t.id, { milestone_id: m });
     const d = await detail(w.boss, t.id);
     const ms = d["milestone"] as Json;
-    expect(sorted(ms)).toEqual(["due_on", "id", "name"]);
-    expect(ms).toEqual({ id: m, name: "12 月の締め", due_on: "2026-12-25" });
+    expect(sorted(ms)).toEqual(["color_key", "due_on", "id", "name"]);
+    expect(ms).toEqual({ id: m, name: "12 月の締め", due_on: "2026-12-25", color_key: "indigo" });
     expect((d["ticket"] as Json)["milestone_id"]).toBe(m);
     expect(SCHEMAS["TicketDetail"]!.safeParse(d).success).toBe(true);
     await f.admin.query("update ticket_milestones set name = '年末の締め', due_on = '2026-12-28' where id = $1", [m]);
-    expect((await detail(w.viewer, t.id))["milestone"]).toEqual({ id: m, name: "年末の締め", due_on: "2026-12-28" });
+    expect((await detail(w.viewer, t.id))["milestone"]).toEqual({
+      id: m,
+      name: "年末の締め",
+      due_on: "2026-12-28",
+      color_key: "indigo",
+    });
   });
 
   it("K1492-API-015 作る（createTicket）：milestone_id を送ると 201 で列に入り、更新の行（欄 milestone）は出ない（作成の行だけ）・null と送らないは節目なし", async () => {
@@ -698,7 +703,12 @@ describe("K-1492 作る・複製・詳細の DB の関数（本物の DB）", ()
         const r = await cl.query<{ v: Json | null }>("select app.ticket_milestone_of($1::uuid) as v", [id]);
         return r.rows[0]!.v;
       });
-    expect(await of(w.boss, src.id)).toEqual({ id: m, name: "12 月の締め", due_on: "2026-12-25" });
+    expect(await of(w.boss, src.id)).toEqual({
+      id: m,
+      name: "12 月の締め",
+      due_on: "2026-12-25",
+      color_key: "indigo",
+    });
     expect(await of(w.stranger, src.id)).toBeNull();
     expect(await of(w.boss, none.id)).toBeNull();
     const can = async (sig: string) =>

@@ -8,19 +8,20 @@
 //     口は「入力の確かめ → 関数を呼ぶ → 答えの形にする」だけ。断りの言葉 → 番号：
 //       name_taken＝409 E-MIL-001／limit＝E-MIL-002／order_mismatch＝E-MIL-003／in_use＝E-MIL-004（detail.ticket_count）／
 //       bad_move_to＝E-MIL-005／not_found＝404 E-PAGE-001（欄・details なし）／forbidden＝403／invalid＝422（欄つき）。
+//     色 color_key は 16 の鍵（契約の isColorKey・K-1626）：足すときに送らなければ関数の既定（藍）・直すときに送らなければ今の色のまま。null と 16 の外は 422。
 //     想定外の例外（取引の終わりの引き金の失敗を含む）は 503 E-PAGE-003（1 つの取引なので何も残らない）。
 //   ログにマイルストーンの名前と説明を出さない（口の名前と例外の種類だけ）
 import type pg from "pg";
-import { isUuid, type TicketMilestoneSetting as MilestoneSettingContract } from "@kaname/contracts";
+import { isColorKey, isUuid, type TicketMilestoneSetting as MilestoneSettingContract } from "@kaname/contracts";
 import { withTenant } from "@kaname/db/context";
 import type { HookArgs, HookReply } from "../../../contract/deps.js";
 import { fnCaller, invalidField, kindOf, settlers, unavailable } from "./fn-reply.js";
 
-/** 答えの 1 行（鍵ちょうど 6）。形は契約の生成型 TicketMilestoneSetting を 1 か所の正本にし、web の形（milestones-shape.ts）も同じ型を使う。
+/** 答えの 1 行（鍵ちょうど 7・color_key は色の鍵 ← K-1621）。形は契約の生成型 TicketMilestoneSetting を 1 か所の正本にし、web の形（milestones-shape.ts）も同じ型を使う。
  *  due_on は YYYY-MM-DD の字・description は字か null・ticket_count は edit の人にだけ数 */
 export type TicketMilestoneSetting = Required<MilestoneSettingContract>;
 
-/** 表の 1 行（答えの形から、行に無い ticket_count を除いた 5 鍵） */
+/** 表の 1 行（答えの形から、行に無い ticket_count を除いた 6 鍵） */
 export type MilestoneRow = Omit<TicketMilestoneSetting, "ticket_count">;
 
 /** 行 → 答えの形。counts が null（edit を持たない人）なら数は null、在れば無いマイルストーンは 0 */
@@ -33,11 +34,12 @@ export const toMilestoneSetting = (
   due_on: r.due_on,
   description: r.description,
   position: r.position,
+  color_key: r.color_key,
   ticket_count: counts === null ? null : (counts.get(r.id) ?? 0),
 });
 
 const LIST_SQL =
-  "select id, name, due_on::text as due_on, description, position from ticket_milestones where deleted_at is null order by position, id";
+  "select id, name, due_on::text as due_on, description, position, color_key from ticket_milestones where deleted_at is null order by position, id";
 
 const COUNTS_SQL = `select has_permission(app.user_id(), 'ticket_milestones', null, 'edit') as allowed,
        coalesce((select json_agg(json_build_array(c.milestone_id, c.ticket_count)) from app.ticket_milestone_counts() c), '[]'::json) as counts`;
@@ -126,7 +128,7 @@ export const createCreateTicketMilestone = (appPool: pg.Pool) =>
   callFn(
     appPool,
     "足す",
-    "select app.ticket_milestone_create($1, $2::date, $3) as v",
+    "select app.ticket_milestone_create($1, $2::date, $3, $4) as v",
     (a) => {
       const name = cleanName(a.input["name"]);
       if (name === null) return invalidField("name");
@@ -134,7 +136,9 @@ export const createCreateTicketMilestone = (appPool: pg.Pool) =>
       if (!isRealDate(due)) return invalidField("due_on");
       const description = a.input["description"] === undefined ? null : cleanDescription(a.input["description"]);
       if (description === undefined) return invalidField("description");
-      return [name, due, description];
+      const color = a.input["color_key"];
+      if (color !== undefined && !isColorKey(color)) return invalidField("color_key");
+      return [name, due, description, color ?? null];
     },
     (v) => settle(v, 201),
   );
@@ -159,6 +163,10 @@ export const createUpdateTicketMilestone = (appPool: pg.Pool) =>
         const description = cleanDescription(a.input["description"]);
         if (description === undefined) return invalidField("description");
         patch["description"] = description;
+      }
+      if (a.input["color_key"] !== undefined) {
+        if (!isColorKey(a.input["color_key"])) return invalidField("color_key");
+        patch["color_key"] = a.input["color_key"];
       }
       if (!Object.keys(patch).length) return invalidField("body");
       return [a.id, JSON.stringify(patch)];

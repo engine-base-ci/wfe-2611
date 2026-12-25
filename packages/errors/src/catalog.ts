@@ -6931,7 +6931,7 @@ export const CATALOG: Record<string, CatalogEntry> = {
   "E-GRP-005": {
     "id": "E-GRP-005",
     "cls": "validation",
-    "message": "色は、決まった 6 つから選んでください",
+    "message": "色は、決まった 16 色から選んでください",
     "action": "色を選び直す",
     "undo": false,
     "severity": "low",
