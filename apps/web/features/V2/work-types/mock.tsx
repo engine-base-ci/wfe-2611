@@ -1,16 +1,7 @@
 import type { V2Screen } from "@/features/V2/types";
-import {
-  CREATE,
-  CREATE_TICKET,
-  DETAIL_GROUP,
-  DETAIL_OPS,
-  DRAFT,
-  DRAFT_SECRET,
-  SPREAD,
-  WORK_TYPES,
-  WORK_TYPES_EMPTY,
-  WORK_TYPES_MEMBER,
-} from "./sample";
+import { CREATE, CREATE_TICKET, DETAIL_GROUP, DETAIL_OPS } from "./sample";
+import { DRAFT, DRAFT_SECRET, SPREAD, WORK_TYPES } from "./sample";
+import { WORK_TYPES_EMPTY, WORK_TYPES_MEMBER } from "./sample";
 import { WorkTypesView } from "./views";
 
 export const SCREEN: V2Screen = {

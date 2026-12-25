@@ -2,15 +2,13 @@
 //   メンバーの画面と小窓は、もう在る本物の部品（features/F10/members・前の段の下絵 f10 の gr-*）をそのまま使う。ここは並べるだけ。
 import { ErrorState, PAGE_ERROR, PageBody } from "@/components/k";
 import { WsHead, WsSub } from "@/features/F10/invite/views";
-import {
-  GroupDialog,
-  LayersDialog,
-  ReorderDialog,
-  type GroupFormErrors,
-  type GroupFormValues,
-  type LayerRow,
-  type OrderRow,
-} from "@/features/F10/members/group-dialogs";
+import { GroupDialog } from "@/features/F10/members/group-dialogs";
+import { LayersDialog } from "@/features/F10/members/group-dialogs";
+import { ReorderDialog } from "@/features/F10/members/group-dialogs";
+import { type GroupFormErrors } from "@/features/F10/members/group-dialogs";
+import { type GroupFormValues } from "@/features/F10/members/group-dialogs";
+import { type LayerRow } from "@/features/F10/members/group-dialogs";
+import { type OrderRow } from "@/features/F10/members/group-dialogs";
 import { MembersPage, type GroupData } from "@/features/F10/members/views";
 
 const idle = (): void => undefined;

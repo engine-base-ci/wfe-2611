@@ -1,17 +1,8 @@
 // 運営：サービス台帳 /ops/services（K-2012・D-041・D-076.5）。見た目だけ（値は props・口は呼ばない）
 import { Lock, Pencil, Plus, ScrollText } from "lucide-react";
-import {
-  Badge,
-  Button,
-  Callout,
-  Empty,
-  PageBody,
-  PageHeader,
-  Section,
-  Table,
-  type BadgeTone,
-  type Column,
-} from "@/components/k";
+import { Badge, Button, Callout, Empty, PageBody } from "@/components/k";
+import { PageHeader, Section, Table, type BadgeTone } from "@/components/k";
+import { type Column } from "@/components/k";
 import { Note, Stack } from "@/features/V2/parts";
 
 /** 自動操作の可否（5 つ）。画面には日本語の名前で出す */

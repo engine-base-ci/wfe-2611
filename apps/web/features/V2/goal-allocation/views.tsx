@@ -2,23 +2,10 @@
 // 目標の配分 /goals/:id/allocation（K-2003）。見た目だけ（入力は props・口を呼ばない）。
 //   区画：配る・未配分・見せる範囲・単位の変換・配り方（タブ）。小窓：層を足す・単位を作る
 import { Layers, Plus } from "lucide-react";
-import {
-  Badge,
-  Band,
-  Button,
-  Callout,
-  Dialog,
-  Empty,
-  PageBody,
-  PageHeader,
-  Row,
-  Table,
-  Tabs,
-  TextField,
-  TextLink,
-  type BadgeTone,
-  type Column,
-} from "@/components/k";
+import { Badge, Band, Button, Callout, Dialog, Empty } from "@/components/k";
+import { PageBody, PageHeader, Row, Table, Tabs } from "@/components/k";
+import { TextField, TextLink, type BadgeTone } from "@/components/k";
+import { type Column } from "@/components/k";
 import { Card, Grid, Item, List, Meter, Note, Stack, Stat, Text } from "@/features/V2/parts";
 
 export type AllocTab = "alloc" | "unassigned" | "visibility" | "units" | "mode";

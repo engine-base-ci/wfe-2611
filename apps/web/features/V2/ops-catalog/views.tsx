@@ -4,19 +4,9 @@
 //   版を出す前には確かめの小窓（Confirm）を挟む（全部のワークスペースに効くため）
 import { Eye, Lock, Plus, Upload } from "lucide-react";
 import type { ReactNode } from "react";
-import {
-  Badge,
-  Button,
-  Callout,
-  Checkbox,
-  Confirm,
-  Empty,
-  PageBody,
-  PageHeader,
-  Row,
-  Tabs,
-  TextLink,
-} from "@/components/k";
+import { Badge, Button, Callout, Checkbox, Confirm } from "@/components/k";
+import { Empty, PageBody, PageHeader, Row, Tabs } from "@/components/k";
+import { TextLink } from "@/components/k";
 import { RespTable, type RespColumn } from "@/features/F12/shared/resp-table";
 import { Card, Grid, Note, Stack, Text } from "@/features/V2/parts";
 

@@ -1,18 +1,8 @@
 // 外部サービスの連携 /services（K-2009・下絵）。値を受け取って描くだけ（口は呼ばない）。
 //   区画は 3 つ：使っているサービス（自動操作の可否と理由）・正規連携（つなぐ・外す）・今の接続。
-import {
-  Badge,
-  Button,
-  Callout,
-  Empty,
-  PageBody,
-  PageHeader,
-  Section,
-  Table,
-  TextLink,
-  type BadgeTone,
-  type Column,
-} from "@/components/k";
+import { Badge, Button, Callout, Empty, PageBody } from "@/components/k";
+import { PageHeader, Section, Table, TextLink } from "@/components/k";
+import { type BadgeTone, type Column } from "@/components/k";
 import { Bar, Card, Grid, Item, List, Note, Stack, Text } from "@/features/V2/parts";
 
 /** 自動操作の可否：正規連携／ブラウザ操作してよい／規約をまだ確かめていない／銀行／規約で禁止 */

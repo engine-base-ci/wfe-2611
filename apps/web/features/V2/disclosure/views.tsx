@@ -1,18 +1,9 @@
 // 開示資料（K-2010・disclosure・/security/disclosure）。見た目だけの部品（入力は props だけ・口を呼ばない）。
 //   情シス・コンプラに渡す資料を版つきで見て PDF で出す（D-085）。主な操作は「まとめて PDF で出す」1 つ
 import { Building2, Clock, Download, FileText, ListChecks, ShieldCheck, Trash2 } from "lucide-react";
-import {
-  Table,
-  Tabs,
-  TextLink,
-  PageBody,
-  PageHeader,
-  Badge,
-  Button,
-  Callout,
-  type BadgeTone,
-  type Column,
-} from "@/components/k";
+import { Table, Tabs, TextLink, PageBody, PageHeader } from "@/components/k";
+import { Badge, Button, Callout, type BadgeTone } from "@/components/k";
+import { type Column } from "@/components/k";
 import { Item, List, Note, Stack } from "@/features/V2/parts";
 
 export type DisclosureDocKind = "operations" | "data" | "subprocessors" | "dpa" | "uninstall" | "audit-log";

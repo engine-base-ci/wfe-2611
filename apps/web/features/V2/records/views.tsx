@@ -4,20 +4,9 @@
 //   その場の切り替え（絞り込みのタブ・カンバン／リスト）だけ useState で持つ。
 import { useState, type ReactNode } from "react";
 import { Bot, ChevronDown, LayoutGrid, List as ListIcon, Plus } from "lucide-react";
-import {
-  Badge,
-  Button,
-  Callout,
-  Empty,
-  PageBody,
-  PageHeader,
-  PersonName,
-  Row,
-  Table,
-  Tabs,
-  TextLink,
-  type Column,
-} from "@/components/k";
+import { Badge, Button, Callout, Empty, PageBody } from "@/components/k";
+import { PageHeader, PersonName, Row, Table, Tabs } from "@/components/k";
+import { TextLink, type Column } from "@/components/k";
 import { Bar, Board, Card, Note, Stack, Text } from "@/features/V2/parts";
 import "./records.css";
 

@@ -1,18 +1,9 @@
 // ワークスペースを消す /settings/close の下絵（K-2005）。状態は元の下絵 v1-account-close の 6 つ（依存の確認・休止・退会・退会した・空・AI が止まっている）
 //   ＋今の決めとの違いを見比べる形（持ち出しを出さない・本体の設定と同じ小窓で確かめる）・名前が合った形・見る権限が無い役
 import type { V2Screen } from "@/features/V2/types";
-import {
-  CLOSE,
-  CLOSE_CLOSING,
-  CLOSE_DENIED,
-  CLOSE_DIALOG,
-  CLOSE_EMPTY,
-  CLOSE_FORM,
-  CLOSE_NO_EXPORT,
-  CLOSE_PAUSE,
-  CLOSE_READY,
-  CLOSE_STOPPED,
-} from "./sample";
+import { CLOSE, CLOSE_CLOSING, CLOSE_DENIED, CLOSE_DIALOG } from "./sample";
+import { CLOSE_EMPTY, CLOSE_FORM, CLOSE_NO_EXPORT } from "./sample";
+import { CLOSE_PAUSE, CLOSE_READY, CLOSE_STOPPED } from "./sample";
 import { AccountCloseView } from "./views";
 
 export const SCREEN: V2Screen = {

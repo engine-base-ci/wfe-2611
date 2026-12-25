@@ -4,21 +4,9 @@
 //   匿名化を 4 つの観点で確かめ、承認して公開する・置き換えを頼んで差し戻す・却下する。承認の前には確かめの小窓（Confirm）、
 //   差し戻す・却下するは理由を書く小窓（Dialog）を挟む
 import { Check, Undo2, X } from "lucide-react";
-import {
-  Badge,
-  Button,
-  Checkbox,
-  Confirm,
-  Dialog,
-  Empty,
-  PageBody,
-  PageHeader,
-  Row,
-  Tabs,
-  TextArea,
-  TextLink,
-  type BadgeTone,
-} from "@/components/k";
+import { Badge, Button, Checkbox, Confirm, Dialog } from "@/components/k";
+import { Empty, PageBody, PageHeader, Row, Tabs } from "@/components/k";
+import { TextArea, TextLink, type BadgeTone } from "@/components/k";
 import { RespTable, type RespColumn } from "@/features/F12/shared/resp-table";
 import { Card, KV, Note, Split, Stack } from "@/features/V2/parts";
 

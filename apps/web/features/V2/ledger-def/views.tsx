@@ -1,18 +1,9 @@
 // 台帳の形 /settings/ledgers（K-2004・下絵）。見た目だけ（口を呼ばない）。この会社の台帳の項目と段階を決める。
 //   台帳ごとに画面は作らない（D-039）・台帳は「計算しないが、結果は持つ」（D-038）。
 import { Bot, Check, Plus, X } from "lucide-react";
-import {
-  Button,
-  Callout,
-  Empty,
-  NoAccess,
-  PageBody,
-  PageHeader,
-  Section,
-  Table,
-  TextLink,
-  type Column,
-} from "@/components/k";
+import { Button, Callout, Empty, NoAccess, PageBody } from "@/components/k";
+import { PageHeader, Section, Table, TextLink } from "@/components/k";
+import { type Column } from "@/components/k";
 import { Bar, Card, Note, Split, Text } from "@/features/V2/parts";
 import "./ledger-def.css";
 

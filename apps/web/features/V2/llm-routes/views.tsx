@@ -1,23 +1,10 @@
 "use client";
 // AI の経路 /settings/llm（K-2009・下絵）。値を受け取って描くだけ（口は呼ばない）。
 //   区画は 5 つ：既定の経路・PC が閉じているとき・API キー・使える機能（3 社で同じ）・使用量。キーは預けるだけで、画面には出ない。
-import {
-  Badge,
-  Button,
-  Callout,
-  Dialog,
-  PageBody,
-  PageHeader,
-  PasswordField,
-  Radio,
-  RadioGroup,
-  Row,
-  Section,
-  Table,
-  TextLink,
-  type BadgeTone,
-  type Column,
-} from "@/components/k";
+import { Badge, Button, Callout, Dialog, PageBody } from "@/components/k";
+import { PageHeader, PasswordField, Radio, RadioGroup } from "@/components/k";
+import { Row, Section, Table, TextLink, type BadgeTone } from "@/components/k";
+import { type Column } from "@/components/k";
 import { Bar, Card, KV, Meter, Note, Stack, Text } from "@/features/V2/parts";
 
 export interface RouteOption {

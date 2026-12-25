@@ -1,18 +1,8 @@
 // 運営：開示資料 /ops/disclosure（K-2012・D-085）。見た目だけ（値は props・口は呼ばない）
 import { Plus, Send, Undo2, Upload } from "lucide-react";
-import {
-  Badge,
-  Button,
-  Callout,
-  Empty,
-  PageBody,
-  PageHeader,
-  Section,
-  Table,
-  TextLink,
-  type BadgeTone,
-  type Column,
-} from "@/components/k";
+import { Badge, Button, Callout, Empty, PageBody } from "@/components/k";
+import { PageHeader, Section, Table, TextLink } from "@/components/k";
+import { type BadgeTone, type Column } from "@/components/k";
 import { KV, Note, Stack } from "@/features/V2/parts";
 
 export type DisclosureStatus = "draft" | "live" | "old";

@@ -1,18 +1,8 @@
 // アプリと通知 /settings/app（K-2009・下絵）。値を受け取って描くだけ（口は呼ばない）。
 //   区画は 3 つ：PC（Bridge の窓）・スマホ（ストアのアプリと端末）・通知（どの端末に何を届けるか）。
-import {
-  Badge,
-  Button,
-  Callout,
-  Checkbox,
-  PageBody,
-  PageHeader,
-  Row,
-  Section,
-  Table,
-  type BadgeTone,
-  type Column,
-} from "@/components/k";
+import { Badge, Button, Callout, Checkbox, PageBody } from "@/components/k";
+import { PageHeader, Row, Section, Table } from "@/components/k";
+import { type BadgeTone, type Column } from "@/components/k";
 import { Card, Item, KV, List, Note, Stack, Text } from "@/features/V2/parts";
 
 export type DeviceState = "許可あり" | "許可待ち" | "許可なし" | "まだ入れていない";

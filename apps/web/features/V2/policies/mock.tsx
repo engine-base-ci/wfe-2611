@@ -1,14 +1,8 @@
 // ルール の下絵（K-2007）：状態の並び
 import type { V2Screen } from "@/features/V2/types";
-import {
-  POLICIES_ADMIN,
-  POLICIES_EDIT,
-  POLICIES_EMPTY,
-  POLICIES_GUEST,
-  POLICIES_MEMBER,
-  POLICIES_SOLO,
-  POLICIES_STOPPED,
-} from "./sample";
+import { POLICIES_ADMIN, POLICIES_EDIT, POLICIES_EMPTY } from "./sample";
+import { POLICIES_GUEST, POLICIES_MEMBER, POLICIES_SOLO } from "./sample";
+import { POLICIES_STOPPED } from "./sample";
 import { PoliciesView } from "./views";
 
 export const SCREEN: V2Screen = {

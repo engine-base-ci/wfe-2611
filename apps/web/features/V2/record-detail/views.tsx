@@ -1,19 +1,9 @@
 // 台帳の 1 件 /records/:id（K-2004・下絵）。見た目だけ（口を呼ばない）。項目の並びは台帳の形から渡される（D-039）。
 //   「次の段階へ」は小窓（move を渡すと開いた形）：段階が動くと自分のAI が次の仕事を配る・人は外せる。
 import { ArrowRight, Bot, FileText, Inbox, ListChecks, Pencil, ScrollText } from "lucide-react";
-import {
-  Badge,
-  Button,
-  Callout,
-  Checkbox,
-  DateField,
-  Dialog,
-  PageBody,
-  PageHeader,
-  Section,
-  TextField,
-  TextLink,
-} from "@/components/k";
+import { Badge, Button, Callout, Checkbox, DateField } from "@/components/k";
+import { Dialog, PageBody, PageHeader, Section } from "@/components/k";
+import { TextField, TextLink } from "@/components/k";
 import { Card, Item, KV, List, Note, Split, Stack, Steps, Text } from "@/features/V2/parts";
 
 export type RecordLinkKind = "task" | "approval" | "file" | "audit";

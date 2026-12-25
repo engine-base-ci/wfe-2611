@@ -1,17 +1,8 @@
 // 運営：AI の経路と使用量 /ops/llm（K-2012・D-083.5・D-083.6）。見た目だけ（値は props・口は呼ばない）。キーの中身は出さない
 import { Ban, Check } from "lucide-react";
-import {
-  Badge,
-  Button,
-  Callout,
-  Empty,
-  PageBody,
-  PageHeader,
-  Section,
-  Table,
-  TextLink,
-  type Column,
-} from "@/components/k";
+import { Badge, Button, Callout, Empty, PageBody } from "@/components/k";
+import { PageHeader, Section, Table, TextLink } from "@/components/k";
+import { type Column } from "@/components/k";
 import { Note, Stack } from "@/features/V2/parts";
 
 /** 運営のキーの許可：allowed＝許可した／requested＝会社から申請が来ている／unneeded＝運営のキーを使わない経路 */

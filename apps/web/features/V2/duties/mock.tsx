@@ -1,14 +1,8 @@
 // 担当業務 の下絵（K-2007）：状態の並び
 import type { V2Screen } from "@/features/V2/types";
-import {
-  DUTIES_ALL,
-  DUTIES_EMPTY,
-  DUTIES_GROUPS,
-  DUTIES_SCOPES,
-  DUTIES_SOLO,
-  DUTIES_STOPPED,
-  DUTIES_TEST,
-} from "./sample";
+import { DUTIES_ALL, DUTIES_EMPTY, DUTIES_GROUPS } from "./sample";
+import { DUTIES_SCOPES, DUTIES_SOLO, DUTIES_STOPPED } from "./sample";
+import { DUTIES_TEST } from "./sample";
 import { DutiesView } from "./views";
 
 export const SCREEN: V2Screen = {

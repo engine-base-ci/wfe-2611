@@ -1,31 +1,12 @@
 "use client";
 // 会社モデル /company-model（K-2003）。見た目だけ（入力は props・口を呼ばない）。
 //   区画：全体（真ん中の定義・それを読むもの・中身の 7 つ）・版の履歴・テンプレ（タブ）
-import {
-  Bot,
-  Brain,
-  ClipboardList,
-  MonitorSmartphone,
-  ShieldCheck,
-  Table2,
-  Target,
-  Users,
-  Zap,
-  type LucideIcon,
-} from "lucide-react";
-import {
-  Badge,
-  Band,
-  Button,
-  Empty,
-  PageBody,
-  PageHeader,
-  TextLink,
-  Tabs,
-  Table,
-  type BadgeTone,
-  type Column,
-} from "@/components/k";
+import { Bot, Brain, ClipboardList, MonitorSmartphone } from "lucide-react";
+import { ShieldCheck, Table2, Target, Users, Zap } from "lucide-react";
+import { type LucideIcon } from "lucide-react";
+import { Badge, Band, Button, Empty, PageBody } from "@/components/k";
+import { PageHeader, TextLink, Tabs, Table } from "@/components/k";
+import { type BadgeTone, type Column } from "@/components/k";
 import { Card, Grid, Item, KV, List, Meter, Note, Split, Stack, Text } from "@/features/V2/parts";
 
 export type ModelTab = "all" | "versions" | "templates";

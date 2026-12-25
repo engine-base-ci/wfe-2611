@@ -2,20 +2,9 @@
 // 目標を改訂する /goals/:id/edit（K-2003）。見た目だけ（入力は props・口を呼ばない）。
 //   区画：改訂（欄と逆算の案）・無くす／終える・下への影響・版の履歴（タブ）
 import { Ban, Check } from "lucide-react";
-import {
-  Badge,
-  Band,
-  Button,
-  Callout,
-  PageBody,
-  PageHeader,
-  TextField,
-  TextLink,
-  Row,
-  Tabs,
-  Table,
-  type Column,
-} from "@/components/k";
+import { Badge, Band, Button, Callout, PageBody } from "@/components/k";
+import { PageHeader, TextField, TextLink, Row, Tabs } from "@/components/k";
+import { Table, type Column } from "@/components/k";
 import { Card, Grid, Item, List, Note, Stack, Text } from "@/features/V2/parts";
 
 export type EditTab = "revise" | "end" | "impact" | "history";

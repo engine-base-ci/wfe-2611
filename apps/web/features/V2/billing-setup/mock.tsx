@@ -1,11 +1,7 @@
 import type { V2Screen } from "@/features/V2/types";
-import {
-  BILLING_SETUP,
-  BILLING_SETUP_DECLINED,
-  BILLING_SETUP_DONE,
-  BILLING_SETUP_INVOICE,
-  BILLING_SETUP_INVOICE_CHOSEN,
-} from "./sample";
+import { BILLING_SETUP, BILLING_SETUP_DECLINED } from "./sample";
+import { BILLING_SETUP_DONE, BILLING_SETUP_INVOICE } from "./sample";
+import { BILLING_SETUP_INVOICE_CHOSEN } from "./sample";
 import { BillingSetupView } from "./views";
 
 export const SCREEN: V2Screen = {

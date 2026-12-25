@@ -1,19 +1,9 @@
 // この製品でできること・できないこと（K-2010・security-brief・/security）。見た目だけの部品（入力は props だけ・口を呼ばない）。
 //   情シス・コンプラに、Bridge が何をして何をしないかをそのまま見せる（D-042・D-085）。主な操作は「PDFで出す」1 つ
 import { ArrowRight, Building2, Check, Download, Laptop, Sparkles, X } from "lucide-react";
-import {
-  Badge,
-  Button,
-  Callout,
-  PageBody,
-  PageHeader,
-  Row,
-  Section,
-  Table,
-  TextLink,
-  type BadgeTone,
-  type Column,
-} from "@/components/k";
+import { Badge, Button, Callout, PageBody, PageHeader } from "@/components/k";
+import { Row, Section, Table, TextLink, type BadgeTone } from "@/components/k";
+import { type Column } from "@/components/k";
 import { Card, Grid, Item, List, Note, Stack, Stat, Text } from "@/features/V2/parts";
 import "./security-brief.css";
 

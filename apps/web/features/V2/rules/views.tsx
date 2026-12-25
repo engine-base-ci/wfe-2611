@@ -2,26 +2,11 @@
 //   見た目だけ（値は props）。元の下絵は無い：画面の定義と決定ログ（D-126.12・D-127.11・D-152.1・D-152.4・D-152.10）から起こした案。
 import { Lock, Pencil, ShieldCheck } from "lucide-react";
 import type { ReactNode } from "react";
-import {
-  Badge,
-  Button,
-  Callout,
-  ColorTag,
-  Dialog,
-  Empty,
-  ErrorState,
-  PAGE_ERROR,
-  PageBody,
-  PageHeader,
-  Section,
-  Select,
-  Tabs,
-  TextArea,
-  TextField,
-  TextLink,
-  type ColorKey,
-  type SelectOption,
-} from "@/components/k";
+import { Badge, Button, Callout, ColorTag, Dialog } from "@/components/k";
+import { Empty, ErrorState, PAGE_ERROR, PageBody } from "@/components/k";
+import { PageHeader, Section, Select, Tabs, TextArea } from "@/components/k";
+import { TextField, TextLink, type ColorKey } from "@/components/k";
+import { type SelectOption } from "@/components/k";
 import { Bar, Item, List, Note, Stack } from "@/features/V2/parts";
 
 export interface RuleRow {

@@ -1,14 +1,6 @@
 import type { V2Screen } from "@/features/V2/types";
-import {
-  DRAFT_EDIT,
-  DRAFT_ERROR,
-  DRAFT_NEW,
-  DRAFT_SIMILAR,
-  RULES,
-  RULES_EMPTY,
-  RULES_MANAGER,
-  RULES_MEMBER,
-} from "./sample";
+import { DRAFT_EDIT, DRAFT_ERROR, DRAFT_NEW, DRAFT_SIMILAR } from "./sample";
+import { RULES, RULES_EMPTY, RULES_MANAGER, RULES_MEMBER } from "./sample";
 import { RulesView } from "./views";
 
 export const SCREEN: V2Screen = {

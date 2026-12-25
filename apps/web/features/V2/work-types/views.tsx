@@ -3,26 +3,11 @@
 //   元の下絵は無い：画面の定義と決定ログ（D-126.4・D-126.6・D-126.9・D-126.21・D-127.11）から起こした案。
 import { Building2, Globe, Send, User, Users } from "lucide-react";
 import type { ReactNode } from "react";
-import {
-  Badge,
-  Button,
-  Callout,
-  Dialog,
-  Empty,
-  ErrorState,
-  PAGE_ERROR,
-  PageBody,
-  PageHeader,
-  RadioGroup,
-  Radio,
-  Row,
-  Section,
-  Select,
-  TextArea,
-  TextField,
-  TextLink,
-  type SelectOption,
-} from "@/components/k";
+import { Badge, Button, Callout, Dialog, Empty } from "@/components/k";
+import { ErrorState, PAGE_ERROR, PageBody, PageHeader } from "@/components/k";
+import { RadioGroup, Radio, Row, Section, Select } from "@/components/k";
+import { TextArea, TextField, TextLink } from "@/components/k";
+import { type SelectOption } from "@/components/k";
 import { Card, Grid, Item, KV, List, Note, Stack, Steps, Text } from "@/features/V2/parts";
 
 export type TypePlace = "ops-all" | "ops-company" | "company" | "group" | "mine";
