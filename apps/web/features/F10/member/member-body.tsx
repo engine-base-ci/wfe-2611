@@ -3,8 +3,9 @@
 //   会社のロゴと札の色は、外枠がもう読んだ答え（SHELL_KEY）を見るだけで、ここからは読みに行かない
 import { useQuery } from "@tanstack/react-query";
 import type { ReactNode } from "react";
+import { colorOf, type ColorKey } from "@/components/k/color-of";
 import { initialOf } from "@/components/k/tone";
-import { ONCE, SHELL_KEY, readShell, scopeTone } from "@/features/F4/create-ticket/ticket-shell";
+import { ONCE, SHELL_KEY, readShell } from "@/features/F4/create-ticket/ticket-shell";
 import { useCompanyLogo, useCompanyName } from "@/features/F10/ws/use-company-name";
 import { toDetailData, type MemberAnswer } from "./member-shape";
 import { useBelong } from "./use-belong";
@@ -16,11 +17,11 @@ type Props = Omit<MemberPageProps, "d" | "company" | "toneOf" | "belong"> & {
   onNotice: (n: ReactNode | null) => void;
 };
 
-/** 左のメニューの札と同じ色（外枠のグループの並びの順） */
-function useGroupTone(): (id: string) => string {
+/** 左のメニューの札と同じ色（設定で選んだグループの色・無ければ灰） */
+function useGroupTone(): (id: string) => ColorKey {
   const shell = useQuery({ queryKey: SHELL_KEY, queryFn: () => readShell(SCREEN), ...ONCE, enabled: false });
   const rows = shell.data?.groups ?? [];
-  return (id) => scopeTone(rows, id) ?? "teal";
+  return (id) => colorOf(rows.find((g) => g.id === id));
 }
 
 export function MemberBody({ answer, onNotice, ...page }: Props) {
