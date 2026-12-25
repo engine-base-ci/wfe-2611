@@ -96,7 +96,12 @@
 .k-list-table tr[data-ctx] .k-list-number {
   color: var(--k-on-surface-variant);
 }
-/* 薄い親の種別・状態の札は、前の札の様式と同じ ticket-list.css に置く（色の検査 old-classes・K-1623 が札と一緒に替える） */
+/* 種別・状態のタグ：塗らずに線だけ（色のタグの上書きはここだけ・K-1623） */
+.k-list-table tr[data-ctx] .k-color-tag {
+  background: transparent;
+  color: var(--k-on-surface-variant);
+  box-shadow: inset 0 0 0 calc(var(--k-s-xs) / 4) var(--k-line-strong);
+}
 .k-list-table tr[data-ctx] .k-list-avatar,
 .k-list-table tr[data-ctx] .k-list-avatar[data-f7-tone] {
   background: var(--k-neutral);

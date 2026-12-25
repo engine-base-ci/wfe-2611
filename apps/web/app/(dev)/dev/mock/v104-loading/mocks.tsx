@@ -21,6 +21,7 @@ import "@/features/F4/create-ticket/ticket-detail.css";
 import { ListSearch, ListTools } from "@/features/F4/ticket-list/list-filter";
 import { ListTable } from "@/features/F4/ticket-list/list-table";
 import { ListViews } from "@/features/F4/ticket-list/list-views";
+import { SAMPLE_STAGES } from "@/features/F4/ticket-list/sample-masters";
 import "@/features/F4/ticket-list/ticket-list.css";
 import { COLUMNS, GROUPS, GROUP_ROWS, NOOP } from "@/features/F7/saved/sample";
 import type { Theme } from "@/lib/theme";
@@ -214,7 +215,7 @@ export function MockView({ id, theme }: { id: string; theme: Theme }) {
             <div className="k-list-body">
               <section className="k-list-main" aria-labelledby="tickets-title">
                 {/* 打った字（請求）が欄に見える形。薄くするのは答えの表だけで、表の上の道具は薄くしない（押せる物を使えない形に見せない） */}
-                <ListSearch onQuery={NOOP} query="請求" />
+                <ListSearch onQuery={NOOP} sampleStages={SAMPLE_STAGES} query="請求" />
                 <div className="k-list-panel">
                   <ListTools columns={{ visible: COLUMNS, toggle: NOOP, reset: NOOP }} />
                   <ListTable
@@ -265,7 +266,7 @@ export function MockView({ id, theme }: { id: string; theme: Theme }) {
             <ListHead scope="pending" />
             <div className="k-list-body">
               <section className="k-list-main" aria-labelledby="tickets-title">
-                <ListSearch onQuery={NOOP} />
+                <ListSearch onQuery={NOOP} sampleStages={SAMPLE_STAGES} />
                 <LoadingBody shape="table" />
               </section>
             </div>
@@ -279,7 +280,7 @@ export function MockView({ id, theme }: { id: string; theme: Theme }) {
             <ListHead />
             <div className="k-list-body">
               <section className="k-list-main" aria-labelledby="tickets-title">
-                <ListSearch onQuery={NOOP} />
+                <ListSearch onQuery={NOOP} sampleStages={SAMPLE_STAGES} />
                 <LoadingBody shape="table" />
               </section>
             </div>

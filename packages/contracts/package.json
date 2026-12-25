@@ -6,6 +6,7 @@
   "main": "./src/index.ts",
   "exports": {
     ".": "./src/index.ts",
+    "./colors": "./src/colors.ts",
     "./types": "./src/types.ts",
     "./registry": "./src/registry.ts",
     "./schemas": "./src/schemas.ts"

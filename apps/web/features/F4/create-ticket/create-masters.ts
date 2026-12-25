@@ -18,12 +18,15 @@ export interface StageChoice {
   key: string | null;
   name: string;
   lock: string | null;
+  /** 色の鍵（画面は colorOf で読む・K-1623） */
+  color_key?: string | null;
 }
 /** 会社のマイルストーンの 1 つ（口の答えのうち、作る面が読む所） */
 export interface MilestoneChoice {
   id: string;
   name: string;
   due_on: string;
+  color_key?: string | null;
 }
 export type MasterState = "loading" | "ok" | "error";
 
@@ -36,21 +39,33 @@ class MasterError extends Error {
   }
 }
 
-type StageRow = { id: string; key?: string | null; name: string; position?: number; lock?: string | null };
+type StageRow = {
+  id: string;
+  key?: string | null;
+  name: string;
+  position?: number;
+  lock?: string | null;
+  color_key?: string | null;
+};
 
 async function readStages(): Promise<StageChoice[]> {
   const r = await call("listTicketStages", { screenId: "tickets" });
   if (!r.ok) throw new MasterError("ticket_stages", r.status);
   return [...(r.data as unknown as StageRow[])]
     .sort((a, b) => (a.position ?? 0) - (b.position ?? 0))
-    .map((s) => ({ id: s.id, key: s.key ?? null, name: s.name, lock: s.lock ?? null }));
+    .map((s) => ({ id: s.id, key: s.key ?? null, name: s.name, lock: s.lock ?? null, color_key: s.color_key ?? null }));
 }
 
 async function readMilestones(): Promise<MilestoneChoice[]> {
   // 口の名前は CS-H の milestones-plan.md（K-1490）。並びは答えのまま
   const r = await call("listTicketMilestones", { screenId: "tickets" });
   if (!r.ok) throw new MasterError("ticket_milestones", r.status);
-  return (r.data as unknown as MilestoneChoice[]).map((m) => ({ id: m.id, name: m.name, due_on: m.due_on }));
+  return (r.data as unknown as MilestoneChoice[]).map((m) => ({
+    id: m.id,
+    name: m.name,
+    due_on: m.due_on,
+    color_key: m.color_key ?? null,
+  }));
 }
 
 /** 失敗を自分から読み直さない（アプリの既定 retry: 1 に任せない・描いたときにも読み直さない） */

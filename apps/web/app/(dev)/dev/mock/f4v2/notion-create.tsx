@@ -5,7 +5,7 @@
 //   口は呼ばない（押しても値は替わらない）。使うのは f4v2-create-links・f4v2-create-link-add（K-580）と f5 の create-talk-*（K-767・K-777）
 import type { ReactNode } from "react";
 import type { Doc } from "@kaname/contracts";
-import { Badge, Button, DateField, KSelect, TextField, type KOption } from "@/components/k";
+import { Badge, Button, DateField, KSelect, TextField, colorOf, type KOption } from "@/components/k";
 import { initialBody } from "@/features/F4/create-ticket/create-body";
 import { ParentSlot } from "@/features/F4/create-ticket/create-slots";
 import { NotifyPicker } from "@/features/F4/create-ticket/notify-picker";
@@ -15,6 +15,7 @@ import "@/features/F4/doc/notion/notion.css";
 import { ItemsTable, personOptions } from "@/features/F4/items/items-table";
 import type { PriorityChoice } from "@/features/F4/items/field-values";
 import { CreateLinkList, LinkAddDialog, type ChosenLinkRow, type LinkCandidate } from "@/features/F4/links/views";
+import { SAMPLE_STAGES, sampleKind, sampleStage } from "@/features/F4/ticket-list/sample-masters";
 import { SpecsItem } from "@/features/F4/specs/specs-item";
 
 const noop = (): void => undefined;
@@ -24,19 +25,17 @@ const PEOPLE = [
   { id: "m-yamada", display_name: "山田" },
   { id: "m-sato", display_name: "佐藤" },
 ];
-const KINDS: KOption[] = ["タスク", "課題"].map((n) => ({ value: n, label: n, look: { kind: "kind", name: n } }));
+const KINDS: KOption[] = ["タスク", "課題"].map((n) => ({
+  value: n,
+  label: n,
+  look: { kind: "kind", name: n, color: colorOf(sampleKind(n)) },
+}));
 /** 状態の既定の 7 つ（作る面は先頭の「未着手」が既定・K-1442） */
-const STAGES: KOption[] = (
-  [
-    ["todo", "未着手"],
-    ["doing", "作業中"],
-    ["hold", "保留"],
-    ["checking", "確認中"],
-    ["awaiting_approval", "承認待ち"],
-    ["running", "実行中"],
-    ["done", "完了"],
-  ] as const
-).map(([key, name]) => ({ value: key, label: name, look: { kind: "stage", name, key } }));
+const STAGES: KOption[] = SAMPLE_STAGES.map((x) => ({
+  value: x.key,
+  label: x.name,
+  look: { kind: "stage", name: x.name, color: colorOf(x) },
+}));
 const PRIORITIES: readonly PriorityChoice[] = [
   { key: "high", name: "高", color_key: "danger", dir: "up", reason_required: true, is_default: false },
   { key: "mid", name: "中", color_key: "amber", dir: "flat", reason_required: false, is_default: true },
@@ -208,7 +207,7 @@ export const CHOSEN_LINKS: readonly ChosenLinkRow[] = [
     number: "EG-110",
     title: "山田様からの問い合わせを受ける",
     stage: "完了",
-    stageTone: "success",
+    color: colorOf(sampleStage("完了")),
   },
   {
     kind: "related",
@@ -216,13 +215,25 @@ export const CHOSEN_LINKS: readonly ChosenLinkRow[] = [
     number: "EG-097",
     title: "セイコー様 保守契約の見積",
     stage: "完了",
-    stageTone: "success",
+    color: colorOf(sampleStage("完了")),
   },
 ];
 /** 「保守」で探した候補 2 件（足した行は無し・answer=13cf83d4f60d） */
 const CANDIDATES: readonly LinkCandidate[] = [
-  { number: "EG-097", title: "セイコー様 保守契約の見積", stage: "完了", stageTone: "success", group: "営業" },
-  { number: "JD-150", title: "京蟻 保守運用（年間）", stage: "作業中", stageTone: "progress", group: "受託開発" },
+  {
+    number: "EG-097",
+    title: "セイコー様 保守契約の見積",
+    stage: "完了",
+    color: colorOf(sampleStage("完了")),
+    group: "営業",
+  },
+  {
+    number: "JD-150",
+    title: "京蟻 保守運用（年間）",
+    stage: "作業中",
+    color: colorOf(sampleStage("作業中")),
+    group: "受託開発",
+  },
 ];
 
 /** つながりの区画：足した並びと、開いた「つながりを足す」の小窓（本番 CreateLinks と同じ部品・作る面の形） */

@@ -617,19 +617,10 @@ components:
     typography: "{typography.body-sm}"
     lineHeight: 1.7
     gap: "14px"
-  detail-kind:          # 種別の札（塗りは種別の色）
-    typography: "{typography.label-md}"
-    rounded: "{rounded.full}"
-    padding: "1px 10px"
-  detail-stage:         # 段の札（塗りは段の色・白字）
-    typography: "{typography.body-sm}"
-    fontWeight: 500
-    lineHeight: 1.7
-    rounded: "{rounded.full}"
-    padding: "2px 12px"
-  detail-stage-locked:  # 鍵の印つきの段の札（仕組みの段の間）。印 11px と字の間 2px を左右の余白から引き、札の幅を鍵の無い札と同じにする（7＋2＋11＋4＝12＋12）
-    padding: "2px 4px 2px 7px"
-    gap: "2px"
+  stage-lock:           # 鍵の印つきの状態のタグ（仕組みの段の間・K-1623）。左の丸 6 と間 6 の代わりに印 10 と間 2 を置き、鍵の無いタグと同じ幅にする
+    width: "10px"
+    height: "10px"
+    margin: "2px"
   detail-copy:          # 番号をコピー（24 の四角・線）
     width: "24px"
     height: "24px"
@@ -1314,14 +1305,12 @@ components:
     height: "36px"
     padding: "0 {spacing.sm}"
     borderBottom: "1px solid {colors.line-soft}"
-  list-tag:             # 種別・状態の札（白い字・角丸 full・11px・500）
+  list-tag:             # 日付・ガント・概要の札の大きさ（F7 の CSS だけが読む。F7 の札が ColorTag に替わると消える・K-1624）
     textColor: "{colors.on-primary}"
     rounded: "{rounded.full}"
     padding: "1px {spacing.sm}"
     typography: "{typography.label-md}"
     fontWeight: 500
-  list-tag-min:         # 種別・状態の札の幅の下限（min-width）
-    width: "44px"
   list-avatar:          # 担当者の頭文字の丸（20・10px）
     backgroundColor: "{data.lavender}"
     textColor: "{colors.on-primary}"

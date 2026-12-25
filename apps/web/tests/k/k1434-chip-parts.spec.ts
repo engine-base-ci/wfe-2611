@@ -383,16 +383,17 @@ test("K1434-UI-006 暗い見た目：members-roles の役割の札の地（淡�
   expect(darkBg).not.toBe(darkFg);
 });
 
-test("K1434-UI-007 選ぶ物の顔（create の閉じた形）：優先度「中」は amber の段の印（svg）と字、節目「12 月の締め」は indigo の段の旗と期日「12/25」、担当者「高本 聖斗」は人の丸（personTone(taka)・18×18・頭文字「高」）", async ({
+test("K1434-UI-007 選ぶ物の顔（create の閉じた形）：優先度「中」は amber の色のタグ（印の svg と字）、節目「12 月の締め」は indigo の色のタグ（旗）と期日「12/25」、担当者「高本 聖斗」は人の丸（personTone(taka)・18×18・頭文字「高」）", async ({
   page,
 }) => {
   await guard(page);
   await openState(page, "create");
-  const pri = page.locator('.k-face[data-f7-tone="amber"]', { hasText: "中" }).first();
+  const pri = page.locator('.k-color-tag[data-color="amber"]', { hasText: "中" }).first();
   await expect(pri).toBeVisible();
-  await expect(pri.locator("svg.k-face-icon")).toHaveCount(1);
-  const ms = page.locator('.k-face[data-f7-tone="indigo"]', { hasText: "12 月の締め" }).first();
+  await expect(pri.locator("svg.k-color-tag-icon")).toHaveCount(1);
+  const ms = page.locator(".k-face", { hasText: "12 月の締め" }).first();
   await expect(ms).toBeVisible();
+  await expect(ms.locator('.k-color-tag[data-color="indigo"] svg.k-color-tag-icon')).toHaveCount(1);
   await expect(ms.locator(".k-face-sub")).toHaveText("12/25");
   const me = page.locator(".k-face", { hasText: "高本 聖斗" }).locator(".k-person-avatar").first();
   await expect(me).toHaveAttribute("data-f7-tone", personTone("taka"));

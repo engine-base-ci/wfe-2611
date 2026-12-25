@@ -19,78 +19,6 @@
       ],
       "pending": [
         {
-          "path": "apps/mcp-ui/cards/list/model.ts",
-          "ticket": "K-1623"
-        },
-        {
-          "path": "apps/mcp-ui/cards/ticket/ticket-card.tsx",
-          "ticket": "K-1623"
-        },
-        {
-          "path": "apps/web/app/(dev)/dev/mock/f4/detail-samples.tsx",
-          "ticket": "K-1623"
-        },
-        {
-          "path": "apps/web/app/(dev)/dev/mock/f4v2/notion-create.tsx",
-          "ticket": "K-1623"
-        },
-        {
-          "path": "apps/web/app/(dev)/dev/mock/f5/states/core-page.tsx",
-          "ticket": "K-1623"
-        },
-        {
-          "path": "apps/web/app/(dev)/dev/mock/f5/states/room-pages.tsx",
-          "ticket": "K-1623"
-        },
-        {
-          "path": "apps/web/app/(dev)/dev/mock/f6/mocks.tsx",
-          "ticket": "K-1623"
-        },
-        {
-          "path": "apps/web/app/(dev)/dev/mock/f7/states/saved.tsx",
-          "ticket": "K-1623"
-        },
-        {
-          "path": "apps/web/components/k/chip.tsx",
-          "ticket": "K-1623"
-        },
-        {
-          "path": "apps/web/features/F11/share/frame.tsx",
-          "ticket": "K-1623"
-        },
-        {
-          "path": "apps/web/features/F4/create-ticket/detail-head.tsx",
-          "ticket": "K-1623"
-        },
-        {
-          "path": "apps/web/features/F4/links/create-links.tsx",
-          "ticket": "K-1623"
-        },
-        {
-          "path": "apps/web/features/F4/links/link-search.ts",
-          "ticket": "K-1623"
-        },
-        {
-          "path": "apps/web/features/F4/links/views.tsx",
-          "ticket": "K-1623"
-        },
-        {
-          "path": "apps/web/features/F4/ticket-list/filter-bar.tsx",
-          "ticket": "K-1623"
-        },
-        {
-          "path": "apps/web/features/F4/ticket-list/list-table.tsx",
-          "ticket": "K-1623"
-        },
-        {
-          "path": "apps/web/features/F6/progress/views.tsx",
-          "ticket": "K-1623"
-        },
-        {
-          "path": "apps/web/features/F7/search/search-hit-view.ts",
-          "ticket": "K-1623"
-        },
-        {
           "path": "apps/web/app/(dev)/dev/mock/f7/states/overview.tsx",
           "ticket": "K-1624"
         },
@@ -139,10 +67,6 @@
           "ticket": "K-1624"
         },
         {
-          "path": "apps/web/app/(dev)/dev/mock/f9/ticket-mocks.tsx",
-          "ticket": "K-1625"
-        },
-        {
           "path": "apps/web/components/k/tone.ts",
           "ticket": "K-1625"
         },
@@ -163,58 +87,6 @@
       "extensions": [".ts", ".tsx", ".jsx", ".mjs", ".css"],
       "allowed": [],
       "pending": [
-        {
-          "path": "apps/web/app/(dev)/dev/mock/f5/states/core-page.tsx",
-          "ticket": "K-1623"
-        },
-        {
-          "path": "apps/web/app/(dev)/dev/mock/f5/states/room-pages.tsx",
-          "ticket": "K-1623"
-        },
-        {
-          "path": "apps/web/app/(dev)/dev/mock/f6/mocks.tsx",
-          "ticket": "K-1623"
-        },
-        {
-          "path": "apps/web/app/(dev)/dev/mock/f7/states/saved.tsx",
-          "ticket": "K-1623"
-        },
-        {
-          "path": "apps/web/features/F11/share/frame.tsx",
-          "ticket": "K-1623"
-        },
-        {
-          "path": "apps/web/features/F4/create-ticket/detail-head.tsx",
-          "ticket": "K-1623"
-        },
-        {
-          "path": "apps/web/features/F4/create-ticket/detail-props.tsx",
-          "ticket": "K-1623"
-        },
-        {
-          "path": "apps/web/features/F4/create-ticket/ticket-detail.css",
-          "ticket": "K-1623"
-        },
-        {
-          "path": "apps/web/features/F4/ticket-list/list-table.tsx",
-          "ticket": "K-1623"
-        },
-        {
-          "path": "apps/web/features/F4/ticket-list/ticket-list.css",
-          "ticket": "K-1623"
-        },
-        {
-          "path": "apps/web/features/F6/progress/progress.css",
-          "ticket": "K-1623"
-        },
-        {
-          "path": "apps/web/features/F6/progress/views.tsx",
-          "ticket": "K-1623"
-        },
-        {
-          "path": "apps/web/features/F6/thread/thread.css",
-          "ticket": "K-1623"
-        },
         {
           "path": "apps/web/features/F7/calendar/calendar.css",
           "ticket": "K-1624"
@@ -242,10 +114,6 @@
         {
           "path": "apps/web/features/F7/overview/overview.css",
           "ticket": "K-1624"
-        },
-        {
-          "path": "apps/web/app/(dev)/dev/mock/f9/ticket-mocks.tsx",
-          "ticket": "K-1625"
         },
         {
           "path": "apps/web/features/F9/settings/settings.css",
@@ -331,62 +199,6 @@
       ],
       "pending": [
         {
-          "path": "apps/mcp-ui/cards/ticket/ticket-card.tsx",
-          "ticket": "K-1623"
-        },
-        {
-          "path": "apps/web/app/(dev)/dev/mock/f5/states/core-page.tsx",
-          "ticket": "K-1623"
-        },
-        {
-          "path": "apps/web/app/(dev)/dev/mock/f5/states/room-pages.tsx",
-          "ticket": "K-1623"
-        },
-        {
-          "path": "apps/web/app/(dev)/dev/mock/f6/mocks.tsx",
-          "ticket": "K-1623"
-        },
-        {
-          "path": "apps/web/app/(dev)/dev/mock/f7/states/saved.tsx",
-          "ticket": "K-1623"
-        },
-        {
-          "path": "apps/web/app/(dev)/dev/mock/v105-claude-cards/cards/list.tsx",
-          "ticket": "K-1623"
-        },
-        {
-          "path": "apps/web/app/(dev)/dev/mock/v105-claude-cards/cards/one.tsx",
-          "ticket": "K-1623"
-        },
-        {
-          "path": "apps/web/features/F11/portal/work.tsx",
-          "ticket": "K-1623"
-        },
-        {
-          "path": "apps/web/features/F11/share/frame.tsx",
-          "ticket": "K-1623"
-        },
-        {
-          "path": "apps/web/features/F4/create-ticket/detail-head.tsx",
-          "ticket": "K-1623"
-        },
-        {
-          "path": "apps/web/features/F4/links/views.tsx",
-          "ticket": "K-1623"
-        },
-        {
-          "path": "apps/web/features/F4/ticket-list/filter-bar.tsx",
-          "ticket": "K-1623"
-        },
-        {
-          "path": "apps/web/features/F4/ticket-list/list-table.tsx",
-          "ticket": "K-1623"
-        },
-        {
-          "path": "apps/web/features/F6/progress/views.tsx",
-          "ticket": "K-1623"
-        },
-        {
           "path": "apps/web/features/F7/calendar/calendar-grid.tsx",
           "ticket": "K-1624"
         },
@@ -401,10 +213,6 @@
         {
           "path": "apps/web/features/F7/gantt/gantt-inner.tsx",
           "ticket": "K-1624"
-        },
-        {
-          "path": "apps/web/app/(dev)/dev/mock/f9/ticket-mocks.tsx",
-          "ticket": "K-1625"
         }
       ]
     },
@@ -444,7 +252,7 @@
       "pending": [
         {
           "path": "apps/web/components/k/chip.tsx",
-          "ticket": "K-1623"
+          "ticket": "K-1625"
         }
       ]
     },
@@ -468,46 +276,6 @@
         }
       ],
       "pending": [
-        {
-          "path": "apps/web/app/(dev)/dev/mock/f5/states/core-page.tsx",
-          "ticket": "K-1623"
-        },
-        {
-          "path": "apps/web/app/(dev)/dev/mock/f5/states/room-pages.tsx",
-          "ticket": "K-1623"
-        },
-        {
-          "path": "apps/web/app/(dev)/dev/mock/f6/mocks.tsx",
-          "ticket": "K-1623"
-        },
-        {
-          "path": "apps/web/app/(dev)/dev/mock/f7/states/saved.tsx",
-          "ticket": "K-1623"
-        },
-        {
-          "path": "apps/web/components/k/chip.tsx",
-          "ticket": "K-1623"
-        },
-        {
-          "path": "apps/web/features/F11/share/frame.tsx",
-          "ticket": "K-1623"
-        },
-        {
-          "path": "apps/web/features/F4/create-ticket/detail-head.tsx",
-          "ticket": "K-1623"
-        },
-        {
-          "path": "apps/web/features/F4/ticket-list/filter-bar.tsx",
-          "ticket": "K-1623"
-        },
-        {
-          "path": "apps/web/features/F4/ticket-list/list-table.tsx",
-          "ticket": "K-1623"
-        },
-        {
-          "path": "apps/web/features/F6/progress/views.tsx",
-          "ticket": "K-1623"
-        },
         {
           "path": "apps/web/features/F7/calendar/calendar-grid.tsx",
           "ticket": "K-1624"
@@ -537,12 +305,12 @@
           "ticket": "K-1624"
         },
         {
-          "path": "apps/web/app/(dev)/dev/mock/f9/ticket-mocks.tsx",
-          "ticket": "K-1625"
-        },
-        {
           "path": "apps/web/features/F7/saved/saved-view-nav.tsx",
           "ticket": "K-1626"
+        },
+        {
+          "path": "apps/web/components/k/chip.tsx",
+          "ticket": "K-1625"
         }
       ]
     },
@@ -557,46 +325,6 @@
       "extensions": [".ts", ".tsx", ".jsx", ".mjs"],
       "allowed": [],
       "pending": [
-        {
-          "path": "apps/web/app/(dev)/dev/k/kselect/demo.tsx",
-          "ticket": "K-1623"
-        },
-        {
-          "path": "apps/web/app/(dev)/dev/mock/f4v2/notion-create.tsx",
-          "ticket": "K-1623"
-        },
-        {
-          "path": "apps/web/app/(dev)/dev/mock/v104-controls/data.ts",
-          "ticket": "K-1623"
-        },
-        {
-          "path": "apps/web/features/F4/create-ticket/create-ticket.tsx",
-          "ticket": "K-1623"
-        },
-        {
-          "path": "apps/web/features/F4/doc/notion/notion-props.tsx",
-          "ticket": "K-1623"
-        },
-        {
-          "path": "apps/web/features/F4/items/items-table.tsx",
-          "ticket": "K-1623"
-        },
-        {
-          "path": "apps/web/features/F4/items/kind-group-fields.tsx",
-          "ticket": "K-1623"
-        },
-        {
-          "path": "apps/web/features/F4/items/priority-field.tsx",
-          "ticket": "K-1623"
-        },
-        {
-          "path": "apps/web/features/F4/ticket-list/filter-bar.tsx",
-          "ticket": "K-1623"
-        },
-        {
-          "path": "apps/web/features/F6/progress/slot.tsx",
-          "ticket": "K-1623"
-        },
         {
           "path": "apps/web/features/F9/settings/priority-panel.tsx",
           "ticket": "K-1625"

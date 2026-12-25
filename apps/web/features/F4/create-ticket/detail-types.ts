@@ -72,8 +72,8 @@ export interface Detail {
   child_count?: number | null;
   link_count?: number | null;
   results?: ResultsOf | null;
-  kind: { name: string; color?: string | null } | null;
-  stage: { key?: string | null; name: string } | null;
+  kind: { name: string; color_key?: string | null } | null;
+  stage: { key?: string | null; name: string; color_key?: string | null } | null;
   assignee: { display_name: string } | null;
   /** 見ている人ができること（K-62 が delegate を、K165 が complete を足す） */
   can?: { delegate?: boolean; complete?: boolean } | null;

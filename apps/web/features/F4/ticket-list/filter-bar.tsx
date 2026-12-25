@@ -1,17 +1,16 @@
 "use client";
 // 検索条件の帯（v1.0.4・K-1446・D-128.195・要望 R8）。一覧・カレンダー・ガントの 3 つの見え方で同じ帯を使う（同じ条件で探せる）。
-//   状態の札は状態の色（components/k/tone.ts の stageTone）。押した札は淡い面に濃い字。「すべて」「完了以外」は色なし
+//   状態の札は会社の状態のマスタの並びと色（色のタグ ColorTag・K-1623）。押した札はチェックと紺の輪。「すべて」「完了以外」は色なし。
+//     マスタを読む前と読めないときは「すべて」「完了以外」だけ
 //   種別・優先度・担当者は複数選べる選ぶ欄（components/k の KSelect・色の札と人の丸）。担当者は名前で探せ、右に「自分だけ」
 //   マイルストーンは 1 つ（マイルストーンのマスタの並び・先頭の「すべて」で外す・K-1495・D-128.212。マスタが 0 件か読めない間は押せない形）・分類は準備中で押せない形・AI に任せている は どちらも／任せている／任せていない
 //   会社の追加項目（選ぶ型）は 1 つにつき選ぶ欄 1 つ（custom-field-filters.tsx・K-1596）。追加項目の無い会社では何も出さない
 //   言葉の欄は打ちながら絞る（useLiveQuery・K-1398・K-1400）。値を受けて描くだけで、口は呼ばない（URL と口は容れ物 filter-band.tsx）
 //   head（一覧の頭の行）と groups（一覧の親子の札）は一覧だけが渡す差し込み口。カレンダー・ガントは渡さない
 import type { ReactNode } from "react";
-import { UserRound } from "lucide-react";
-import { KSelect, SearchField, type KOption } from "@/components/k";
+import { Check, UserRound } from "lucide-react";
+import { ColorTag, KSelect, SearchField, colorOf, type ColorTagDir, type KOption } from "@/components/k";
 import { useLiveQuery } from "@/components/k/use-live-query";
-import { stageTone, type Tone } from "@/components/k/tone";
-import "@/features/F7/overview/tones.css";
 import { CustomFieldFilters } from "./custom-field-filters";
 import type { CfValue, CustomFieldDef } from "./custom-fields";
 import "./filter-bar.css";
@@ -35,20 +34,23 @@ export interface FilterValue {
 export interface FilterPriority {
   key: string;
   name: string;
-  tone?: Tone;
-  dir?: "up2" | "up" | "flat" | "down";
+  /** マスタの色の鍵（colorOf で読む） */
+  color_key?: string | null;
+  dir?: ColorTagDir;
 }
 export interface FilterChoices {
   me: { id: string; name: string };
   people: readonly { id: string; name: string }[];
-  kinds: readonly { id: string; name: string }[];
+  /** 会社の状態のマスタ（答えの並び・色の鍵つき）。読む前・読めないときは空 */
+  stages: readonly { id: string; name: string; color_key?: string | null }[];
+  kinds: readonly { id: string; name: string; color_key?: string | null }[];
   priorities: readonly FilterPriority[];
   /** 優先度のマスタを読めなかった（選ぶ欄を押せない形にする・選んだ key は URL に残す） */
   prioritiesFailed?: boolean;
   /** 人・種別の名前を読めなかった（選ぶ欄を押せない形にし、選んだ id があれば「指定あり」と出す・URL の id は残す） */
   peopleFailed?: boolean;
   kindsFailed?: boolean;
-  milestones: readonly { id: string; name: string; due: string }[];
+  milestones: readonly { id: string; name: string; due: string; color_key?: string | null }[];
   /** マイルストーンのマスタの読めた答えが無い（読む前と失敗・K-1495） */
   milestonesFailed?: boolean;
   /** 会社の追加項目のマスタ（K-1596）。無い・空なら追加項目の欄を出さない */
@@ -59,17 +61,6 @@ export type FilterOpen = "kind" | "priority" | "milestone" | "assignee" | "deleg
 
 export const STAGE_ALL = "すべて";
 export const STAGE_NOT_DONE = "完了以外";
-export const FILTER_STAGES = [
-  STAGE_ALL,
-  "未着手",
-  "作業中",
-  "確認中",
-  "承認待ち",
-  "実行中",
-  "渡し中",
-  "完了",
-  STAGE_NOT_DONE,
-] as const;
 
 export const MISSING_KIND = "（見つからない種別）";
 export const MISSING_PERSON = "（見つからない人）";
@@ -115,19 +106,17 @@ export function FilterBar({ value, choices, onChange, open = null, where, head, 
     ...missing(value.assignees, choices.people, MISSING_PERSON),
   ];
   const kinds: KOption[] = [
-    ...choices.kinds.map((k): KOption => ({ value: k.id, label: k.name, look: { kind: "kind", name: k.name } })),
+    ...choices.kinds.map((k): KOption => ({
+      value: k.id,
+      label: k.name,
+      look: { kind: "kind", name: k.name, color: colorOf(k) },
+    })),
     ...missing(value.kinds, choices.kinds, MISSING_KIND),
   ];
   const priorities: KOption[] = choices.priorities.map((p) => ({
     value: p.key,
     label: p.name,
-    look: {
-      kind: "priority",
-      key: p.key,
-      name: p.name,
-      ...(p.tone ? { tone: p.tone } : {}),
-      ...(p.dir ? { dir: p.dir } : {}),
-    },
+    look: { kind: "priority", name: p.name, color: colorOf(p), dir: p.dir ?? "flat" },
   }));
   const milestonesFailed = choices.milestonesFailed ?? false;
   const noMilestones = milestonesFailed || choices.milestones.length === 0;
@@ -136,31 +125,39 @@ export function FilterBar({ value, choices, onChange, open = null, where, head, 
     ...choices.milestones.map((m): KOption => ({
       value: m.id,
       label: m.name,
-      look: { kind: "milestone", name: m.name, due: m.due },
+      look: { kind: "milestone", name: m.name, color: colorOf(m), due: m.due },
     })),
   ];
+  const plainStage = (name: string) => (
+    <button
+      type="button"
+      className="k-filter-stage"
+      data-plain="true"
+      aria-pressed={value.stage === name}
+      onClick={() => set({ stage: name })}
+    >
+      {name}
+    </button>
+  );
   return (
     <section className="k-list-search k-filter-bar" aria-label="検索条件" data-where={where}>
       {head}
       <div className="k-filter-stages" role="group" aria-label="状態">
         <span className="k-list-search-label">状態</span>
-        {FILTER_STAGES.map((s) => {
-          const plain = s === STAGE_ALL || s === STAGE_NOT_DONE;
-          return (
-            <button
-              key={s}
-              type="button"
-              className="k-filter-stage"
-              data-f7-tone={plain ? "neutral" : stageTone(s)}
-              data-plain={plain || undefined}
-              aria-pressed={value.stage === s}
-              onClick={() => set({ stage: s })}
-            >
-              {plain ? null : <span className="k-chip-dot" aria-hidden="true" />}
-              {s}
-            </button>
-          );
-        })}
+        {plainStage(STAGE_ALL)}
+        {choices.stages.map((s) => (
+          <button
+            key={s.id}
+            type="button"
+            className="k-filter-stage"
+            aria-pressed={value.stage === s.name}
+            onClick={() => set({ stage: s.name })}
+          >
+            {value.stage === s.name ? <Check className="k-filter-stage-check" aria-hidden="true" /> : null}
+            <ColorTag color={colorOf(s)}>{s.name}</ColorTag>
+          </button>
+        ))}
+        {plainStage(STAGE_NOT_DONE)}
       </div>
       {groups}
       <div className="k-filter-fields">

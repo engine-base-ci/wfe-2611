@@ -121,9 +121,7 @@
     "detail-card": ".k-detail-card",
     "detail-meta": ".k-detail-meta",
     "detail-meta-side": ".k-detail-meta-side",
-    "detail-kind": ".k-detail-kind",
-    "detail-stage": ".k-detail-stage",
-    "detail-stage-locked": ".k-detail-stage.k-prog-stage-locked",
+    "stage-lock": ".k-prog-stage-lock",
     "detail-head": ".k-detail-card > .k-page-head",
     "detail-title": ".k-detail-card > .k-page-head h1",
     "detail-doc": ".k-detail-doc",
@@ -203,7 +201,6 @@
     "list-tool": ".k-list-tool",
     "list-th": ".k-list-table th",
     "list-td": ".k-list-table td",
-    "list-tag": ".k-list-tag",
     "list-avatar": ".k-list-avatar",
     "list-ai": ".k-list-ai",
     "list-more": ".k-list-more",
@@ -496,8 +493,8 @@
       "reason": "チケットの一覧の部品（K-251・features/F4/ticket-list/ticket-list.css）。値は 幅の上限（max-width） で使い、D5 が比べる性質に無い（D5 は width・height・gap など素の性質を比べる）。CSS はこのトークンだけを読む"
     },
     {
-      "part": "list-tag-min",
-      "reason": "チケットの一覧の部品（K-251・features/F4/ticket-list/ticket-list.css）。値は 幅の下限（min-width） で使い、D5 が比べる性質に無い（D5 は width・height・gap など素の性質を比べる）。CSS はこのトークンだけを読む"
+      "part": "list-tag",
+      "reason": "一覧の札は ColorTag（色の札）に替わり、.k-list-tag は無くなった（K-1623）。残りの使い手は F7 のカレンダー・ガント・概要の札だけで、値はその CSS がこのトークンから読む。F7 の札を ColorTag に替える K-1624 で部品ごと消す"
     },
     {
       "part": "list-title-max",
