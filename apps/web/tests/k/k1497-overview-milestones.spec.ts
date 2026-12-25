@@ -18,8 +18,8 @@ const PATH = `/tickets?view=overview&scope=${SALES}`;
 const box = (p: Page) => p.getByRole("region", { name: "マイルストーン", exact: true });
 const entry = (p: Page, name: string) => box(p).locator("li").filter({ hasText: name });
 
-const ms = (id: string, name: string, due_on: string, total: number, done: number) => ({
-  milestone: { id, name, due_on },
+const ms = (id: string, name: string, due_on: string, total: number, done: number, color_key?: string) => ({
+  milestone: { id, name, due_on, ...(color_key ? { color_key } : {}) },
   total,
   done,
 });
@@ -52,14 +52,20 @@ test("K1497-UI-001 節目ごとに 名前・「N% 完了」・「MM/DD まで �
   await expect(box(page).getByText("マイルストーンはまだありません")).toHaveCount(0);
 });
 
-test("K1497-UI-002 全部完了した節目：「100% 完了」「MM/DD 終了」・メーターは完了の色（data-f7-tone success）。途中の節目は indigo", async ({
+test("K1497-UI-002 全部完了した節目：「100% 完了」「MM/DD 終了」。メーターは終わっても途中でも、そのマイルストーンに選んだ色（口の color_key・K-1624）", async ({
   page,
 }) => {
-  await setup(page, [ms(MS_DEC, "12 月の締め", "2026-12-25", 2, 2), ms(MS_JAN, "保守契約の更新", "2027-01-15", 4, 1)]);
+  await setup(page, [
+    ms(MS_DEC, "12 月の締め", "2026-12-25", 2, 2, "violet"),
+    ms(MS_JAN, "保守契約の更新", "2027-01-15", 4, 1, "sage"),
+  ]);
   await expect(entry(page, "12 月の締め")).toContainText("100% 完了");
   await expect(entry(page, "12 月の締め")).toContainText("12/25 終了");
-  await expect(entry(page, "12 月の締め").locator(".k-f7-overview-meter")).toHaveAttribute("data-f7-tone", "success");
-  await expect(entry(page, "保守契約の更新").locator(".k-f7-overview-meter")).toHaveAttribute("data-f7-tone", "indigo");
+  await expect(entry(page, "12 月の締め").locator(".k-f7-overview-meter rect")).toHaveAttribute("data-color", "violet");
+  await expect(entry(page, "保守契約の更新").locator(".k-f7-overview-meter rect")).toHaveAttribute(
+    "data-color",
+    "sage",
+  );
 });
 
 test("K1497-UI-003 名前のつなぎ先は一覧をその節目で絞った道（view=all・scope・milestone_id）。押すと一覧に移り、URL に milestone_id", async ({

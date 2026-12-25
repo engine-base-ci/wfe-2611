@@ -137,15 +137,15 @@ describe("K-1622 色の直書きを止める検査", () => {
     };
     // pending：まだ替えていない所の数の上限（K-1622 を出した時の数）。K-1623〜K-1626 が替えるたびに、この数も下げる
     const PENDING_MAX: Record<string, number> = {
-      "old-names": 14,
-      "old-classes": 9,
+      "old-names": 2,
+      "old-classes": 2,
       "tag-vars": 0,
       "data-color": 0,
-      "badge-tone": 4,
+      "badge-tone": 0,
       "pal-vars": 0,
       "color-table": 2,
       "tone-var": 1,
-      "tone-attr": 9,
+      "tone-attr": 2,
       "old-look": 2,
     };
     expect(cfg.rules.map((r) => r.id)).toEqual(Object.keys(ALLOWED));

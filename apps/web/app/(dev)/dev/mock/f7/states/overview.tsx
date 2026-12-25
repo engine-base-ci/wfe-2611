@@ -5,7 +5,7 @@
 //   自分に関わるものの表の日付は「今日」からの差で作る（表の区切り：期限切れ・今日まで・今週・来週以降は今の日付で決まるため）。行は描くたびに作り、更新の時刻は日本の今日の正午から引く（ファイルの頭で時計の分から 1 回だけ作ると、サーバーと画面で日付が日本の 0 時をまたいで食い違い React #418 になる・葉の CI 47871531807 の K460-UI-005）。
 //   概要は契約どおり（P5）：「残りの量」「分類ごと」は空の枠のグレー・マイルストーンは 0 件。ガントのマイルストーンの旗は部品の見本として 2 つ置く
 import type { ReactNode } from "react";
-import { Toaster, Shell, type Crumb, type Group } from "@/components/k";
+import { Toaster, Shell, colorOf, type Crumb, type Group } from "@/components/k";
 import { MineChips, NumberCards, type MineChip } from "@/features/F7/due/views";
 import { CARDS, CHIPS } from "@/features/F7/saved/sample";
 import { ColumnSettings, COLUMN_KEYS, type Columns } from "@/features/F4/ticket-list/list-columns";
@@ -20,7 +20,7 @@ import {
   type CalItem,
   type DayItem,
 } from "@/features/F7/calendar/views";
-import { GanttChart, HoldHint, MoveImpactDialog, type GanttRow } from "@/features/F7/gantt/views";
+import { GanttChart, HoldHint, MoveImpactDialog } from "@/features/F7/gantt/views";
 import {
   MobileMineBody,
   OverviewPanels,
@@ -33,6 +33,8 @@ import {
 } from "@/features/F7/overview/views";
 import type { Theme } from "@/lib/theme";
 import type { MockEntry } from "../types";
+import { GANTT_NO_DATE, GANTT_RANGE, GANTT_ROWS } from "./gantt-data";
+import { STAGES, kindOf, stageOf } from "./masters";
 
 // ---------------------------------------------------------------- 外枠
 const MOCK = "/dev/mock/f7";
@@ -108,15 +110,6 @@ const thisWeek = (k: number): string => {
 const later = (k: number): string => ymd(toSunday() + k);
 const ago = (m: number): string => new Date(Date.parse(`${ymd(0)}T12:00+09:00`) - m * 60_000).toISOString();
 
-const STAGE_KEY: Record<string, string> = {
-  承認待ち: "awaiting_approval",
-  実行中: "running",
-  確認中: "checking",
-  作業中: "doing",
-  未着手: "todo",
-  渡し中: "handing",
-  完了: "done",
-};
 function ticket(o: {
   number: string;
   title: string;
@@ -132,8 +125,8 @@ function ticket(o: {
     id: o.number,
     number: o.number,
     title: o.title,
-    kind: { id: o.kind, name: o.kind },
-    stage: { id: o.stage, name: o.stage, key: STAGE_KEY[o.stage] ?? null },
+    kind: kindOf(o.kind),
+    stage: { ...stageOf(o.stage) },
     assignee: { id: o.who, display_name: o.who },
     delegated_to_clone: o.ai ?? false,
     due_on: o.due,
@@ -343,6 +336,7 @@ const phoneRows = (rows: readonly ListItem[]) =>
     number: r.number,
     title: r.title,
     stage: r.stage?.name ?? "",
+    color: colorOf(r.stage),
     who: r.delegated_to_clone ? `${r.assignee?.display_name ?? ""}のAI` : (r.assignee?.display_name ?? ""),
     due: mmdd(r.due_on),
     late: r.overdue,
@@ -366,6 +360,7 @@ function MinePhone({ theme }: { theme: Theme }) {
 }
 
 // ---------------------------------------------------------------- 概要（#14）
+const count = (name: string, n: number) => ({ label: name, count: n, color: colorOf(stageOf(name)) });
 export const OVERVIEW: OverviewPanelsProps = {
   feed: {
     filters: [{ label: "すべて", current: true }, { label: "人" }, { label: "AI の実行" }, { label: "決定" }],
@@ -375,11 +370,11 @@ export const OVERVIEW: OverviewPanelsProps = {
         items: [
           {
             initial: "仕",
-            avatarTone: "hold",
+            personId: null,
             who: "仕組み",
             verb: "チケットで",
             tag: "仕組み",
-            tagTone: "hold",
+            kind: "system",
             when: "4時間前",
             number: "EG-128",
             title: "セイコー様へ 11月分の請求書を送る",
@@ -387,11 +382,11 @@ export const OVERVIEW: OverviewPanelsProps = {
           },
           {
             initial: "佐",
-            avatarTone: "teal",
+            personId: "sato",
             who: "佐藤",
             verb: "チケットを",
             tag: "変更",
-            tagTone: "indigo",
+            kind: "change",
             when: "1時間前",
             number: "EG-119",
             title: "問い合わせ（山田様）に一次返信する",
@@ -399,11 +394,11 @@ export const OVERVIEW: OverviewPanelsProps = {
           },
           {
             initial: "鈴",
-            avatarTone: "indigo",
+            personId: "suzuki",
             who: "鈴木",
             verb: "チケットに",
             tag: "書き込み",
-            tagTone: "neutral",
+            kind: "post",
             when: "2時間前",
             number: "EG-124",
             title: "セイコー様 保守契約の更新",
@@ -411,11 +406,11 @@ export const OVERVIEW: OverviewPanelsProps = {
           },
           {
             initial: "高",
-            avatarTone: "lavender",
+            personId: "taka",
             who: "高本",
             verb: "チケットに",
             tag: "書き込み",
-            tagTone: "neutral",
+            kind: "post",
             when: "3時間前",
             number: "JD-204",
             title: "京蟻 追加開発の見積を出す",
@@ -428,11 +423,11 @@ export const OVERVIEW: OverviewPanelsProps = {
         items: [
           {
             initial: "田",
-            avatarTone: "amber",
+            personId: "tanaka",
             who: "田中",
             verb: "チケットを",
             tag: "変更",
-            tagTone: "indigo",
+            kind: "change",
             when: "昨日",
             number: "EG-117",
             title: "新規 3 社にお礼のメール",
@@ -440,11 +435,11 @@ export const OVERVIEW: OverviewPanelsProps = {
           },
           {
             initial: "高",
-            avatarTone: "lavender",
+            personId: "taka",
             who: "高本",
             verb: "チケットを",
             tag: "変更",
-            tagTone: "indigo",
+            kind: "change",
             when: "昨日",
             number: "EG-110",
             title: "請求書の期限を直す",
@@ -457,13 +452,13 @@ export const OVERVIEW: OverviewPanelsProps = {
   status: {
     summary: "62% 完了（72 件中 45）",
     counts: [
-      { label: "未着手", count: 6, tone: "neutral" },
-      { label: "作業中", count: 7, tone: "indigo" },
-      { label: "確認中", count: 4, tone: "tertiary" },
-      { label: "承認待ち", count: 4, tone: "warning" },
-      { label: "実行中", count: 3, tone: "progress" },
-      { label: "渡し中", count: 3, tone: "amber" },
-      { label: "完了", count: 45, tone: "success" },
+      count("未着手", 6),
+      count("作業中", 7),
+      count("確認中", 4),
+      count("承認待ち", 4),
+      count("実行中", 3),
+      count("渡し中", 3),
+      count("完了", 45),
     ],
   },
   milestones: [],
@@ -471,10 +466,10 @@ export const OVERVIEW: OverviewPanelsProps = {
 
 // ---------------------------------------------------------------- カレンダー（#15・#16）
 export const TODAY = new Date(2026, 10, 2);
-const cal = (number: string, title: string, kindTone: CalItem["kindTone"], late = false): CalItem => ({
+const cal = (number: string, title: string, kind: string, late = false): CalItem => ({
   number,
   title,
-  kindTone,
+  kindColor: colorOf(kindOf(kind)),
   ...(late ? { late } : {}),
 });
 export const CAL_CELLS = buildMonthCells({
@@ -482,22 +477,22 @@ export const CAL_CELLS = buildMonthCells({
   month: 11,
   today: TODAY,
   byDay: {
-    1: [cal("EG-118", "応募結果まとめ", "warning", true), cal("EG-128", "11月分の請求書", "teal", true)],
-    2: [cal("EG-127", "応募文を出す", "teal"), cal("EG-121", "見積の根拠", "danger")],
-    4: [cal("EG-132", "名刺を登録", "teal")],
-    5: [cal("EG-119", "一次返信", "teal"), cal("EG-126", "更新の見積", "teal")],
-    7: [cal("EG-110", "事例の差し替え", "warning")],
-    10: [cal("EG-131", "月次レポート", "teal")],
-    12: [cal("EG-129", "契約書の更新版", "teal")],
-    14: [cal("EG-130", "更新の最終確認", "tertiary")],
-    15: [cal("EG-124", "保守契約の更新", "teal")],
-    18: [cal("EG-140", "発注ナビ 応募", "teal")],
-    20: [cal("EG-141", "営業定例", "tertiary")],
-    25: [cal("EG-143", "12月分の請求準備", "teal")],
+    1: [cal("EG-118", "応募結果まとめ", "課題", true), cal("EG-128", "11月分の請求書", "タスク", true)],
+    2: [cal("EG-127", "応募文を出す", "タスク"), cal("EG-121", "見積の根拠", "QA")],
+    4: [cal("EG-132", "名刺を登録", "タスク")],
+    5: [cal("EG-119", "一次返信", "タスク"), cal("EG-126", "更新の見積", "タスク")],
+    7: [cal("EG-110", "事例の差し替え", "課題")],
+    10: [cal("EG-131", "月次レポート", "タスク")],
+    12: [cal("EG-129", "契約書の更新版", "タスク")],
+    14: [cal("EG-130", "更新の最終確認", "会議")],
+    15: [cal("EG-124", "保守契約の更新", "タスク")],
+    18: [cal("EG-140", "発注ナビ 応募", "タスク")],
+    20: [cal("EG-141", "営業定例", "会議")],
+    25: [cal("EG-143", "12月分の請求準備", "タスク")],
     30: [
-      cal("EG-145", "11月の締め", "teal"),
-      cal("EG-146", "入金の確認", "teal"),
-      cal("EG-147", "単価の見直し", "danger"),
+      cal("EG-145", "11月の締め", "タスク"),
+      cal("EG-146", "入金の確認", "タスク"),
+      cal("EG-147", "単価の見直し", "QA"),
     ],
   },
 });
@@ -507,24 +502,19 @@ export const CAL_NO_DATE = [
   { number: "EG-152", title: "展示会の出展可否を決める" },
   { number: "EG-153", title: "見積のひな形を見直す" },
 ];
+const dayItem = (number: string, title: string, stage: string, owner: string): DayItem => ({
+  number,
+  title,
+  kind: "タスク",
+  kindColor: colorOf(kindOf("タスク")),
+  stage,
+  stageColor: colorOf(stageOf(stage)),
+  owner,
+});
 const DAY_ITEMS: DayItem[] = [
-  {
-    number: "EG-126",
-    title: "更新の見積を作る",
-    kindTone: "teal",
-    stage: "確認中",
-    stageTone: "tertiary",
-    owner: "鈴木",
-  },
-  { number: "EG-119", title: "山田様に一次返信", kindTone: "teal", stage: "渡し中", stageTone: "amber", owner: "佐藤" },
-  {
-    number: "KR-034",
-    title: "10月分の経費をまとめる",
-    kindTone: "teal",
-    stage: "未着手",
-    stageTone: "neutral",
-    owner: "高本",
-  },
+  dayItem("EG-126", "更新の見積を作る", "確認中", "鈴木"),
+  dayItem("EG-119", "山田様に一次返信", "渡し中", "佐藤"),
+  dayItem("KR-034", "10月分の経費をまとめる", "未着手", "高本"),
 ];
 
 function CalendarBody({ selectedKey }: { selectedKey?: string } = {}) {
@@ -543,152 +533,13 @@ function CalendarBody({ selectedKey }: { selectedKey?: string } = {}) {
 }
 
 // ---------------------------------------------------------------- ガント（#17〜#19・#39）
-const d = (m: number, day: number): Date => new Date(2026, m - 1, day);
-export const GANTT_ROWS: GanttRow[] = [
-  { id: "m1", title: "保守更新", owner: "", stage: "", kind: "milestone", start: d(11, 15) },
-  { id: "m2", title: "11月 締め", owner: "", stage: "", kind: "milestone", start: d(11, 30) },
-  {
-    id: "p1",
-    title: "【親】セイコー様 保守契約の更新",
-    owner: "高本",
-    stage: "作業中",
-    kind: "parent",
-    start: d(10, 26),
-    end: d(11, 15),
-  },
-  {
-    id: "c1",
-    number: "EG-125",
-    title: "EG-125 更新の条件をすり合わせる",
-    owner: "鈴木",
-    stage: "完了",
-    kind: "task",
-    parentId: "p1",
-    start: d(10, 26),
-    end: d(10, 28),
-  },
-  {
-    id: "c2",
-    number: "EG-126",
-    title: "EG-126 更新の見積を作る",
-    owner: "鈴木",
-    stage: "確認中",
-    kind: "task",
-    parentId: "p1",
-    start: d(10, 29),
-    end: d(11, 5),
-  },
-  {
-    id: "c3",
-    number: "EG-129",
-    title: "EG-129 契約書の更新版を送る",
-    owner: "鈴木",
-    stage: "未着手",
-    kind: "task",
-    parentId: "p1",
-    start: d(11, 6),
-    end: d(11, 12),
-  },
-  {
-    id: "c4",
-    number: "EG-130",
-    title: "EG-130 更新の最終確認（定例）",
-    owner: "高本",
-    stage: "未着手",
-    kind: "task",
-    parentId: "p1",
-    start: d(11, 14),
-    end: d(11, 14),
-  },
-  {
-    id: "p2",
-    title: "【親】11月 月次の締め",
-    owner: "高本",
-    stage: "作業中",
-    kind: "parent",
-    start: d(10, 30),
-    end: d(11, 30),
-  },
-  {
-    id: "c5",
-    number: "EG-128",
-    title: "EG-128 11月分の請求書を送る",
-    owner: "高本",
-    stage: "承認待ち",
-    kind: "task",
-    parentId: "p2",
-    start: d(10, 30),
-    end: d(11, 1),
-    late: true,
-  },
-  {
-    id: "c6",
-    number: "EG-131",
-    title: "EG-131 月次レポートを送る",
-    owner: "高本",
-    stage: "未着手",
-    kind: "task",
-    parentId: "p2",
-    start: d(11, 9),
-    end: d(11, 10),
-  },
-  {
-    id: "c7",
-    number: "EG-145",
-    title: "EG-145 11月の締め",
-    owner: "高本",
-    stage: "未着手",
-    kind: "task",
-    parentId: "p2",
-    start: d(11, 26),
-    end: d(11, 30),
-  },
-  {
-    id: "t1",
-    number: "EG-127",
-    title: "EG-127 発注ナビ 応募文を出す",
-    owner: "高本",
-    stage: "実行中",
-    kind: "task",
-    start: d(11, 2),
-    end: d(11, 2),
-  },
-  {
-    id: "t2",
-    number: "EG-118",
-    title: "EG-118 応募結果をまとめる",
-    owner: "田中",
-    stage: "保留",
-    kind: "task",
-    start: d(10, 26),
-    end: d(10, 31),
-    late: true,
-  },
-  {
-    id: "t3",
-    number: "EG-119",
-    title: "EG-119 一次返信する",
-    owner: "佐藤",
-    stage: "作業中",
-    kind: "task",
-    start: d(11, 1),
-    end: d(11, 5),
-  },
-];
-export const GANTT_NO_DATE = [
-  { number: "EG-131", title: "セイコー様 来期の提案" },
-  { number: "JD-199", title: "京蟻 管理画面の改善案" },
-  { number: "KR-036", title: "年末調整の準備" },
-  { number: "EG-132", title: "展示会の出展を決める" },
-];
-export const GANTT_RANGE = { start: d(10, 26), end: d(11, 30) };
-
 function GanttBody({ open = false, hint }: { open?: boolean; hint?: ReactNode }) {
   return (
     <div className="k-root k-list-page">
       <GroupHead view="gantt" />
       <GanttChart
         rows={GANTT_ROWS}
+        stages={STAGES}
         scale="day"
         range={GANTT_RANGE}
         today={TODAY}
@@ -867,6 +718,7 @@ export const OVERVIEW_MOCKS: readonly MockEntry[] = [
             <HoldHint
               number="EG-118"
               title="応募結果をまとめる"
+              stage={{ name: "保留", color: colorOf(stageOf("保留")) }}
               reason="先方の確認待ち"
               resume="山田様から回答が届いたら"
               since="保留から 12 日"

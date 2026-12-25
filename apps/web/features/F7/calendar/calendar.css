@@ -125,38 +125,33 @@
   padding: 0;
   list-style: none;
 }
+/* 項目：種別の色のタグ（小・K-1624）。セルの幅いっぱいに伸ばし、長い題名は 1 行で切る。期限切れは右に炎 */
 .k-f7-calendar-item {
   display: flex;
   align-items: center;
   gap: var(--k-s-xs);
   min-width: 0;
   margin-top: var(--k-s-xs);
-  padding: 0 var(--k-s-xs);
-  border-radius: var(--k-r-sm);
-  background: var(--k-page);
+  border-radius: var(--k-r-full);
   color: var(--k-on-surface);
   font-size: var(--k-text-label-md);
   text-decoration: none;
 }
+.k-f7-calendar-item > .k-color-tag {
+  flex: 1;
+}
 .k-f7-calendar-item:hover {
-  background: var(--k-select);
+  text-decoration: underline;
 }
-.k-f7-calendar-item[data-late] {
-  background: var(--k-st-danger-container);
-  color: var(--k-st-on-danger-container);
-}
-.k-f7-calendar-item-text {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.k-f7-calendar-dot {
+.k-f7-calendar-late {
   flex: none;
-  width: var(--k-c-f7-dot-width);
-  height: var(--k-c-f7-dot-height);
-  border-radius: var(--k-r-full);
-  background: var(--k-f7-tone);
+  display: inline-flex;
+  color: var(--k-error);
+}
+.k-f7-calendar-late svg {
+  width: var(--k-c-list-late-icon-width);
+  height: var(--k-c-list-late-icon-height);
+  fill: currentColor;
 }
 .k-f7-calendar-more {
   margin-top: var(--k-s-xs);
@@ -264,14 +259,6 @@
   color: var(--k-primary);
   text-decoration: underline;
 }
-.k-f7-calendar-stage {
-  padding: var(--k-c-list-tag-pad);
-  border-radius: var(--k-c-list-tag-radius);
-  background: var(--k-f7-tone-soft);
-  color: var(--k-f7-tone-ink);
-  font-size: var(--k-c-list-tag-text);
-  white-space: nowrap;
-}
 .k-f7-calendar-move {
   display: grid;
   gap: var(--k-s-sm);
@@ -318,13 +305,15 @@
   }
   .k-f7-calendar-item {
     margin: 0;
+  }
+  /* 字を隠して丸だけにする（地も消す） */
+  .k-f7-calendar-item > .k-color-tag {
+    flex: none;
+    height: auto;
     padding: 0;
     background: none;
   }
-  .k-f7-calendar-item[data-late] {
-    background: none;
-  }
-  .k-f7-calendar-item-text {
+  .k-f7-calendar-item .k-color-tag-text {
     display: none;
   }
   .k-f7-calendar-more [data-form="long"] {

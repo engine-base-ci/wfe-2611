@@ -80189,14 +80189,23 @@
     "f7-gantt-move",
     "f7-gantt-nodate",
     "f7-gantt-ctx",
-    "f7-hold-view"
+    "f7-hold-view",
+    "v1061-colors-gantt",
+    "v1061-colors-calendar",
+    "v1061-colors-overview"
    ],
    "depends_on": [
     "K-1621",
     "K-1622"
    ],
-   "tests": [],
+   "tests": [
+    "apps/web/test/k1624-color-views.test.ts",
+    "apps/web/tests/k/k1624-color-views.spec.ts"
+   ],
    "changes": [
+    "apps/web/app/(dev)/dev/mock/v1061-colors/mocks.tsx",
+    "apps/web/app/(dev)/dev/mock/v1061-colors/render.tsx",
+    "apps/web/app/(dev)/dev/mock/v1061-colors/views-samples.tsx",
     "apps/web/app/(dev)/dev/mock/f7/states/overview.tsx",
     "apps/web/features/F7/calendar/calendar-grid.tsx",
     "apps/web/features/F7/calendar/calendar-view.tsx",
@@ -80215,12 +80224,32 @@
     "apps/web/features/F7/overview/panels.tsx",
     "apps/web/features/F7/overview/views.tsx",
     "color-gate.json",
-    "apps/web/test/k1622-color-one-place.test.ts"
+    "apps/web/test/k1622-color-one-place.test.ts",
+    "apps/web/test/k1624-color-views.test.ts",
+    "apps/web/tests/k/k1624-color-views.spec.ts",
+    "apps/web/app/(dev)/dev/mock/f7/states/gantt-ctx.tsx",
+    "apps/web/app/(dev)/dev/mock/v104-controls/views.tsx",
+    "apps/web/features/F4/ticket-list/list-tree.css",
+    "apps/web/features/F4/ticket-list/use-ticket-list.ts",
+    "apps/web/features/F7/calendar/views.tsx",
+    "apps/web/features/F7/due/mine-chips-slot.tsx",
+    "apps/web/features/F7/gantt/gantt-view.tsx",
+    "apps/web/features/F7/gantt/views.tsx",
+    "apps/web/features/F7/saved/use-list-names.ts",
+    "apps/web/tests/k/k1438-person-tone.spec.ts",
+    "apps/web/tests/k/k1439-stage-kind-tone.spec.ts",
+    "apps/web/tests/k/k1497-overview-milestones.spec.ts",
+    "apps/web/tests/k/k481-calendar.spec.ts",
+    "apps/web/tests/k/k482-gantt.spec.ts",
+    "scripts/ci/ci_scope.d/K-1438.json",
+    "scripts/ci/ci_scope.d/K-1439.json",
+    "apps/web/app/(dev)/dev/mock/f7/states/masters.ts",
+    "apps/web/app/(dev)/dev/mock/f7/states/gantt-data.ts"
    ],
    "sections": {
     "目的": "同じ状態・種別・優先度（とマイルストーン・追加項目の選択肢・グループ）を、どの画面でも同じ色・同じ形のタグで出す（色は設定で選んだ 16 の鍵 1 つ・決める所は `colorOf` 1 つ・形は `ColorTag` 1 つ）。\n\n### 起きていたこと\n\nカレンダーの予定・概要の数と行・ガントの棒は、状態を名前や key から決めた色の段（data-f7-tone・前の表）で描いている。設定の色と違う色で出る・完了と期限切れが色だけで区別される・親の帯の色が状態と関係ない（下絵 ticket-colors の棚卸し）。\n下絵：ticket-colors（本人が勧めを全部 OK・2026-12-24・D-192.13）。土台は K-1620（鍵・トークン・DB）・K-1621（口の color_key）・K-1622（部品と止める検査）。",
     "実施事項": "- ガントの棒（gantt-bar・gantt-chart・gantt-inner・gantt.css・hold-hint）：棒＝状態の濃い色（`--k-tag-solid`）＋暗い字（`on-palette-solid`）。色の鍵は `colorOf` の答えを棒の要素の `data-color` に置く（検査の allowed は gantt-bar.tsx と gantt.css だけ）。\n- 完了＝淡い地＋線＋チェック／期限切れ＝外側の赤い輪＋炎／親の帯＝親の状態の色（下絵の決め）。色だけで伝えない（印と字を持つ）。\n- カレンダー（calendar-grid・calendar-view・day-dialog・month.ts・calendar.css）：予定の印と日の小窓の状態を `ColorTag`（小）に。前のクラス（k-f7-calendar-stage）を消す。\n- 概要（head・mine-parts・panels・views・overview-data・overview.css）：状態ごとの数・自分の行・マイルストーンの行の色を、口の `color_key`（K-1621 の by_stage[].stage・milestones[].milestone）から。前のクラス（k-f7-overview-mrow-stage）を消す。\n- 開発用の見本（dev/mock/f7/states/overview）も同じに。\n- 名簿：`color-gate.json` の pending から、このチケットの行を全部消し、K1622-UT-012 の上限の数を下げる。\n- 正のモック（PM の決め 2026-12-24）：頭の mock: は替える画面の今の状態。**作る人は実装の前に、新しい見た目の状態（ガントの棒（濃い色＋暗い字・完了・期限切れ・親の帯）と凡例・カレンダーの印・概要の数）を下絵の置き場に足し**（本番の部品 `ColorTag`・`ColorFace` だけ・下絵 ticket-colors どおり・状態の ticket はこのチケット）、その id を mock: に足す。見本の置き場は `apps/web/app/(dev)/dev/mock/v1061-colors`（K-1622）。\n\n### 名簿（color-gate.json の pending のうち、このチケットが替えるファイル）\n\n- old-names（12）：`apps/web/app/(dev)/dev/mock/f7/states/overview.tsx`・`apps/web/features/F7/calendar/calendar-grid.tsx`・`apps/web/features/F7/calendar/calendar-view.tsx`・`apps/web/features/F7/calendar/day-dialog.tsx`・`apps/web/features/F7/calendar/month.ts`・`apps/web/features/F7/gantt/gantt-bar.tsx`・`apps/web/features/F7/gantt/gantt-chart.tsx`・`apps/web/features/F7/gantt/gantt-inner.tsx`・`apps/web/features/F7/overview/head.tsx`・`apps/web/features/F7/overview/mine-parts.tsx`・`apps/web/features/F7/overview/overview-data.ts`・`apps/web/features/F7/overview/views.tsx`\n- old-classes（7）：`apps/web/features/F7/calendar/calendar.css`・`apps/web/features/F7/calendar/day-dialog.tsx`・`apps/web/features/F7/gantt/gantt-inner.tsx`・`apps/web/features/F7/gantt/gantt.css`・`apps/web/features/F7/gantt/hold-hint.tsx`・`apps/web/features/F7/overview/mine-parts.tsx`・`apps/web/features/F7/overview/overview.css`\n- badge-tone（4）：`apps/web/features/F7/calendar/calendar-grid.tsx`・`apps/web/features/F7/calendar/day-dialog.tsx`・`apps/web/features/F7/gantt/gantt-chart.tsx`・`apps/web/features/F7/gantt/gantt-inner.tsx`\n- tone-attr（7）：`apps/web/features/F7/calendar/calendar-grid.tsx`・`apps/web/features/F7/calendar/day-dialog.tsx`・`apps/web/features/F7/gantt/gantt-bar.tsx`・`apps/web/features/F7/gantt/gantt-chart.tsx`・`apps/web/features/F7/gantt/gantt-inner.tsx`・`apps/web/features/F7/overview/mine-parts.tsx`・`apps/web/features/F7/overview/panels.tsx`",
-    "テスト仕様": "試験の行（下の表）はこのチケットを切った時に決めた。試験のコードは、このチケットを作る人が実装の前に書く（K-1622 のレビューで、名簿のチケットを先に切った・2026-12-24）。\n試験のファイル（作る人が作り、front-matter の tests: と changes: に足す。今は無いので tests: は空）：`apps/web/test/k1624-color-views.test.ts`・`apps/web/tests/k/k1624-color-views.spec.ts`。\n\n| ID | 種類 | 見ること |\n|---|---|---|\n| K1624-UT-001 | 単体 | ガントの棒：色の鍵は状態の color_key（名前・key を見ない）・無ければ gray |\n| K1624-UT-002 | 単体 | ガントの棒の形：完了は淡い地＋線＋チェック・期限切れは輪＋炎・親の帯は親の状態の色（子の色でない） |\n| K1624-UT-003 | 単体 | カレンダー：予定の印と日の小窓の状態が同じ鍵・月の組み立て（month.ts）は色の表を持たない |\n| K1624-UT-004 | 単体 | 概要：状態ごとの数とマイルストーンの行の色が口の答えの color_key と同じ |\n| K1624-UT-005 | 単体 | コントラスト：棒の字／濃い色 4.5 以上・輪／カードの地 3 以上（16 色・明るい・暗い。K-1620 の測り方を使う） |\n| K1624-UT-006 | 単体 | 止める検査：このチケットの名簿の行が 0・data-color と --k-tag-* が当たるのは allowed の 2 つだけ |\n| K1624-E2E-001 | E2E | ガント：設定で状態の色を変えると棒の色が変わる・完了・期限切れ・親の帯が下絵どおり（明るい・暗い） |\n| K1624-E2E-002 | E2E | カレンダーと概要：同じ状態が一覧（K-1623）と同じ色のタグで出る |\n| K1624-E2E-003 | E2E | 色だけで伝えない：完了・期限切れは印と読み上げの字でも分かる |",
+    "テスト仕様": "試験の行（下の表）はこのチケットを切った時に決めた。試験のコードは、このチケットを作る人が実装の前に書く（K-1622 のレビューで、名簿のチケットを先に切った・2026-12-24）。\n試験のファイル（作る人が実装の前に書いた）：`apps/web/test/k1624-color-views.test.ts`・`apps/web/tests/k/k1624-color-views.spec.ts`。\n\n| ID | 種類 | 見ること |\n|---|---|---|\n| K1624-UT-001 | 単体 | ガントの棒：色の鍵は状態の color_key（名前・key を見ない）・無ければ gray |\n| K1624-UT-002 | 単体 | ガントの棒の形：完了は淡い地＋線＋チェック・期限切れは輪＋炎・親の帯は親の状態の色（子の色でない） |\n| K1624-UT-003 | 単体 | カレンダー：予定の印と日の小窓の状態が同じ鍵・月の組み立て（month.ts）は色の表を持たない |\n| K1624-UT-004 | 単体 | 概要：状態ごとの数とマイルストーンの行の色が口の答えの color_key と同じ |\n| K1624-UT-005 | 単体 | コントラスト：棒の字／濃い色 4.5 以上・輪／カードの地 3 以上（16 色・明るい・暗い。K-1620 の測り方を使う） |\n| K1624-UT-006 | 単体 | 止める検査：このチケットの名簿の行が 0・data-color と --k-tag-* が当たるのは allowed の 2 つだけ |\n| K1624-E2E-001 | E2E | ガント：設定で状態の色を変えると棒の色が変わる・完了・期限切れ・親の帯が下絵どおり（明るい・暗い） |\n| K1624-E2E-002 | E2E | カレンダーと概要：同じ状態が一覧（K-1623）と同じ色のタグで出る |\n| K1624-E2E-003 | E2E | 色だけで伝えない：完了・期限切れは印と読み上げの字でも分かる |",
     "完了の条件": "- 手元で 型（`pnpm type-check`・web の tsc）・リント・デザインの検査・色の検査（`node apps/web/test/_lib/color-gate.ts`）が緑\n- `color-gate.json` の pending に、このチケットの行が 1 つも無い（K1622-UT-012 の上限の数も下げてある）\n- PR の上で `ci` が緑（試験は CI だけで流す）\n- 色は K-1620〜K-1625 を同じ版で出す。staging の確認の行 T-19・T-20 で、設定の色と各画面が食い違わないことを見る"
    },
    "file": "11_tickets/K-1624.md"

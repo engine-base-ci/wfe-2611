@@ -18,6 +18,8 @@ export interface ColorItem extends NameItem {
 }
 export interface StageItem extends ColorItem {
   key: string | null;
+  /** 選べる色の鍵（colorOf に渡す・K-1624） */
+  color_key: string | null;
 }
 
 const ONCE = { retry: false, staleTime: Infinity, refetchOnWindowFocus: false, refetchOnReconnect: false } as const;
@@ -91,4 +93,13 @@ export function useStageNames(enabled: boolean): { stages: readonly StageItem[] 
   const q = useQuery({ queryKey: STAGES_KEY, queryFn: readStages, enabled: enabled || asked, ...ONCE });
   const load = useCallback(() => setAsked(true), []);
   return { stages: q.data ?? null, load };
+}
+
+/** 凡例の答えを使い回す長さ（ミリ秒）。棒の答え（use-gantt-data の BARS_STALE_MS）と同じ：設定で色を変えて戻ると、棒も凡例も新しくなる */
+const LEGEND_STALE_MS = 30_000;
+
+/** ガントの凡例に並べる会社の状態（マスタの順・色の鍵つき・K-1624）。上の段の名前と同じ鍵で読む（口を二重にしない）。読む前・読めないときは null */
+export function useStageLegend(enabled: boolean): readonly StageItem[] | null {
+  const q = useQuery({ queryKey: STAGES_KEY, queryFn: readStages, enabled, ...ONCE, staleTime: LEGEND_STALE_MS });
+  return q.data ?? null;
 }

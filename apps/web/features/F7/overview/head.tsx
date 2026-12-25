@@ -9,8 +9,8 @@ import "../../F4/ticket-list/ticket-list.css";
 import "./tones.css";
 import "./overview.css";
 
-/** 色の段と状態・種別の色の決めは components/k/tone.ts 1 か所（v1.0.4 K-1439・D-128.190）。ここは前の読み方のために書き出し直すだけ */
-export { KIND_TONE, STAGE_TONE, type Tone } from "@/components/k/tone";
+/** グループの印の色の段の型（状態・種別の色はここでは決めない：colorOf と ColorTag・K-1624） */
+export type { Tone } from "@/components/k/tone";
 
 export type ViewKey = "mine" | "overview" | "list" | "calendar" | "gantt";
 

@@ -19,54 +19,6 @@
       ],
       "pending": [
         {
-          "path": "apps/web/app/(dev)/dev/mock/f7/states/overview.tsx",
-          "ticket": "K-1624"
-        },
-        {
-          "path": "apps/web/features/F7/calendar/calendar-grid.tsx",
-          "ticket": "K-1624"
-        },
-        {
-          "path": "apps/web/features/F7/calendar/calendar-view.tsx",
-          "ticket": "K-1624"
-        },
-        {
-          "path": "apps/web/features/F7/calendar/day-dialog.tsx",
-          "ticket": "K-1624"
-        },
-        {
-          "path": "apps/web/features/F7/calendar/month.ts",
-          "ticket": "K-1624"
-        },
-        {
-          "path": "apps/web/features/F7/gantt/gantt-bar.tsx",
-          "ticket": "K-1624"
-        },
-        {
-          "path": "apps/web/features/F7/gantt/gantt-chart.tsx",
-          "ticket": "K-1624"
-        },
-        {
-          "path": "apps/web/features/F7/gantt/gantt-inner.tsx",
-          "ticket": "K-1624"
-        },
-        {
-          "path": "apps/web/features/F7/overview/head.tsx",
-          "ticket": "K-1624"
-        },
-        {
-          "path": "apps/web/features/F7/overview/mine-parts.tsx",
-          "ticket": "K-1624"
-        },
-        {
-          "path": "apps/web/features/F7/overview/overview-data.ts",
-          "ticket": "K-1624"
-        },
-        {
-          "path": "apps/web/features/F7/overview/views.tsx",
-          "ticket": "K-1624"
-        },
-        {
           "path": "apps/web/components/k/tone.ts",
           "ticket": "K-1625"
         },
@@ -87,34 +39,6 @@
       "extensions": [".ts", ".tsx", ".jsx", ".mjs", ".css"],
       "allowed": [],
       "pending": [
-        {
-          "path": "apps/web/features/F7/calendar/calendar.css",
-          "ticket": "K-1624"
-        },
-        {
-          "path": "apps/web/features/F7/calendar/day-dialog.tsx",
-          "ticket": "K-1624"
-        },
-        {
-          "path": "apps/web/features/F7/gantt/gantt-inner.tsx",
-          "ticket": "K-1624"
-        },
-        {
-          "path": "apps/web/features/F7/gantt/gantt.css",
-          "ticket": "K-1624"
-        },
-        {
-          "path": "apps/web/features/F7/gantt/hold-hint.tsx",
-          "ticket": "K-1624"
-        },
-        {
-          "path": "apps/web/features/F7/overview/mine-parts.tsx",
-          "ticket": "K-1624"
-        },
-        {
-          "path": "apps/web/features/F7/overview/overview.css",
-          "ticket": "K-1624"
-        },
         {
           "path": "apps/web/features/F9/settings/settings.css",
           "ticket": "K-1625"
@@ -197,24 +121,7 @@
           "reason": "ナレッジの申請の種類の印で、チケットの種別ではない"
         }
       ],
-      "pending": [
-        {
-          "path": "apps/web/features/F7/calendar/calendar-grid.tsx",
-          "ticket": "K-1624"
-        },
-        {
-          "path": "apps/web/features/F7/calendar/day-dialog.tsx",
-          "ticket": "K-1624"
-        },
-        {
-          "path": "apps/web/features/F7/gantt/gantt-chart.tsx",
-          "ticket": "K-1624"
-        },
-        {
-          "path": "apps/web/features/F7/gantt/gantt-inner.tsx",
-          "ticket": "K-1624"
-        }
-      ]
+      "pending": []
     },
     {
       "id": "pal-vars",
@@ -276,34 +183,6 @@
         }
       ],
       "pending": [
-        {
-          "path": "apps/web/features/F7/calendar/calendar-grid.tsx",
-          "ticket": "K-1624"
-        },
-        {
-          "path": "apps/web/features/F7/calendar/day-dialog.tsx",
-          "ticket": "K-1624"
-        },
-        {
-          "path": "apps/web/features/F7/gantt/gantt-bar.tsx",
-          "ticket": "K-1624"
-        },
-        {
-          "path": "apps/web/features/F7/gantt/gantt-chart.tsx",
-          "ticket": "K-1624"
-        },
-        {
-          "path": "apps/web/features/F7/gantt/gantt-inner.tsx",
-          "ticket": "K-1624"
-        },
-        {
-          "path": "apps/web/features/F7/overview/mine-parts.tsx",
-          "ticket": "K-1624"
-        },
-        {
-          "path": "apps/web/features/F7/overview/panels.tsx",
-          "ticket": "K-1624"
-        },
         {
           "path": "apps/web/features/F7/saved/saved-view-nav.tsx",
           "ticket": "K-1626"
