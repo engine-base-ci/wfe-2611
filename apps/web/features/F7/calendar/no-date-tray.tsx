@@ -4,7 +4,7 @@
 //   つかむ・日を入れるは本番の葉が動かす。ここは並べるだけ
 import { GripVertical } from "lucide-react";
 import type { DragEvent } from "react";
-import { Button, popRoom } from "@/components/k";
+import { Button } from "@/components/k";
 import { MoreRow, type MoreRowProps } from "./more-row";
 import "../../F4/ticket-list/ticket-list.css";
 import "../overview/tones.css";
@@ -77,7 +77,7 @@ export function NoDateTray({ variant, items, more, failed, onMore, onDragItem }:
     );
   }
   return (
-    <section ref={popRoom} className="k-f7-calendar-tray-panel" role="dialog" aria-label="期限なし">
+    <section className="k-f7-calendar-tray-panel" role="dialog" aria-label="期限なし">
       <h2 className="k-f7-calendar-tray-panel-title">期限なし {items.length} 件</h2>
       <ul className="k-f7-calendar-tray-list">
         {items.map((n) => (

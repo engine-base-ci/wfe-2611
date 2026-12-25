@@ -81,6 +81,5 @@ export {
 export { ColorPick, type ColorPickProps } from "./color-pick";
 export { colorOf, type ColorKey, type ColorRef } from "./color-of";
 export { DateField, type DateFieldProps } from "./date-field";
-export { popRoom } from "./pop-room";
 export { useLeaveGuard, type LeaveGuard } from "./leave-guard";
 export { requestLeave } from "@/lib/leave-guard-state";

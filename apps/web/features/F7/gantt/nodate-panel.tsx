@@ -2,7 +2,7 @@
 // ガントの「期限なし」（開始・期限が無いもの）の小窓（K-482・キャンバス GtNoDate・名前は K-1582）。NoDateTray の gantt 型と同じ CSS の名前で、行ごとの「日を入れる」を押せる形にする。
 //   つかんでガントの日へ落とす操作と、その案内の字は作らない（svar に外から落とす口が無い）。カレンダーの右の列（no-date-tray.tsx）は K-481 の物なので触らない
 import { GripVertical } from "lucide-react";
-import { Button, popRoom } from "@/components/k";
+import { Button } from "@/components/k";
 import "../../F4/ticket-list/ticket-list.css";
 import "../overview/tones.css";
 import "../overview/overview.css";
@@ -23,7 +23,7 @@ export interface NoDatePanelProps {
 
 export function NoDatePanel({ rows, more, onSetDue }: NoDatePanelProps) {
   return (
-    <section ref={popRoom} className="k-f7-calendar-tray-panel" role="dialog" aria-label="期限なし">
+    <section className="k-f7-calendar-tray-panel" role="dialog" aria-label="期限なし">
       <h2 className="k-f7-calendar-tray-panel-title">
         期限なし {rows.length} 件{more ? "以上" : ""}
       </h2>

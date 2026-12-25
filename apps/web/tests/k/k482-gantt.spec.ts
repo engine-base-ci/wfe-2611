@@ -436,7 +436,9 @@ test("K482-UI-012 開始日だけを動かす（棒の左の端をつかんで�
   await page.mouse.up();
   await expect(page.getByText("開始日を 11/04 に変えました", { exact: true })).toBeVisible();
   await expect(dlg(page)).toHaveCount(0);
-  expect(c.patches).toEqual([{ id: idOf(126), body: { start_on: "2026-11-04", expected_start_on: "2026-11-03" } }]);
+  await expect
+    .poll(() => c.patches)
+    .toEqual([{ id: idOf(126), body: { start_on: "2026-11-04", expected_start_on: "2026-11-03" } }]);
   await expect.poll(async () => Math.round((await left(b)) - box.x)).toBe(DAY);
 });
 

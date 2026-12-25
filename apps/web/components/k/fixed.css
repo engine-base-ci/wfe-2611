@@ -41,12 +41,12 @@
 }
 /* ---- 下に開く箱（表示設定・一覧の見え方・期限なしの小窓）：箱の中だけが流れる（K-1903） ----
    箱が画面の下の端を越えると、後ろの頁（流れる箱）が一緒に伸びて、頁ごと流れていた。
-   上限は箱の上の端から画面の下の端まで（pop-room.ts が --k-pop-room に置く。無ければ画面の高さ）から下の余白を引いた高さ。
-   低い画面でも選べるよう、下限は余白の正本 2 つ分。箱の端まで送っても、後ろの頁へ送りを渡さない */
+   上限は画面の高さから、箱より上にある帯（頁の頭・見え方の並び・検索条件・道具の行）のぶんとして余白の正本 xl 7 つ分を引いた高さ。
+   低い画面でも選べるよう、下限は余白の正本 xl 3 つ分。JS で測って style に書く形は取らない（生の長さの門 D8）。箱の端まで送っても、後ろの頁へ送りを渡さない */
 .k-list-columns,
 .k-f7-saved-pop,
 .k-f7-calendar-tray-panel {
-  max-height: max(calc(var(--k-pop-room, 100dvh) - var(--k-s-md)), calc(var(--k-s-2xl) * 2));
+  max-height: max(calc(var(--k-c-room-page-height) - var(--k-s-xl) * 7), calc(var(--k-s-xl) * 3));
   overflow-y: auto;
   overscroll-behavior: contain;
 }
