@@ -182,6 +182,14 @@ export const MOCKS: readonly MockEntry[] = [
     leaf: "K-994",
   },
   {
+    id: "oq-operation-version",
+    no: "13-9",
+    screen: "ops-skills",
+    label: "配るもの › 操作：版を見る小窓（いまの版・検査・説明）",
+    ticket: "K-1931",
+    leaf: "K-1931",
+  },
+  {
     id: "oq-template-update",
     no: "13-9",
     screen: "settings",

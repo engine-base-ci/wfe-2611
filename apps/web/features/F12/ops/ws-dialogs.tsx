@@ -11,7 +11,7 @@ import { Callout } from "@/components/k";
 import { PAGE_ERROR } from "@/components/k/error-of";
 import { call, type CallErr } from "@/lib/api/call";
 import { StepUp } from "@/features/F1/security/step-up";
-import { NoticeDialog, PeekBand, PeekDialog, StopDialog } from "./tenant-dialogs";
+import { NoticeDialog, PeekBand, PeekDialog, PlanChangeDialog, StopDialog } from "./tenant-dialogs";
 import type { TenantActs, TenantStopBand } from "./tenant-frame";
 import {
   canStopNow,
@@ -19,9 +19,13 @@ import {
   jstAfter,
   mdOf,
   noticeBody,
+  PLAN_CHOICES,
   peekBandView,
   peekBody,
+  peekChoiceOf,
   peekReasons,
+  planBody,
+  planInquiries,
   stopBandView,
   stopBody,
   stopDefault,
@@ -29,6 +33,7 @@ import {
   stopLabel,
   type NoticeTo,
   type PeekBandView,
+  type PlanForm,
   type StopForm,
   type WsInquiry,
   type WsLike,
@@ -41,18 +46,24 @@ const STEP_UP_REASON = {
   peek: "中を見る前に、本人か確かめます",
   stop: "止める前に、本人か確かめます",
   resume: "再開する前に、本人か確かめます",
+  plan: "プランを変える前に、本人か確かめます",
 } as const;
+const PLAN_DONE_TEXT = "プランを変えました";
 const SENT_TEXT = "送りました";
 
 /** 1 社の答え（小窓と帯が読む欄と、対象の行の人数＝members.count・PC の数ではない） */
-export type WsAnswer = WsLike & { id?: string; members?: { count?: number | null } | null };
+export type WsAnswer = WsLike & {
+  id?: string;
+  members?: { count?: number | null } | null;
+  plan_name?: string | null;
+};
 
 const textOf = (code: string): string => CATALOG[code]?.message ?? "";
 /** 口が断った字：契約の字（errors）→ 口の字 → 「うまくいきませんでした」 */
 const errText = (r: CallErr): string => textOf(r.code) || r.message || textOf(PAGE_ERROR.down);
 const NET_FAIL = (): string => textOf(PAGE_ERROR.offline) || textOf(PAGE_ERROR.down);
 
-type Kind = "peek" | "stop" | "notice";
+type Kind = "peek" | "stop" | "notice" | "plan";
 interface PeekState {
   choice: string | null;
   minutes: number;
@@ -65,8 +76,9 @@ interface NoticeState {
   to: NoticeTo;
 }
 interface StepUpAsk {
-  kind: "peek" | "stop" | "resume";
+  kind: "peek" | "stop" | "resume" | "plan";
 }
+const PLAN_START: PlanForm = { plan: "", inquiry: "" };
 const PEEK_START: PeekState = { choice: null, minutes: 60, other: "" };
 const NOTICE_START: NoticeState = { title: "", body: "", where: "band", to: "all" };
 
@@ -78,6 +90,8 @@ export interface WsDialogsArgs {
   reload: () => void;
   /** 1 社を答えの 14 欄で置き換える */
   replace: (ws: WsAnswer) => void;
+  /** プランを変えた後（請求のタブを読み直す・K-1931） */
+  onPlanChanged?: () => void;
 }
 export interface WsDialogs {
   acts: TenantActs;
@@ -90,6 +104,10 @@ export interface WsDialogs {
   peeking: boolean;
   /** 小窓と本人確認 */
   dialogs: ReactNode;
+  /** 代わりにプランを変える（K-1931）：小窓を開く関数と、押せるか（「お金」の人だけ） */
+  plan: { onOpen: () => void; can: boolean };
+  /** 問い合わせを理由に選んだ形で、中を見る小窓を開く（問い合わせの画面の［中を見る］から来たとき・K-1931） */
+  peekFor: (inquiryId: string) => void;
 }
 
 /** 1 分ごとに今を進める（見ている間の帯の残り） */
@@ -118,11 +136,12 @@ function useInquiries(id: string, on: boolean) {
   });
 }
 
-export function useWsDialogs({ id, ws, caps, reload, replace }: WsDialogsArgs): WsDialogs {
+export function useWsDialogs({ id, ws, caps, reload, replace, onPlanChanged }: WsDialogsArgs): WsDialogs {
   const [open, setOpen] = useState<Kind | null>(null);
   const [peek, setPeek] = useState<PeekState>(PEEK_START);
   const [stop, setStop] = useState<StopForm>(() => stopDefault(new Date()));
   const [notice, setNotice] = useState<NoticeState>(NOTICE_START);
+  const [plan, setPlan] = useState<PlanForm>(PLAN_START);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<Kind | "resume" | "close" | null>(null);
   const [said, setSaid] = useState<{ tone: "info" | "danger"; text: string } | null>(null);
@@ -133,9 +152,16 @@ export function useWsDialogs({ id, ws, caps, reload, replace }: WsDialogsArgs): 
   const needStepUp = useRef(false);
 
   const has = (c: string) => caps.includes(c);
-  const inquiries = useInquiries(id, open === "peek" && has("inquiry"));
+  const inquiries = useInquiries(id, (open === "peek" || open === "plan") && has("inquiry"));
   const reasons = peekReasons(inquiries.data ?? []);
-  const choice = peek.choice ?? reasons[0]?.value ?? "incident";
+  // 選んだ理由が選び肢に無い間（問い合わせを読んでいる間・済みになった問い合わせ）は先頭の選び肢
+  const choice =
+    peek.choice && reasons.some((o) => o.value === peek.choice) ? peek.choice : (reasons[0]?.value ?? "incident");
+  const planAsks = planInquiries(inquiries.data ?? []);
+  const planForm: PlanForm = {
+    plan: plan.plan,
+    inquiry: planAsks.some((o) => o.value === plan.inquiry) ? plan.inquiry : (planAsks[0]?.value ?? ""),
+  };
 
   const now = useNow(Boolean(ws.peek));
   const bandRaw = peekBandView(ws, now);
@@ -156,6 +182,7 @@ export function useWsDialogs({ id, ws, caps, reload, replace }: WsDialogsArgs): 
     if (k === "peek") setPeek(PEEK_START);
     if (k === "stop") setStop(stopDefault(new Date()));
     if (k === "notice") setNotice(NOTICE_START);
+    if (k === "plan") setPlan(PLAN_START);
     setOpen(k);
   };
   const close = () => {
@@ -173,7 +200,7 @@ export function useWsDialogs({ id, ws, caps, reload, replace }: WsDialogsArgs): 
     retry: boolean,
   ): Promise<void> {
     if (sending.current) return;
-    const guardedKind = kind === "peek" || kind === "stop" || kind === "resume";
+    const guardedKind = kind === "peek" || kind === "stop" || kind === "resume" || kind === "plan";
     if (guardedKind && !retry && needStepUp.current) return setStepUp({ kind });
     sending.current = true;
     setBusy(kind);
@@ -280,9 +307,26 @@ export function useWsDialogs({ id, ws, caps, reload, replace }: WsDialogsArgs): 
       false,
     );
   };
+  const submitPlan = (retry = false) => {
+    const body = planBody(planForm, inquiries.data ?? []);
+    if (!body) return;
+    void send(
+      "plan",
+      () => call("changeOpsWorkspacePlan", { params: { id }, body: body as never, screenId: SCREEN }),
+      () => {
+        setOpen(null);
+        setSaid({ tone: "info", text: PLAN_DONE_TEXT });
+        reload();
+        onPlanChanged?.();
+      },
+      (r) => setError(errText(r)),
+      retry,
+    );
+  };
   const again = (k: StepUpAsk["kind"]) => {
     setStepUp(null);
-    if (k === "peek") submitPeek(true);
+    if (k === "plan") submitPlan(true);
+    else if (k === "peek") submitPeek(true);
     else if (k === "stop") submitStop(true);
     else resume(true);
   };
@@ -335,6 +379,21 @@ export function useWsDialogs({ id, ws, caps, reload, replace }: WsDialogsArgs): 
           error={error}
         />
       ) : null}
+      {open === "plan" && !hidden ? (
+        <PlanChangeDialog
+          onClose={close}
+          target={target}
+          current={ws.plan_name ?? "—"}
+          plans={PLAN_CHOICES}
+          inquiries={has("inquiry") && inquiries.isPending ? [{ value: "", label: "読んでいます" }] : planAsks}
+          value={planForm}
+          onChange={setPlan}
+          onSubmit={() => submitPlan()}
+          ready={planBody(planForm, inquiries.data ?? []) !== null}
+          busy={busy === "plan"}
+          error={error}
+        />
+      ) : null}
       <StepUp
         open={stepUp !== null}
         reason={STEP_UP_REASON[stepUp?.kind ?? "stop"]}
@@ -369,6 +428,11 @@ export function useWsDialogs({ id, ws, caps, reload, replace }: WsDialogsArgs): 
     ) : null,
     peeking: band !== null,
     dialogs,
+    plan: { onOpen: () => begin("plan"), can: has("money") },
+    peekFor: (inquiryId) => {
+      begin("peek");
+      setPeek({ ...PEEK_START, choice: peekChoiceOf(inquiryId) });
+    },
   };
 }
 

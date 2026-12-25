@@ -26,6 +26,7 @@ import {
   useWsMembers,
   wsKey,
   WsReadError,
+  wsTabKey,
 } from "./use-ops-workspace";
 import {
   auditView,
@@ -93,11 +94,23 @@ function WsTenantBody(props: {
   replace: (ws: WsAnswer) => void;
 }) {
   const { id, ws, caps } = props;
-  const dlg = useWsDialogs(props);
+  const qc = useQueryClient();
+  const dlg = useWsDialogs({
+    ...props,
+    onPlanChanged: () => void qc.invalidateQueries({ queryKey: wsTabKey("billing", id) }),
+  });
   const router = useRouter();
   const pathname = usePathname();
   const sp = useSearchParams();
   const tab = tabOf(sp.get("tab"));
+  // 問い合わせの画面の［中を見る］から来た（?peek=<問い合わせの id>）：その問い合わせを理由に選んだ小窓を 1 回だけ開く（K-1931）。
+  //   描く間に比べて開く。「中を見る」ができない人・もう見ている間は開かない
+  const peekAsk = sp.get("peek");
+  const [askedPeek, setAskedPeek] = useState<string | null>(null);
+  if (peekAsk && askedPeek !== peekAsk) {
+    setAskedPeek(peekAsk);
+    if (dlg.acts.canPeek && !dlg.peeking) dlg.peekFor(peekAsk);
+  }
   const open = (t: WsTab) => tab === t && canSeeTab(t, caps);
 
   const members = useWsMembers(id, open("members"));
@@ -132,7 +145,11 @@ function WsTenantBody(props: {
           </Loaded>
         );
       case "billing":
-        return <Loaded q={billing}>{(d) => <BillingTab billing={billingView(d)} />}</Loaded>;
+        return (
+          <Loaded q={billing}>
+            {(d) => <BillingTab billing={billingView(d)} {...(dlg.plan.can ? { onPlan: dlg.plan.onOpen } : {})} />}
+          </Loaded>
+        );
       case "inquiries":
         return <Loaded q={inquiries}>{(d) => <InquiriesTab inquiries={d.map(inquiryView)} />}</Loaded>;
       case "log":

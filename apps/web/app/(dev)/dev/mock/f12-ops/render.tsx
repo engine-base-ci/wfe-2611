@@ -4,7 +4,14 @@ import type { ReactNode } from "react";
 import type { Crumb } from "@/components/k";
 import { NoAccess } from "@/components/k";
 import { OpsShell, type OpsNavItem, type OpsScreen } from "@/features/F12/ops/ops-shell";
-import { PeekBand, PeekPanel, NoticeDialog, PeekDialog, StopDialog } from "@/features/F12/ops/tenant-dialogs";
+import {
+  PeekBand,
+  PeekPanel,
+  NoticeDialog,
+  PeekDialog,
+  PlanChangeDialog,
+  StopDialog,
+} from "@/features/F12/ops/tenant-dialogs";
 import { TenantFrame, type TenantTab } from "@/features/F12/ops/tenant-frame";
 import { BillingTab, InquiriesTab, LogTab, MembersTab, StatusTab } from "@/features/F12/ops/tenant-tabs";
 import {
@@ -26,6 +33,9 @@ const TAB_LABEL: Record<TenantTab, string | null> = {
   inquiries: "問い合わせ",
   log: "記録",
 };
+
+/** 下絵は口も道も持たないので、押しても何もしない */
+const noop = () => {};
 
 function Ops({
   screen,
@@ -153,7 +163,13 @@ export function MockView({ id }: { id: string; theme: Theme }): ReactNode {
     case "op-ws-billing":
       return (
         <Tenant tab="billing">
-          <BillingTab />
+          <BillingTab onPlan={noop} payHref="/dev/mock/f12-ops2/oq-pay" />
+        </Tenant>
+      );
+    case "op-ws-plan":
+      return (
+        <Tenant tab="billing" below={<PlanChangeDialog />}>
+          <BillingTab onPlan={noop} payHref="/dev/mock/f12-ops2/oq-pay" />
         </Tenant>
       );
     case "op-ws-inquiries":

@@ -84,7 +84,7 @@ test.describe("K-994 中身", () => {
     await expect.poll(() => count(m, "GET /api/v1/ops/operations")).toBe(1);
   });
 
-  test("K994-UI-005 押せない形：足す・上げる・版を見るは aria-disabled・押しても頁も小窓も変わらず書く口が無い（［新しい版］は K-1111 で押せる形になったので外した）", async ({
+  test("K994-UI-005 押せない形：足す・上げるは aria-disabled・押しても頁も小窓も変わらず書く口が無い（［新しい版］は K-1111・［版を見る］は K-1931 で押せる形になったので外した。版を見るは小窓が開き、書く口は呼ばない）", async ({
     page,
     baseURL,
   }) => {
@@ -101,11 +101,18 @@ test.describe("K-994 中身", () => {
     await expect(page.getByRole("dialog")).toHaveCount(0);
     await expectArrived(page, new RegExp(`${TPL}$`));
     await page.goto(`${local(baseURL)}${OPS}`);
-    for (const n of ["操作を上げる", "版を見る"]) {
+    for (const n of ["操作を上げる"]) {
       const b = btn(page, n);
       await expect(b).toHaveAttribute("aria-disabled", "true");
       await b.click({ force: true });
     }
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    // ［版を見る］は K-1931 で押せる形：その 1 枚の版の小窓が開く（値は一覧の答えのまま・口は呼ばない）
+    const see = page.getByRole("button", { name: /の版を見る$/ }).first();
+    await expect(see).not.toHaveAttribute("aria-disabled", "true");
+    await see.click();
+    await expect(page.getByRole("dialog")).toHaveCount(1);
+    await page.getByRole("dialog").getByRole("button", { name: "閉じる", exact: true }).click();
     await expectArrived(page, new RegExp(`${OPS}$`));
     expect(m.calls.filter((c) => !c.startsWith("GET"))).toEqual([]);
   });

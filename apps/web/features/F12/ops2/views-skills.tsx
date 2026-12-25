@@ -251,18 +251,54 @@ const OPERATIONS: readonly OperationView[] = [
   },
 ];
 
+/** 操作の版の小窓（K-1931）：いまの版・検査・説明。版は 1 つだけ（上げる・直すは別の口ができてから） */
+export function OperationVersionDialog({
+  operation = OPERATIONS[0]!,
+  onClose,
+}: {
+  operation?: OperationView;
+  onClose?: () => void;
+}) {
+  const close = onClose ?? (() => undefined);
+  return (
+    <Dialog
+      open
+      onOpenChange={(o) => !o && close()}
+      size="connect"
+      title={`「${operation.title}」の版`}
+      actions={<Button onClick={close}>閉じる</Button>}
+    >
+      <div className="k-op-form">
+        <Card title={operation.aside.split(" ・ ")[0] ?? operation.aside} aside="いまの版">
+          <p>{operation.body}</p>
+          {operation.badge ? (
+            <div className="k-op-inline">
+              <StatusBadge tone={operation.tone ?? "success"}>{operation.badge}</StatusBadge>
+            </div>
+          ) : null}
+        </Card>
+        <Note>版はこの 1 つだけです。前の版はありません</Note>
+      </div>
+    </Dialog>
+  );
+}
+
 /** 操作：読むだけ（ブラウザで操作する v1.4）。上げる・直すは後のフェーズ（押せない形で出す） */
 export function OperationsPage({
   operations = OPERATIONS,
   versionDisabled = true,
   nav,
+  onVersion,
 }: {
   operations?: readonly OperationView[];
-  /** ［版を見る］を押せない形で出す（既定・版は 1 つだけ） */
+  /** ［版を見る］を押せない形で出す（onVersion を渡さないときの既定） */
   versionDisabled?: boolean;
   nav?: SkillsHrefs;
+  /** ［版を見る］を押したとき（その 1 枚の版の小窓を開く・K-1931）。渡したら押せる */
+  onVersion?: ((o: OperationView) => void) | undefined;
 } = {}) {
-  const off = versionDisabled ? ({ "aria-disabled": "true", tabIndex: -1, title: "まだ使えません" } as const) : {};
+  const off =
+    versionDisabled && !onVersion ? ({ "aria-disabled": "true", tabIndex: -1, title: "まだ使えません" } as const) : {};
   return (
     <PageBody labelledBy="oq-operations-title">
       <PageHeader
@@ -282,7 +318,13 @@ export function OperationsPage({
             <p>{o.body}</p>
             <div className="k-op-inline">
               {o.badge ? <StatusBadge tone={o.tone ?? "success"}>{o.badge}</StatusBadge> : null}
-              <Button size="sm" variant="outlined" {...off}>
+              <Button
+                size="sm"
+                variant="outlined"
+                aria-label={`${o.title} の版を見る`}
+                {...off}
+                {...(onVersion ? { onClick: () => onVersion(o) } : {})}
+              >
                 版を見る
               </Button>
             </div>

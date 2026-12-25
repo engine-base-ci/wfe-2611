@@ -1,10 +1,11 @@
 "use client";
 // 配るもの › 操作（/ops/skills/operations・K-994）。listOperations を 1 回読み → 部品 OperationsPage に 1 枚ずつの値と中の行き先を渡す。
-//   読むだけ：［操作を上げる］［版を見る］は押せない形（版は 1 つだけ）。403 は「この権限では見えない」・読めないは「もう一度」・401 は運営のログインへ
+//   読むだけ：［操作を上げる］は押せない形。［版を見る］はその 1 枚の版の小窓を開く（版は 1 つだけ・K-1931）。403 は「この権限では見えない」・読めないは「もう一度」・401 は運営のログインへ
+import { useState } from "react";
 import { PlansFallback, plansHrefs, useRelogin } from "./plans-screen";
 import { operationCard, type OpsOperation } from "./templates-shape";
 import { useOpsOperations } from "./use-ops-templates";
-import { OperationsPage, type OperationView } from "./views-skills";
+import { OperationVersionDialog, OperationsPage, type OperationView } from "./views-skills";
 import { PageLoading } from "@/components/k";
 
 export const OPERATIONS_PATH = "/ops/skills/operations";
@@ -18,6 +19,8 @@ const viewOf = (o: OpsOperation): OperationView => ({
 
 export function OperationsScreen() {
   const list = useOpsOperations();
+  // ［版を見る］で開いた 1 枚（K-1931）。値は一覧の答えのまま（口は呼ばない）
+  const [seen, setSeen] = useState<OperationView | null>(null);
   useRelogin(list.data?.kind === "login");
 
   if (list.data?.kind === "login") return null;
@@ -28,5 +31,10 @@ export function OperationsScreen() {
   if (res?.kind !== "ok") return <PlansFallback title={TITLE} kind="failed" retry={() => void list.refetch()} />;
 
   const { nav } = plansHrefs(null);
-  return <OperationsPage operations={res.data.map(viewOf)} versionDisabled {...(nav ? { nav } : {})} />;
+  return (
+    <>
+      <OperationsPage operations={res.data.map(viewOf)} onVersion={setSeen} {...(nav ? { nav } : {})} />
+      {seen ? <OperationVersionDialog operation={seen} onClose={() => setSeen(null)} /> : null}
+    </>
+  );
 }

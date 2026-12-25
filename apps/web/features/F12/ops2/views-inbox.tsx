@@ -112,7 +112,10 @@ export interface InboxSide {
   rows: readonly (readonly [string, string])[];
   /** 1 社の画面 */
   href: string;
+  /** ［中を見る］の行き先（1 社の画面で小窓を開く・K-1931）。無ければ押せない形（「中を見る」ができない人） */
+  peekHref?: string | undefined;
 }
+const NO_PEEK = "「中を見る」ができる運営の人だけ";
 const SIDE_SAMPLE: InboxSide = {
   title: "合同会社ミナト企画",
   aside: "チーム ・ 8 人",
@@ -123,6 +126,7 @@ const SIDE_SAMPLE: InboxSide = {
     ["請求", "期限を過ぎた請求なし"],
   ],
   href: "/dev/mock/f12-ops/op-ws",
+  peekHref: "/dev/mock/f12-ops/op-peek",
 };
 
 /** 右：問い合わせてきたワークスペースの様子（数と種類だけ） */
@@ -146,9 +150,15 @@ function WsSide({ side }: { side: InboxSide }) {
           <a className="k-btn" data-variant="outlined" data-size="sm" href={side.href}>
             1 社を開く
           </a>
-          <Button size="sm" variant="outlined" aria-disabled="true" tabIndex={-1} title="まだ使えません">
-            中を見る
-          </Button>
+          {side.peekHref ? (
+            <a className="k-btn" data-variant="outlined" data-size="sm" href={side.peekHref}>
+              中を見る
+            </a>
+          ) : (
+            <Button size="sm" variant="outlined" aria-disabled="true" tabIndex={-1} title={NO_PEEK}>
+              中を見る
+            </Button>
+          )}
         </div>
       </Card>
     </div>

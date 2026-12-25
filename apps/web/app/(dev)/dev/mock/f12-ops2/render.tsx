@@ -9,6 +9,7 @@ import { NoticeNewPage, NoticePage, NoticePublishConfirm, NoticesPage } from "@/
 import { BillsIssueConfirm, BillsPage, PayDialog } from "@/features/F12/ops2/views-bills";
 import { PlanEditPage, PlanLogPage, PlanReviewPage, PlansPage } from "@/features/F12/ops2/views-plans";
 import {
+  OperationVersionDialog,
   OperationsPage,
   TemplateEditPage,
   TemplateReleaseConfirm,
@@ -200,6 +201,16 @@ export function MockView({ id, theme }: { id: string; theme: Theme }): ReactNode
           ]}
         >
           <TemplateEditPage />
+        </Ops>
+      );
+    case "oq-operation-version":
+      return (
+        <Ops
+          screen="ops-skills"
+          crumbs={[{ label: "配るもの", href: "/dev/mock/f12-ops2/oq-plans" }, { label: "操作" }]}
+        >
+          <OperationsPage onVersion={() => undefined} />
+          <OperationVersionDialog />
         </Ops>
       );
     case "oq-operations":

@@ -97,6 +97,14 @@ export const MOCKS: readonly MockEntry[] = [
     leaf: "K-971",
   },
   {
+    id: "op-ws-plan",
+    no: "8-5b",
+    screen: "ops-tenant",
+    label: "代わりにプランを変える小窓（変える先・頼まれた問い合わせ・本人確認）",
+    ticket: "K-1931",
+    leaf: "K-1931",
+  },
+  {
     id: "op-peek",
     no: "8-6",
     screen: "ops-tenant",

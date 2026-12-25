@@ -128,6 +128,102 @@ export function PeekDialog({
   );
 }
 
+export interface PlanChangeValue {
+  plan: string;
+  inquiry: string;
+}
+export interface PlanChangeDialogProps {
+  onClose?: () => void;
+  /** 頭の下の対象（会社の名前） */
+  target?: string;
+  /** いまのプランの名前 */
+  current?: string;
+  /** 変える先の選び肢 */
+  plans?: readonly { value: string; label: string }[];
+  /** 頼まれた問い合わせの選び肢（その会社の済みでない問い合わせ）。0 件なら変えられない */
+  inquiries?: readonly { value: string; label: string }[];
+  value?: PlanChangeValue;
+  onChange?: (v: PlanChangeValue) => void;
+  onSubmit?: () => void;
+  ready?: boolean;
+  busy?: boolean;
+  error?: string | null;
+}
+const PLAN_SAMPLE = [
+  { value: "free", label: "無料" },
+  { value: "team", label: "チーム" },
+  { value: "business", label: "ビジネス" },
+] as const;
+const PLAN_SAMPLE_INQUIRIES = [
+  { value: "inq-1", label: "問い合わせ「ビジネスに変えたい」（湊 さくら・11/02）" },
+] as const;
+
+/** 代わりにプランを変える小窓（K-1931）：変える先・頼まれた問い合わせ・本人確認。管理者に頼まれたときだけ変える */
+export function PlanChangeDialog({
+  onClose = noop,
+  target = "合同会社ミナト企画",
+  current = "チーム",
+  plans = PLAN_SAMPLE,
+  inquiries = PLAN_SAMPLE_INQUIRIES,
+  value,
+  onChange = noop,
+  onSubmit = noop,
+  ready = true,
+  busy = false,
+  error,
+}: PlanChangeDialogProps) {
+  const controlled = value !== undefined;
+  const none = inquiries.length === 0;
+  return (
+    <Dialog
+      open
+      onOpenChange={(o) => !o && onClose()}
+      size="connect"
+      title="代わりにプランを変える"
+      target={target}
+      actions={
+        <>
+          <Button variant="outlined" onClick={onClose}>
+            やめる
+          </Button>
+          <Button icon={<Fingerprint size={14} />} loading={busy} disabled={!ready || none} onClick={onSubmit}>
+            プランを変える
+          </Button>
+        </>
+      }
+    >
+      <div className="k-op-form">
+        <p className="k-op-hint">いまのプラン：{current}</p>
+        <Select
+          label="変える先"
+          name="plan"
+          {...(controlled
+            ? { value: value.plan, onValueChange: (v) => onChange({ ...value, plan: v ?? value.plan }) }
+            : { defaultValue: "business" })}
+          options={[...plans]}
+        />
+        {none ? (
+          <Callout tone="warn">
+            このワークスペースからの問い合わせがありません。管理者に頼まれた問い合わせがあるときだけ、代わりに変えられます
+          </Callout>
+        ) : (
+          <Select
+            label="頼まれた問い合わせ"
+            name="inquiry"
+            {...(controlled
+              ? { value: value.inquiry, onValueChange: (v) => onChange({ ...value, inquiry: v ?? value.inquiry }) }
+              : { defaultValue: inquiries[0]?.value ?? "" })}
+            description="管理者に頼まれた問い合わせを選ぶ。運営の記録と顧客のワークスペースの記録に残る"
+            options={[...inquiries]}
+          />
+        )}
+        <Callout tone="info">変える前に本人確認を取り直します（パスキー）</Callout>
+        <DialogError error={error} />
+      </div>
+    </Dialog>
+  );
+}
+
 export interface PeekBandProps {
   title?: string;
   /** 「残り 38 分」 */
