@@ -265,7 +265,7 @@ export interface OverviewPanelsProps {
 /** 概要の本文：左に最近の更新、右に 状態・残りの量・マイルストーン・分類ごと */
 export function OverviewPanels({ feed, status, milestones }: OverviewPanelsProps) {
   return (
-    <div className="k-list-body k-fixed-scroll">
+    <div className="k-list-body k-fixed-scroll" data-panes="wide">
       <section className="k-list-main" aria-labelledby="tickets-title">
         <UpdateFeed {...feed} />
       </section>

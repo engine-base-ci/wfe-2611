@@ -18,6 +18,8 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { PanelRight } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+import { rowsChanged } from "@/lib/api/master-keys";
+import { usePeekActions } from "../ticket-peek/peek-actions";
 import { isUuid } from "@kaname/contracts";
 import { ErrorState, Loading } from "@/components/k";
 import { PAGE_ERROR, errorCodeOf } from "@/components/k/error-of";
@@ -125,19 +127,54 @@ function DetailBody({
   F6.usePrefetchTalk(id, signedIn && isUuid(id) && layout === "side");
   const qc = useQueryClient();
   // 詳細は帯の読み直しと同じ問い合わせの器（同じ口を 2 回呼ばない・同時に 2 回読んでも口は 1 回・K-235）
+  //   答えは「前に出していた中身から変わったか」（最初の読み・同じ中身・失敗は false）。下の見え方へ伝えるかどうかに使う
+  const shown = useRef<{ id: string; text: string } | null>(null);
+  const differs = useCallback(
+    (detail: Detail): boolean => {
+      const was = shown.current;
+      const text = JSON.stringify(detail);
+      shown.current = { id, text };
+      return was !== null && was.id === id && was.text !== text;
+    },
+    [id],
+  );
   const load = useCallback(
-    () =>
+    (): Promise<boolean> =>
       fetchLatest(qc, { queryKey: ticketKey(id), queryFn: () => readTicket<Detail>(id), retry: false }).then(
         (detail) => {
           setD(detail);
           onNumber?.(detail.ticket.number);
+          return differs(detail);
         },
         (e: unknown) => {
           const r = (e as { result?: Parameters<typeof errorCodeOf>[0] }).result;
           setCode(r ? errorCodeOf(r) : PAGE_ERROR.loadFailed);
+          return false;
         },
       ),
-    [qc, id, onNumber],
+    [qc, id, onNumber, differs],
+  );
+  // 書いて中身が変わった時（欄を直した・操作した）は、この詳細だけでなく、行を覚えている見え方にも伝える（K-1903）：
+  //   窓の中なら下の見え方（一覧・カレンダー・ガント）をその場で読み直し、ほかの見え方の覚えには古い印だけを付ける（次に開いた時に 1 回読む）。
+  //   伝えるのは、読み直した中身が前に出していた中身と違う時だけ（開いただけ・同じ中身の読み直しでは、下の見え方の口を呼ばない・K1411-UI-017）
+  const peek = usePeekActions();
+  const viewReload = peek?.reload;
+  const tellViews = useCallback(() => {
+    void rowsChanged(qc);
+    viewReload?.({ id });
+  }, [viewReload, qc, id]);
+  const reload = useCallback(async () => {
+    if (await load()) tellViews();
+  }, [load, tellViews]);
+  const refresh = useCallback(async () => {
+    await load();
+  }, [load]);
+  const onTicket = useCallback(
+    (next: Detail) => {
+      setD(next);
+      if (differs(next)) tellViews();
+    },
+    [tellViews, differs],
   );
   useEffect(() => {
     if (!getToken()) {
@@ -188,8 +225,9 @@ function DetailBody({
       scopes={scopes.isSuccess ? scopes.data.rows : null}
       priorities={priorities.isSuccess ? (priorities.data ?? null) : null}
       scopesPending={scopes.isPending}
-      reload={load}
-      onTicket={setD}
+      reload={reload}
+      refresh={refresh}
+      onTicket={onTicket}
       moreAt={moreAt}
     />
   );
@@ -205,6 +243,7 @@ function DetailView({
   scopesPending,
   priorities,
   reload,
+  refresh,
   onTicket,
   moreAt,
 }: {
@@ -219,7 +258,10 @@ function DetailView({
   scopesPending: boolean;
   /** 会社の優先度の段（属性の並びの優先度の顔・読めていなければ null・K-1427） */
   priorities: readonly PriorityChoice[] | null;
+  /** 書いた後の読み直し（下の見え方にも伝える） */
   reload: () => Promise<void>;
+  /** 書いていない時の読み直し（この詳細だけ。下の見え方は読み直さない・K1411-UI-017） */
+  refresh: () => Promise<void>;
   onTicket: (d: Detail) => void;
   /** 窓の頭の「…」の置き場（窓の中の横の形だけ） */
   moreAt: HTMLElement | null;
@@ -251,8 +293,8 @@ function DetailView({
     if (!watched) return;
     const r = watchRun(prevRun.current, { id: runId, status }, (s) => ACTIVE.has(s));
     prevRun.current = r.next;
-    if (r.reload) void reload();
-  }, [watched, runId, status, reload]);
+    if (r.reload) void refresh();
+  }, [watched, runId, status, refresh]);
   const t = d.ticket;
   // 確認項目を足す小窓（合図で開く・閉じたら降ろす・K571-UI-028）
   const [addOpen, setAddOpen] = useState(false);

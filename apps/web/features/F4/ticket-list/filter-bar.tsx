@@ -8,10 +8,11 @@
 //   会社の追加項目（選ぶ型）は 1 つにつき選ぶ欄 1 つ（custom-field-filters.tsx・K-1596）。追加項目の無い会社では何も出さない
 //   言葉の欄は打ちながら絞る（useLiveQuery・K-1398・K-1400）。値を受けて描くだけで、口は呼ばない（URL と口は容れ物 filter-band.tsx）
 //   head（一覧の頭の行）と groups（一覧の親子の札）は一覧だけが渡す差し込み口。カレンダー・ガントは渡さない
-//   開け閉め（K-1880・T-55）：右上の「畳む」で 1 行に閉じる。閉じた行は、効いている条件の札（押すと外れる・無ければ「条件なし」）・言葉の欄・「開く」。
-//     「畳む」は一覧では頭の行（head に渡す）、頭の無いカレンダー・ガントでは状態の札の行の右の端。押した後、焦点は入れ替わったボタンに残す
+//   開け閉め（K-1880・T-55・K-1902）：言葉の欄は帯の左上にいつも出す（探す欄として先頭に置く・決める人 2026-12-25）。
+//     右の「条件」で状態・種別などの欄を開け閉めする。閉じた行は、言葉の欄・効いている条件の札（押すと外れる）・「条件」（効いている数つき）。
+//     開いた形の言葉の欄と「条件」は、一覧では頭の行（head に渡す）、頭の無いカレンダー・ガントでは帯の最初の行。押した後、焦点は入れ替わったボタンに残す
 import { useEffect, useRef, type ReactNode } from "react";
-import { Check, ChevronDown, ChevronUp, UserRound, X } from "lucide-react";
+import { Check, ChevronDown, ChevronUp, SlidersHorizontal, UserRound, X } from "lucide-react";
 import { Button, ColorTag, KSelect, SearchField, colorOf, type ColorTagDir, type KOption } from "@/components/k";
 import { useLiveQuery } from "@/components/k/use-live-query";
 import { CustomFieldFilters } from "./custom-field-filters";
@@ -95,8 +96,8 @@ export interface FilterBarProps {
   open?: FilterOpen;
   /** どの見え方の帯か（data-where に出す。読み上げの名前は 3 つとも「検索条件」） */
   where: "一覧" | "カレンダー" | "ガント";
-  /** 帯の頭の行（一覧の 検索条件・かんたん／詳しく・保存）。「畳む」のボタンを受けて並べる */
-  head?: (fold: ReactNode) => ReactNode;
+  /** 帯の頭の行（一覧の 検索条件・かんたん／詳しく・保存）。「条件」のボタンと言葉の欄を受けて並べる */
+  head?: (fold: ReactNode, word: ReactNode) => ReactNode;
   /** 状態の札の行の後ろに並べる札の行（一覧の親子） */
   groups?: ReactNode;
   /** 閉じた形 */
@@ -224,19 +225,48 @@ export function FilterBar({
         onFold(!folded);
       }}
     >
-      {folded ? "開く" : "畳む"}
+      <SlidersHorizontal aria-hidden="true" />
+      条件
+      {folded && chips.length > 0 ? <span className="k-filter-fold-count">{chips.length}</span> : null}
       {folded ? <ChevronDown aria-hidden="true" /> : <ChevronUp aria-hidden="true" />}
     </button>
   ) : null;
   const word = (
     <SearchField label="題名か番号で絞る" placeholder="題名・番号で絞る" className="k-filter-q" {...live.input} />
   );
+  // 状態の札の行。一覧は頭の行（head）の下に 1 行で置く。カレンダーとガントは、言葉の欄・状態の札・「条件」を同じ 1 行に並べる
+  //   （行を増やさない＝開いた形でも、下の本体に使える高さを減らさない・K-1902）
+  const stages = (
+    <div className="k-filter-stages" role="group" aria-label="状態">
+      <span className="k-list-search-label">状態</span>
+      {plainStage(STAGE_ALL)}
+      {choices.stagesState === "loading" ? <StageWait /> : null}
+      {choices.stagesState === "error" && choices.stageChosen ? (
+        <button type="button" className="k-filter-stage" data-plain="true" aria-pressed="true" disabled>
+          {CHOSEN}
+        </button>
+      ) : null}
+      {choices.stages.map((s) => (
+        <button
+          key={s.id}
+          type="button"
+          className="k-filter-stage"
+          aria-pressed={value.stage === s.name}
+          onClick={() => set({ stage: s.name })}
+        >
+          {value.stage === s.name ? <Check className="k-filter-stage-check" aria-hidden="true" /> : null}
+          <ColorTag color={colorOf(s)}>{s.name}</ColorTag>
+        </button>
+      ))}
+      {plainStage(STAGE_NOT_DONE)}
+      {choices.stagesState === "error" ? <StageFailed onRetry={choices.onStagesRetry} /> : null}
+    </div>
+  );
   if (folded)
     return (
       <section className="k-list-search k-filter-bar" aria-label="検索条件" data-where={where} data-folded="">
-        <b className="k-filter-folded-title">検索条件</b>
+        {word}
         <span className="k-filter-chips" role="group" aria-label="効いている条件">
-          {chips.length === 0 ? <span className="k-filter-chips-none">条件なし</span> : null}
           {chips.map((c) => (
             <button
               key={c.id}
@@ -250,38 +280,20 @@ export function FilterBar({
             </button>
           ))}
         </span>
-        {word}
         {fold}
       </section>
     );
   return (
     <section className="k-list-search k-filter-bar" aria-label="検索条件" data-where={where}>
-      {head?.(fold)}
-      <div className="k-filter-stages" role="group" aria-label="状態">
-        <span className="k-list-search-label">状態</span>
-        {plainStage(STAGE_ALL)}
-        {choices.stagesState === "loading" ? <StageWait /> : null}
-        {choices.stagesState === "error" && choices.stageChosen ? (
-          <button type="button" className="k-filter-stage" data-plain="true" aria-pressed="true" disabled>
-            {CHOSEN}
-          </button>
-        ) : null}
-        {choices.stages.map((s) => (
-          <button
-            key={s.id}
-            type="button"
-            className="k-filter-stage"
-            aria-pressed={value.stage === s.name}
-            onClick={() => set({ stage: s.name })}
-          >
-            {value.stage === s.name ? <Check className="k-filter-stage-check" aria-hidden="true" /> : null}
-            <ColorTag color={colorOf(s)}>{s.name}</ColorTag>
-          </button>
-        ))}
-        {plainStage(STAGE_NOT_DONE)}
-        {choices.stagesState === "error" ? <StageFailed onRetry={choices.onStagesRetry} /> : null}
-        {head ? null : fold}
-      </div>
+      {head ? head(fold, word) : null}
+      {head ? stages : null}
+      {head ? null : (
+        <div className="k-filter-top">
+          {word}
+          {stages}
+          {fold}
+        </div>
+      )}
       {groups}
       <div className="k-filter-fields">
         <KSelect
@@ -370,7 +382,6 @@ export function FilterBar({
           ]}
           onChange={(delegated) => set({ delegated })}
         />
-        {word}
       </div>
     </section>
   );

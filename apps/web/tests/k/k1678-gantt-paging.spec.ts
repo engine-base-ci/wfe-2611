@@ -99,6 +99,34 @@ async function openGantt(page: Page, width = 1440) {
 const reads = (w: World) => w.m.listCalls.filter(isGantt).map((q) => `${q.get("limit")}:${q.get("cursor") ?? "-"}`);
 const count = (p: Page): Locator => p.locator(".k-f7-gantt-summary");
 const more = (p: Page): Locator => p.getByRole("button", { name: "もっと見る", exact: true });
+/** 本体を縦に最後まで送る（「もっと見る」は最後まで送った時だけ出る・K-1900）。送る箱が無い（行が全部見えている）ときは何もしない */
+const toEnd = (p: Page) =>
+  p.evaluate(() => {
+    const y = [...document.querySelectorAll<HTMLElement>(".k-f7-gantt-body *")].find(
+      (e) => e.scrollHeight > e.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(e).overflowY),
+    );
+    if (y) y.scrollTop = y.scrollHeight;
+  });
+/** 最後まで送って「もっと見る」が出るのを待つ */
+async function showMore(p: Page) {
+  await expect(async () => {
+    await toEnd(p);
+    await expect(more(p)).toBeVisible({ timeout: 1_000 });
+  }).toPass();
+}
+/** 最後まで送って「もっと見る」を押す。押した後も縦の位置は最後のまま（画面が位置を保つ）なので、上の行の棒を見る前に toTop で戻す */
+async function clickMore(p: Page) {
+  await showMore(p);
+  await more(p).click();
+}
+/** 本体を縦に先頭へ戻す（棒は見えている行だけ描かれる） */
+const toTop = (p: Page) =>
+  p.evaluate(() => {
+    const y = [...document.querySelectorAll<HTMLElement>(".k-f7-gantt-body *")].find(
+      (e) => e.scrollHeight > e.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(e).overflowY),
+    );
+    if (y) y.scrollTop = 0;
+  });
 const retry = (p: Page): Locator => p.getByRole("button", { name: "もう一度", exact: true });
 const failLine = (p: Page): Locator => p.locator('.k-list-more[role="alert"]');
 const bar = (p: Page, i: number): Locator => p.locator(".wx-bar").filter({ hasText: new RegExp(`EG-${i}(?!\\d)`) });
@@ -173,7 +201,7 @@ test("K1678-UI-001 開いたときの棒の口は 1 回（limit=50）だけで�
   await expect(bar(page, 1)).toBeVisible();
   await quietFor(page, 500);
   await expect.poll(() => reads(w)).toEqual(["50:-"]);
-  await more(page).click();
+  await clickMore(page);
   await expect.poll(() => reads(w)).toEqual(["50:-", "50:g50"]);
   const reading = page.locator(".k-list-more button");
   await expectDisabled(reading);
@@ -181,7 +209,7 @@ test("K1678-UI-001 開いたときの棒の口は 1 回（limit=50）だけで�
   await expect(count(page)).toHaveText(`120 件中 50 件を表示${period}`);
   hold.open();
   await expect(count(page)).toHaveText(`120 件中 100 件を表示${period}`);
-  await more(page).click();
+  await clickMore(page);
   await expect(count(page)).toHaveText(`120 件${period}`);
   await expect(page.locator(".k-list-more")).toHaveCount(0);
   await expect.poll(() => reads(w)).toEqual(["50:-", "50:g50", "50:g100"]);
@@ -198,9 +226,13 @@ test("K1678-UI-002 横の期間は最初の 50 行の時から全部の分（10/
   await scrollBody(page, { left: 10 * DAY, top: 300 });
   await expect.poll(async () => (await scrolls(page)).left).toBe(10 * DAY);
   await expect.poll(async () => (await scrolls(page)).top).toBe(300);
+  // 「もっと見る」は最後まで送った時だけ出る（K-1900）。押した時の縦の位置（最後）のまま動かない
+  await showMore(page);
+  const end = (await scrolls(page)).top;
+  expect(end).toBeGreaterThan(300);
   await more(page).click();
   await expect(count(page)).toContainText("120 件中 100 件を表示");
-  await expect.poll(() => scrolls(page)).toEqual({ left: 10 * DAY, width: first.width, top: 300 });
+  await expect.poll(() => scrolls(page)).toEqual({ left: 10 * DAY, width: first.width, top: end });
 });
 
 test("K1678-UI-003 読む間に前の日の行が足されて期間が左へ伸びた：横の幅は新しい期間になり、左の端に見えていた日（11/5）は保つ。もう出ている行がもう 1 回来ても 1 行だけ", async ({
@@ -214,7 +246,7 @@ test("K1678-UI-003 読む間に前の日の行が足されて期間が左へ伸�
   await expect.poll(async () => (await scrolls(page)).left).toBe(10 * DAY);
   // 10/5 の行が先頭に入る：続きの頁は 1 つ前の行（EG-50）から始まり、期間の最初は 10/26 から 9/28 へ 28 日伸びる
   w.rows = [g(500, { due: "2026-10-05" }), ...w.rows];
-  await more(page).click();
+  await clickMore(page);
   await expect(count(page)).toHaveText("121 件中 99 件を表示・2026/10/5〜2027/3/1");
   await expect.poll(async () => (await scrolls(page)).left).toBe(38 * DAY);
   await expect.poll(async () => (await scrolls(page)).width).toBe(first.width + 28 * DAY);
@@ -231,8 +263,9 @@ test("K1678-UI-004 期限の無い親（子 60 件・11/2〜12/31）の棒は、
   await expect(bar(page, 900).locator('.k-f7-gantt-bar[data-kind="parent"]')).toBeVisible();
   const before = await width();
   expect(Math.abs(before - 60 * DAY)).toBeLessThanOrEqual(4);
-  await more(page).click();
+  await clickMore(page);
   await expect(count(page)).toHaveText("61 件・2026/11/2〜2026/12/31");
+  await toTop(page);
   expect(await width()).toBe(before);
 });
 
@@ -245,7 +278,7 @@ test("K1678-UI-005 閉じた親の子ばかりの続き：子 300 件の親を�
   await expect(gridRow(page, 1)).toBeVisible();
   await fold(page, 900).click();
   await expect(gridRow(page, 1)).toHaveCount(0);
-  await more(page).click();
+  await clickMore(page);
   await expect(count(page)).toContainText("306 件・");
   await expect(gridRow(page, 401)).toBeVisible();
   await expect(gridRow(page, 405)).toBeVisible();
@@ -280,12 +313,13 @@ test("K1678-UI-007 続きの鍵が読めない（409・E-LST-001）：鍵なし�
     },
   });
   await openGantt(page);
-  await more(page).click();
+  await clickMore(page);
   await expect(failLine(page)).toContainText("一覧の続きを読めませんでした。最初から読み直してください");
   await expect.poll(() => reads(w)).toEqual(["50:-", "50:g50", "50:-"]);
   await expect(count(page)).toContainText("120 件中 50 件を表示");
+  await toTop(page);
   await expect(bar(page, 1)).toBeVisible();
-  await more(page).click();
+  await clickMore(page);
   await expect(count(page)).toContainText("120 件中 100 件を表示");
   await expect(failLine(page)).toHaveCount(0);
 });
@@ -301,7 +335,7 @@ test("K1678-UI-008 続きの読みが送りすぎ（429・2 秒）：棒は残�
         : undefined,
   });
   await openGantt(page);
-  await more(page).click();
+  await clickMore(page);
   await expect(failLine(page)).toContainText("送りすぎです。2秒たってから、もう一度お試しください");
   await expectDisabled(retry(page));
   await expect(count(page)).toContainText("120 件中 50 件を表示");
@@ -322,9 +356,10 @@ test("K1678-UI-009 続きの読みが 500：画面全体は失敗にせず、今
       q.get("cursor") !== null && down ? { status: 500, body: { error: "error", code: "INTERNAL" } } : undefined,
   });
   await openGantt(page);
-  await more(page).click();
+  await clickMore(page);
   await expect(failLine(page)).toContainText("読み込めませんでした");
   await expect(more(page)).toHaveCount(0);
+  await toTop(page);
   await expect(bar(page, 1)).toBeVisible();
   await expect(count(page)).toContainText("120 件中 50 件を表示");
   down = false;
@@ -345,7 +380,7 @@ test("K1678-UI-010 続きを読んでいる途中で帯を替える（自分だ�
   });
   const stopped = watchStopped(page);
   await openGantt(page);
-  await more(page).click();
+  await clickMore(page);
   await expect.poll(() => reads(w)).toEqual(["50:-", "50:g50"]);
   await mineBtn(page).click();
   await expect(count(page)).toHaveText("3 件・2026/11/4〜2026/11/4");
@@ -356,6 +391,7 @@ test("K1678-UI-010 続きを読んでいる途中で帯を替える（自分だ�
   await expect(bar(page, 801)).toBeVisible();
   await mineBtn(page).click();
   await expect(count(page)).toContainText("123 件中 50 件を表示");
+  await showMore(page);
   await expect(more(page)).toBeEnabled();
   await expect.poll(() => reads(w)).toEqual(["50:-", "50:g50", "50:-"]);
 });
@@ -365,7 +401,7 @@ test("K1678-UI-011 続きを読んだ帯に戻った：30 秒のうちは読み�
 }) => {
   const w = await setup(page, [...daily(120), g(801, { due: "2026-11-04", who: ME })]);
   await openGantt(page);
-  await more(page).click();
+  await clickMore(page);
   await expect(count(page)).toContainText("121 件中 100 件を表示");
   await mineBtn(page).click();
   await expect(count(page)).toContainText("1 件・");
@@ -392,19 +428,23 @@ test("K1678-UI-012 続きを読んだ後に棒を動かす：手元の 100 行�
     },
   });
   await openGantt(page);
-  await more(page).click();
+  await clickMore(page);
   await expect(count(page)).toContainText("120 件中 100 件を表示");
+  await toTop(page);
   const x0 = await leftOf(bar(page, MOVER));
   await moveBar(page);
   await expect.poll(() => w.patches).toBe(1);
   await expect.poll(() => reads(w)).toEqual(["50:-", "50:g50", "100:-"]);
   await expect.poll(async () => (await leftOf(bar(page, MOVER))) - x0).toBeGreaterThan(4 * DAY);
   await expect(count(page)).toContainText("120 件中 100 件を表示");
+  await showMore(page);
   await expectDisabled(more(page));
   hold.open();
+  await showMore(page);
   await expect(more(page)).toBeEnabled();
   await expect(count(page)).toContainText("120 件中 100 件を表示");
-  expect((await leftOf(bar(page, MOVER))) - x0).toBeGreaterThan(4 * DAY);
+  await toTop(page);
+  await expect.poll(async () => (await leftOf(bar(page, MOVER))) - x0).toBeGreaterThan(4 * DAY);
   await expect.poll(() => reads(w)).toEqual(["50:-", "50:g50", "100:-"]);
 });
 
@@ -421,8 +461,9 @@ test("K1678-UI-013 「もっと見る」の答えを待つ間に棒を動かす�
   const stopped = watchStopped(page);
   await openGantt(page);
   const x0 = await leftOf(bar(page, MOVER));
-  await more(page).click();
+  await clickMore(page);
   await expect.poll(() => reads(w)).toEqual(["50:-", "50:g50"]);
+  await toTop(page);
   await moveBar(page);
   await expect.poll(() => reads(w)).toEqual(["50:-", "50:g50", "100:-"]);
   await expect.poll(() => stopped).toEqual(["50:g50"]);
@@ -430,7 +471,8 @@ test("K1678-UI-013 「もっと見る」の答えを待つ間に棒を動かす�
   hold.open();
   await quietFor(page, 500);
   await expect(count(page)).toContainText("120 件中 100 件を表示");
-  expect((await leftOf(bar(page, MOVER))) - x0).toBeGreaterThan(4 * DAY);
+  await toTop(page);
+  await expect.poll(async () => (await leftOf(bar(page, MOVER))) - x0).toBeGreaterThan(4 * DAY);
   await expect(page.getByText(STALE_NOTE)).toHaveCount(0);
   await expect(failLine(page)).toHaveCount(0);
 });
@@ -447,7 +489,7 @@ test("K1678-UI-014 手元の範囲より後ろへ動いた棒：読み直した 
   await expect(bar(page, MOVER)).toHaveCount(0);
   await expect(page.getByText("帯に合わない")).toHaveCount(0);
   await expect(page.getByText(STALE_NOTE)).toHaveCount(0);
-  await more(page).click();
+  await clickMore(page);
   await expect(count(page)).toContainText("150 件・");
   await scrollBody(page, { top: 100_000 });
   await expect(gridRow(page, MOVER)).toBeVisible();
@@ -459,6 +501,7 @@ test("K1678-UI-015 幅 1280：横に溢れない。「もっと見る」は表�
 }) => {
   await setup(page, daily(120));
   await openGantt(page, 1280);
+  await showMore(page);
   await expect(more(page)).toBeVisible();
   expect(await overflowX(page)).toBe(0);
   const [card, body, btn] = [
@@ -468,6 +511,18 @@ test("K1678-UI-015 幅 1280：横に溢れない。「もっと見る」は表�
   ];
   expect(btn.y).toBeGreaterThanOrEqual(body.y + body.height);
   expect(Math.abs(btn.x + btn.width / 2 - (card.x + card.width / 2))).toBeLessThanOrEqual(2);
+});
+
+test("K1900-UI-005 「もっと見る」は開いた時には出ていない（下に固定しない）。本体を最後まで送ると本体のすぐ下に出る", async ({
+  page,
+}) => {
+  await setup(page, daily(120));
+  await openGantt(page);
+  await expect(page.locator(".k-f7-gantt-body .wx-bar").first()).toBeVisible();
+  await expect(more(page)).toHaveCount(0);
+  await showMore(page);
+  const [body, btn] = [(await page.locator(".k-f7-gantt-body").boundingBox())!, (await more(page).boundingBox())!];
+  expect(btn.y).toBeGreaterThanOrEqual(body.y + body.height);
 });
 
 test("K1678-UI-016 幅 375：案内だけで、棒の口も期限なしの口も 0 回・「もっと見る」は無い", async ({ page }) => {
@@ -492,6 +547,6 @@ test("K1678-UI-017 件名は親・子・絞り込みの外の親とも「番号 
   await expect(gridRow(page, 900)).toContainText("絞り込みの外");
   await expect(gridRow(page, 1)).toContainText("EG-1 仕事 1");
   await expect(page.locator(".k-f7-gantt-body").getByText("【親】")).toHaveCount(0);
-  await more(page).click();
+  await clickMore(page);
   await expect(count(page)).toContainText("60 件（ほかに絞り込みの外の親 1 件）・");
 });

@@ -33,6 +33,7 @@ import "./gantt.css";
 import { GanttSwatch } from "./gantt-bar";
 import { CTX_LABEL } from "./gantt-period";
 import { CELL_WIDTH_TOKEN, readLen } from "./read-len";
+import { useAtEnd } from "./use-at-end";
 import type { GanttMove, GanttScale, GanttScroll } from "./gantt-inner";
 
 const GanttInner = dynamic(() => import("./gantt-inner"), {
@@ -171,6 +172,8 @@ export interface GanttChartProps {
   summary?: string;
   /** 表の下に出す「もっと見る」・続きの失敗の行（K-1678） */
   more?: ReactNode;
+  /** 続きを読んでいる間・続きが失敗した間は、最後まで送っていなくても more を出したままにする（押した結果を隠さない・K-1900） */
+  morePinned?: boolean;
   /** 閉じている親の id と、開けた・閉じたとき（行の id） */
   closed?: ReadonlySet<string>;
   onFold?: (id: string, open: boolean) => void;
@@ -333,6 +336,9 @@ export function GanttChart(p: GanttChartProps) {
   const legend = useMemo(() => legendOf(p.stages, p.rows), [p.stages, p.rows]);
   const finished = legend.find((s) => s.done);
   const act = (fn?: () => void) => (off ? { disabled: true } : { onClick: fn });
+  // 「もっと見る」は、行を最後まで送った時だけ本体のすぐ下に出す（いつも出したままにしない・K-1900）
+  const bodyRef = useRef<HTMLDivElement>(null);
+  const atEnd = useAtEnd(bodyRef, p.rows.length);
   return (
     <div className="k-list-body">
       <section className="k-list-main" aria-labelledby="tickets-title">
@@ -396,6 +402,7 @@ export function GanttChart(p: GanttChartProps) {
                 {p.summary ? <li className="k-f7-gantt-summary">{p.summary}</li> : null}
               </ul>
               <div
+                ref={bodyRef}
                 className="k-f7-gantt-body"
                 role="group"
                 tabIndex={0}
@@ -419,7 +426,7 @@ export function GanttChart(p: GanttChartProps) {
                   {...(moved ? { onMove: moved } : {})}
                 />
               </div>
-              {p.more}
+              {atEnd || p.morePinned ? p.more : null}
             </>
           )}
           <p className="k-f7-gantt-phone-note">スマホではガントを出しません。カレンダーか一覧で見てください</p>

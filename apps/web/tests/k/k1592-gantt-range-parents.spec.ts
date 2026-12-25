@@ -379,6 +379,20 @@ test("K1592-UI-007 道具に「前へ」「次へ」は無い（‹ › の字�
   await expect(tools(page).getByRole("combobox", { name: "まとめ方", exact: true })).toBeVisible();
 });
 
+/** 本体を縦に最後まで送って「もっと見る」が出るのを待つ（最後まで送った時だけ出る・K-1900） */
+async function showMoreAtEnd(page: Page) {
+  const more = page.getByRole("button", { name: "もっと見る", exact: true });
+  await expect(async () => {
+    await page.evaluate(() => {
+      const y = [...document.querySelectorAll<HTMLElement>(".k-f7-gantt-body *")].find(
+        (e) => e.scrollHeight > e.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(e).overflowY),
+      );
+      if (y) y.scrollTop = y.scrollHeight;
+    });
+    await expect(more).toBeVisible({ timeout: 1_000 });
+  }).toPass();
+}
+
 test("K1592-UI-008 多いとき：絞り込みに合う行が 2,000 件でも、開いたときの棒の口は 1 回（50 行）だけで、右の数は「2,000 件中 50 件を表示」（桁区切り）。残りは表の下の「もっと見る」（押すまで読まない）。前の「多いため最初の 2,000 件だけ出しています」の一言は無い", async ({
   page,
 }) => {
@@ -386,6 +400,7 @@ test("K1592-UI-008 多いとき：絞り込みに合う行が 2,000 件でも、
   const g0 = await setup(page, { rows: () => many });
   await openGantt(page, g0);
   await expect(legend(page)).toContainText("2,000 件中 50 件を表示・2026/11/3〜2026/11/6");
+  await showMoreAtEnd(page);
   await expect(page.getByRole("button", { name: "もっと見る", exact: true })).toBeEnabled();
   await expect(page.getByText(CAP_NOTE)).toHaveCount(0);
   await quietFor(page, 500);
@@ -421,6 +436,7 @@ test("K1592-UI-010 開いたときの読みの回数：答えが 250 件でも�
   const reads = () => g0.bars.map((q) => [q.get("limit"), q.get("cursor")]);
   await quietFor(page, 500);
   await expect.poll(reads).toEqual([["50", null]]);
+  await showMoreAtEnd(page);
   await page.getByRole("button", { name: "もっと見る", exact: true }).click();
   await expect(legend(page)).toContainText("250 件中 100 件を表示");
   await quietFor(page, 500);

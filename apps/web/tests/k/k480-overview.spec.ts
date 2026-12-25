@@ -350,6 +350,24 @@ test("K480-UI-013 幅 320・375・768・1024・1440：横溢れ 0。768 以下�
   }
 });
 
+test("K1903-UI-017 概要（幅 1440）：流れるのは左の「最近の更新」の列だけで、右の列（状態・残りの量・マイルストーン・分類ごと）は一緒に流れない（本文の箱は流れず、左の列が自分の中で流れる。左の列を最後まで送っても右の列の位置は変わらない）", async ({
+  page,
+}) => {
+  await mockOverview(page);
+  await openOverview(page);
+  await page.setViewportSize({ width: 1440, height: 520 });
+  const body = page.locator(".k-list-body[data-panes]").first();
+  const main = body.locator("> .k-list-main");
+  await expect.poll(() => main.evaluate((el) => getComputedStyle(el).overflowY)).toBe("auto");
+  expect(await body.evaluate((el) => getComputedStyle(el).overflowY)).toBe("hidden");
+  const before = (await side(page).boundingBox())!.y;
+  await main.evaluate((el) => {
+    el.scrollTop = el.scrollHeight;
+  });
+  expect(await body.evaluate((el) => el.scrollTop)).toBe(0);
+  expect(Math.abs((await side(page).boundingBox())!.y - before)).toBeLessThan(1);
+});
+
 test("K480-UI-014 キーボード：更新の種類の札と番号のリンクに Tab で届き、札は Space・Enter で押せる。口は呼び直さない", async ({
   page,
 }) => {

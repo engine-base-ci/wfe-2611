@@ -586,6 +586,11 @@ button.k-list-tool:hover {
   color: var(--k-c-list-ai-fg);
   font-size: var(--k-c-list-ai-text);
 }
+/* 表が横に溢れて送られても、「もっと見る」は見える幅の真ん中に残す（流れる箱の中に置く・K-1900） */
+.k-list-scroll > .k-list-more {
+  position: sticky;
+  left: 0;
+}
 .k-list-more {
   display: flex;
   flex-wrap: wrap;

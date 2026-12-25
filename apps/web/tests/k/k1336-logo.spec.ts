@@ -167,15 +167,17 @@ test("K1336-UI-008 社内・/tickets：左のメニューのいちばん後ろ�
         hidden: brand.getAttribute("aria-hidden") === "true",
         wordShown: word.width > 0,
         wordRight: word.width > 0 && word.left >= stone.right,
+        // K-1900：印と名前の間は 4（前は 10 で空きすぎに見えた）。名前が出ていない時は見ない
+        gapTight: word.width > 0 ? word.left - stone.right <= 4.5 : null,
         inside: br.left >= nr.left && Math.max(stone.right, word.right) <= nr.right && br.bottom <= nr.bottom,
         centered: Math.abs((stone.left + stone.right) / 2 - (nr.left + nr.right) / 2) <= 2,
         head: !!document.querySelector(".k-ws-mark"),
       };
     });
   const base = { isLast: true, stones: 3, hidden: true, inside: true, head: true };
-  expect(await read()).toEqual({ ...base, wordShown: true, wordRight: true, centered: false });
+  expect(await read()).toEqual({ ...base, wordShown: true, wordRight: true, gapTight: true, centered: false });
   await page.setViewportSize({ width: 900, height: 900 });
-  await expect.poll(read).toEqual({ ...base, wordShown: false, wordRight: false, centered: true });
+  await expect.poll(read).toEqual({ ...base, wordShown: false, wordRight: false, gapTight: null, centered: true });
   await page.setViewportSize({ width: 375, height: 812 });
   await expect(page.locator('nav[aria-label="下のタブ"]')).toBeVisible();
   await expect(page.locator('nav[aria-label="下のタブ"] .k-brand-stone')).toHaveCount(0);

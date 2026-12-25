@@ -115,18 +115,34 @@ test("K1880-UI-004 AI の「話す」：頭のタブ・会話の一覧・書く�
   });
 });
 
-test("K1880-UI-020 検索の段：はじめは閉じた 1 行（条件なし・言葉の欄・開く）。開くと欄が出て焦点は「畳む」に残り、読み直しても開いたまま。畳むと次も閉じた形", async ({
+test("K1880-UI-020 検索の段：はじめは閉じた 1 行（言葉の欄が左の先頭・右に「条件」）。開くと欄が出て焦点は「条件」（畳む）に残り、読み直しても開いたまま。畳むと次も閉じた形", async ({
   page,
 }) => {
   await mockList(page);
   await open(page, "/tickets?view=all");
   await expect(rowsOf(page)).toHaveCount(3);
-  await expect(band(page)).toContainText("条件なし");
-  await expect(band(page).getByRole("searchbox", { name: "題名か番号で絞る" })).toBeVisible();
+  const word = band(page).getByRole("searchbox", { name: "題名か番号で絞る" });
+  const openBtn = band(page).getByRole("button", { name: "検索条件を開く" });
+  await expect(word).toBeVisible();
+  await expect(openBtn).toContainText("条件");
+  // K-1902：言葉の欄は帯の左の先頭（「条件」より左・帯の左の端から 24px 以内）
+  const b0 = (await band(page).boundingBox())!;
+  const w0 = (await band(page).locator(".k-filter-q").boundingBox())!;
+  const o0 = (await openBtn.boundingBox())!;
+  expect(w0.x - b0.x).toBeLessThanOrEqual(24);
+  expect(w0.x + w0.width).toBeLessThanOrEqual(o0.x);
   await expect(band(page).getByRole("group", { name: "状態", exact: true })).toHaveCount(0);
-  await band(page).getByRole("button", { name: "検索条件を開く" }).click();
+  await openBtn.click();
   await expect(band(page).getByRole("group", { name: "状態", exact: true })).toBeVisible();
   await expect(band(page).getByRole("button", { name: "検索条件を畳む" })).toBeFocused();
+  // 開いた形でも、言葉の欄は帯の最初の行の左の先頭（状態の札より上・選ぶ欄の並びの中には無い）
+  const b1 = (await band(page).boundingBox())!;
+  const w1 = (await band(page).locator(".k-filter-q").boundingBox())!;
+  const st = (await band(page).getByRole("group", { name: "状態", exact: true }).boundingBox())!;
+  expect(w1.x - b1.x).toBeLessThanOrEqual(24);
+  expect(w1.y + w1.height).toBeLessThanOrEqual(st.y);
+  await expect(band(page).locator(".k-filter-fields .k-filter-q")).toHaveCount(0);
+  await expect(word).toHaveCount(1);
   await page.reload();
   await expect(band(page).getByRole("group", { name: "状態", exact: true })).toBeVisible();
   await band(page).getByRole("button", { name: "検索条件を畳む" }).click();

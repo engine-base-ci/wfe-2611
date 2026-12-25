@@ -66,6 +66,21 @@ describe("名前の置き場（placeLabel）", () => {
   });
 });
 
+describe("棒の中に「…」で切って出す（placeLabel の minIn・K-1903）", () => {
+  const WITH: LabelMetrics = { ...M, minIn: 80 };
+  it("K1903-UN-018 全部は入らなくても、棒の中に頭が読める幅（minIn）があれば、横が空いていても棒の中に切って出す。それより狭い棒は前のとおり横に全部。minIn を渡さなければ前のまま", () => {
+    // 棒の中の幅：200 − 8×2 − 4＝180。字 300 は入らないが 180 ≥ 80 なので中に切る（右横には 692 空いている）
+    expect(placeLabel(at({}), 300, WITH)).toEqual({ side: "in", room: 180, cut: true });
+    // 全部入る棒は切らない
+    expect(placeLabel(at({}), 180, WITH)).toEqual({ side: "in", room: 180, cut: false });
+    // 棒の中の幅が 80 ちょうど（100 − 20）は中・79 は横
+    expect(placeLabel(at({ w: 100 }), 300, WITH)).toEqual({ side: "in", room: 80, cut: true });
+    expect(placeLabel(at({ w: 99 }), 300, WITH)).toMatchObject({ side: "end", cut: false });
+    // minIn なし：前のまま右横に全部
+    expect(placeLabel(at({}), 300, M)).toMatchObject({ side: "end", cut: false });
+  });
+});
+
 describe("字の幅（cachedMeasure・cutText）", () => {
   it("K1677-UN-005 同じ字は 1 回だけ測る：2,000 本を 3 回描き直しても測るのは 2,000 回", () => {
     let n = 0;

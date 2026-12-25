@@ -29,6 +29,14 @@ export const CALENDAR_KEY = ["f7-calendar"] as const;
 export const SEARCH_KEY = ["f7-search"] as const;
 const ROWS: readonly QueryKey[] = [GANTT_KEY, CALENDAR_KEY, SEARCH_KEY];
 
+/** チケットの行を書いた後：行を覚えている見え方に古い印を付ける（口は呼ばない。その見え方を次に開いた時に 1 回読み直す・K-1903）。
+ *  いま出ている見え方をその場で読み直すのは、呼ぶ側（窓の PeekActions.reload）が持つ */
+export function rowsChanged(qc: QueryClient): Promise<void> {
+  return Promise.all(ROWS.map((queryKey) => qc.invalidateQueries({ queryKey, refetchType: "none" }))).then(
+    () => undefined,
+  );
+}
+
 // ---- グループの名前・頭字・色を覚えている読み（K-1626）。鍵の名前は使う所が SHELL_KEY・MEMBERS_KEY・TREE_KEY として出す
 /** 外枠（左のメニューの印・一覧の見出し・概要のグループの選び・保存した見方・作る面） */
 export const SHELL_ANSWER_KEY = ["k138-shell", "shell"] as const;

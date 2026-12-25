@@ -80,6 +80,8 @@ interface Gantt {
   rows: Row[];
   noDate: Row[];
   listFail: number | null;
+  /** 詳細の口が返す、チケットを作った時刻（無ければ返さない・K-1903） */
+  made: string | null;
 }
 
 async function setup(page: Page, o: { rows?: Row[]; none?: Row[] } = {}) {
@@ -92,6 +94,7 @@ async function setup(page: Page, o: { rows?: Row[]; none?: Row[] } = {}) {
     rows: [...(o.rows ?? ROWS)],
     noDate: [...(o.none ?? NO_DATE)],
     listFail: null,
+    made: null,
   };
   const m = await mockMine(page, {
     reply: (q) => {
@@ -126,6 +129,7 @@ async function setup(page: Page, o: { rows?: Row[]; none?: Row[] } = {}) {
               due_on: hit?.due_on,
               start_on: null,
               priority: "mid",
+              ...(c.made ? { created_at: c.made } : {}),
             },
             sections: [],
             kind: { name: "タスク" },
@@ -147,7 +151,7 @@ async function setup(page: Page, o: { rows?: Row[]; none?: Row[] } = {}) {
       r.id === id
         ? {
             ...r,
-            due_on: body["due_on"] as string,
+            due_on: (body["due_on"] as string | undefined) ?? r.due_on,
             start_on: (body["start_on"] as string) ?? (r as { start_on?: string | null }).start_on,
           }
         : r,
@@ -419,24 +423,43 @@ test("K482-UI-011 口が断った・落ちた：409 E-DUE-005（親より後）�
   await expect(dlg(page)).toHaveCount(0);
 });
 
-test("K482-UI-012 開始日だけを動かす（棒の左の端をつかんで動かす）：小窓は開かず口に 0 回で、棒は元の位置に戻り、小さなお知らせ「開始日だけは、ここでは変えられません。期限といっしょに動かしてください」が出る（開始日だけの変更は理由が要らない口の形があるが、この画面では持たない）", async ({
+test("K482-UI-012 開始日だけを動かす（棒の左の端をつかんで動かす・K-1903）：小窓は開かず、口に { start_on, expected_start_on } を 1 回だけ送り（理由も期限も送らない）、小さなお知らせ「開始日を 11/04 に変えました」が出て、棒の左の端が 1 日ぶん右へ動く", async ({
   page,
 }) => {
   const { c } = await setup(page);
   await openGantt(page);
   const b = bar(page, "EG-126");
   const box = (await b.boundingBox())!;
-  const x0 = box.x;
   await page.mouse.move(box.x + 2, box.y + box.height / 2);
   await page.mouse.down();
   await page.mouse.move(box.x + 2 + DAY, box.y + box.height / 2, { steps: 6 });
   await page.mouse.up();
+  await expect(page.getByText("開始日を 11/04 に変えました", { exact: true })).toBeVisible();
+  await expect(dlg(page)).toHaveCount(0);
+  await expect
+    .poll(() => c.patches)
+    .toEqual([{ id: idOf(126), body: { start_on: "2026-11-04", expected_start_on: "2026-11-03" } }]);
+  await expect.poll(async () => Math.round((await left(b)) - box.x)).toBe(DAY);
+});
+
+test("K482-UI-012b 開始日は、チケットを作った日（日本の日付）より前には動かせない（K-1903）：作った日が 11/03 のチケットの左の端を 1 日前へ動かすと、口には書かず（0 回）、小さなお知らせ「開始日は、チケットを作った日（11/03）より前にはできません」が出て、棒は元の位置のまま", async ({
+  page,
+}) => {
+  const { c } = await setup(page);
+  c.made = "2026-11-02T16:30:00Z";
+  await openGantt(page);
+  const b = bar(page, "EG-126");
+  const box = (await b.boundingBox())!;
+  await page.mouse.move(box.x + 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + 2 - DAY, box.y + box.height / 2, { steps: 6 });
+  await page.mouse.up();
   await expect(
-    page.getByText("開始日だけは、ここでは変えられません。期限といっしょに動かしてください", { exact: true }),
+    page.getByText("開始日は、チケットを作った日（11/03）より前にはできません", { exact: true }),
   ).toBeVisible();
   await expect(dlg(page)).toHaveCount(0);
   expect(c.patches).toEqual([]);
-  expect(Math.abs((await left(b)) - x0)).toBeLessThan(2);
+  expect(Math.abs((await left(b)) - box.x)).toBeLessThan(2);
 });
 
 test("K482-UI-013 開始・期限が無いもの：ボタン「期限なし 4 件」（K-1582 で名前を替えた）を押すと、すぐ下に小窓（「期限なし」・行は 番号と題名・「日を入れる」）。押している間は aria-expanded。もう一度押すか Esc で閉じる。ここでは日をつかんで落とす操作は出さない（案内の字も出さない）", async ({

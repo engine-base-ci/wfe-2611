@@ -5,6 +5,9 @@
 //   「今月の実行・人ごとの枠」と「2 段階認証を戻す」は後のフェーズなので、出すが押せない形（D-145.9・D-154.3）
 //   画面（K-819）が任意の props で渡す物：disabledActions（小窓の登録が無い操作は押せない形）・onAction・recordsDisabled・onRecords・belong。
 //   渡さない呼び方（下絵）は見た目だけ。自分を開いたときは自分の title が disabledActions の「まだ使えません」より勝つ
+import { ArrowLeft } from "lucide-react";
+import type { Route } from "next";
+import Link from "next/link";
 import { useState, type ReactNode } from "react";
 import { Avatar, Band, Button, Face, LoadingBody, SkelBar } from "@/components/k";
 import { colorOf, type ColorKey } from "@/components/k/color-of";
@@ -16,6 +19,9 @@ import type { CompanyFace, MemberDetailData } from "./types";
 import { WorkCard } from "./work";
 import "./member.css";
 import "./member-detail.css";
+
+/** 頭のいちばん上の「戻る」の行き先（メンバーの一覧・K-1900） */
+const MEMBERS_HREF = "/members" as Route;
 
 const SOON = { "aria-disabled": true, tabIndex: -1, title: "まだ使えません" } as const;
 /** 読み込み中の頭のボタン（押せない形・答えの前は何も言わない・K-1405） */
@@ -86,6 +92,15 @@ function Head({ d, c }: { d: MemberDetailData | null; c: ActCtx | null }) {
   const act = (a: Action) => (d && c ? actOf(a, c) : WAIT);
   return (
     <header className="k-page-head">
+      {/* メンバーの一覧へ戻る（読み込み中も押せる・K-1900。前は上の帯のパンくずしか戻る道が無かった） */}
+      <div className="k-f10n-back">
+        <Link href={MEMBERS_HREF} className="k-btn" data-variant="ghost" data-size="sm">
+          <span aria-hidden="true">
+            <ArrowLeft size={14} />
+          </span>
+          メンバーの一覧へ戻る
+        </Link>
+      </div>
       {d ? (
         <Who d={d} />
       ) : (

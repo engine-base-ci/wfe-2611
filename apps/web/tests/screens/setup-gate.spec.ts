@@ -2,6 +2,7 @@
 import { existsSync } from "node:fs";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { admin, api, bridgeRow, loginAs, realBridge, signupViaApi } from "../_lib/api";
+import { expectArrived } from "../_lib/arrive";
 import { testPc } from "../_lib/test-pc";
 
 // 偽の Bridge で演じるので、この PC の本物は止めておく（港と「入っている」判定がぶつかる）
@@ -51,14 +52,28 @@ test("USH-00-018 USH-00-022 途中まで通した人は次にやる段へ送ら�
   await expect(page.getByRole("link", { name: "（済）1. PCをつなぐ" })).toBeVisible();
 });
 
-test("USH-00-019 通していない人が先の段の画面を直接開くと、今の段へ戻される", async ({ page }) => {
+test("USH-00-019 通していない人が自分の設定の「預けたログイン情報」を直接開いても、今の段へ戻されない（K-1900）", async ({
+  page,
+}) => {
   const u = await signupViaApi();
   await bridgeRow(u);
   await markStep(u.memberId, 1);
   await loginAs(page, u.token);
-  await page.goto("/settings/credentials"); // 段 4
-  await expect(page).toHaveURL(/\/onboard\/interview$/, { timeout: 15_000 });
-  await expect(page.getByRole("heading", { name: "預けたログイン情報" })).toHaveCount(0); // K-356：新しい画面の見出し
+  await page.goto("/settings/credentials"); // 段 4 の画面だが、自分の設定から開く普通の設定でもある
+  await expect(page.getByRole("heading", { level: 1, name: "預けたログイン情報" })).toBeVisible({ timeout: 15_000 });
+  await expectArrived(page, /\/settings\/credentials$/);
+});
+
+test("USH-00-019b 1 つも通していない人（段 0）が「預けたログイン情報」を開いても「PC と使った量」へ移らない（K-1900）", async ({
+  page,
+}) => {
+  const u = await signupViaApi();
+  expect(await step(u.memberId), "登録直後は 0").toBe(0);
+  await loginAs(page, u.token);
+  await page.goto("/settings/credentials");
+  await expect(page.getByRole("heading", { level: 1, name: "預けたログイン情報" })).toBeVisible({ timeout: 15_000 });
+  await expectArrived(page, /\/settings\/credentials$/);
+  await expect(page.getByRole("heading", { level: 1, name: "PC と使った量" })).toHaveCount(0);
 });
 
 test("USH-00-020 いま開いている画面がその段そのものなら通す", async ({ page }) => {

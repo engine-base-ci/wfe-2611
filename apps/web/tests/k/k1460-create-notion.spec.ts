@@ -116,7 +116,7 @@ test("K1460-UI-002 固定の道具の帯なし：toolbar「本文の道具」は
   expect(m.creates, "書いている間は作る口を呼ばない").toHaveLength(0);
 });
 
-test("K1460-UI-003 題名の欄：見出しの大きさの字（下絵の題名 .k-ntitle と同じ字の大きさと太さ）・縁と面を出さない・空のとき案内「題名」・打った字が欄の値になる", async ({
+test("K1460-UI-003 題名の欄：見出しの大きさの字（下絵の題名 .k-ntitle と同じ字の大きさと太さ）・白い面と薄い縁で入力欄だと分かる（K-1900）・空のとき案内「題名」・打った字が欄の値になる", async ({
   page,
 }) => {
   await open(page);
@@ -129,10 +129,45 @@ test("K1460-UI-003 題名の欄：見出しの大きさの字（下絵の題名 
   });
   const base = await page.evaluate(() => parseFloat(getComputedStyle(document.body).fontSize));
   expect(look.size, "本文より大きい見出しの字").toBeGreaterThan(base);
-  expect(["0px"].includes(look.border) || look.border === "", `縁 ${look.border}`).toBe(true);
-  expect(look.bg === "rgba(0, 0, 0, 0)" || look.bg === "transparent", `面 ${look.bg}`).toBe(true);
+  // K-1900：前は縁も面も無かった（ただの字に見えた）。面は入力欄の面（白）・縁は 1px
+  const inputBg = await box.evaluate((e) => {
+    const probe = document.createElement("span");
+    probe.style.background = "var(--k-c-input-bg)";
+    e.parentElement!.appendChild(probe);
+    const bg = getComputedStyle(probe).backgroundColor;
+    probe.remove();
+    return bg;
+  });
+  expect(look.border, "縁").toBe("1px");
+  expect(look.bg, "面は入力欄の面").toBe(inputBg);
+  expect(look.bg === "rgba(0, 0, 0, 0)" || look.bg === "transparent", `面 ${look.bg}`).toBe(false);
   await box.fill("セイコー商事の 11 月分の請求書を送る");
   await expect(box).toHaveValue("セイコー商事の 11 月分の請求書を送る");
+});
+
+test("K1900-UI-002 まだ選んでいない欄（マイルストーンの「選ぶ」）は縁と面が出ている（透明でない）・予定時間の欄は短い（行の幅いっぱいにしない）", async ({
+  page,
+}) => {
+  await open(page);
+  const trigger = page.locator('.k-props .k-prop-row[data-prop="milestone"] .k-kselect-trigger');
+  await expect(trigger).toBeVisible();
+  await expect(trigger.locator(".k-kselect-placeholder")).toHaveText("選ぶ");
+  const look = await trigger.evaluate((e) => {
+    const s = getComputedStyle(e);
+    return { bg: s.backgroundColor, line: s.borderTopColor, w: s.borderTopWidth };
+  });
+  const clear = (c: string) => c === "rgba(0, 0, 0, 0)" || c === "transparent";
+  expect(clear(look.bg), `面 ${look.bg}`).toBe(false);
+  expect(clear(look.line), `縁 ${look.line}`).toBe(false);
+  expect(look.w, "縁の太さ").toBe("1px");
+  const estimate = page.locator('.k-props .k-prop-row[data-prop="estimate"] input');
+  await expect(estimate).toBeVisible();
+  const [inputW, rowW] = await estimate.evaluate((e) => [
+    e.getBoundingClientRect().width,
+    e.closest(".k-prop-value")!.getBoundingClientRect().width,
+  ]);
+  expect(inputW, "予定時間の欄の幅").toBeLessThanOrEqual(96.5);
+  expect(inputW, "行の幅より短い").toBeLessThan(rowW! / 2);
 });
 
 test("K1460-UI-004 属性の並びの行：名前は上から 状態・担当者・優先度・種別・期限・開始日・予定時間・節目・グループ・親 の順（K-1454 の詳細と同じ順・承認する人と実績時間は作る画面に無い・グループ 1 つでも行は出る）。最後は会社の項目で、確認項目は属性に無い。行は data-prop の鍵を持ち、名前の列の左端はそろう", async ({

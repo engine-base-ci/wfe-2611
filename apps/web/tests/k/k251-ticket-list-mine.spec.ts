@@ -989,3 +989,35 @@ test("K251-UI-038 本人の名前を読めない（自分の情報の口が 500�
   for (const h of await side.getByRole("heading").allInnerTexts()) expect(h.startsWith("のAI"), h).toBe(false);
   await expect(side.getByRole("region", { name: /^のAI/ })).toHaveCount(0);
 });
+
+test("K1903-UI-016 表示設定の箱は、低い画面（高さ 480）でも画面の下の端を越えない：箱の中だけが流れ（overflow-y: auto・送りを後ろへ渡さない）、箱を最後まで送っても後ろの本文は流れない", async ({
+  page,
+}) => {
+  await mockList(page);
+  await open(page);
+  await expect(rowsOf(page)).toHaveCount(3);
+  await page.setViewportSize({ width: 1440, height: 480 });
+  await page.getByRole("button", { name: "表示設定" }).click();
+  const box = page.getByRole("dialog", { name: "自分に関わるものの見え方" });
+  await expect(box).toBeVisible();
+  const at = await box.evaluate((el) => {
+    const r = el.getBoundingClientRect();
+    const cs = getComputedStyle(el);
+    return {
+      bottom: r.bottom,
+      overflowY: cs.overflowY,
+      chain: cs.overscrollBehaviorY,
+      flows: el.scrollHeight > el.clientHeight,
+    };
+  });
+  expect(at.bottom).toBeLessThanOrEqual(480);
+  expect([at.overflowY, at.chain]).toEqual(["auto", "contain"]);
+  expect(at.flows).toBe(true);
+  const main = page.locator(".k-list-body > .k-list-main").first();
+  const before = await main.evaluate((el) => el.scrollTop);
+  await box.evaluate((el) => {
+    el.scrollTop = el.scrollHeight;
+  });
+  expect(await box.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+  expect(await main.evaluate((el) => el.scrollTop)).toBe(before);
+});

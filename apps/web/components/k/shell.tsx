@@ -592,6 +592,7 @@ export function Shell(p: ShellProps) {
     <div
       className="k-root k-shell"
       data-railed={isRailed || undefined}
+      data-self-railed={(railed && p.railed !== true) || undefined}
       data-panel={(p.panel && panelOpen) || undefined}
     >
       <a className="k-skip" href="#k-main">

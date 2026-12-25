@@ -201,3 +201,13 @@ a.k-f10n-tile:hover {
     grid-template-columns: repeat(auto-fit, minmax(calc(var(--k-s-xl) + var(--k-s-lg)), 1fr));
   }
 }
+/* 頭のいちばん上の「メンバーの一覧へ戻る」：1 行をまるごと使い、絵と名前はその下の行（K-1900） */
+.k-f10n-back {
+  flex: 0 0 100%;
+  display: flex;
+  min-width: 0;
+}
+.k-f10n-back > .k-btn {
+  margin-left: calc(var(--k-s-sm) * -1);
+  text-decoration: none;
+}

@@ -25,6 +25,31 @@
     overflow: auto;
   }
 }
+/* ---- 流れる箱のいちばん下の余白（K-1900・決める人 2026-12-25「一番下がぴったりくっついている。すべてに余白を」） ----
+   頁全体が流れる形（.k-page・.k-me-page・印なしの .k-list-body）は頁の余白が最後に付くが、中の箱だけが流れる形は、最後の行が箱の下の端にくっついていた。
+   行が流れる箱そのものの最後に余白を置く：表の行の箱（.k-list-scroll）・一覧の右の列・第 2 ナビのある頁のタブの中身。
+   高さいっぱいに広がる物を入れる箱（.k-list-main・ガントとカレンダーの本体・チケットの詳細・AI の部屋のやり取り）には足さない
+   （足すと中の物がその分だけ縮む・いちばん下が書く欄の画面は書く欄が浮く） */
+@media (min-width: 768px) and (min-height: 480px) {
+  .k-list-panel > .k-list-scroll,
+  .k-list-body[data-panes] .k-list-side,
+  .k-list-body[data-panes] > .k-list-main:has(> .k-f7-overview-box),
+  .k-me-page > .k-inv-tabs + .k-inv-body,
+  .k-me-page > :has(> .k-tabs-list) > .k-tab-panel:not([hidden]) {
+    padding-bottom: var(--k-s-md);
+  }
+}
+/* ---- 下に開く箱（表示設定・一覧の見え方・期限なしの小窓）：箱の中だけが流れる（K-1903） ----
+   箱が画面の下の端を越えると、後ろの頁（流れる箱）が一緒に伸びて、頁ごと流れていた。
+   上限は画面の高さから、箱より上にある帯（頁の頭・見え方の並び・検索条件・道具の行）のぶんとして余白の正本 xl 7 つ分を引いた高さ。
+   低い画面でも選べるよう、下限は余白の正本 xl 3 つ分。JS で測って style に書く形は取らない（生の長さの門 D8）。箱の端まで送っても、後ろの頁へ送りを渡さない */
+.k-list-columns,
+.k-f7-saved-pop,
+.k-f7-calendar-tray-panel {
+  max-height: max(calc(var(--k-c-room-page-height) - var(--k-s-xl) * 7), calc(var(--k-s-xl) * 3));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
 @media print {
   .k-fixed-scroll,
   .k-fixed > .k-fixed-scroll {

@@ -183,15 +183,58 @@
   width: var(--k-c-color-tag-icon-width);
   height: var(--k-c-color-tag-icon-height);
 }
-/* 閉じた形：1 行（題・効いている条件・言葉の欄・開く）。条件が多ければ札だけが折り返す */
+/* 効いている条件の数（閉じた形の「条件」の右） */
+.k-filter-fold-count {
+  font-variant-numeric: tabular-nums;
+  color: var(--k-primary);
+  font-weight: var(--k-c-list-search-seg-item-fw);
+}
+/* 言葉の欄の高さは、横に並ぶ道具（「条件」など）と同じにする（帯の行を高くしない）。
+   探す欄の部品（.k-search-field）の高さより後に効かせるため、部品の名前を重ねて書く */
+.k-search-field.k-filter-q {
+  min-height: var(--k-c-list-tool-height);
+}
+/* カレンダーとガントの開いた形の最初の行：左に言葉の欄・真ん中に状態の札・右の端に「条件」。
+   この行の高さは道具 1 つ分のまま（下の本体に使える高さを減らさない・K482-UI-022）：状態の札は折り返さず、
+   入り切らない分は札の行の中を横に送る（送りの棒は出さない）。
+   1279 以下は 1 行目に言葉の欄と「条件」、2 行目に状態の札（折り返す） */
+.k-filter-top {
+  display: grid;
+  grid-template-columns: minmax(0, var(--k-c-filter-fields-column-width)) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--k-c-list-search-row-gap);
+}
+.k-filter-top > .k-filter-stages {
+  flex-wrap: nowrap;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.k-filter-top > .k-filter-stages > * {
+  flex: none;
+}
+@media (max-width: 1279px) {
+  .k-filter-top {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .k-filter-top > .k-filter-stages {
+    grid-row: 2;
+    grid-column: 1 / -1;
+    flex-wrap: wrap;
+    overflow-x: visible;
+  }
+}
+/* 開いた形の言葉の欄：帯の最初の行の左の端（一覧は頭の行・カレンダーとガントは k-filter-top） */
+.k-list-search-row > .k-filter-q {
+  flex: 0 1 calc(var(--k-c-filter-fields-column-width) * 2);
+  min-width: 0;
+}
+/* 閉じた形：1 行（言葉の欄・効いている条件・「条件」）。条件が多ければ札だけが折り返す */
 .k-filter-bar[data-folded] {
   flex-direction: row;
   align-items: center;
   gap: var(--k-s-sm);
   padding-block: var(--k-s-sm);
-}
-.k-filter-folded-title {
-  flex: none;
 }
 .k-filter-chips {
   flex: 1;
@@ -199,10 +242,6 @@
   flex-wrap: wrap;
   gap: var(--k-s-xs);
   min-width: 0;
-}
-.k-filter-chips-none {
-  color: var(--k-on-surface-variant);
-  font-size: var(--k-text-body-sm);
 }
 .k-filter-chip {
   display: inline-flex;
@@ -231,20 +270,17 @@
   white-space: nowrap;
 }
 .k-filter-bar[data-folded] > .k-filter-q {
-  flex: 0 1 var(--k-c-filter-fields-column-width);
+  flex: 0 1 calc(var(--k-c-filter-fields-column-width) * 2);
   min-width: 0;
 }
-/* 狭い幅：題は出さず（帯の名前は読み上げに残る）、札は条件があるときだけ 1 行上に置く */
+/* 狭い幅：言葉の欄と「条件」を 1 行に置き、札は条件があるときだけ次の行に置く */
 @media (max-width: 767px) {
   .k-filter-bar[data-folded] {
     flex-wrap: wrap;
   }
-  .k-filter-folded-title,
-  .k-filter-chips-none {
-    display: none;
-  }
   .k-filter-bar[data-folded] > .k-filter-chips {
     flex: 1 0 100%;
+    order: 1;
   }
   .k-filter-bar[data-folded] > .k-filter-chips:not(:has(.k-filter-chip)) {
     display: none;
