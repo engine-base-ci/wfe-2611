@@ -1,13 +1,15 @@
 "use client";
 // 日の小窓（キャンバス CalDay・K-481）：その日のチケットの一覧と、その日が期限のチケットを作る行。
+//   一覧は開いた時に読む（K-1679：読み込み中・失敗・「もっと見る」は共通の部品。読むのは day-panel.tsx）。
 //   期限を動かすときは理由が必須（D-151.11）：各行の「日を動かす」を開くと、動かす先と理由の欄が出る（案）。理由は変更の 1 行に残り、担当者に知らせが出る。
 //   形は共通の小窓（components/k の Dialog）。開閉・戻り先は Dialog が持つ
-import { Button, Dialog, NoticeBox, TextArea, TextField } from "@/components/k";
+import { Button, Dialog, ErrorState, LoadingBody, NoticeBox, TextArea, TextField } from "@/components/k";
 import "../../F4/ticket-list/ticket-list.css";
 import "../overview/tones.css";
 import "./calendar.css";
 import type { Tone } from "../overview/head";
 import { openItemClick } from "./calendar-grid";
+import { MoreRow, type MoreRowProps } from "./more-row";
 
 export interface DayItem {
   number: string;
@@ -55,6 +57,12 @@ export interface DayDialogProps {
   /** その日のマイルストーンなど（「セイコー様の締め」） */
   note?: string;
   items: readonly DayItem[];
+  /** その日の一覧を読んでいる（K-1679） */
+  loading?: boolean;
+  /** その日の一覧が読めなかった */
+  failed?: { code: string; onRetry: () => void };
+  /** 続きがある・続きが読めなかった */
+  more?: MoreRowProps;
   moving?: DayMove;
   /** 日を動かす editor の動き（本番の画面が渡す） */
   acts?: DayMoveActs;
@@ -102,7 +110,19 @@ function MoveEditor({ item, move, acts }: { item: DayItem; move: DayMove; acts?:
   );
 }
 
-export function DayDialog({ open, onOpenChange, title, note, items, moving, acts, onOpenItem }: DayDialogProps) {
+export function DayDialog({
+  open,
+  onOpenChange,
+  title,
+  note,
+  items,
+  loading,
+  failed,
+  more,
+  moving,
+  acts,
+  onOpenItem,
+}: DayDialogProps) {
   return (
     <Dialog open={open} onOpenChange={(o) => onOpenChange?.(o)} title={title} {...(note ? { subtitle: note } : {})}>
       <ul className="k-f7-calendar-day-list">
@@ -130,6 +150,9 @@ export function DayDialog({ open, onOpenChange, title, note, items, moving, acts
           </li>
         ))}
       </ul>
+      {loading ? <LoadingBody shape="lines" /> : null}
+      {failed ? <ErrorState code={failed.code} acts={[failed.onRetry]} /> : null}
+      {more ? <MoreRow {...more} /> : null}
       <form className="k-f7-calendar-day-new" onSubmit={(e) => e.preventDefault()}>
         {/* 作る面は F4 の物。この小窓からはまだ作らない（押せない形・D-145.9） */}
         <input

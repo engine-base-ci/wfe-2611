@@ -13,6 +13,7 @@
 //     自分に見えるグループだけ名前と頭文字を出し、担当・承認だけで見えるチケットの見えないグループは null（K-473 の守りのまま）。
 //   追加項目（K-1596・custom-fields.ts）：cf は選ぶ型の追加項目の絞り込み（無い・消した・選ぶ型でない項目、その項目に無い選択肢は 422 にせず何にも当たらない）。
 //     cf_fields は行に custom = { "<項目の id>": 値 } を付ける（付けなければ custom の鍵は無い）。
+//   日ごとの読み（days_from・K-1679・days.ts）は、同じ where の行を日ごとに先の 2 件だけにし、日ごとの件数を meta.days に付ける（続きの鍵は無い）。
 //   select は 1 本（関門 C2・withTenant の接続 1 本）。ログに題名と q を出さない
 import type pg from "pg";
 import { withTenant } from "@kaname/db/context";
@@ -20,6 +21,7 @@ import { KanameError } from "@kaname/errors";
 import type { Hook, HookArgs, HookReply } from "../../../contract/deps.js";
 import { todayJst } from "../create-ticket/input.js";
 import { customSelect } from "./custom-fields.js";
+import { dayCounts, DAYS_ROWS_MAX, perDay } from "./days.js";
 import {
   APPROVING_SQL,
   DELEGATED_SQL,
@@ -59,6 +61,8 @@ interface ListRow {
   scope: { id: string; name: string; code: string | null } | null;
   /** 追加項目の値（cf_fields を付けたときだけ選ぶ・値が 1 つも無ければ null・K-1596） */
   custom?: Record<string, unknown> | null;
+  /** その期限の日の件数（日ごとの読みだけ・K-1679） */
+  day_count?: number;
   /** 見せる欄（fields）で足した列（f_<名前>）。数の札（c_<名前>）は counts を取る文だけ（::int なので整数） */
   [extra: `f_${string}`]: unknown;
   c_overdue?: number;
@@ -133,7 +137,19 @@ const sqlFor = (
   conds: readonly string[],
   counts: boolean,
   custom: string | null,
-): string => `
+  byDay: boolean,
+): string => {
+  const fromWhere = `from tickets t
+   where t.tenant_id = app.tenant_id()
+     and t.deleted_at is null
+     and app.ticket_draft_ok(t.draft_import_id, app.user_id())
+     and (not $1::boolean or ${MINE_SQL})
+     and ($3::text is null
+          or lower(normalize(t.title, NFKC)) like $3::text escape '\\'
+          or lower(t.number) = $4::text)
+     and ($5::uuid is null or t.scope_id in (select id from scope_down))
+     and ($7::uuid is null or ${afterCursor(d)})${conds.map((c) => `\n     and (${c})`).join("")}`;
+  return `
 with recursive ${LOOKUP_CTES}
 scope_down(id) as (
   select s.id from scopes s where $5::uuid is not null and s.id = $5::uuid
@@ -144,17 +160,8 @@ page as (
   select t.id, t.number, t.title, t.kind_id, t.stage_id, t.assignee_member_id, t.delegated_to_clone, t.due_on,
          ${d.expr} as sort_key, t.updated_at, t.parent_ticket_id, ${SCOPE_EXPR} as scope${extraFields(fields)
            .map((k) => `,\n         ${FIELDS[k]} as f_${k}`)
-           .join("")}
-    from tickets t
-   where t.tenant_id = app.tenant_id()
-     and t.deleted_at is null
-     and app.ticket_draft_ok(t.draft_import_id, app.user_id())
-     and (not $1::boolean or ${MINE_SQL})
-     and ($3::text is null
-          or lower(normalize(t.title, NFKC)) like $3::text escape '\\'
-          or lower(t.number) = $4::text)
-     and ($5::uuid is null or t.scope_id in (select id from scope_down))
-     and ($7::uuid is null or ${afterCursor(d)})${conds.map((c) => `\n     and (${c})`).join("")}
+           .join("")}${byDay ? ", t.day_count" : ""}
+    ${byDay ? perDay(fromWhere, orderBy(d, "t")) : fromWhere}
    order by ${orderBy(d, "t")}
    limit $8
 )
@@ -170,7 +177,9 @@ select p.id, p.number, p.title, k.id as kind_id, k.name as kind_name, s.id as st
             select x.id, x.parent_ticket_id, up.n + 1 from tickets x join up on x.id = up.parent_id where up.n < 5
           ) select 1 from up) a) as depth, p.scope${extraFields(fields)
             .map((k) => `,\n       p.f_${k}`)
-            .join("")}${custom ? `,\n       ${custom} as custom` : ""}${counts ? COUNT_COLS : ""}
+            .join(
+              "",
+            )}${custom ? `,\n       ${custom} as custom` : ""}${byDay ? ", p.day_count" : ""}${counts ? COUNT_COLS : ""}
 ${
   counts
     ? `  from cnt c
@@ -183,6 +192,7 @@ ${
 }
   left join members m on m.id = p.assignee_member_id
  order by ${orderBy(d, "p")}`;
+};
 
 /** 付いている欄の値（無ければ undefined） */
 const filterValue = (q: ListQuery, name: string): unknown => q.filters.find((f) => f.def.name === name)?.value;
@@ -202,7 +212,7 @@ const build = (q: ListQuery, today: string): { text: string; values: unknown[] }
   const show = customFieldsOf(q);
   const custom = show.length > 0 ? customSelect(add(show)) : null;
   return {
-    text: sqlFor(SORTS[q.sort], q.fields, conds, withCounts(q), custom),
+    text: sqlFor(SORTS[q.sort], q.fields, conds, withCounts(q), custom, q.byDay),
     values: [
       q.view === "mine",
       today,
@@ -211,7 +221,7 @@ const build = (q: ListQuery, today: string): { text: string; values: unknown[] }
       q.scopeId,
       c ? JSON.stringify(c.vals) : null,
       c?.id ?? null,
-      q.limit + 1,
+      q.byDay ? DAYS_ROWS_MAX : q.limit + 1,
       ...pushed,
     ],
   };
@@ -280,13 +290,17 @@ export function createTicketListHooks(appPool: pg.Pool): Record<string, Hook> {
         const withCustom = customFieldsOf(q).length > 0;
         const counts = withCounts(q) ? countsOf(all[0]) : null;
         const rows = counts ? all.filter((r) => r.id !== null) : all; // counts の文は一覧が 0 件でも数の行を 1 行返す
-        const page = rows.slice(0, q.limit);
-        const more = rows.length > q.limit;
+        const page = q.byDay ? rows : rows.slice(0, q.limit);
+        const more = !q.byDay && rows.length > q.limit;
         return {
           status: 200,
           body: {
             data: page.map((r) => toItem(r, q.fields, withCustom)),
-            meta: { next_cursor: more ? nextCursor(q, page[page.length - 1]!) : null, ...(counts ? { counts } : {}) },
+            meta: {
+              next_cursor: more ? nextCursor(q, page[page.length - 1]!) : null,
+              ...(counts ? { counts } : {}),
+              ...(q.byDay ? { days: dayCounts(rows) } : {}),
+            },
           },
         };
       },
