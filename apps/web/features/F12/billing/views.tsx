@@ -19,6 +19,7 @@ import {
   TextLink,
   type BadgeTone,
 } from "@/components/k";
+import { RowButton, SettingRow } from "@/components/k/setting-parts";
 import type { ChangeEvent, MouseEvent, ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import "./billing.css";
@@ -433,7 +434,7 @@ export interface PriceChangeProps {
   line: ReactNode;
   change?: string;
   noticeDate?: string;
-  /** 真なら頁の頭と区画を出さず、1 行の中身（.k-ub-setting）だけ（設定の画面の差し込み口に置く・K-962） */
+  /** 真なら頁の頭と区画を出さず、設定のカードの 1 行（SettingRow）だけ（設定の画面の差し込み口に置く・K-962・K-1681） */
   bare?: boolean;
   /** 「プランを変える」を押したとき（K-962） */
   onChangePlan?: () => void;
@@ -453,41 +454,59 @@ export function PriceChange({
   billingHref = "/settings/billing",
   disabled = false,
 }: PriceChangeProps) {
-  const body = (
-    <div className="k-ub-setting">
-      <div className="k-ub-setting-line">
+  const press = disabled ? { "aria-disabled": true, tabIndex: -1 } : onChangePlan ? { onClick: onChangePlan } : {};
+  const bills = disabled ? (
+    <span className="k-ub-inert" aria-disabled="true" tabIndex={-1}>
+      請求書
+    </span>
+  ) : (
+    <TextLink href={billingHref}>請求書</TextLink>
+  );
+  const text = (
+    <>
+      <span className="k-ub-setting-line">
         <span>{line}</span>
         {change ? <Badge tone="warning">変わる</Badge> : null}
-      </div>
+      </span>
       {change ? (
-        <p className="k-ub-change" role="status">
+        <span className="k-ub-change" role="status">
           {change}（お知らせ {noticeDate}）
-        </p>
+        </span>
       ) : null}
-      <Row>
-        <Button
-          variant="outlined"
-          size="sm"
-          {...(disabled ? { "aria-disabled": true, tabIndex: -1 } : onChangePlan ? { onClick: onChangePlan } : {})}
-        >
-          プランを変える
-        </Button>
-        {disabled ? (
-          <span className="k-ub-inert" aria-disabled="true" tabIndex={-1}>
-            請求書
-          </span>
-        ) : (
-          <TextLink href={billingHref}>請求書</TextLink>
-        )}
-      </Row>
-    </div>
+    </>
   );
-  if (bare) return body;
+  // 設定のカードの中：枠はカードの 1 つだけ。ほかの区画と同じ行で描く（K-1681）
+  if (bare)
+    return (
+      <SettingRow
+        name={
+          <span className="k-ub-setting" data-bare="">
+            {text}
+          </span>
+        }
+        actions={
+          <>
+            <RowButton {...press}>プランを変える</RowButton>
+            {bills}
+          </>
+        }
+      />
+    );
   return (
     <PageBody labelledBy="settings-title">
       <PageHeader id="settings-title" title="設定" sub="変えることがあるものだけ" />
       <div className="k-ub-top">
-        <Section title="プランと支払い">{body}</Section>
+        <Section title="プランと支払い">
+          <div className="k-ub-setting">
+            {text}
+            <Row>
+              <Button variant="outlined" size="sm" {...press}>
+                プランを変える
+              </Button>
+              {bills}
+            </Row>
+          </div>
+        </Section>
       </div>
     </PageBody>
   );
