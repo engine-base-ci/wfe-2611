@@ -343,6 +343,18 @@
  "data_links": [
   {
    "paths": [
+    "color-gate.json"
+   ],
+   "tests": [
+    "apps/web/test/k1622-color-one-place.test.ts",
+    "apps/web/test/k1623-color-places.test.ts",
+    "apps/web/test/k1624-color-views.test.ts",
+    "apps/web/test/k1625-color-picker.test.ts",
+    "apps/web/test/k1626-color-more.test.ts"
+   ]
+  },
+  {
+   "paths": [
     "scripts/ci/perf_budget.json"
    ],
    "tests": [
