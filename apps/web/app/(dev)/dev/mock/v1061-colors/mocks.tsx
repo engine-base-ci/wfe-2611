@@ -18,4 +18,6 @@ export const MOCKS: readonly MockEntry[] = [
   { id: "v1061-colors-gantt", screen: "tickets", label: "ガントの棒と凡例：棒＝状態の濃い色＋暗い字・完了＝淡い地＋線＋チェック・期限切れ＝外側の赤い輪＋炎・親の帯＝親の状態の色・左の表の状態は小さいタグ", ticket: "K-1624" },
   { id: "v1061-colors-calendar", screen: "tickets", label: "カレンダー：予定は種別の色の小さいタグ・期限切れは炎・日の小窓は種別と状態のタグ", ticket: "K-1624" },
   { id: "v1061-colors-overview", screen: "tickets", label: "概要：状態ごとの数は状態のタグと数・内訳の棒は状態の濃い色・マイルストーンは旗のタグと選んだ色の進み", ticket: "K-1624" },
+  { id: "v1061-colors-pick", screen: "tickets", label: "設定の色の選び 16：色相の順の 2 段（狭い幅は折り返す）・今の色に輪とチェック・下に見え方のタグと色の名前（状態・種別・優先度）", ticket: "K-1625" },
+  { id: "v1061-colors-settings", screen: "tickets", label: "設定の一覧のタグ：状態・種別は丸・優先度は向きの矢印。直す行の色の選びも同じ部品", ticket: "K-1625" },
 ];

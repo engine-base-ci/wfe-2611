@@ -80193,7 +80193,9 @@
    ],
    "mock": [
     "set-kinds",
-    "set-stages"
+    "set-stages",
+    "v1061-colors-pick",
+    "v1061-colors-settings"
    ],
    "depends_on": [
     "K-1622",
@@ -80202,6 +80204,9 @@
    ],
    "tests": [],
    "changes": [
+    "apps/web/app/(dev)/dev/mock/v1061-colors/mocks.tsx",
+    "apps/web/app/(dev)/dev/mock/v1061-colors/render.tsx",
+    "apps/web/app/(dev)/dev/mock/v1061-colors/settings-samples.tsx",
     "apps/web/app/(dev)/dev/mock/f9/ticket-mocks.tsx",
     "apps/web/components/k/tone.ts",
     "apps/web/features/F9/settings/priority-panel.tsx",
