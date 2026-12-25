@@ -5,6 +5,7 @@
 //   2 段階の「付ける」（two-factor.tsx）とパスワードの「変える／決める」（change-password.tsx）は K-319。入っている端末・記録は K-842 の SessionsArea（listMySessions を getMySecurity と並べて読む）。
 //   mfa_pending（付けるまで進めない・K-319・D-128.141）：外枠も第 2 ナビも出さず、入口の枠の SecurityForced。付け終わって読み直した印が下りたら next（中の道だけ）か / へ。
 //   ?back=1（ほかの画面から戻された・lib/mfa-gate.ts）なら戻された知らせ（口の文・無ければ決まった文）。箱の下のログアウトは signOut を 1 回呼んで /login へ
+import { ME_CRUMB } from "@/components/k/crumb-parents";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { ErrorState, Loading, MeSub, useNotify } from "@/components/k";
 import { PAGE_ERROR, errorCodeOf } from "@/components/k/error-of";
@@ -305,7 +306,7 @@ export function SecurityScreen({ add, next }: { add: boolean; next: string | nul
   };
 
   const frame = (body: ReactNode) => (
-    <ShellFrame screen={SCREEN} crumbs={[{ label: "自分の設定", disabled: true }, { label: "ログインと安全" }]}>
+    <ShellFrame screen={SCREEN} crumbs={[ME_CRUMB, { label: "ログインと安全" }]}>
       <div className="k-me-wrap">
         <MeSub current="login" />
         <section className="k-page k-me-page" aria-labelledby="security-title">

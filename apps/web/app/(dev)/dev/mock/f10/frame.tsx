@@ -1,6 +1,7 @@
 "use client";
 // 段 11 の下絵の外枠：ワークスペースの管理（頭・第 2 ナビ・本文）と、自分の設定（第 2 ナビ・本文）。
 //   まとめ役が作った。担当は書き換えない（足したい物はまとめ役に頼む）
+import { ME_CRUMB, WS_CRUMB } from "@/components/k/crumb-parents";
 import type { ReactNode } from "react";
 import { MeSub, Shell, Toaster, type Crumb, type Group, type MeSubKey } from "@/components/k";
 import { WsHead, WsSub } from "@/features/F10/invite/views";
@@ -75,7 +76,7 @@ export function WsFrame({
   members?: number;
   children: ReactNode;
 }) {
-  const crumbs: Crumb[] = [{ label: "ワークスペースの管理" }, { label: WS_LABEL[active] }];
+  const crumbs: Crumb[] = [WS_CRUMB, { label: WS_LABEL[active] }];
   if (tail) crumbs.push({ label: tail });
   return (
     <Frame {...frame} screen={tail ? "member-detail" : WS_SCREEN[active]} crumbs={crumbs}>
@@ -109,7 +110,7 @@ export function MeFrame({
   ...frame
 }: Omit<FrameProps, "screen" | "crumbs" | "children"> & { current: MeSubKey; children: ReactNode }) {
   return (
-    <Frame {...frame} screen="account" crumbs={[{ label: "自分の設定", disabled: true }, { label: ME_LABEL[current] }]}>
+    <Frame {...frame} screen="account" crumbs={[ME_CRUMB, { label: ME_LABEL[current] }]}>
       <div className="k-me-wrap">
         <MeSub current={current} />
         {children}

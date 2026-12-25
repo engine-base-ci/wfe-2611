@@ -6,6 +6,7 @@
 //     外枠の答えを一度も持っていないときは Shell の pending で会社名と項目の場所も棒）。
 //   元の絵は枝 d/v104-detail-mock（v104-detail の読み込みの 5 つ）。置き場を窓（CS-B の v104-detail）と分けた（2026-12-02）。
 //   1 つの id ＝ 1 つの状態。状態の並びは { id, screen, label, ticket, leaf } の順と引用符を崩さない（機械が読む）
+import { WS_CRUMB } from "@/components/k/crumb-parents";
 import type { ReactNode } from "react";
 import { LoadingBody, Shell, SkelBar, Toaster, type Crumb, type ShellProps } from "@/components/k";
 import { MembersBody, WsHead, WsSub } from "@/features/F10/invite/views";
@@ -140,12 +141,7 @@ function MembersLoading({ theme, first = false, guest = false }: { theme: Theme;
   const tabs = <MemberTabs guest={guest} />;
   const body = <LoadingBody shape="table" />;
   return (
-    <Frame
-      theme={theme}
-      screen="members"
-      pending={first}
-      crumbs={[{ label: "ワークスペースの管理", disabled: true }, { label: "メンバー" }]}
-    >
+    <Frame theme={theme} screen="members" pending={first} crumbs={[WS_CRUMB, { label: "メンバー" }]}>
       <WsHead name={first ? "" : "ENGINE BASE"} initial={first ? "" : "E"} known={!first} />
       <div className="k-me-wrap">
         {first ? null : <WsSub />}
@@ -193,11 +189,7 @@ export function MockView({ id, theme }: { id: string; theme: Theme }) {
       );
     case "v104-audit-live":
       return (
-        <Frame
-          theme={theme}
-          screen="audit"
-          crumbs={[{ label: "ワークスペースの管理", disabled: true }, { label: "記録" }]}
-        >
+        <Frame theme={theme} screen="audit" crumbs={[WS_CRUMB, { label: "記録" }]}>
           {/* 本番の管理者の /audit（audit-screen.tsx）と同じく、会社の頭と第 2 ナビ「記録」の中に本文を置く */}
           <WsHead name="ENGINE BASE" initial="E" />
           <div className="k-me-wrap">

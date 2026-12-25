@@ -3,6 +3,7 @@
 //   1 つの id ＝ 1 つの状態。代表の答え answer=ac0813ee7c21（秘密だけ・ワークスペースと個人・ログインの確かめを入れる）
 //   answer=e34268dbfbac：使われ方は「これまでに N 回 ・ 最後 MM/DD」だけ・期限が近いは期限の 1 日前から・上書き（ログイン情報）は ID とパスワードを両方入れ直す
 //   見本の値は画面の試験の口の答え（apps/web/tests/k/credentials-mock.ts の C1〜C4・P1・今日は 11/18 12:00）から値の直し方で出る字にそろえる
+import { ME_CRUMB } from "@/components/k/crumb-parents";
 import type { ReactNode } from "react";
 import { Shell, MeSub, Toaster } from "@/components/k";
 import {
@@ -147,7 +148,7 @@ function Page({
       <Shell
         role="R1"
         screen="credentials"
-        crumbs={[{ label: "自分の設定", disabled: true }, { label: "預けたログイン情報" }]}
+        crumbs={[ME_CRUMB, { label: "預けたログイン情報" }]}
         workspace={{ name: "ENGINE BASE", initial: "E" }}
         member={{ name: "高本", initial: "高" }}
         bridgeConnected

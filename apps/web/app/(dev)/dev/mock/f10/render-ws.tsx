@@ -1,6 +1,7 @@
 "use client";
 // 段 11 の下絵：ワークスペースの管理の「記録」（lg-*）と「設定」（st-*）。部品は features/F10/ws（値を受け取って描くだけ）。
 //   キャンバス WsLog・WsSettings・EdDeleteWs。書き出し（持ち出し）は作らない（D-154.4）。キャンバスに無い状態（誤り・権限が無い）の字は仮
+import { WS_CRUMB } from "@/components/k/crumb-parents";
 import type { ReactNode } from "react";
 import { NoAccess } from "@/components/k";
 import { DeleteWsDialog } from "@/features/F10/ws/delete-dialog";
@@ -109,12 +110,7 @@ export function renderWs(id: string, theme: Theme): ReactNode | null {
       return <Settings theme={theme} s={{ deletingDaysLeft: 13 }} />;
     case "st-no-access":
       return (
-        <Frame
-          theme={theme}
-          viewer="suzu"
-          screen="company-settings"
-          crumbs={[{ label: "ワークスペースの管理" }, { label: "設定" }]}
-        >
+        <Frame theme={theme} viewer="suzu" screen="company-settings" crumbs={[WS_CRUMB, { label: "設定" }]}>
           <section className="k-root k-page k-me-page k-inv-page" aria-label="設定">
             <NoAccess acts={[noop, "/tickets"]} />
           </section>

@@ -2,6 +2,7 @@
 // ワークスペースの管理 › つないだ AI（K-1524・画面 members・道 /workspace/ai・D-191.8・P37）。管理者が会社の全員のつなぎを見て取り消す。
 //   管理者（R1）でなければ口を呼ばずに「この画面を見る権限がありません」（会社の帯も第 2 ナビも出さない）。口が 403 でも同じ。
 //   名前で探す字は URL の ?q=（history.replaceState で置き換え・口は呼び直さない）。読み込み中と読めない時は本人の画面と同じ部品（P34）
+import { WS_CRUMB } from "@/components/k/crumb-parents";
 import { Bot } from "lucide-react";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useState, type ReactNode } from "react";
@@ -17,7 +18,7 @@ import { revokeConnection, useAiConnections } from "./use-ai-connections";
 
 const ADMIN_ROLE = "R1";
 const SCREEN = "members";
-const CRUMBS: Crumb[] = [{ label: "ワークスペースの管理", disabled: true }, { label: "つないだ AI" }];
+const CRUMBS: Crumb[] = [WS_CRUMB, { label: "つないだ AI" }];
 const SUB_ITEMS = { members: { href: "/members" } };
 const LOADING = "つないだ AI を読み込んでいます…";
 const NOTE = "取り消すと、その人にお知らせで伝える。その人は Claude からつなぎ直せる";

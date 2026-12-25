@@ -7,6 +7,7 @@
 //   行の操作（K-357）：上書き（edit-credential.tsx）・消す（remove-credential.tsx）・コードを入れる／もう一度確かめる（check-credential.tsx）。押したら入れ物が一覧を読み直す（別 GET）。
 //   確かめている（checking）かコード待ち（needs_code）の行がある間だけ、答えが来てから 3 秒後に一覧を読み直す（同時に 2 本出さない・読み直しの失敗は前の行のまま次でまた読む・頁を離れたら止める）
 //   会社名と名前は外枠と同じ問い合わせ（鍵 ["me"]）の答え。口は増えない
+import { ME_CRUMB } from "@/components/k/crumb-parents";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { LoadingBody, MeSub, useNotify } from "@/components/k";
@@ -133,7 +134,7 @@ export function CredentialsScreen() {
   const items = rows.filter((it) => it.layer === tab);
   const rowOf = (id: string) => rows.find((it) => it.id === id);
   return (
-    <ShellFrame screen={SCREEN} crumbs={[{ label: "自分の設定", disabled: true }, { label: "預けたログイン情報" }]}>
+    <ShellFrame screen={SCREEN} crumbs={[ME_CRUMB, { label: "預けたログイン情報" }]}>
       <div className="k-me-wrap">
         <MeSub current="credentials" />
         <section className="k-page k-me-page" aria-labelledby="credentials-title">

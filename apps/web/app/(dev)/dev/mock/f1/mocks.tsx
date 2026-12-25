@@ -1,6 +1,7 @@
 "use client";
 // 段 2（F1 の残り）の詳細のモック（部品先行・枝 c/段2）。本番と同じ部品（features/F1/*/views.tsx・components/k）を、決めた値で並べる。
 //   1 つの id ＝ 1 つの状態。値は作り込みの値だが、件数や名前の嘘は本番と同じ決まりで出さない（本当の値が無い所は「準備中」）
+import { ME_CRUMB } from "@/components/k/crumb-parents";
 import { useState, type ReactNode } from "react";
 import { CATALOG } from "@kaname/errors/catalog";
 import { Shell, MeSub, Toaster } from "@/components/k";
@@ -243,7 +244,7 @@ function SecurityPage({ theme, state, dialog }: { theme: Theme; state: SecurityS
       <Shell
         role="R1"
         screen="mfa-setup"
-        crumbs={[{ label: "自分の設定", disabled: true }, { label: "ログインと安全" }]}
+        crumbs={[ME_CRUMB, { label: "ログインと安全" }]}
         workspace={{ name: "ENGINE BASE", initial: "E" }}
         member={{ name: "高本", initial: "高" }}
         bridgeConnected

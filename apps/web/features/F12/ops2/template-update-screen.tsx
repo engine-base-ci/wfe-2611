@@ -3,6 +3,7 @@
 //   届いた版の差（手を付けていない所だけ）と「変える」「そのままにする」。見た目はモック /dev/mock/f12-ops2 の oq-template-update と同じ部品（views-skills.tsx）。
 //   届いた版が 2 つ以上なら部の順（種別・状態・項目）の最初の 1 つを出し、選ぶと次が出る。選んだ版は読み直しの答えに残っていても出さない。
 //   読む口は 1 回。403 は「この権限では見えない」（E-PAGE-002）、ほかの失敗は「読めなかった」（E-PAGE-007・「もう一度」で読み直す）
+import { WS_CRUMB } from "@/components/k/crumb-parents";
 import { useRef, useState } from "react";
 import { ErrorState, Loading, NoAccess, PAGE_ERROR, PageBody, errorCodeOf, errorText } from "@/components/k";
 import { ShellFrame } from "@/features/F4/create-ticket/shell-host";
@@ -12,11 +13,7 @@ import { TemplateUpdateEmpty, TemplateUpdatePage, type TemplateChoice } from "./
 
 /** 上の帯の「設定」の行き先（段 11 の設定の画面） */
 const SETTINGS_HREF = "/settings/company";
-export const TEMPLATE_UPDATE_CRUMBS = [
-  { label: "ワークスペースの管理" },
-  { label: "設定", href: SETTINGS_HREF },
-  { label: "ひな形" },
-];
+export const TEMPLATE_UPDATE_CRUMBS = [WS_CRUMB, { label: "設定", href: SETTINGS_HREF }, { label: "ひな形" }];
 /** 選んだ後の字（仮・申し送り (2)） */
 const DONE_TEXT: Record<TemplateChoice, string> = {
   change: "新しい既定に変えました",

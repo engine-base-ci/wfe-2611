@@ -124,9 +124,8 @@ function BellButton({ notices, onNotices, expanded }: BellProps) {
 
 export interface Crumb {
   label: string;
+  /** 親の行き先。押せない形の親は作らない（K-1910：設定の親は crumb-parents.ts の 2 つ） */
   href?: string;
-  /** その画面がまだ無い段：出すが押せない（href なし・aria-disabled・Tab で止まらない・正本の使えない状態の薄さ・D-145.9） */
-  disabled?: boolean;
 }
 export interface Group {
   code: string;
@@ -611,11 +610,7 @@ export function Shell(p: ShellProps) {
                       ›
                     </span>
                   ) : null}
-                  {c.disabled && i < p.crumbs.length - 1 ? (
-                    <a role="link" aria-disabled="true" tabIndex={-1} title={`${c.label}（準備中）`}>
-                      {c.label}
-                    </a>
-                  ) : c.href && i < p.crumbs.length - 1 ? (
+                  {c.href && i < p.crumbs.length - 1 ? (
                     <Link href={routeOf(c.href)}>{c.label}</Link>
                   ) : (
                     <span aria-current={i === p.crumbs.length - 1 ? "page" : undefined}>{c.label}</span>

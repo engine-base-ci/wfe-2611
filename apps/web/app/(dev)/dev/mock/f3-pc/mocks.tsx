@@ -15,6 +15,7 @@
 //     足した 7 つの下絵（pc-os-warning* の 3 つ・pc-bridge-* の 4 つ）と、直した pc-phone の OK。
 //     あわせて、OS の警告をいつ出すか（今の仮の形：受け取った後だけ）と、Bridge が古い行の出し方（今の仮の形：入れ直す区画だけ）。
 //     答えで形が変わったら、部品・モック・写しと行の期待を切る段で直す（この葉の作る段ではしない）
+import { ME_CRUMB } from "@/components/k/crumb-parents";
 import type { ReactNode } from "react";
 import { Button, Shell, MeSub, Toaster, Callout } from "@/components/k";
 import { errorText } from "@/components/k/error-of";
@@ -364,7 +365,7 @@ export function Page({ theme, rows, above, dialog, add, body, below, connected =
       <Shell
         role="R1"
         screen="bridge-setup"
-        crumbs={[{ label: "自分の設定", disabled: true }, { label: "PC と使った量" }]}
+        crumbs={[ME_CRUMB, { label: "PC と使った量" }]}
         workspace={{ name: "ENGINE BASE", initial: "E" }}
         member={{ name: "高本", initial: "高" }}
         bridgeConnected={connected}

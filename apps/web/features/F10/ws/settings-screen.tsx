@@ -4,6 +4,7 @@
 //   誰ができるかは updateWorkspacePermissions（K-829・本人確認の取り直し）。書いた答えで差し替え、読み直さない。
 //   押せるかは口の答えの access で決める（役で決めない・D-154.83）。閲覧のみ（依頼する側）は役で先に止める（口 0 回）。口の 403 も同じ「権限なし」
 //   K-832：消す手続きの小窓（SETTINGS_DIALOGS の delete）に読み直しと権限なしを渡し、手続き中の帯（読みの deletion）と取り消し（cancelWorkspaceDeletion）をつなぐ
+import { WS_CRUMB } from "@/components/k/crumb-parents";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { CATALOG } from "@kaname/errors/catalog";
 import { Button, ErrorState, NoAccess } from "@/components/k";
@@ -40,7 +41,7 @@ import { SCREEN, SettingsLoadError, usePatchSettings, useSettings } from "./use-
 
 const SAVE_FAILED = "保存できませんでした。もう一度、入れ直してください";
 const DOWN = CATALOG[PAGE_ERROR.down]?.message ?? "";
-const CRUMBS = [{ label: "ワークスペースの管理", disabled: true }, { label: "設定" }];
+const CRUMBS = [WS_CRUMB, { label: "設定" }];
 /** 閲覧のみ（依頼する側）の役。会社の設定を持たない役なので口を呼ばずに止める */
 const NO_SETTINGS_ROLE = "R4";
 /** 管理者の役。設定の答えの前に「あなたは管理者」と管理者の第 2 ナビを出してよい役（K-1405） */

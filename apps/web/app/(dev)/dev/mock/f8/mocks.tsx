@@ -7,6 +7,7 @@
 //   差し込み口（パネルの担当者の値・題名の下の帯・表の行の種類）の先（features/F8/handover/detail-slots.tsx）に、画面の葉が features/F8 の部品を入れる
 //   状態の持ち主（ticket）は画面の葉の番号（K-411〜K-415・招く葉 K-420）。本物にする葉はこのモックを正の絵にして本番をつなぐ
 //   上へ上げる（A112）は今回切らない。キャンバスに在るのは承認待ちの絞り込みの札（上位の承認・判断を仰がれた）だけで、今の本線どおりグレー
+import { WS_CRUMB } from "@/components/k/crumb-parents";
 import { useEffect, type ReactNode } from "react";
 import { Button, Checkbox, Prose, Shell, Toaster, useNotify, type Crumb, type Group } from "@/components/k";
 import { InertButton } from "@/features/F4/create-ticket/detail-head";
@@ -664,7 +665,7 @@ function Members({
       theme={theme}
       viewer="takamoto"
       screen="members"
-      crumbs={[{ label: "ワークスペースの管理", disabled: true }, { label: "メンバー" }]}
+      crumbs={[WS_CRUMB, { label: "メンバー" }]}
       approvals={1}
       dialog={
         <>

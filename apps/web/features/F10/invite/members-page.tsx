@@ -14,6 +14,7 @@
 //   メンバーのタブは段 11 の本文（F10/members の MembersPage）の差し込み口 tabs に載せ、ゲストのタブは invite/views の MembersBody（guest）。
 //   ゲストを招く（役割 requester・guest_group_id・scope_id は送らない・D-155.38）・ゲストのグループを作る小窓（createGuestGroup・K-876）。
 //   同じ中身の押し直しは同じ Idempotency-Key（中身を変えたら新しい鍵）。
+import { WS_CRUMB } from "@/components/k/crumb-parents";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -148,7 +149,7 @@ export function MembersPage() {
   if (isGuest) return <NoShell>{GUEST_GATE}</NoShell>;
   if (roles === undefined)
     return (
-      <ShellFrame screen="members" crumbs={[{ label: "ワークスペースの管理", disabled: true }, { label: "メンバー" }]}>
+      <ShellFrame screen="members" crumbs={[WS_CRUMB, { label: "メンバー" }]}>
         {/* 役が分からない間：会社名は棒・役の項目は出さない（K138-SH-021）・メンバーの口は呼ばない */}
         <MembersLoading company="" known={false} guestTab={guestTab} />
       </ShellFrame>
@@ -522,7 +523,7 @@ function MembersScreen() {
           : null;
   const tabs = <Tabs guest={guestTab} members={view?.count ?? 0} guests={gview?.count ?? 0} />;
   return (
-    <ShellFrame screen="members" crumbs={[{ label: "ワークスペースの管理", disabled: true }, { label: "メンバー" }]}>
+    <ShellFrame screen="members" crumbs={[WS_CRUMB, { label: "メンバー" }]}>
       {members.isPending || who.isPending ? (
         <MembersLoading company={company} known guestTab={guestTab} />
       ) : (

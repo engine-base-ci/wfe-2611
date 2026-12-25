@@ -5,6 +5,7 @@
 //   K-1406：請求書・設定のプランの 1 行・預けたログイン情報・AI の部屋のやったこと・カレンダー・ガント・承認待ち
 //   K-1409：運営の外枠（答えを一度も持っていない＝メニューの所に棒／この PC に運営の印がある＝メニューを出し、数は答えから）
 //   K-1404 の置き場 /dev/mock/v104-loading とは別。1 つの id ＝ 1 つの状態。状態の並びは { id, screen, label, ticket, leaf } の順と引用符を崩さない（機械が読む）
+import { ME_CRUMB, WS_CRUMB } from "@/components/k/crumb-parents";
 import type { ReactNode } from "react";
 import { LoadingBody, MeSub, PageBody, Shell, SkelBar, Toaster, type Crumb, type ShellProps } from "@/components/k";
 import { WsHead, WsSub } from "@/features/F10/invite/views";
@@ -66,8 +67,6 @@ export const MOCKS: readonly MockEntry[] = [
 ];
 
 const WS_NAME = "ENGINE BASE";
-const ADMIN_CRUMB: Crumb = { label: "ワークスペースの管理", disabled: true };
-const ME_CRUMB: Crumb = { label: "自分の設定", disabled: true };
 const OPERATOR = { name: "高本 聖斗", initial: "高" };
 
 function Frame({
@@ -148,7 +147,7 @@ function Customer({ id, theme }: { id: string; theme: Theme }): ReactNode {
   switch (id) {
     case "v104-pages-audit":
       return (
-        <Frame theme={theme} screen="audit" crumbs={[ADMIN_CRUMB, { label: "記録" }]}>
+        <Frame theme={theme} screen="audit" crumbs={[WS_CRUMB, { label: "記録" }]}>
           <Admin active="log">
             <LogPage
               entries={[]}
@@ -168,7 +167,7 @@ function Customer({ id, theme }: { id: string; theme: Theme }): ReactNode {
       );
     case "v104-pages-settings":
       return (
-        <Frame theme={theme} screen="company-settings" crumbs={[ADMIN_CRUMB, { label: "設定" }]}>
+        <Frame theme={theme} screen="company-settings" crumbs={[WS_CRUMB, { label: "設定" }]}>
           <Admin active="settings">
             <SettingsLoading />
           </Admin>
@@ -176,7 +175,7 @@ function Customer({ id, theme }: { id: string; theme: Theme }): ReactNode {
       );
     case "v104-pages-member":
       return (
-        <Frame theme={theme} screen="member-detail" crumbs={[ADMIN_CRUMB, { label: "メンバー", href: "/members" }]}>
+        <Frame theme={theme} screen="member-detail" crumbs={[WS_CRUMB, { label: "メンバー", href: "/members" }]}>
           <Admin active="members">
             <MemberLoading />
           </Admin>
@@ -210,18 +209,14 @@ function MorePages({ id, theme }: { id: string; theme: Theme }): ReactNode {
         <Frame
           theme={theme}
           screen="billing"
-          crumbs={[
-            { label: "ワークスペースの管理" },
-            { label: "設定", href: "/settings/company" },
-            { label: "請求書" },
-          ]}
+          crumbs={[WS_CRUMB, { label: "設定", href: "/settings/company" }, { label: "請求書" }]}
         >
           <BillsLoading backHref="/settings/company" />
         </Frame>
       );
     case "v104-pages-plan":
       return (
-        <Frame theme={theme} screen="company-settings" crumbs={[ADMIN_CRUMB, { label: "設定" }]}>
+        <Frame theme={theme} screen="company-settings" crumbs={[WS_CRUMB, { label: "設定" }]}>
           <Admin active="settings">
             <SettingsPage
               s={{ name: WS_NAME, initial: "E", logo: "text" }}

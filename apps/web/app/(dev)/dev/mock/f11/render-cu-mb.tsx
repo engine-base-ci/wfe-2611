@@ -2,6 +2,7 @@
 // ゲストを招く下絵の描き手（2026-11-23 代表の言葉：ゲストは新しい流れとして作らず、今あるメンバーの招待と同じ流れで招き、
 //   権限（役割）を 1 つ足すだけ。役割は既にある「ゲスト」（tenant_memberships.role の requester・D-128.46））。
 //   招く・メンバーの画面は本番の部品（features/F10/invite・K-874 で段 9 の本物に選び肢を足した）、参加の画面は段 3 の本物（features/F2/invite）をそのまま使う
+import { WS_CRUMB } from "@/components/k/crumb-parents";
 import type { ReactNode } from "react";
 import { InviteAccept, type InvitePreview } from "@/features/F2/invite/views";
 import type { Theme } from "@/lib/theme";
@@ -226,7 +227,7 @@ function Members({
       theme={theme}
       ps="PS2"
       screen="members"
-      crumbs={[{ label: "ワークスペースの管理", disabled: true }, { label: "メンバー" }]}
+      crumbs={[WS_CRUMB, { label: "メンバー" }]}
       {...(dialog ? { dialog } : {})}
     >
       <WsHead name="株式会社ENGINE BASE" initial="E" />

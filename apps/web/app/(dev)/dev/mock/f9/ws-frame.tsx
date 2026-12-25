@@ -1,5 +1,6 @@
 "use client";
 // 段 10 の下絵の外枠のうち、ワークスペースの管理の骨組み（頭・第 2 ナビ・本文）。段 9 の K-420 の WsHead・WsSub を読むので K-672 が持つ
+import { WS_CRUMB } from "@/components/k/crumb-parents";
 import { SlidersHorizontal } from "lucide-react";
 import type { ReactNode } from "react";
 import { WsHead, WsSub } from "@/features/F10/invite/views";
@@ -23,7 +24,7 @@ export function WsFrame({
       {...frame}
       viewer="taka"
       screen={active === "members" ? "members" : "masters"}
-      crumbs={[{ label: "ワークスペースの管理" }, { label }]}
+      crumbs={[WS_CRUMB, { label }]}
     >
       <WsHead name="ENGINE BASE" initial="E" />
       <div className="k-me-wrap">

@@ -9,6 +9,7 @@
 //   絞りは URL が状態（?kind・q・member・ticket）。札は push（戻るで 1 つ前の絞り）・1 人の絞りを外すのは replace。
 //   ことばは打ちながら絞り（K-1399）、URL は history.replaceState で置き換える（頁を読み直さない）。新しい答えを待つ間は前の答えを薄く出す
 //   書き出し・消す・直すは作らない（D-154.4・D-154.25）。消した行の「戻す」は押せない形（D-145.9）
+import { WS_CRUMB } from "@/components/k/crumb-parents";
 import type { Route } from "next";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useRef, useState, type ReactNode } from "react";
@@ -38,7 +39,7 @@ const MEMBER_NOTE = "1 人に絞っています";
 const MEMBER_CLEAR = "1 人に絞っているのを外す";
 const TICKET_NOTE = "1 つのチケットに絞っています";
 const TICKET_CLEAR = "1 つのチケットに絞っているのを外す";
-const CRUMBS_ALL: Crumb[] = [{ label: "ワークスペースの管理", disabled: true }, { label: "記録" }];
+const CRUMBS_ALL: Crumb[] = [WS_CRUMB, { label: "記録" }];
 const CRUMBS_ONE: Crumb[] = [{ label: "記録" }];
 
 function Frame({ crumbs, children }: { crumbs: Crumb[]; children: ReactNode }) {

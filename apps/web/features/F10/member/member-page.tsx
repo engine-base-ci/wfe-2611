@@ -6,6 +6,7 @@
 //   操作の小窓は detail-dialogs.tsx の登録（K-820〜K-822 が足す）。登録の無い操作は押せない形。?do=<キー> で開く
 //   K-820：自分のとき、グループを移す・兼ねる（move・also）は ?do= でも開かない（口 409 E-MEM-003 を待たない）
 //   K-822：自分は外せない（押せない形・title は部品の「自分は外せません…」）。登録の無い操作に足して渡す。外す小窓の中身は detail-dialogs.tsx の RemoveBox
+import { WS_CRUMB } from "@/components/k/crumb-parents";
 import { useRouter } from "next/navigation";
 import { useCallback, useState, type ReactNode } from "react";
 import { Button, ErrorState, NoAccess, PAGE_ERROR, errorCodeOf, type Crumb } from "@/components/k";
@@ -28,7 +29,7 @@ const SECTION_LABEL = "メンバーの 1 人";
 const SELF_BLOCKED: readonly Action[] = ["move", "also"];
 
 const crumbsOf = (name?: string): Crumb[] => [
-  { label: "ワークスペースの管理", disabled: true },
+  WS_CRUMB,
   { label: "メンバー", href: MEMBERS_PATH },
   ...(name ? [{ label: name }] : []),
 ];
