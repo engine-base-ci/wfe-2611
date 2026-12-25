@@ -51,7 +51,7 @@ test("K1672-UI-001 グループの一覧：外枠の口を止めたまま一覧�
   const g = await holdShell(page);
   await open(page, `/tickets?scope=${SALES}`);
   await expect.poll(() => m.listCalls.length).toBe(1);
-  expect(m.listCalls[0]!.get("scope_id")).toBe(SALES);
+  await expect.poll(() => m.listCalls[0]!.get("scope_id")).toBe(SALES);
   await expect(head(page).locator("h1 .k-skel-bar")).toBeVisible();
   await expect(loading(page)).toHaveCount(1);
   await expect(rowsOf(page)).toHaveCount(0);
@@ -59,7 +59,7 @@ test("K1672-UI-001 グループの一覧：外枠の口を止めたまま一覧�
   await expect(head(page).locator("h1")).toHaveText("営業");
   await expect(rowsOf(page)).toHaveCount(3);
   await page.waitForLoadState("networkidle");
-  expect(m.listCalls).toHaveLength(1);
+  await expect.poll(() => m.listCalls.length).toBe(1);
 });
 
 test("K1672-UI-002 グループの概要：外枠の口を止めたまま概要の口が出る。答えが先に来ても読み込み中のまま。外枠の答えで概要が出て、概要の口は 1 回のまま・一覧の口は 0 回", async ({
@@ -77,7 +77,7 @@ test("K1672-UI-002 グループの概要：外枠の口を止めたまま概要�
   g.open();
   await expect(feed).toBeVisible();
   await page.waitForLoadState("networkidle");
-  expect(ov.calls).toBe(1);
+  await expect.poll(() => ov.calls).toBe(1);
   expect(m.listCalls).toHaveLength(0);
 });
 
@@ -121,17 +121,17 @@ test.describe("カレンダーとガント", () => {
     const g = await holdShell(page);
     await open(page, `/tickets?view=calendar&scope=${SALES}`);
     await expect.poll(() => m.listCalls.length).toBe(2);
-    expect(m.listCalls.map((q) => q.get("scope_id"))).toEqual([SALES, SALES]);
-    expect(m.listCalls.filter((q) => q.get("due") === "none")).toHaveLength(1);
+    await expect.poll(() => m.listCalls.map((q) => q.get("scope_id"))).toEqual([SALES, SALES]);
+    await expect.poll(() => m.listCalls.filter((q) => q.get("due") === "none").length).toBe(1);
     await expectWaiting(page);
     g.open();
     await expect(head(page).locator("h1")).toHaveText("営業");
     await expect(bandOf(page)).toBeVisible();
     await expect(page.getByRole("table", { name: "2026年 11月", exact: true })).toContainText("チケット 2");
     await page.waitForLoadState("networkidle");
-    expect(m.listCalls).toHaveLength(2);
-    expect(priorities.count("list")).toBe(1);
-    expect(milestones.reads).toBe(1);
+    await expect.poll(() => m.listCalls.length).toBe(2);
+    await expect.poll(() => priorities.count("list")).toBe(1);
+    await expect.poll(() => milestones.reads).toBe(1);
     expect(writes.paths).toEqual([]);
   });
 
@@ -143,8 +143,8 @@ test.describe("カレンダーとガント", () => {
     const g = await holdShell(page);
     await open(page, `/tickets?view=gantt&scope=${SALES}`);
     await expect.poll(() => m.listCalls.length).toBe(3);
-    expect(m.listCalls.map((q) => q.get("scope_id"))).toEqual([SALES, SALES, SALES]);
-    expect(m.listCalls.filter((q) => q.get("due") === "none")).toHaveLength(1);
+    await expect.poll(() => m.listCalls.map((q) => q.get("scope_id"))).toEqual([SALES, SALES, SALES]);
+    await expect.poll(() => m.listCalls.filter((q) => q.get("due") === "none").length).toBe(1);
     await expectWaiting(page);
     g.open();
     await expect(head(page).locator("h1")).toHaveText("営業");
@@ -159,9 +159,9 @@ test.describe("カレンダーとガント", () => {
       });
     await expect.poll(async () => Math.abs((await left()) - 77 * 32)).toBeLessThanOrEqual(2);
     await page.waitForLoadState("networkidle");
-    expect(m.listCalls).toHaveLength(3);
-    expect(priorities.count("list")).toBe(1);
-    expect(milestones.reads).toBe(1);
+    await expect.poll(() => m.listCalls.length).toBe(3);
+    await expect.poll(() => priorities.count("list")).toBe(1);
+    await expect.poll(() => milestones.reads).toBe(1);
     expect(writes.paths).toEqual([]);
   });
 
@@ -292,7 +292,7 @@ test("K1672-UI-010 /settings/credentials：セッションの口を止めたま�
   await expect(page.getByText("見る権限がありません")).toHaveCount(0);
   s.g.open();
   await expect(loading(page)).toHaveCount(0);
-  await expect(page).toHaveURL(/\/settings\/credentials$/);
+  await expectArrived(page, /\/settings\/credentials$/);
   await expect(page.getByText("見る権限がありません")).toHaveCount(0);
 });
 

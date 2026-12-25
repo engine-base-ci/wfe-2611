@@ -23,7 +23,7 @@ import { ok, person, type Reply } from "./credentials-mock";
 import { quietFor, settledOn } from "./kit";
 import { mockRoom, openRoom } from "./room-mock";
 import { GROUP_SALES, shellReply } from "./shell-answer";
-import { mockTalk } from "./talk-mock";
+import { C1, LIST_MSGS, mockTalk, msgOf, view } from "./talk-mock";
 
 test.use({ timezoneId: "Asia/Tokyo" });
 
@@ -151,6 +151,30 @@ test("K1671-UI-007 話す：隠れている間は会話を読まず、流れも�
   await expect.poll(() => t.reads.length).toBe(reads + 1);
   await quietFor(page, 300);
   await expect.poll(() => t.reads.length).toBe(reads + 1);
+});
+
+test("K1671-UI-011 話す：「ようす」へ移っている間に終わった答えは、「話す」へ戻ると出る（会話と一覧を 1 回ずつ新しく読む）", async ({
+  page,
+}) => {
+  const t = await mockTalk(page);
+  await openRoom(page, "/ai/talk");
+  await expect.poll(() => t.reads).toEqual([C1]);
+  await settledOn(page);
+  await mark(page);
+  const lists = t.lists;
+  const tabs = page.getByRole("navigation", { name: "部屋のタブ" });
+  await tabs.getByRole("link", { name: "ようす", exact: true }).click();
+  await expectArrived(page, /\/ai$/);
+  const late = "離れている間に終わった答えです";
+  t.on.view = (id) => ({
+    status: 200,
+    body: { data: view({ messages: [...LIST_MSGS(), msgOf({ who: "ai", text: late })] }, { id }) },
+  });
+  await tabs.getByRole("link", { name: "話す", exact: true }).click();
+  await expect(page.getByText(late)).toBeVisible();
+  expect(await kept(page)).toBe(true);
+  await quietFor(page, 300);
+  await expect.poll(() => [t.reads, t.lists]).toEqual([[C1, C1], lists + 1]);
 });
 
 // ---------------------------------------------------------------- 届いた依頼

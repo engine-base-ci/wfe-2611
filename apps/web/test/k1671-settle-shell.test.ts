@@ -15,6 +15,13 @@ const { dropTicket, queueKey, settleDecided, settleShell } = await import("@/fea
 
 const SHELL = ["k138-shell", "shell"] as const;
 const client = () => new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
+/** 今見ている物の見本（答えは手元に在るので読みに行かない）。enabled: false の見張りは「見ていない」と数えられるので使わない */
+const watch = (qc: QueryClient, queryKey: readonly unknown[]) =>
+  new QueryObserver(qc, {
+    queryKey,
+    staleTime: Infinity,
+    queryFn: () => Promise.reject(new Error("読まない")),
+  }).subscribe(() => undefined);
 const flush = async (): Promise<void> => {
   for (let i = 0; i < 10; i += 1) await new Promise((r) => setTimeout(r, 0));
 };
@@ -77,7 +84,7 @@ describe("K-1671 書いた後に外枠の数を合わせる", () => {
     expect(reads).toHaveLength(0);
     qc.setQueryData([...queueKey, "all"], ["old"]);
     qc.setQueryData([...queueKey, "due"], ["shown"]);
-    const off = new QueryObserver(qc, { queryKey: [...queueKey, "due"], enabled: false }).subscribe(() => undefined);
+    const off = watch(qc, [...queueKey, "due"]);
     settleDecided(qc, "approvals", { ok: true, status: 201 });
     expect(reads).toHaveLength(1);
     expect(qc.getQueryData([...queueKey, "all"]), "承認待ちを見ている間は、ほかの絞りの答えを残す").toEqual(["old"]);
@@ -95,9 +102,7 @@ describe("K-1671 書いた後に外枠の数を合わせる", () => {
     qc.setQueryData(["k63", "ticket", "t-1"], "old");
     qc.setQueryData(["k63", "ticket", "t-2"], "other");
     qc.setQueryData(["k740", "checks", "t-1"], "shown");
-    const off = new QueryObserver(qc, { queryKey: ["k740", "checks", "t-1"], enabled: false }).subscribe(
-      () => undefined,
-    );
+    const off = watch(qc, ["k740", "checks", "t-1"]);
     dropTicket(qc, "t-1");
     expect(qc.getQueryData(["k63", "ticket", "t-1"])).toBeUndefined();
     expect(qc.getQueryData(["k63", "ticket", "t-2"])).toBe("other");
