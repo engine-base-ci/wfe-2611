@@ -44,6 +44,7 @@ const P_SATO_NEW: PostView = {
 const CREATED: ThreadItem = {
   kind: "line",
   who: TAKA,
+  own: true,
   text: (
     <>
       <b>高本</b> がチケットを作った
@@ -59,6 +60,7 @@ export const THREAD_FULL: ThreadItem[] = [
   {
     kind: "line",
     who: TAKA,
+    own: true,
     text: (
       <>
         <b>高本</b> が状態を <b>未着手 → 作業中</b> に変えた

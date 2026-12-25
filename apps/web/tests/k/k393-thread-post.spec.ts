@@ -161,7 +161,7 @@ for (const w of [375, 768, 1440]) {
       writes,
     );
     await expect(panel(page).locator(".k-talk-composer > p.k-talk-sub")).toHaveText(
-      "状態を変えると、この書き込みと一緒に残る ・ @ で呼ぶ",
+      "担当者と承認する人には自動で届きます。ほかの人は @ で呼びます",
     );
   });
 }
@@ -511,7 +511,7 @@ for (const w of [320, 375, 768, 1024, 1440]) {
   });
 }
 
-test("K393-UI-019 キーボード：打つ所 → 状態 ▾ → 担当 ▾ と 📎（押せない物は飛ばす）→ 書き込む の順に Tab で移り、書き込むは Enter で送る", async ({
+test("K393-UI-019 キーボード：打つ所 → 📎（押せない物は飛ばす）→ @ → 状態 ▾ → 担当 ▾（飛ばす）→ 書き込む の順に Tab で移り、書き込むは Enter で送る", async ({
   page,
 }) => {
   const t = await mockThread(page);
@@ -527,7 +527,7 @@ test("K393-UI-019 キーボード：打つ所 → 状態 ▾ → 担当 ▾ と 
     );
   }
   // 状態 ▾ はこの葉では押せない形（押せるのは K-396）。押せない物（tabIndex -1）は飛ばす
-  expect(order.filter((n) => !/^状態/.test(n))).toEqual(["書き込む"]);
+  expect(order.filter((n) => !/^状態/.test(n))).toEqual(["人を呼ぶ", "書き込む"]);
   await page.keyboard.press("Enter");
   await expect.poll(() => t.posts.length).toBe(1);
 });

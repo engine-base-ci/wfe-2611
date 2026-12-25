@@ -403,14 +403,19 @@
   text-decoration-thickness: var(--k-c-notion-ink-width);
 }
 
-/* ---- やり取り・更新の記録（本文の下）---- */
+/* ---- やり取り・更新の記録（本文の下）：枠と見出しの帯で囲み、ここから始まると分かるようにする（K-1690） ---- */
 .k-nactivity {
-  margin-top: var(--k-s-lg);
-  padding-top: var(--k-s-md);
-  border-top: var(--k-c-detail-rule-border);
+  margin-top: var(--k-s-xl);
+  border: var(--k-c-detail-rule-border);
+  border-color: var(--k-line-strong);
+  border-radius: var(--k-r-lg);
+  overflow: hidden;
 }
 .k-nactivity-title {
-  margin: 0 0 var(--k-s-sm);
+  margin: 0;
+  padding: var(--k-s-sm) var(--k-s-md);
+  border-bottom: var(--k-c-detail-rule-border);
+  background: var(--k-card);
   font-size: var(--k-text-section-title);
   line-height: var(--k-lh-section-title);
 }

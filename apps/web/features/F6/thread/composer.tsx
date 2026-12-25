@@ -73,6 +73,17 @@ export function TalkComposer({ ticket, people, quote, onClearQuote, onPosted }: 
     writeDraft(ticket.id, r.text);
   };
 
+  // 「@」のボタン：打つ所に @ を入れて候補を開く（前の字とくっつく所には空白を足す。@ の前の字は候補の探し方に影響しない）
+  const callSomeone = () => {
+    const at = boxRef.current?.selectionStart ?? text.length;
+    const before = text.slice(0, at);
+    const mark = before === "" || /\s$/.test(before) ? "@" : " @";
+    const caret = at + mark.length;
+    caretAfter.current = caret;
+    put(before + mark + text.slice(at), caret);
+    boxRef.current?.focus();
+  };
+
   const empty = text.trim() === "";
   const send = async () => {
     if (empty || post.sending) return;
@@ -108,6 +119,7 @@ export function TalkComposer({ ticket, people, quote, onClearQuote, onPosted }: 
       activeMention={mention.active}
       onPickMention={(i) => apply(mention.pick(i))}
       onSend={() => void send()}
+      onAt={callSomeone}
       sending={post.sending}
       sendDisabled={empty || post.sending}
       failed={post.failed}

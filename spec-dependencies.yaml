@@ -3523,6 +3523,17 @@ alignment_decisions:
     count: all
 
 downstream_coverage:
+- id: AD-196
+  decision: チケットのやり取りをチャットの形にする（書き込みも更新の記録も自分は右・ほかの人は左）・書く欄は角の丸い 1 つの箱と丸い送信ボタン・右のパネルと窓は書く欄を固定してやり取りだけスクロール・窓のやり取りは高さに上限と始まりの区切り
+  decided_at: 正本を見る
+  source: 01_hearing/決定ログ_進行中.md（D-196）
+  must_be_reflected_in:
+  - file: 11_tickets/tickets.json
+    check: tickets.json に D-196 の反映がある
+    marker: ['D-196']
+    count: all
+
+downstream_coverage:
 - id: screen_to_mock
   description: 画面の正はキャンバス（04_design/canvas・D-128.23）。キャンバスの画面とページがそろい、行き先が切れていない（前の見本 06_mockup/v1 はしまった・D-128.117・K-45）
   upstream:

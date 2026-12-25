@@ -1,7 +1,7 @@
 "use client";
 // 段 7 のやり取り（右のパネルのタブ「やり取り」・キャンバス TdTalk）の見た目の部品。下絵（K-66 の切る段・/dev/mock/f6）で並べる。 口はまだつながない（読む・書く・直す・消す・☆ の口は K-383〜K-386、画面の結線は K-392〜K-394）。ここは値を受け取って描くだけ。
 //   代表の答え（2026-11-20）：⑧ 読める人は書ける（閲覧のみも書く欄が出る・段は変えられない）／⑨ @ の候補は見られる人だけ（知らせる人の欄は K-1680 で無くした・担当者と承認する人には自動で知らせる）／ ⑬「新しい」の印とタブの数を出す／⑩ 直した印／⑪ 消した跡の 1 行／⑫ ☆ は数を出す／⑭ 完了したチケットにも書ける／⑮ 小さな決めは勧めのとおり まだの物（担当 ▾・📎）は隠さず、押せない形で出す（D-145.9）
-import { Paperclip } from "lucide-react";
+import { ArrowUp, AtSign, Paperclip } from "lucide-react";
 import { Fragment, type ChangeEvent, type KeyboardEvent, type ReactNode, type Ref } from "react";
 import { Button, Callout, Confirm, Menu, MenuItem, MenuPopup, MenuTrigger, TextArea, TextField } from "@/components/k";
 import { InertButton } from "@/features/F4/create-ticket/detail-head";
@@ -154,7 +154,8 @@ export type ThreadItem =
   | { kind: "day"; label: string }
   | { kind: "post"; post: PostView }
   | { kind: "editing"; post: PostView; text: string }
-  | { kind: "line"; who: Person; text: ReactNode; time: string }
+  /** own：見ている人がした更新（右に寄せる・K-1690） */
+  | { kind: "line"; who: Person; text: ReactNode; time: string; own?: boolean }
   | { kind: "run"; title: ReactNode; meta: string; result: string; onOpen?: () => void }
   /** 段 10 などが作った 1 行をそのまま描く（K-702） */
   | { kind: "node"; node: ReactNode };
@@ -367,13 +368,15 @@ export function EditingPost({
   );
 }
 
-/** 変更だけの記録・消した跡の小さな 1 行 */
-export function Line({ who, text, time }: { who: Person; text: ReactNode; time: string }) {
+/** 変更だけの記録・消した跡の小さな 1 行。書き込みと同じ寄せ方（own＝見ている人がした更新は右・ほかは左・K-1690） */
+export function Line({ who, text, time, own }: { who: Person; text: ReactNode; time: string; own?: boolean }) {
   return (
-    <div className="k-talk-line">
+    <div className="k-talk-line" data-own={own || undefined}>
       <Avatar who={who} small glyph="css" />
-      <span>{text}</span>
-      <time className="k-talk-sub">{time}</time>
+      <span className="k-talk-line-text">
+        <span>{text}</span>
+        <time className="k-talk-sub">{time}</time>
+      </span>
     </div>
   );
 }
@@ -485,7 +488,7 @@ export function ThreadList({
             case "editing":
               return <EditingPost key={i} post={it.post} text={it.text} />;
             case "line":
-              return <Line key={i} who={it.who} text={it.text} time={it.time} />;
+              return <Line key={i} who={it.who} text={it.text} time={it.time} own={it.own ?? false} />;
             case "run":
               return <RunCard key={i} title={it.title} meta={it.meta} result={it.result} onOpen={it.onOpen} />;
             case "node":
@@ -546,6 +549,8 @@ export interface ComposerProps {
   textareaRef?: Ref<HTMLTextAreaElement>;
   onKeyDown?: (e: KeyboardEvent<HTMLTextAreaElement>) => void;
   onSend?: () => void;
+  /** 「@」のボタンを押したとき（打つ所に @ を入れて候補を開く） */
+  onAt?: () => void;
   sendDisabled?: boolean;
   /** あれば「送れませんでした」の既定の字の代わりに出す */
   error?: string;
@@ -649,7 +654,8 @@ export function HoldFields({
   );
 }
 
-/** 下の書く欄。@ で人を呼ぶ・状態 ▾・担当 ▾ と 📎 は押せない形・書き込む */
+/** 下の書く欄（チャットの入力の形・K-1690）：角の丸い 1 つの箱に、打つ所と道具の行（クリップ・@・状態 ▾・担当 ▾）と丸い送信ボタン。
+ *  クリップと担当 ▾ は押せない形。Enter は改行のまま（送るのはボタンだけ）。字が増えると箱が伸び、上限の先は打つ所の中だけがスクロールする */
 export function Composer({
   text = "",
   stage = "変えない",
@@ -663,6 +669,7 @@ export function Composer({
   textareaRef,
   onKeyDown,
   onSend,
+  onAt,
   sendDisabled,
   error,
   quote,
@@ -689,29 +696,40 @@ export function Composer({
             ? { value, onChange: (e: ChangeEvent<HTMLTextAreaElement>) => onText?.(e.target.value) }
             : { defaultValue: text })}
         />
-        <div className="k-talk-tools">
-          {stageSlot ?? (
-            <StageSelect
-              stage={stage}
-              {...(stageLocked ? { locked: true } : {})}
-              {...(stageOpen ? { open: true } : {})}
-            />
-          )}
-          <InertButton size="sm" label="担当 変えない（まだ使えません）">
-            担当 変えない ▾
-          </InertButton>
-          <InertButton size="sm" label="ファイルを添える（まだ使えません）">
-            <Paperclip size={13} aria-hidden="true" />
-          </InertButton>
+        <div className="k-talk-bar">
+          <div className="k-talk-tools">
+            <InertButton size="sm" className="k-talk-icon" label="ファイルを添える（まだ使えません）">
+              <Paperclip size={18} aria-hidden="true" />
+            </InertButton>
+            <Button variant="ghost" size="sm" className="k-talk-icon" aria-label="人を呼ぶ" onClick={onAt}>
+              <AtSign size={18} aria-hidden="true" />
+            </Button>
+            {stageSlot ?? (
+              <StageSelect
+                stage={stage}
+                {...(stageLocked ? { locked: true } : {})}
+                {...(stageOpen ? { open: true } : {})}
+              />
+            )}
+            <InertButton size="sm" label="担当 変えない（まだ使えません）">
+              担当 変えない ▾
+            </InertButton>
+          </div>
+          <div className="k-talk-send">
+            <Button
+              size="sm"
+              loading={sending ?? false}
+              disabled={sendDisabled ?? false}
+              onClick={onSend}
+              icon={<ArrowUp size={18} />}
+            >
+              <span className="sr-only">{sending ? "送っています…" : "書き込む"}</span>
+            </Button>
+          </div>
         </div>
       </div>
       {stage === "保留…" ? (holdSlot ?? <HoldFields />) : holdSlot}
-      <div className="k-talk-send">
-        <Button size="sm" loading={sending ?? false} disabled={sendDisabled ?? false} onClick={onSend}>
-          {sending ? "送っています…" : "書き込む"}
-        </Button>
-      </div>
-      <p className="k-talk-sub">状態を変えると、この書き込みと一緒に残る ・ @ で呼ぶ</p>
+      <p className="k-talk-sub">担当者と承認する人には自動で届きます。ほかの人は @ で呼びます</p>
     </div>
   );
 }

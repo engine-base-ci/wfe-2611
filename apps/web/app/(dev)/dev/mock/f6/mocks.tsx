@@ -563,6 +563,7 @@ function view(id: string, theme: Theme): ReactNode {
         {
           kind: "line",
           who: TAKA,
+          own: true,
           text: (
             <>
               <b>高本</b> が書き込みを消しました
