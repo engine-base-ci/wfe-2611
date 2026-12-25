@@ -683,7 +683,7 @@ button.k-ws-switch {
    頁の型は 3 つ。
      ① 何もしない頁：.k-main が流れ、見出しの帯（.k-page-head）が上に残る
      ② 第 2 ナビのある頁（.k-me-wrap・me-sub.css）：上の会社の帯は動かさず、.k-me-wrap の中だけ流れる
-     ③ .k-fixed の頁：動かさない段と流れる箱を分ける（components/k/page.css）。頁の中のどこかに k-fixed があれば、本文は流れず高さを下へ渡す */
+     ③ .k-fixed の頁：動かさない段と流れる箱を分ける（components/k/fixed.css）。頁の中のどこかに k-fixed があれば、本文は流れず高さを下へ渡す */
 :root {
   --shell-stick: var(--k-c-shell-bar-height);
   --shell-pane: calc(var(--k-c-kn-pane-height) - var(--k-c-shell-bar-height));

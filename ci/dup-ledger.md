@@ -145,7 +145,6 @@
 - apps/web/features/F12/ops/views-team.tsx, apps/web/features/F12/ops2/views-skills.tsx — 猶予：案 C2（画面の区画の中の部品と型（F10・F11・F12））でまとめて消す
 - apps/web/features/F10/invite/views.tsx, apps/web/features/F10/members/person-row.tsx — 猶予：案 C2（画面の区画の中の部品と型（F10・F11・F12））でまとめて消す
 - apps/web/features/F12/ops2/operations-screen.tsx, apps/web/features/F12/ops2/templates-screen.tsx — 猶予：案 C2（画面の区画の中の部品と型（F10・F11・F12））でまとめて消す
-- apps/web/features/F10/invite/use-members.ts, apps/web/features/F10/member/member-shape.ts — 猶予：案 C2（画面の区画の中の部品と型（F10・F11・F12））でまとめて消す
 - apps/web/features/F10/member/use-member-remove.ts, apps/web/features/F10/members/use-group-add.ts — 猶予：案 C2（画面の区画の中の部品と型（F10・F11・F12））でまとめて消す
 - apps/web/features/F12/ops/ops-setup.tsx, apps/web/features/F12/ops/views-team.tsx — 猶予：案 C2（画面の区画の中の部品と型（F10・F11・F12））でまとめて消す
 - apps/web/features/F12/ops/use-ops-workspace.ts, apps/web/features/F12/ops/use-ops-workspaces.ts, apps/web/features/F12/ops2/use-ops-inbox.ts, apps/web/features/F12/ops2/use-ops-notices.ts — 猶予：案 C2（画面の区画の中の部品と型（F10・F11・F12））でまとめて消す

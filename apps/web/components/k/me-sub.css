@@ -163,12 +163,19 @@
 }
 
 /* ---- 画面の固定（K-1880・T-55）：会社の帯と第 2 ナビと、頁の題名・タブは動かさず、本文だけを流す ----
-   流れる箱は .k-me-wrap（外枠の側は shell.css の「画面の固定」②）。767 以下は頁全体が流れ、題名だけが上に残る */
+   流れる箱は .k-me-wrap（外枠の側は shell.css の「画面の固定」②）。767 以下は頁全体が流れ、題名だけが上に残る。
+   見出しの行は帯にしない（地なし・余白なし・キャンバス MePC）。残っている間に下の本文が透けないよう、地は行の後ろに敷く */
+.k-main .k-page.k-me-page:not(.k-fixed) > .k-page-head:not([data-mchat]) {
+  top: calc(var(--shell-stick) + var(--k-s-md));
+}
 .k-me-page > .k-page-head {
-  /* 箱の上の余白の一部を帯が持ち、残っている間も字が上端に付かない */
-  margin-top: calc(var(--k-s-md) * -1);
-  padding-top: var(--k-s-md);
-  padding-bottom: var(--k-s-xs);
+  position: relative;
+}
+.k-me-page > .k-page-head::before {
+  content: "";
+  position: absolute;
+  inset: calc(var(--k-s-md) * -1) 0 calc(var(--k-s-xs) * -1);
+  z-index: -1;
   background: var(--k-page);
 }
 @media (min-width: 768px) and (min-height: 480px) {

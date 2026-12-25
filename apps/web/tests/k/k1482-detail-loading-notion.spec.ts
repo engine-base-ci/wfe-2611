@@ -15,7 +15,7 @@ const TITLE = "セイコー商事の 11 月分の請求書を送る";
 /** 跳ねたと数えない差（小数の丸め） */
 const NEAR = 2;
 
-const busy = (page: Page): Locator => page.locator('.k-detail[aria-busy="true"]');
+const busy = (page: Page): Locator => page.locator('.k-detail[aria-busy="true"]').filter({ visible: true });
 const box = (l: Locator) =>
   l.evaluate((e) => {
     const r = e.getBoundingClientRect();

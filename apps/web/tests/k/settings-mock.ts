@@ -165,7 +165,7 @@ export const fieldsTaka = (): FieldA[] => [
     options: [
       opt(uid(0xe101), "SK-2026-11（セイコー商事）", 1),
       opt(uid(0xe102), "MN-2026-08（ミナト工業）", 2),
-      opt(uid(0xe103), "社内", 3),
+      opt(uid(0xe103), "社内", 3, "orange"),
     ],
     position: 10,
     kind_ids: [K_TASK, K_BILL],
@@ -202,7 +202,7 @@ export const fieldsTaka = (): FieldA[] => [
     field_type: "multi_select",
     required: false,
     description: null,
-    options: [opt(uid(0xe111), "経理", 1), opt(uid(0xe112), "営業", 2)],
+    options: [opt(uid(0xe111), "経理", 1, "orange"), opt(uid(0xe112), "営業", 2, "teal-light")],
     position: 40,
     kind_ids: [K_TASK],
     all_kinds: false,

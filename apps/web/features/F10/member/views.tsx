@@ -8,7 +8,7 @@
 import { useState, type ReactNode } from "react";
 import { Avatar, Band, Button, Face, LoadingBody, SkelBar } from "@/components/k";
 import { colorOf, type ColorKey } from "@/components/k/color-of";
-import { Pill, RowButton, SettingCard, SettingRow } from "@/components/k/setting-parts";
+import { Pill, RowButton, SettingCard, SettingNote, SettingRow } from "@/components/k/setting-parts";
 import "@/features/F10/invite/invite.css";
 import "@/features/F10/members/members.css";
 import { BelongCard, SELF_GROUP, type BelongActs } from "./belong";
@@ -147,6 +147,11 @@ function LoginCard({ d }: { d: MemberDetailData }) {
         }
       />
       <SettingRow name="最後に入った" detail={d.lastLogin} />
+      {d.twofaApp ? (
+        <SettingNote>
+          パスワードで入る人が認証アプリをなくしたときに 2 段階認証を戻す操作は、あとで使えるようになります
+        </SettingNote>
+      ) : null}
     </SettingCard>
   );
 }

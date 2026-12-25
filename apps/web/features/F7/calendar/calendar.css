@@ -316,6 +316,10 @@
   .k-f7-calendar-item .k-color-tag-text {
     display: none;
   }
+  /* 炎は丸より背が高い。はみ出す分を上下に逃がし、点の行の高さは丸のまま（日の枠 56 を伸ばさない） */
+  .k-f7-calendar-late {
+    margin-block: calc((var(--k-c-color-tag-dot-height) - var(--k-c-list-late-icon-height)) / 2);
+  }
   .k-f7-calendar-more [data-form="long"] {
     display: none;
   }

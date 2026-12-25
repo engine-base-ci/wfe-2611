@@ -202,7 +202,13 @@ export function useBelong({ d, companyName, onNotice }: UseBelongOpts): { acts: 
         onDone={() => void mg.retry().then(settle)}
         onCancel={mg.cancelStepUp}
       />
-      <StepUp {...role.stepUp} screenId={SCREEN} />
+      <StepUp
+        open={role.stepUp.open}
+        reason={role.stepUp.reason}
+        screenId={SCREEN}
+        onDone={role.stepUp.onDone}
+        onCancel={role.stepUp.onCancel}
+      />
     </>
   );
   return { acts, dialogs };

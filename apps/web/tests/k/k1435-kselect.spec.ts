@@ -263,18 +263,18 @@ test("K1435-UI-010 画面の端から 16px：右端の欄（幅 375・1440）と
   }
 });
 
-test("K1435-UI-011 大きさ（幅 1440・下絵の写しの実測が正）：引き金の高さは、札の無い形が 作る面（状態・選ぶ前）35・帯（AI に任せている・どちらも）32、札の入った形が 36（状態で作業中を選んだ後・帯の種別・表の行の役割）。一覧の箱の幅は 240 以上で引き金の幅以上・高さは 336 以下・項目の高さ 42", async ({
+test("K1435-UI-011 大きさ（幅 1440・下絵の写しの実測が正）：引き金の高さは、札の無い形が 作る面（状態・選ぶ前）35・帯（AI に任せている・どちらも）32。色のタグ（20）が入っても同じ（状態で作業中を選んだ後 35・帯の種別 32）、役割の札が入った表の行は 36。一覧の箱の幅は 240 以上で引き金の幅以上・高さは 336 以下・項目の高さ 42", async ({
   page,
 }) => {
   await open(page);
   expect((await rect(box(page, "状態"))).height).toBeCloseTo(35, 0);
   expect((await rect(box(page, "AI に任せている"))).height).toBeCloseTo(32, 0);
-  expect((await rect(box(page, "種別"))).height).toBeCloseTo(36, 0);
+  expect((await rect(box(page, "種別"))).height).toBeCloseTo(32, 0);
   expect((await rect(box(page, "佐藤 花子の役割"))).height).toBeCloseTo(36, 0);
   await box(page, "状態").click();
   await kList(page).getByRole("option", { name: "作業中", exact: true }).click();
   await expect(kList(page)).toBeHidden();
-  expect((await rect(box(page, "状態"))).height).toBeCloseTo(36, 0);
+  expect((await rect(box(page, "状態"))).height).toBeCloseTo(35, 0);
   const b = box(page, "担当者");
   const tw = (await rect(b)).width;
   await b.click();
@@ -297,7 +297,7 @@ test("K1435-UI-012 表の行の中（size=row・labelHidden）：名前「佐藤
   await b.click();
   await kList(page).getByRole("option", { name: "マネージャー", exact: true }).click();
   await expect(out(page, "role")).toHaveText("マネージャー");
-  await expect(b.locator(".k-color-tag")).toHaveText("マネージャー");
+  await expect(b.locator(".k-chip")).toHaveText("マネージャー");
 });
 
 test("K1435-UI-013 誤りと必須（優先度）：項目名に「*」、欄の下に「優先度を選んでください」（.k-err）が見え、欄は data-invalid。高を押すと誤りの字は消える", async ({

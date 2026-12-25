@@ -59,15 +59,38 @@ for (const [i, t] of TABS.entries())
     await expectHead(page, t.path);
   });
 
+/** 頁を会社の帯の高さの分だけ下げる。流れる箱は本文（.k-me-wrap）か、タブのある頁ではその中の箱（K-1880）。中身の少ない頁でも必ず流れるよう、下に空きを足す */
+async function scrollDown(page: Page): Promise<void> {
+  await page.addStyleTag({
+    content: `.k-tab-panel::after, .k-inv-body::after, .k-me-page:not(:has(.k-tabs-list, .k-inv-tabs))::after
+      { content: ""; display: block; flex: none; height: 1200px; }`,
+  });
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const boxes = [...document.querySelectorAll<HTMLElement>(".k-me-wrap, .k-me-wrap *")];
+        const box = boxes.find(
+          (b) =>
+            /auto|scroll/.test(getComputedStyle(b).overflowY) &&
+            b.scrollHeight > b.clientHeight &&
+            !b.closest(".k-me-sub"),
+        );
+        if (!box) return 0;
+        box.scrollTop = 60;
+        return box.scrollTop;
+      }),
+    )
+    .toBeGreaterThan(0);
+}
+
 test("K1690-UI-006 頁を下げたまま次のタブへ：メンバー → チケットの設定 → 記録 → つないだ AI → 記録 → 設定 → つないだ AI → メンバー のどこでも、会社の帯が隠れない", async ({
   page,
 }) => {
   await openAt(page, owner.token, TABS[0].path);
   await expectHead(page, TABS[0].path);
   for (const i of [1, 2, 3, 2, 4, 3, 0]) {
-    // 会社の帯の高さの分だけ下げる（帯が上の帯の裏に隠れ、第 2 ナビは見えたまま＝押す時に Playwright が頁を動かさない）
-    await head(page).evaluate((el) => window.scrollTo(0, el.getBoundingClientRect().height));
-    await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+    await scrollDown(page);
+    await expectHead(page, "下げた後");
     await tab(page, i).click();
     const to = TABS[i]!.path;
     await expectArrived(page, (u) => u.pathname === to, { message: `${to} へ移る` });

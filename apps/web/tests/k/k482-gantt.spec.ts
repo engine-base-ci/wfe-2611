@@ -522,7 +522,7 @@ test("K482-UI-016 空と失敗：棒の行も期限なしも 0 件の最初の�
   await expect(page.locator(".wx-bar")).toHaveCount(0);
 });
 
-test("K482-UI-022 行の高さは 36px：隣り合う棒の行の間隔が 36・本体の高さは 18 行ほど（目盛り 28×2 段を引いて 36 で割ると 17 以上 19 以下）（幅 1440）", async ({
+test("K482-UI-022 行の高さは 36px：隣り合う棒の行の間隔が 36・本体は窓の中に収まり、12 行以上 19 行以下が入る（目盛り 28×2 段を引いて 36 で割る・K-1880）（幅 1440）", async ({
   page,
 }) => {
   await setup(page);
@@ -537,7 +537,8 @@ test("K482-UI-022 行の高さは 36px：隣り合う棒の行の間隔が 36・
   expect(Math.min(...gaps), "隣り合う棒の行の間隔").toBe(36);
   const body = (await page.locator(".k-f7-gantt-body").boundingBox())!;
   const rows = (body.height - 28 * 2) / 36;
-  expect(rows, "本体に入る行の数").toBeGreaterThanOrEqual(17);
+  expect(body.y + body.height, "本体の下の端").toBeLessThanOrEqual(page.viewportSize()!.height);
+  expect(rows, "本体に入る行の数").toBeGreaterThanOrEqual(12);
   expect(rows, "本体に入る行の数").toBeLessThanOrEqual(19);
 });
 

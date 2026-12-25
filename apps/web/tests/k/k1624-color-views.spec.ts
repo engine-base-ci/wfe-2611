@@ -198,10 +198,9 @@ test("K1624-E2E-002 カレンダー（日の小窓）と概要（数）と自分
   await expect(day).toBeVisible();
   const dayFace = await faceOf(day);
   expect(hue(dayFace)).toEqual(hue(list));
-  await expect(page.getByRole("dialog").locator(".k-color-tag").filter({ hasText: "請求" })).toHaveAttribute(
-    "data-color",
-    "brown",
-  );
+  // その日の行には種別のタグが 1 つずつ在る。請求のチケット（EG-301）の行だけを見る
+  const billRow = page.getByRole("dialog").getByRole("listitem").filter({ hasText: "EG-301" });
+  await expect(billRow.locator(".k-color-tag").filter({ hasText: "請求" })).toHaveAttribute("data-color", "brown");
 
   await open(page, `/tickets?view=overview&scope=${SALES}`);
   const count = page.locator(".k-f7-overview-counts .k-color-tag").filter({ hasText: "確認中" });

@@ -113,6 +113,7 @@ test("K1671-UI-005 書いた後の外枠の読みが落ちても、左のメニ�
   await expect.poll(() => m.approves.length).toBe(1);
   await expect.poll(() => failed).toBe(1);
   await quietFor(page, 300);
+  expect(failed).toBe(1);
   await menuCount(page, 3);
 });
 

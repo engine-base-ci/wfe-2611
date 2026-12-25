@@ -2,6 +2,7 @@
 //   頁（右のパネル）は thread-mock、窓（右・中央）は f7-list-mock の一覧から開き、やり取りの口だけを差し替える。固定の待ちは使わない。
 //   SHOTS_DIR を渡した時だけ、その場所に画面の写真を置く（試験の合否には使わない）。
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import { expectDisabled } from "../_lib/hydrated";
 import { item, mockMine, ok } from "./f7-list-mock";
 import { expectPeek, peek } from "./peek-kit";
 import {
@@ -106,7 +107,7 @@ test("K1720-UI-003 書く欄：何も書いていない間は送れない。Ente
   const t = await mockThread(page);
   await openThread(page);
   const send = panel(page).getByRole("button", { name: "書き込む", exact: true });
-  await expect(send).toBeDisabled();
+  await expectDisabled(send);
   const one = (await rect(box(page))).h;
   await box(page).fill("1 行目");
   await expect(send).toBeEnabled();

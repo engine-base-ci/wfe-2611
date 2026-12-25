@@ -10,7 +10,7 @@ export function PageBody({
   children,
 }: {
   labelledBy?: string;
-  /** 頁の中に流れる箱を持つ（動かさない段と流れる箱を分ける・page.css の k-fixed・K-1880） */
+  /** 頁の中に流れる箱を持つ（動かさない段と流れる箱を分ける・fixed.css の k-fixed・K-1880） */
   fixed?: boolean;
   children: ReactNode;
 }) {

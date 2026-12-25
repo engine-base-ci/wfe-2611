@@ -57,7 +57,7 @@ async function openGantt(page: Page, path = PATH) {
   await open(page, path, 1440);
   await expect(page.locator(".k-f7-gantt-frame[data-placed]")).toBeAttached();
 }
-const bar = (p: Page, i: number): Locator => p.locator(".wx-bar").filter({ hasText: `EG-${i} ` });
+const bar = (p: Page, i: number): Locator => p.locator(".wx-bar").filter({ hasText: new RegExp(`EG-${i}(?!\\d)`) });
 const nameOf = (p: Page, i: number): Locator => bar(p, i).locator(".k-f7-gantt-name");
 const gridRow = (p: Page, text: string): Locator => p.locator(".wx-grid .wx-row").filter({ hasText: text }).first();
 const scaleBtn = (p: Page, name: "日" | "週" | "月") =>

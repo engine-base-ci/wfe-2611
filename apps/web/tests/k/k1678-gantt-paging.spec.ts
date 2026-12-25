@@ -101,8 +101,9 @@ const count = (p: Page): Locator => p.locator(".k-f7-gantt-summary");
 const more = (p: Page): Locator => p.getByRole("button", { name: "もっと見る", exact: true });
 const retry = (p: Page): Locator => p.getByRole("button", { name: "もう一度", exact: true });
 const failLine = (p: Page): Locator => p.locator('.k-list-more[role="alert"]');
-const bar = (p: Page, i: number): Locator => p.locator(".wx-bar").filter({ hasText: `EG-${i} ` });
-const gridRow = (p: Page, i: number): Locator => p.locator(".wx-grid .wx-row").filter({ hasText: `EG-${i} ` });
+const bar = (p: Page, i: number): Locator => p.locator(".wx-bar").filter({ hasText: new RegExp(`EG-${i}(?!\\d)`) });
+const gridRow = (p: Page, i: number): Locator =>
+  p.locator(".wx-grid .wx-row").filter({ hasText: new RegExp(`EG-${i}(?!\\d)`) });
 const fold = (p: Page, i: number): Locator => gridRow(p, i).locator('[data-action="open-task"]');
 const leftOf = async (l: Locator): Promise<number> => (await l.boundingBox())!.x;
 
