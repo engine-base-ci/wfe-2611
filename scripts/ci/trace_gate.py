@@ -29,6 +29,9 @@ T12（2026-09-27 追加）: 決定のメタ amends: [D-xxx.n] で「別の決定
 """
 import argparse, json, os, re, sys, yaml, glob
 
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tickets"))
+import ticket_rows  # noqa: E402  チケットの一覧は md から読む（K-1650）
+
 SNAP = ".spec-sync/trace-snapshot.json"
 
 
@@ -130,11 +133,11 @@ def load_products(cfg):
         if pr.get("archived"): run.archived.update(hits)
     for pr in flat:
         p = pr["file"]
-        if not os.path.exists(p):
+        if not os.path.exists(p) and not ticket_rows.is_here(p):
             missing.append(p); continue
         fld = pr.get("source_field", "source")
         if p.endswith(".json") and pr.get("elements"):
-            d = json.load(open(p, encoding="utf-8"))
+            d = ticket_rows.read_json(p)
             for path in pr.get("elements", []):
                 for e in _dig(d, path):
                     elems.append({"file": p, "path": path,

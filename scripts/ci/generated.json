@@ -131,15 +131,6 @@
    ]
   },
   {
-   "name": "Kaname を作るチケットの一覧",
-   "run": "python3 scripts/tickets/build_index.py",
-   "outputs": [
-    "11_tickets/README.md",
-    "11_tickets/tickets.json",
-    "11_tickets/tickets.csv"
-   ]
-  },
-  {
    "name": "要件一覧（決定ログから）",
    "run": "python3 scripts/ci/trace_gate.py --index",
    "outputs": [

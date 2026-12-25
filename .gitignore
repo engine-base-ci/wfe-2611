@@ -42,3 +42,8 @@ junit/
 .qa/visual-fidelity/out/
 07_functional/段2-F1/gallery/
 web-part/
+# チケットの一覧（scripts/tickets/build_index.py が 11_tickets/K-*.md から作る）。PR のたびに全部の枝がぶつかるので版に入れない（K-1650）
+11_tickets/一覧.md
+11_tickets/tickets.json
+11_tickets/tickets.csv
+11_tickets/.*.tmp

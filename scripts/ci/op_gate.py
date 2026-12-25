@@ -18,6 +18,9 @@
 from __future__ import annotations
 import argparse, glob, json, os, re, sys, time
 
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tickets"))
+import ticket_rows  # noqa: E402  チケットの一覧は md から読む（K-1650）
+
 DEFAULT_VIEWS = ["操作", "状態", "主アクション", "到達性", "横溢れ", "空・止まっている", "表記ゆらぎ", "共通シェル", "部品", "役割の出し分け", "見え方"]
 ID_RE = re.compile(r"\b[A-Z][A-Z0-9]*(?:-[A-Z0-9]+)+-\d{3}(?:-[ABC])?\b")
 
@@ -267,7 +270,7 @@ def main() -> int:
         cfg = json.load(open(cp, encoding="utf-8"))
     views = set(cfg.get("evidence_views", DEFAULT_VIEWS))
     layers = set(cfg.get("layers", ["ui"]))   # 実ブラウザの証拠を要る層（既定 ui）。backend の行は契約の生成テスト（EARS）が証拠＝別ゲート
-    tj = json.load(open(a.tickets, encoding="utf-8"))
+    tj = ticket_rows.read_json(a.tickets)
     if "tickets" in tj:
         # Kaname を作るチケット（11_tickets・D-128.114）：行の「タスク」の列がチケットの番号。--all は、行を持つチケット全部
         #   （作業の段に関わらず、PASS と書いた行は証拠が要る）
