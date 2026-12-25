@@ -13,7 +13,7 @@ const ROWS: GanttRow[] = [
   {
     id: "x1",
     number: "EG-201",
-    title: "【親】セイコー様 来期の契約",
+    title: "EG-201 セイコー様 来期の契約",
     owner: "高本",
     stage: "作業中",
     kind: "parent",
@@ -25,7 +25,7 @@ const ROWS: GanttRow[] = [
   {
     id: "x2",
     number: "EG-202",
-    title: "【親】更新の段取り",
+    title: "EG-202 更新の段取り",
     owner: "高本",
     stage: "作業中",
     kind: "parent",

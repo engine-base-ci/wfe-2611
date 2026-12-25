@@ -25,7 +25,7 @@ const t = (i: number, due: string | null, start: string | null = null) =>
 interface G {
   none: URLSearchParams[];
   noneRows: Record<string, unknown>[];
-  /** 書いた後の 1 行の読み直し（ids・K-1592）に返す行：日を入れた後の行（本物の口は書いた後の行を返す） */
+  /** 書いた後の棒の読み直し（K-1678）に足す行：日を入れた後の行（本物の口は書いた後の行を返す） */
   dated: Record<string, unknown>[];
   more: boolean;
   /** 棒の答えを止める（読み込み中を見る） */
@@ -45,16 +45,8 @@ async function setup(page: Page, o: Partial<Pick<G, "noneRows" | "more" | "hold"
         g.none.push(q);
         return ok(g.noneRows, { next_cursor: g.more ? "c-next" : null });
       }
-      const ids = q.get("ids");
-      if (ids !== null) {
-        const want = new Set(ids.split(","));
-        return ok(
-          g.dated.filter((r) => want.has(String(r["id"]))),
-          { next_cursor: null },
-        );
-      }
       if (g.hold) await g.hold;
-      return ok([t(126, "2026-11-05", "2026-11-02"), t(127, "2026-11-10")], { next_cursor: null });
+      return ok([t(126, "2026-11-05", "2026-11-02"), t(127, "2026-11-10"), ...g.dated], { next_cursor: null });
     },
   });
   await mockPriorities(page);
@@ -142,7 +134,7 @@ test("K1582-UI-006 最後の 1 件に日を入れる（PATCH 成功）：期限�
   const g = await setup(page);
   await page.route(/\/api\/v1\/tickets\/[^/]+$/, async (route) => {
     if (route.request().method() !== "PATCH") return route.fallback();
-    // 書けた行：1 行の読み直し（ids）はこの行を返す（本物の口と同じ・K-1592）
+    // 書いた後の棒の読み直しはこの行も返す（本物の口と同じ・K-1678）
     g.dated = [t(150, "2026-11-12")];
     await route.fulfill({
       status: 200,

@@ -1,28 +1,27 @@
 // チケットの表（K-251・キャンバス Main の表・一覧の共通の部品）。列は list-columns.tsx の 9 つのうち表示設定で選んだもの。
-//   番号と題名は /tickets/<id> へのリンク（next/link：画面の中で移り、外枠の口を読み直さない・K-235）。担当者は頭文字の丸と名前、AI に任せていれば名前の横に「AI」の札（「〈名前〉のAI」とは書かない・D-128.26）。
+//   番号と題名は /tickets/<id> へのリンク（next/link：画面の中で移り、外枠の口を読み直さない・K-235）。担当者は人の丸（共通の部品 Avatar）と普通の字の名前（色つきの札は種別と状態だけ・K-1675）、AI に任せていれば名前の横に「AI」の札（「〈名前〉のAI」とは書かない・D-128.26）。
 //   グループ・予定・実績は一覧の口に値が無いので空（D-144.3）。期限切れの行は期限の横に炎の印（読み上げ「期限切れ」）。題名は字のまま出す（K251-UI-016）。
 //   自分に関わるものは期限で区切る（期限切れ・今日まで・今週・来週以降・件数は出さない）。読んだ行全部を区切り直し、中は口の並びのまま。
-//   下に「もっと見る」（次がある時だけ・押している間は押せない）。次の分が読めなかったら、読んだ行を残して「もう一度」
+//   下に「もっと見る」（次がある時だけ・押している間は押せない）。次の分が読めなかったら、読んだ行を残して「もう一度」（木の続きの 429 は待つ秒の間は押せない）
 //   K-252：一覧・グループの一覧は行の頭に選ぶ印（まだ使えない・disabled。列の頭は td で見出しに数えない・selectable）。
 //     番号と題名のリンクは、広い幅（1024 以上）では移らずに右に詳細を開く（onOpen が開いたら移らない・修飾キーつきは移る）
-//   K-1594：一覧・グループの一覧は親子の木（tree を渡したとき）。行は木の並び（親 → 子 → 孫）で、閉じた親の子孫の行は描かない（tr を出さない）。
+//   K-1594：一覧・グループの一覧は親子の木（tree を渡したとき）。行は口が返した木の並び（親 → 子 → 孫・50 行ずつ・K-1675）で、閉じた親の子孫の行は描かない（tr を出さない）。
 //     行に id（つまみの aria-controls が指す）・data-depth（字下げの段 0〜2）・data-level（木の上の段 1〜）・data-ctx（絞り込みの外の親）。
 //     題名の列に字下げ・つまみ・子の数・札（list-tree-cell.tsx）。絞り込みの外の親は選ぶ印を出さず（セルは空）、期限切れの印も出さない（字を薄く）
 import { Bot, Flame } from "lucide-react";
 import type { Route } from "next";
 import Link from "next/link";
 import { Fragment, memo, type MouseEvent, type ReactNode } from "react";
-import { Button, Checkbox } from "@/components/k";
-import { errorText } from "@/components/k/error-of";
-import { kindTone, personTone, stageTone } from "@/components/k/tone";
-import "./list-avatar-tone.css";
+import { Avatar, Checkbox } from "@/components/k";
+import { kindTone, stageTone } from "@/components/k/tone";
 import * as F7 from "@/features/F7/list-slots";
 import { COLUMN_LABEL, type ColumnKey } from "./list-columns";
-import { indentOf } from "./list-tree";
+import { indentOf, type TreeRow } from "./list-tree";
 import { TreeTitle, treeRowId, type TreeCellProps } from "./list-tree-cell";
 import "./list-tree.css";
 import type { TreeView } from "./use-list-tree";
-import { LIST_RESTART, type ListItem } from "./use-ticket-list";
+import { ListMore } from "./list-more";
+import type { ListItem, ReadError } from "./use-ticket-list";
 import "@/features/F7/overview/tones.css";
 
 const DAY = 86_400_000;
@@ -68,11 +67,7 @@ function Assignee({ row }: { row: ListItem }) {
   const name = row.assignee?.display_name ?? "";
   return (
     <span className="k-list-who">
-      {name ? (
-        <span className="k-list-avatar" aria-hidden="true" data-f7-tone={personTone(row.assignee?.id ?? name)}>
-          {name.slice(0, 1)}
-        </span>
-      ) : null}
+      {name ? <Avatar id={row.assignee?.id ?? name} name={name} /> : null}
       {name}
       {row.delegated_to_clone ? (
         <span className="k-list-ai" role="img" aria-label="AI に任せている" title="AI に任せている">
@@ -222,6 +217,19 @@ const Row = memo(function Row({ row, columns, selectable, open, onOpen, tree }: 
   );
 }, sameRow);
 
+/** 木の 1 行の中身が同じか（続きの行が届くたびに組を作り直すので、替わっていない行は描き直さない） */
+function sameNode(a: TreeRow | undefined, b: TreeRow | undefined): boolean {
+  if (a === undefined || b === undefined) return a === b;
+  return (
+    a.row === b.row &&
+    a.depth === b.depth &&
+    a.parentId === b.parentId &&
+    a.kids === b.kids &&
+    a.firstKid === b.firstKid &&
+    a.ctx === b.ctx
+  );
+}
+
 /** Row の渡す物が同じか（tree は毎回作る組なので中身で比べる） */
 function sameRow(a: RowProps, b: RowProps): boolean {
   return (
@@ -230,7 +238,7 @@ function sameRow(a: RowProps, b: RowProps): boolean {
     a.selectable === b.selectable &&
     a.open === b.open &&
     a.onOpen === b.onOpen &&
-    a.tree?.node === b.tree?.node &&
+    sameNode(a.tree?.node, b.tree?.node) &&
     a.tree?.uid === b.tree?.uid &&
     a.tree?.open === b.tree?.open &&
     a.tree?.setOpen === b.tree?.setOpen
@@ -244,7 +252,7 @@ export interface ListTableProps {
   sections: boolean;
   hasMore: boolean;
   loadingMore: boolean;
-  moreError: string | null;
+  moreError: ReadError | null;
   onMore: () => void;
   /** 行の頭に選ぶ印（一覧・グループの一覧だけ） */
   selectable?: boolean;
@@ -335,33 +343,7 @@ export function ListTable({
           </tbody>
         </table>
       </div>
-      {moreError === LIST_RESTART ? (
-        // 続きの鍵が読めず最初の分から読み直した（K-478）：正本の文を全部出し、続きは「もっと見る」で読む
-        <div className="k-list-more" role="alert">
-          <span>
-            {errorText(moreError).title}
-            {errorText(moreError).body}
-          </span>
-          {hasMore ? (
-            <Button variant="outlined" loading={loadingMore} onClick={onMore}>
-              もっと見る
-            </Button>
-          ) : null}
-        </div>
-      ) : moreError ? (
-        <div className="k-list-more" role="alert">
-          <span>{errorText(moreError).title}</span>
-          <Button variant="outlined" onClick={onMore}>
-            もう一度
-          </Button>
-        </div>
-      ) : hasMore ? (
-        <div className="k-list-more">
-          <Button variant="outlined" loading={loadingMore} onClick={onMore}>
-            もっと見る
-          </Button>
-        </div>
-      ) : null}
+      <ListMore hasMore={hasMore} loading={loadingMore} error={moreError} onMore={onMore} />
     </>
   );
 }

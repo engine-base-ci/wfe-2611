@@ -8,6 +8,7 @@
 import { ph } from "./phrase";
 import { Badge, Button, ErrorState, Loading, PAGE_ERROR, type PageShape } from "@/components/k";
 import { InertButton } from "@/features/F4/create-ticket/detail-head";
+import { RoomLink } from "./room-link";
 import "./room.css";
 
 export interface NowView {
@@ -61,13 +62,13 @@ function NowCard({ now, asleep }: { now: NowView | null; asleep: boolean }) {
       </div>
     );
   return (
-    <a className="k-room-now" href={now.href ?? `/tickets/${now.ticket}`}>
+    <RoomLink className="k-room-now" href={now.href ?? `/tickets/${now.ticket}`}>
       <span className="k-room-now-meta">{`${now.ticket} ・ ${now.since}`}</span>
       <span className="k-room-now-title">{now.title}</span>
       {now.percent !== undefined ? (
         <progress className="k-room-bar" max={100} value={now.percent} aria-label="進み" />
       ) : null}
-    </a>
+    </RoomLink>
   );
 }
 
@@ -150,11 +151,11 @@ export function RoomOverview({ now, next, waiting, growth, asleep = false }: Roo
             <b>あなたを待っている物はありません</b>
           </p>
         ) : (
-          <a className="k-room-wait" href="/approvals">
+          <RoomLink className="k-room-wait" href="/approvals">
             <b>あなたを待っています</b>
             {waiting.approvals > 0 ? <Badge tone="warning">{`承認 ${waiting.approvals}`}</Badge> : null}
             {waiting.stopped > 0 ? <Badge tone="danger">{`止まった ${waiting.stopped}`}</Badge> : null}
-          </a>
+          </RoomLink>
         )}
       </section>
       <GrowthCard g={growth} />
@@ -163,6 +164,7 @@ export function RoomOverview({ now, next, waiting, growth, asleep = false }: Roo
 }
 
 /** PC がまだ（PS0・キャンバス OnRoom）：PC をつなぐ案内。話すだけはできるが、実行は PC が要る */
+//   PC の案内（/setup/bridge）は丸ごと読み直すまま：そこで変わる PC の印を、外枠の口の読み直しが新しくする（K-1671）
 /** ボタンの形のリンク（本番の行き先がある時）。無ければ押しても動かないボタン（下絵） */
 function Act({ href, variant, children }: { href?: string; variant: "primary" | "outlined"; children: string }) {
   if (!href) return <Button variant={variant}>{children}</Button>;
@@ -214,9 +216,9 @@ export function RoomFirst({ name = "高本のAI", createHref }: { name?: string;
       </p>
       <div className="k-room-empty-acts">
         {createHref ? (
-          <a className="k-btn" data-variant="outlined" data-size="md" href={createHref}>
+          <RoomLink className="k-btn" data-variant="outlined" data-size="md" href={createHref}>
             チケットを作る
-          </a>
+          </RoomLink>
         ) : (
           <InertButton>チケットを作る</InertButton>
         )}
@@ -240,9 +242,9 @@ export function TalkEntry({ name, href }: { name: string; href?: string }) {
     <div className="k-room-entry" role="group" aria-label="話す">
       <span className="k-room-entry-text">{`${name} と話す`}</span>
       {href ? (
-        <a className="k-btn" data-variant="primary" data-size="sm" href={href}>
+        <RoomLink className="k-btn" data-variant="primary" data-size="sm" href={href}>
           話す
-        </a>
+        </RoomLink>
       ) : (
         <Button variant="primary" size="sm">
           話す

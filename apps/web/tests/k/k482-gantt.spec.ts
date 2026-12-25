@@ -72,8 +72,6 @@ const HOLD = { reason: "先方の確認待ち", resume: "山田様から回答�
 
 interface Gantt {
   list: URLSearchParams[];
-  /** 残りを完了で埋める読み（done=true・sort=due_on_desc・K-1592 のレビューの直し 2 回目）。棒の読み（list）とは別に数える */
-  fills: URLSearchParams[];
   none: URLSearchParams[];
   tickets: string[];
   patches: { id: string; body: Record<string, unknown> }[];
@@ -86,7 +84,6 @@ interface Gantt {
 async function setup(page: Page, o: { rows?: Row[]; none?: Row[] } = {}) {
   const c: Gantt = {
     list: [],
-    fills: [],
     none: [],
     tickets: [],
     patches: [],
@@ -100,11 +97,6 @@ async function setup(page: Page, o: { rows?: Row[]; none?: Row[] } = {}) {
       if (q.get("due") === "none") {
         c.none.push(q);
         return ok(c.noDate, { next_cursor: null });
-      }
-      // 完了の読み：この作り物の行は棒の読み（done=false）に全部返しているので、こちらは 0 件
-      if (q.get("sort") === "due_on_desc") {
-        c.fills.push(q);
-        return ok([], { next_cursor: null });
       }
       c.list.push(q);
       if (c.listFail !== null) return { status: c.listFail, body: { error: "error", code: "INTERNAL" } };
@@ -197,7 +189,7 @@ async function dragBar(page: Page, b: Locator, dx: number) {
 }
 const left = async (b: Locator) => (await b.boundingBox())!.x;
 
-test("K482-UI-001 開く：/tickets?view=gantt&scope=営業 で、タブ「ガント」が今いる・左の表の見出しは 件名・担当者・状態・棒が出る。棒の口は 1 回（view=all・scope_id・fields=start_on・sort=due_on・limit=100・due_from は付けない〈K-1592〉）・期限なしの口は 1 回（due=none・done=false）・保留の口（getTicket）は 0 回・書く口は 0 回", async ({
+test("K482-UI-001 開く：/tickets?view=gantt&scope=営業 で、タブ「ガント」が今いる・左の表の見出しは 件名・担当者・状態・棒が出る。棒の口は 1 回（view=all・scope_id・gantt=true・fields=start_on・limit=50・sort と done と due_from は付けない〈K-1678〉）・期限なしの口は 1 回（due=none・done=false）・保留の口（getTicket）は 0 回・書く口は 0 回", async ({
   page,
 }) => {
   const { c } = await setup(page);
@@ -210,28 +202,25 @@ test("K482-UI-001 開く：/tickets?view=gantt&scope=営業 で、タブ「ガ�
   expect(queryOf(c.list[0]!)).toMatchObject({
     view: "all",
     scope_id: SALES,
-    done: "false",
+    gantt: "true",
     fields: "start_on",
-    sort: "due_on",
-    limit: "100",
+    limit: "50",
   });
-  // 帯に完了の欄が無い：残りを完了（期限の新しい順）で埋める読みが 1 回（K-1592 のレビューの直し 2 回目）
-  expect(c.fills).toHaveLength(1);
-  expect(queryOf(c.fills[0]!)).toMatchObject({ view: "all", scope_id: SALES, done: "true", sort: "due_on_desc" });
-  expect(queryOf(c.list[0]!)["due_from"]).toBeUndefined();
+  // 並びは口が決める・完了と完了以外を分けて読まない（K-1678）
+  for (const name of ["sort", "done", "due_from", "cursor"]) expect(queryOf(c.list[0]!)[name], name).toBeUndefined();
   expect(c.none).toHaveLength(1);
   expect(queryOf(c.none[0]!)).toMatchObject({ due: "none", done: "false", scope_id: SALES });
   expect(c.tickets).toEqual([]);
   expect(writes.n).toBe(0);
 });
 
-test("K482-UI-002 行と棒：親の下に子が並ぶ（親は「【親】」つき）・棒は番号の字を状態の色で・期限切れ（EG-100）は赤い線（data-late）・保留（EG-118）は保留の色。今日（11/02）の列と土日の列に色が付く", async ({
+test("K482-UI-002 行と棒：親の下に子が並ぶ（親の件名も「番号 題名」・K-1678）・棒は番号の字を状態の色で・期限切れ（EG-100）は赤い線（data-late）・保留（EG-118）は保留の色。今日（11/02）の列と土日の列に色が付く", async ({
   page,
 }) => {
   await setup(page);
   await openGantt(page);
-  const parent = (await page.getByText("【親】セイコー様 保守契約の更新").boundingBox())!;
-  const child = (await page.getByText("更新の見積を作る").first().boundingBox())!;
+  const parent = (await page.locator(".wx-grid").getByText("EG-124 セイコー様 保守契約の更新").boundingBox())!;
+  const child = (await page.locator(".wx-grid").getByText("EG-126 更新の見積を作る").boundingBox())!;
   expect(parent.y).toBeLessThan(child.y);
   await expect(bar(page, "EG-100").locator(".k-f7-gantt-bar")).toHaveAttribute("data-late", "true");
   await expect(bar(page, "EG-118").locator(".k-f7-gantt-bar")).toHaveAttribute("data-f7-tone", "hold");
@@ -257,7 +246,6 @@ test("K482-UI-003 道具：目盛り「日」「週」「月」を押すと棒�
   // 来ないことを見る：押した後に少し待ってから数える（K-1592 のレビューの直し）
   await quietFor(page, 500);
   await expect.poll(() => c.list.length).toBe(before);
-  await expect.poll(() => c.fills.length).toBe(1);
   for (const name of ["前へ", "次へ"])
     await expect(tools(page).getByRole("button", { name, exact: true })).toHaveCount(0);
 });
@@ -563,8 +551,6 @@ test("K482-UI-021 棒の口が 500：E-PAGE-007 の文と「もう一度」が�
   await page.getByRole("button", { name: "もう一度", exact: true }).click();
   await expect(bar(page, "EG-126")).toBeVisible();
   expect(c.list).toHaveLength(2);
-  // 落ちた 1 回目は完了の読みへ進まない・読み直した 2 回目だけが完了を読む
-  expect(c.fills).toHaveLength(1);
 });
 
 test("K482-UI-017 スマホ（幅 375）：ガントのタブは出ない。URL を直に開くとチャートは出さず「スマホではガントを出しません。カレンダーか一覧で見てください」。一覧の口・期限なしの口は 0 回（読まない）で、横溢れ 0。幅 768 以上では出る", async ({
@@ -583,16 +569,19 @@ test("K482-UI-017 スマホ（幅 375）：ガントのタブは出ない。URL 
   await expect(bar(page, "EG-126")).toBeVisible();
 });
 
-test("K482-UI-018 幅 768・1024・1440：ページの横溢れ 0（チャートは中でスクロールする）。左の表は 件名が伸び、担当者・状態は決めた幅（72）", async ({
+test("K482-UI-018 幅 768・1024・1440：ページの横溢れ 0（チャートは中でスクロールする）。左の表は 件名が伸び、担当者（丸いアイコン＋名前・K-1677）は 120・状態は 72 の決めた幅", async ({
   page,
 }) => {
   await setup(page);
   for (const w of WIDTHS.filter((x) => x >= 768)) {
     await openGantt(page, w);
     expect(await overflowX(page), `幅 ${w}`).toBe(0);
-    for (const name of ["担当者", "状態"]) {
+    for (const [name, width] of [
+      ["担当者", 120],
+      ["状態", 72],
+    ] as const) {
       const head = page.locator(".wx-grid .wx-header .wx-cell", { hasText: name }).first();
-      expect(Math.round((await head.boundingBox())!.width), `幅 ${w} ${name}`).toBe(72);
+      expect(Math.round((await head.boundingBox())!.width), `幅 ${w} ${name}`).toBe(width);
     }
   }
 });
@@ -667,12 +656,16 @@ test("K482-UI-020 モック gantt-filter（v104-controls・帯の下のガント
     bad.push(...r.bad);
   };
   await run("gantt-filter", GANTT_PAIRS, async (p) => {
-    // 見本の最初の棒は親（【親】セイコー様 保守契約の更新・作業中）。最初の棒と状態の札が同じ物になるよう、親とその子を先に並べる（中身は比べない）
+    // 見本の最初の棒は親（セイコー様 保守契約の更新・作業中）。最初の棒と状態の札が同じ物になるよう、親とその子を先に並べる（中身は比べない）。
+    //   並びは口が期限の早い順に決める（K-1678）ので、ほかの行の期限は家族の一番早い期限（11/02）より後にする
     const family = new Set(["EG-124", "EG-125", "EG-126", "EG-129", "EG-130"]);
     const head = ROWS.filter((r) => family.has(r.number)).map((r) =>
       r.number === "EG-124" ? { ...r, stage: { id: "st-doing", name: "作業中", key: "doing" } } : r,
     );
-    await setup(p, { rows: [...head, ...ROWS.filter((r) => !family.has(r.number))] });
+    const rest = ROWS.filter((r) => !family.has(r.number)).map((r) =>
+      (r.due_on ?? "") < "2026-11-03" ? { ...r, due_on: "2026-11-03" } : r,
+    );
+    await setup(p, { rows: [...head, ...rest] });
     await openGantt(p);
   });
   await run("f7-gantt-move", MOVE_PAIRS, async (p) => {

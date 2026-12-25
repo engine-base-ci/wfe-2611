@@ -1010,14 +1010,7 @@
   --k-c-list-tag-pad: 1px var(--k-s-sm);
   --k-c-list-tag-text: var(--k-text-label-md);
   --k-c-list-tag-fw: 500;
-  --k-c-list-tag-min-width: 44px;
-  --k-c-list-avatar-bg: var(--k-d-lavender);
-  --k-c-list-avatar-fg: var(--k-on-primary);
-  --k-c-list-avatar-radius: var(--k-r-full);
-  --k-c-list-avatar-text: var(--k-text-label-xs);
-  --k-c-list-avatar-width: 20px;
-  --k-c-list-avatar-height: 20px;
-  --k-c-list-avatar-fw: 400;
+  --k-c-list-tag-min-width: 64px;
   --k-c-list-ai-fg: var(--k-on-surface-variant);
   --k-c-list-ai-border: 1px solid var(--k-line);
   --k-c-list-ai-radius: var(--k-r-full);
@@ -1028,7 +1021,7 @@
   --k-c-list-chips-gap: 6px;
   --k-c-list-chips-margin: 0 0 0 var(--k-s-sm);
   --k-c-list-tools-gap: 6px;
-  --k-c-list-who-gap: 5px;
+  --k-c-list-who-gap: var(--k-s-sm);
   --k-c-list-late-margin: 0 0 0 3px;
   --k-c-list-late-va: -1px;
   --k-c-list-late-icon-width: 12px;

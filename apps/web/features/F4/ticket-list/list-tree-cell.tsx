@@ -3,7 +3,7 @@
 //   並び：字下げ → つまみ（子のある行だけ。無い行は同じ幅を空けて題名をそろえる）→ 題名のリンク → 子の数「子 N」→「n 段目」→ 札「絞り込みの外」。
 //   つまみは <button aria-expanded>、名前は「EG-100 の子 3 件を閉じる／開く」。押す・Enter・Space で開け閉め、
 //     右の矢印で開く・左の矢印で閉じる（もう閉じている・子の行のつまみなら、親のつまみに焦点を戻す）。表は table のまま（treegrid にしない）。
-//     aria-controls は開いているときだけ、すぐ下の最初の子の行の id を 1 つ（閉じた子の行は DOM に無い・子が多い親で id の長い並びにしない）。
+//     aria-controls は開いていて最初の子の行が手元に在るときだけ、その行の id を 1 つ（閉じた子の行は DOM に無い・子が多い親で id の長い並びにしない）。
 //   段：字下げは行の data-depth（0〜2・list-tree.css）が決める（style は書かない）。2・3 段目は読み上げに「n 段目」を足す（sr-only）。
 //     4 段目からは同じ字を見える形で出す。
 //   札「絞り込みの外」はガントの案 A と同じ点線（state-empty の線）。見える字（aria-hidden）と読み上げの字（sr-only）を分けて持ち、
@@ -40,15 +40,14 @@ function Toggle({ node, uid, open, setOpen }: TreeCellProps) {
       document.getElementById(treeToggleId(uid, node.parentId))?.focus();
     }
   };
-  const first = node.kids[0];
   return (
     <button
       type="button"
       id={treeToggleId(uid, node.id)}
       className="k-list-tree-toggle"
       aria-expanded={open}
-      aria-controls={open && first !== undefined ? treeRowId(uid, first) : undefined}
-      aria-label={toggleLabelOf(node.row.number, node.kids.length, open)}
+      aria-controls={open && node.firstKid !== null ? treeRowId(uid, node.firstKid) : undefined}
+      aria-label={toggleLabelOf(node.row.number, node.kids, open)}
       onClick={() => setOpen(node.id, !open)}
       onKeyDown={onKey}
     >
@@ -65,12 +64,12 @@ export function TreeTitle({ link, ...cell }: TreeCellProps & { link: ReactNode }
   return (
     <span className="k-list-tree-line">
       <span className="k-list-tree-indent" aria-hidden="true" />
-      {node.kids.length > 0 ? <Toggle {...cell} /> : <span className="k-list-tree-spacer" aria-hidden="true" />}
+      {node.kids > 0 ? <Toggle {...cell} /> : <span className="k-list-tree-spacer" aria-hidden="true" />}
       {level ? <span className="sr-only">{level}</span> : null}
       {link}
-      {node.kids.length > 0 ? (
+      {node.kids > 0 ? (
         <span className="k-list-tree-kids">
-          子 {node.kids.length}
+          子 {node.kids}
           <span className="sr-only"> 件</span>
         </span>
       ) : null}

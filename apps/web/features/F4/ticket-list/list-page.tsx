@@ -14,17 +14,19 @@
 //   概要・カレンダー・ガントのときは一覧の口を読まない。グループを選んでも、その見え方（区画が本物のとき）を残す
 // K-1415：窓（K-1411 の TicketPeekHost）に今の見え方の読み直しを渡す（窓から消した後・元に戻した後に呼ぶ・D-128.187・answer=7089daddfb52）。
 //   一覧の見え方は一覧の読み直し、カレンダー・ガントはその区画の問い合わせ（鍵の頭 f7-calendar・f7-gantt）を読み直す。区画の部品は触らない
-// K-1594：一覧・グループの一覧は親子の木（表示設定の「まとめる＝親子」・既定）。全部の行（2,000 件まで）と絞り込みの外の親を読んでから
+// K-1594・K-1675：一覧・グループの一覧は親子の木（表示設定の「まとめる＝親子」・既定）。口が返す木の並びを 50 行ずつ読み（続きは「もっと見る」）、
 //   親 → 子 → 孫の段で出し、題名の列のつまみで開け閉めする。「まとめる＝なし」は前の平らな一覧（50 件ずつ・「もっと見る」）。
 //   自分に関わるものは今のまま（期限の区切り・平ら）。スマホの幅（767 以下）の木は題名の列を選ぶ印のすぐ後に出す
 // K-1596：会社の追加項目。帯と「詳しく」の絞り込み（URL の cf）は FILTER_KEYS の欄として一覧の口にそのまま送る。
 //   追加項目の絞り込み（URL の cf・K-1596）は、マスタと照らしてから口に送る（use-cf-ready.ts・古い cf で一瞬 0 件を出さない）。
 //   追加項目の列（表示設定の組・cf_fields・列の覚え）は第 1 段では出さない・送らない・読まない。第 2 段（K-1594 の表の作り直しの後）で
 //     useCustomColumns を ListBody の columns.custom に渡し、cf_fields を口に足し、表に custom-field-cell.tsx で描く
+// K-1672：グループの一覧・概要・カレンダー・ガントは、?scope= が正しい uuid なら外枠の答え（見えるグループか）を待たずに口を始める。
+//   見えないグループ・無いグループ・外枠の口の失敗の見え方は外枠の答えだけで決める（待つ間は、口の答えも失敗も出さずに読み込み中のまま）。
+//   概要・カレンダー・ガントは待つ間も同じ位置に同じ部品を置き、待つ間の形を waiting で渡す。はじめにやることの口はグループの一覧では読まない（箱を出さない）
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { isUuid } from "@kaname/contracts";
-import { Info } from "lucide-react";
 import { ErrorState, Loading, SkelBar } from "@/components/k";
 import { PAGE_ERROR, errorCodeOf } from "@/components/k/error-of";
 import * as F7 from "@/features/F7/list-slots";
@@ -41,7 +43,7 @@ import { usePeek, type Peek } from "../ticket-peek/use-peek";
 import { titleFirst, useColumns } from "./list-columns";
 import { useCfReady } from "./use-cf-ready";
 import { ListSearch, ListTools } from "./list-filter";
-import { LIST_CAP_NOTE, countTextOf } from "./list-tree";
+import { countTextOf } from "./list-tree";
 import { MineCards, MineFilter } from "./list-mine-parts";
 import { FirstSide, MainSide } from "./list-side";
 import { ListTable, type OpenRow } from "./list-table";
@@ -80,7 +82,7 @@ const CALENDAR_KEY = ["f7-calendar"] as const;
 const GANTT_KEY = ["f7-gantt"] as const;
 
 /** 窓から消した後・元に戻した後に読み直す、今の見え方の読み（概要は持たない）。
- *  一覧は、消した・戻したチケットの id が分かればその行だけを読み直す（木は全部を読み直さない・K-1594。平らな一覧は前のとおり 1 回の口） */
+ *  一覧の木は、前の行を残したまま手元にあった行数の分を読み直して差し替える（K-1675。平らな一覧は前のとおり 1 回の口） */
 function useViewReload(view: ListView, data: TicketList): PeekReload | undefined {
   const qc = useQueryClient();
   // お知らせの「元に戻す」は消した時の関数を持ち続ける。押した時の絞り（言葉・並べ方・まとめる）で読み直すよう、今の読みを ref から引く
@@ -92,7 +94,7 @@ function useViewReload(view: ListView, data: TicketList): PeekReload | undefined
     if (view === "calendar") return () => void qc.invalidateQueries({ queryKey: CALENDAR_KEY });
     if (view === "gantt") return () => void qc.invalidateQueries({ queryKey: GANTT_KEY });
     if (view === "overview") return undefined;
-    return (target) => (target ? now.current.refresh([target.id]) : now.current.reload());
+    return () => now.current.refresh();
   }, [qc, view]);
 }
 
@@ -194,11 +196,10 @@ interface BodyProps {
 
 const NO_ROWS: readonly ListItem[] = [];
 
-/** 窓に開いている番号の行の id（一覧の行 → ids で読んだ親の順に引く。無ければ null） */
-function openIdOf(number: string | null, rows: readonly ListItem[], parents: readonly ListItem[]): string | null {
+/** 窓に開いている番号の行の id（手元の行から引く。まだ手元に無ければ null＝印も付かず、何もしない） */
+function openIdOf(number: string | null, rows: readonly ListItem[]): string | null {
   if (number === null) return null;
-  const hit = rows.find((r) => r.number === number) ?? parents.find((r) => r.number === number);
-  return hit?.id ?? null;
+  return rows.find((r) => r.number === number)?.id ?? null;
 }
 
 /** 一覧が読めなかった 1 件（送りすぎは待つ秒を出し、その間「もう一度」を押せない） */
@@ -231,21 +232,16 @@ function ListBody({
   const viewer = useViewer(true);
   // 右の列の口（はじめにやること・承認待ち）は一覧の答えを待たずに最初に呼ぶ（段を 1 にする・K-235）。
   //   はじめにやることは、はじめて（0 件）のときだけ箱を出す。承認待ちは外枠の数と同じ問い合わせ（口は 1 本）
-  const setup = useSetupTasks(true);
+  //   グループの一覧は はじめて にならない（箱を出さない）ので読まない（K-1672）
+  const setup = useSetupTasks(!scoped);
   // 右の列（承認待ちの行）は自分に関わるものだけ（一覧はキャンバス List に右の列が無い）
   const approvals = useApprovals(mine);
   const columns = useColumns();
   // 親子の木（一覧・グループの一覧で「まとめる＝親子」の読みが届いたとき）。木でないときは空の木を持つだけ（描かない）
   const treeData = list.state === "ok" ? list.tree : undefined;
-  // 窓に開いている行：一覧の行と、ids で読んだ親（絞り込みの外の親）の両方から番号を引く（薄い親を開いても印が付き、祖先が開く）
-  const openId = openIdOf(side.openNumber, list.state === "ok" ? list.rows : NO_ROWS, treeData?.parents ?? NO_ROWS);
-  const treeView = useListTree(
-    treeData && list.state === "ok" ? list.rows : NO_ROWS,
-    treeData?.parents ?? NO_ROWS,
-    treeKey,
-    openId,
-    treeData?.plain ?? false,
-  );
+  // 窓に開いている行（木では絞り込みの外の親も手元の行に在る＝薄い親を開いても印が付き、祖先が開く）
+  const openId = openIdOf(side.openNumber, list.state === "ok" ? list.rows : NO_ROWS);
+  const treeView = useListTree(treeData && list.state === "ok" ? list.rows : NO_ROWS, treeKey, openId);
   const phone = usePhoneWidth();
   // 表に渡す列は同じ組を使い回す（行の memo が効く：1 つ開け閉めしたとき、替わる行だけ描き直す）
   const tableColumns = useMemo(
@@ -286,14 +282,7 @@ function ListBody({
           </F7.MineChipsSlot>
         ) : (
           <>
-            {treeData?.capped ? (
-              // 上限で止めた一言：表の箱の中の帯（下絵 tickets-list-tree の capnote）
-              <p className="k-list-tree-note" role="status">
-                <Info aria-hidden="true" />
-                {LIST_CAP_NOTE}
-              </p>
-            ) : null}
-            {data.reloadError ? <ReloadNote error={data.reloadError} onRetry={data.reload} /> : null}
+            {data.reloadError ? <ReloadNote error={data.reloadError} onRetry={data.refresh} /> : null}
             <ListTools
               columns={columns}
               extra={extra}
@@ -303,7 +292,7 @@ function ListBody({
               {...(treeData
                 ? {
                     tree: {
-                      count: countTextOf(treeView.tree, treeData.capped),
+                      count: countTextOf(treeView.tree.hits, treeData, list.next !== null),
                       hasParents: treeView.tree.parents.length > 0,
                       anyOpen: treeView.anyOpen,
                       onAll: treeView.setAll,
@@ -325,7 +314,7 @@ function ListBody({
           hasMore={list.next !== null && !data.reloading}
           loadingMore={data.loadingMore}
           moreError={data.moreError}
-          onMore={data.loadMore}
+          onMore={() => data.loadMore(treeView.visibleCount)}
         />
         {list.rows.length === 0 ? (
           <p className="k-list-none">
@@ -390,16 +379,30 @@ export function TicketListPage({ view, scope = null, onCreate }: TicketListPageP
   const q = query.place === place ? query.q : "";
   const onQuery = useCallback((next: string) => setQuery({ place, q: next }), [place]);
   const scopeId = group.state === "ok" ? group.row.id : null;
+  // 口に渡すグループ：外枠の答えを待つ間は URL の id（形は useScope が確かめた）。答えの行と同じ id なので、答えの後に読み直さない
+  const waiting = group.state === "pending";
+  const readScopeId = waiting ? scope : scopeId;
+  // カレンダー・ガントに渡す、待つ間の形（既定の棒だけ）。待っていなければ渡さない
+  const held = waiting
+    ? {
+        waiting: (
+          <div className="k-list-body">
+            <Loading />
+          </div>
+        ),
+      }
+    : {};
   const [extra, setExtra] = useUrlExtra(FILTER_KEYS);
   // 概要・カレンダー・ガントのときは一覧の口を読まない（その区画が自分の口を読む）
-  const enabled = ready && !isViewTab(listView) && (group.state === "none" || group.state === "ok");
+  //   見えないグループ・外枠の口の失敗と分かったら読まない（走っている読みは止める）
+  const enabled = ready && !isViewTab(listView) && (group.state === "none" || group.state === "ok" || waiting);
   // 追加項目の絞り込み（cf）はマスタと照らしてから送る（一覧だけ。自分に関わるものは帯が無く、届いた cf のまま送る）
   const cf = useCfReady(extra, enabled && listView === "all");
   // 表示設定の「まとめる」（親子が既定・このブラウザに覚える）。木にするのは一覧・グループの一覧だけ（use-ticket-list が view=all で見る）
   const grouping = useListGroup();
   const data = useTicketList(listView, enabled && cf.ready, {
     q,
-    scopeId,
+    scopeId: readScopeId,
     extra: cf.extra,
     tree: grouping.group === "family",
   });
@@ -427,26 +430,21 @@ export function TicketListPage({ view, scope = null, onCreate }: TicketListPageP
           <div className="k-list-body">
             <ErrorState code={group.code} acts={[group.retry]} />
           </div>
-        ) : group.state === "pending" ? (
-          // 一覧はグループの答えを待つ間も言葉の欄と表の形の棒（R13）。見え方のタブ（概要・カレンダー・ガント）は答えの後に替わるので既定の棒だけ
-          isViewTab(listView) ? (
-            <div className="k-list-body">
-              <Loading />
-            </div>
-          ) : (
-            <div className="k-list-body">
-              <section className="k-list-main" aria-labelledby="tickets-title">
-                <ListSearch onQuery={onQuery} extra={extra} onExtra={setExtra} />
-                <Loading shape="table" />
-              </section>
-            </div>
-          )
         ) : listView === "overview" ? (
-          <F7.OverviewSlot scopeId={scopeId} />
+          // 概要は待つ間も同じ部品を置く（口を始める・答えの後に部品を作り直さない）。待つ間の見え方は既定の棒だけ
+          <F7.OverviewSlot scopeId={readScopeId} waiting={waiting} />
         ) : listView === "calendar" ? (
-          <F7.CalendarSlot scopeId={scopeId} onOpen={peek.open} />
+          <F7.CalendarSlot scopeId={readScopeId} onOpen={peek.open} {...held} />
         ) : listView === "gantt" ? (
-          <F7.GanttSlot scopeId={scopeId} onOpen={peek.open} />
+          <F7.GanttSlot scopeId={readScopeId} onOpen={peek.open} {...held} />
+        ) : waiting ? (
+          // 一覧はグループの答えを待つ間も言葉の欄と表の形の棒（R13）
+          <div className="k-list-body">
+            <section className="k-list-main" aria-labelledby="tickets-title">
+              <ListSearch onQuery={onQuery} extra={extra} onExtra={setExtra} />
+              <Loading shape="table" />
+            </section>
+          </div>
         ) : (
           <ListBody
             view={listView}
