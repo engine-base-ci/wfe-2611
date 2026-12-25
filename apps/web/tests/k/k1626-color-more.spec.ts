@@ -16,7 +16,7 @@ import { M_DEC, mockMilestones, type MMock } from "./milestones-mock";
 import { fieldOf } from "./detail-body-mock";
 import { MILESTONES, mockNotion, openNotion, propValue } from "./notion-detail-mock";
 import { mockPriorities } from "./priorities-mock";
-import { F_PJ, mockSettings } from "./settings-mock";
+import { F_PJ, fieldsTaka, mockSettings } from "./settings-mock";
 import { shellData } from "./shell-answer";
 
 const PATH = "/workspace/ticket-settings";
@@ -145,7 +145,13 @@ test("K1626-E2E-002 追加項目の選択肢の色を選ぶと、送る体の色
   page,
   browser,
 }) => {
-  const mk = await mockSettings(page);
+  const mk = await mockSettings(page, {
+    // どの選択肢もまだ色を選んでいない形から始める
+    fields: fieldsTaka().map((f) => ({
+      ...f,
+      options: f.options.map(({ id, name, position }) => ({ id, name, position })),
+    })),
+  });
   await openSettings(page, "fields", `&id=${F_PJ}`);
   const form = page.locator('form[aria-label="追加項目「PJコード」を直す"]');
   await expect(form).toBeVisible();
