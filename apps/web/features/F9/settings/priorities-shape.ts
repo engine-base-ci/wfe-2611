@@ -81,7 +81,8 @@ export function priorityPatch(base: PriorityAnswer, draft: PriorityDraft): Prior
   const name = trimName(draft.name);
   return {
     ...(name !== trimName(base.name) ? { name } : {}),
-    ...(draft.tone !== colorOf(base) ? { color_key: draft.tone } : {}),
+    // 見えている色（colorOf）でなく、保存されている値とそのまま比べる（違えば必ず送る）
+    ...(draft.tone !== base.color_key ? { color_key: draft.tone } : {}),
     ...(draft.dir !== priorityDirOf(base.dir) ? { dir: draft.dir } : {}),
     ...(!base.is_default && draft.reasonRequired !== base.reason_required
       ? { reason_required: draft.reasonRequired }

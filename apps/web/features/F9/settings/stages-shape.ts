@@ -111,7 +111,8 @@ export function stagePatch(base: StageAnswer, draft: StageDraft): StagePatch {
   const name = trimName(draft.name);
   return {
     ...(name !== trimName(base.name) ? { name } : {}),
-    ...(draft.tone !== colorOf(base) ? { color_key: draft.tone } : {}),
+    // 見えている色（colorOf）でなく、保存されている値とそのまま比べる（違えば必ず送る）
+    ...(draft.tone !== base.color_key ? { color_key: draft.tone } : {}),
   };
 }
 

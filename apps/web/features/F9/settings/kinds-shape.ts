@@ -81,7 +81,8 @@ export function kindPatch(base: KindAnswer, draft: KindDraft): KindPatch {
   const baseTemplate = asDoc(base.body_template);
   return {
     ...(name !== trimName(base.name) ? { name } : {}),
-    ...(draft.tone !== colorOf(base) ? { color_key: draft.tone } : {}),
+    // 見えている色（colorOf）でなく、保存されている値とそのまま比べる（違えば必ず送る）
+    ...(draft.tone !== base.color_key ? { color_key: draft.tone } : {}),
     ...(sameDoc(draft.template, baseTemplate)
       ? {}
       : { body_template: isEmptyDoc(draft.template) ? null : draft.template }),
