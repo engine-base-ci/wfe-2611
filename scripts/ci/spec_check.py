@@ -4,6 +4,12 @@
  spec-sync-orchestrator の Tier A / B / C に相当。プロジェクト側に置いて CI で回す。"""
 import json, re, os, sys, glob, yaml
 
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tickets"))
+import ticket_rows  # noqa: E402
+
+# 監査（scripts/spec-sync/audit-manifest.yaml）はこの段 A から始まる。後の段 D・P はチケットの一覧をファイルで読むので、先に今の md から作る（K-1650）
+ticket_rows.ensure()
+
 M = yaml.safe_load(open('spec-dependencies.yaml', encoding='utf-8'))
 fails, warns = [], []
 
