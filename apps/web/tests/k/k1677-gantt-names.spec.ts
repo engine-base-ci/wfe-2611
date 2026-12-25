@@ -4,6 +4,7 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { personTone } from "../../components/k/tone";
 import { ME, SALES, SUZUKI, idOf, item, mockMine, ok } from "./f7-list-mock";
+import { ganttReply } from "./gantt-mock";
 import { cssOf, quietFor } from "./kit";
 import { open } from "./list-mock";
 import { expectPeek, peek, rectOf } from "./peek-kit";
@@ -44,16 +45,9 @@ const NAME = new Map(ROWS.map((r) => [r.number, `${r.number} ${r.title}`] as con
 async function setup(page: Page, o: { rows?: Row[]; parents?: Row[] } = {}) {
   await mockMine(page, {
     reply: (q) => {
-      const ids = q.get("ids");
-      if (ids !== null) {
-        const want = new Set(ids.split(","));
-        return ok(
-          (o.parents ?? ROWS).filter((r) => want.has(r.id)),
-          { next_cursor: null },
-        );
-      }
-      if (q.get("due") === "none" || q.get("sort") === "due_on_desc") return ok([], { next_cursor: null });
-      return ok(o.rows ?? ROWS, { next_cursor: null });
+      if (q.get("due") === "none") return ok([], { next_cursor: null });
+      const rows = o.rows ?? ROWS;
+      return ganttReply(q, rows, [...rows, ...(o.parents ?? [])]);
     },
   });
   await mockPriorities(page);
@@ -96,15 +90,15 @@ const tokenColor = (p: Page, name: string) =>
     return c;
   }, name);
 
-test("K1677-UI-001 親・子・孫の棒の全部に「番号 題名」が 1 つずつ出る（【親】の頭は付かない）。左の表の親の件名は今のまま【親】つき", async ({
+test("K1677-UI-001 親・子・孫の棒の全部に「番号 題名」が 1 つずつ出る（【親】の頭は付かない）。左の表の件名も親・子とも同じ「番号 題名」で【親】は付かない", async ({
   page,
 }) => {
   await setup(page);
   await openGantt(page);
   for (const i of [301, 302, 303, 305]) await expect(nameOf(page, i), `EG-${i}`).toHaveText([NAME.get(`EG-${i}`)!]);
   await expect(page.locator(".k-f7-gantt-name")).toHaveCount(ROWS.length);
-  await expect(page.locator(".wx-bar").filter({ hasText: "【親】" })).toHaveCount(0);
-  await expect(gridRow(page, "新料金プランの公開")).toContainText("【親】新料金プランの公開");
+  await expect(page.locator(".k-f7-gantt-body").getByText("【親】")).toHaveCount(0);
+  for (const i of [301, 302, 303]) await expect(gridRow(page, NAME.get(`EG-${i}`)!), `EG-${i}`).toBeVisible();
 });
 
 test("K1677-UI-002 全部入る棒は中に白い字（--k-on-primary）・入らない短い棒は右横に普通の字の色（--k-on-surface）で全部。棒の箱からはみ出さない／棒と重ならない", async ({
@@ -196,7 +190,7 @@ test("K1677-UI-006 右横の字は押せない（押しても窓が開かない�
 test("K1677-UI-007 絞り込みの外の親の点線の棒にも同じ字：長い棒は中に今の字の色（--k-on-surface-variant）・期間の右の端で切った短い棒は点線の帯の左横。見える字は読み上げず（aria-hidden）、名前は title の 1 回だけ", async ({
   page,
 }) => {
-  // 答えは子の 2 件だけ。親 401（11/2〜12/18）・親 402（期間の最後の日 11/22〜1/29）は ids で読む
+  // 答えは子の 2 件だけ。親 401（11/2〜12/18）・親 402（期間の最後の日 11/22〜1/29）は絞り込みの外の親として同じ答えに入る
   const kids = [
     t(403, "請求書の項目を決める", "2026-11-05", "2026-11-12", { parent: 401 }),
     t(404, "準備の下調べ", "2026-11-09", "2026-11-11", { parent: 402 }),

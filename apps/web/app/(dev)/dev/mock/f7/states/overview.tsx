@@ -550,7 +550,7 @@ export const GANTT_ROWS: GanttRow[] = [
   {
     id: "p1",
     number: "EG-124",
-    title: "【親】セイコー様 保守契約の更新",
+    title: "EG-124 セイコー様 保守契約の更新",
     owner: "高本",
     stage: "作業中",
     kind: "parent",
@@ -604,7 +604,7 @@ export const GANTT_ROWS: GanttRow[] = [
   {
     id: "p2",
     number: "EG-144",
-    title: "【親】11月 月次の締め",
+    title: "EG-144 11月 月次の締め",
     owner: "高本",
     stage: "作業中",
     kind: "parent",

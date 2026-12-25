@@ -5,10 +5,8 @@
 //   GET /api/v1/tickets?gantt=true：絞り込みに合う期限のある行と、その親を、木の並びで返す。行に tree（K-1675 と同じ）と span = { start, end }、
 //     meta に tree = { total, context_total } と period = { from, to }（0 件は null）が付く。続きは cursor
 //   付けない・gantt=false・空の値は前と同じ答え
-// 出る行・親子・棒の範囲・期間の正しい答えは、今のガントの画面の読み方（readBars → treeOf・K-1592）で同じ DB から作って比べる。
+// 出る行・親子・棒の範囲・期間の正しい答えは、前のガントの画面の読み方（screen-gantt.ts の readBars → treeOf・K-1592）で同じ DB から作って比べる。
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { periodOf, treeOf, type Row } from "../../../../web/features/F7/gantt/gantt-period.js";
-import { readBars } from "../../../../web/features/F7/gantt/gantt-read.js";
 import {
   expectUnreadableCursor,
   fieldsOf,
@@ -28,6 +26,7 @@ import {
   type Person,
   type World,
 } from "./list.harness.js";
+import { periodOf, readBars, treeOf, type Row } from "./screen-gantt.js";
 
 interface RowTree {
   depth: number;

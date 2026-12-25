@@ -12,18 +12,16 @@ import { Bot, Flame } from "lucide-react";
 import type { Route } from "next";
 import Link from "next/link";
 import { Fragment, memo, type MouseEvent, type ReactNode } from "react";
-import { Avatar, Button, Checkbox } from "@/components/k";
-import { errorText } from "@/components/k/error-of";
+import { Avatar, Checkbox } from "@/components/k";
 import { kindTone, stageTone } from "@/components/k/tone";
-import { waitText } from "@/features/F1/sign-up/wait-text";
 import * as F7 from "@/features/F7/list-slots";
 import { COLUMN_LABEL, type ColumnKey } from "./list-columns";
 import { indentOf, type TreeRow } from "./list-tree";
 import { TreeTitle, treeRowId, type TreeCellProps } from "./list-tree-cell";
 import "./list-tree.css";
 import type { TreeView } from "./use-list-tree";
-import { RetryButton } from "./list-wait";
-import { LIST_RESTART, type ListItem, type ReadError } from "./use-ticket-list";
+import { ListMore } from "./list-more";
+import type { ListItem, ReadError } from "./use-ticket-list";
 import "@/features/F7/overview/tones.css";
 
 const DAY = 86_400_000;
@@ -345,31 +343,7 @@ export function ListTable({
           </tbody>
         </table>
       </div>
-      {moreError?.code === LIST_RESTART ? (
-        // 続きの鍵が読めず最初の分から読み直した（K-478）：正本の文を全部出し、続きは「もっと見る」で読む
-        <div className="k-list-more" role="alert">
-          <span>
-            {errorText(moreError.code).title}
-            {errorText(moreError.code).body}
-          </span>
-          {hasMore ? (
-            <Button variant="outlined" loading={loadingMore} onClick={onMore}>
-              もっと見る
-            </Button>
-          ) : null}
-        </div>
-      ) : moreError ? (
-        <div className="k-list-more" role="alert">
-          <span>{moreError.waitSec !== null ? waitText(moreError.waitSec) : errorText(moreError.code).title}</span>
-          <RetryButton waitSec={moreError.waitSec} stamp={moreError} onRetry={onMore} />
-        </div>
-      ) : hasMore ? (
-        <div className="k-list-more">
-          <Button variant="outlined" loading={loadingMore} onClick={onMore}>
-            もっと見る
-          </Button>
-        </div>
-      ) : null}
+      <ListMore hasMore={hasMore} loading={loadingMore} error={moreError} onMore={onMore} />
     </>
   );
 }

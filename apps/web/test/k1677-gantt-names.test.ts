@@ -3,17 +3,16 @@
 //   名前の置き場（features/F7/gantt/gantt-label.ts）は純な計算。棒（gantt-bar.tsx）と担当（owner-cell.tsx）は本物の部品を字の幅の作り物で描く
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+
+// 棒の字を作る toTasks（gantt-chart.tsx）が読み込む部品は使わないので空の物に差し替える
+vi.mock("next/dynamic", () => ({ default: () => () => null }));
+vi.mock("@/components/k", () => ({}));
+
 import { personTone } from "@/components/k/tone";
 import { GanttBar } from "@/features/F7/gantt/gantt-bar";
-import {
-  barLabelOf,
-  cachedMeasure,
-  cutText,
-  placeLabel,
-  type LabelMetrics,
-  type LabelSpot,
-} from "@/features/F7/gantt/gantt-label";
+import { toTasks, type GanttRow } from "@/features/F7/gantt/gantt-chart";
+import { cachedMeasure, cutText, placeLabel, type LabelMetrics, type LabelSpot } from "@/features/F7/gantt/gantt-label";
 import { LabelKitContext } from "@/features/F7/gantt/label-kit";
 import { OwnerCell } from "@/features/F7/gantt/owner-cell";
 
@@ -22,18 +21,26 @@ const M: LabelMetrics = { pad: 8, gap: 8, mark: 16 };
 const TEN = (t: string) => Array.from(t).length * 10;
 const at = (o: Partial<LabelSpot>): LabelSpot => ({ x: 100, w: 200, clip: "", chart: 1000, ...o });
 
-describe("棒の字（barLabelOf）", () => {
-  it("K1677-UN-001 親は「番号 題名」（頭の【親】を 1 つだけ外す）・子はそのまま・番号の無い親は題名だけ", () => {
-    expect(barLabelOf({ kind: "parent", number: "EG-100", title: "【親】新料金プランの公開" })).toBe(
-      "EG-100 新料金プランの公開",
-    );
-    expect(barLabelOf({ kind: "parent", number: "EG-100", title: "【親】【親】と書いた題名" })).toBe(
-      "EG-100 【親】と書いた題名",
-    );
-    expect(barLabelOf({ kind: "task", number: "EG-113", title: "EG-113 比較表のデザインを作る" })).toBe(
-      "EG-113 比較表のデザインを作る",
-    );
-    expect(barLabelOf({ kind: "parent", title: "【親】番号の無い親" })).toBe("番号の無い親");
+describe("棒の字（toTasks の label）", () => {
+  it("K1677-UN-001 親も子も、棒の字（label）と左の表の件名（text）は同じ「番号 題名」。題名の頭に【親】と書いてあっても外さない", () => {
+    const at = new Date(2026, 10, 2);
+    const row = (id: string, kind: GanttRow["kind"], title: string): GanttRow => ({
+      id,
+      kind,
+      title,
+      owner: "",
+      stage: "",
+      start: at,
+      end: at,
+    });
+    const titles = ["EG-100 新料金プランの公開", "EG-101 【親】と書いた題名", "EG-113 比較表のデザインを作る"];
+    const tasks = toTasks([
+      row("a", "parent", titles[0]!),
+      row("b", "parent", titles[1]!),
+      row("c", "task", titles[2]!),
+    ]);
+    expect(tasks.map((t) => t.text)).toEqual(titles);
+    expect(tasks.map((t) => (t as Record<string, unknown>)["label"])).toEqual(titles);
   });
 });
 

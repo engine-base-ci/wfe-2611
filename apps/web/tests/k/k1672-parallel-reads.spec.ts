@@ -91,7 +91,6 @@ async function mockViews(page: Page) {
   const m = await mockList(page, {
     list: (q) => {
       if (q.get("due") === "none") return ok([item(9, { due_on: null })], { next_cursor: null });
-      if (q.get("done") === "true") return ok([], { next_cursor: null });
       return ok(q.get("due_from") ? [item(2, { due_on: "2026-11-05" })] : [long], { next_cursor: null });
     },
   });
@@ -135,15 +134,15 @@ test.describe("カレンダーとガント", () => {
     expect(writes.paths).toEqual([]);
   });
 
-  test("K1672-UI-008 グループのガント：外枠の口を止めたまま棒（完了以外・完了）と期限なしの口が 1 回ずつ出る（scope_id つき）。見え方は待つ間の形のまま。外枠の答えで棒が出て、左の端は 10/26（今日から 7 日前＝期間の最初 8/10 から 77 日）。口は増えず、優先度・マイルストーンも 1 回ずつ・書く口は 0 回", async ({
+  test("K1672-UI-008 グループのガント：外枠の口を止めたまま棒と期限なしの口が 1 回ずつ出る（scope_id つき）。見え方は待つ間の形のまま。外枠の答えで棒が出て、左の端は 10/26（今日から 7 日前＝期間の最初 8/10 から 77 日）。口は増えず、優先度・マイルストーンも 1 回ずつ・書く口は 0 回", async ({
     page,
   }) => {
     const { m, priorities, milestones } = await mockViews(page);
     const writes = countWrites(page);
     const g = await holdShell(page);
     await open(page, `/tickets?view=gantt&scope=${SALES}`);
-    await expect.poll(() => m.listCalls.length).toBe(3);
-    await expect.poll(() => m.listCalls.map((q) => q.get("scope_id"))).toEqual([SALES, SALES, SALES]);
+    await expect.poll(() => m.listCalls.length).toBe(2);
+    await expect.poll(() => m.listCalls.map((q) => q.get("scope_id"))).toEqual([SALES, SALES]);
     await expect.poll(() => m.listCalls.filter((q) => q.get("due") === "none").length).toBe(1);
     await expectWaiting(page);
     g.open();
@@ -159,7 +158,7 @@ test.describe("カレンダーとガント", () => {
       });
     await expect.poll(async () => Math.abs((await left()) - 77 * 32)).toBeLessThanOrEqual(2);
     await page.waitForLoadState("networkidle");
-    await expect.poll(() => m.listCalls.length).toBe(3);
+    await expect.poll(() => m.listCalls.length).toBe(2);
     await expect.poll(() => priorities.count("list")).toBe(1);
     await expect.poll(() => milestones.reads).toBe(1);
     expect(writes.paths).toEqual([]);

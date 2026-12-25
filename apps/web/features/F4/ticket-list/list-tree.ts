@@ -60,8 +60,8 @@ export function totalsOf(meta: Readonly<Record<string, unknown>>): TreeTotals {
 }
 
 /** 手元の行に続きの行を足す。同じ id は 1 行にし、後から来た値を後から来た所に置く */
-export function mergeRows(have: readonly ListItem[], more: readonly ListItem[]): ListItem[] {
-  const out = new Map<string, ListItem>();
+export function mergeRows<T extends { id: string }>(have: readonly T[], more: readonly T[]): T[] {
+  const out = new Map<string, T>();
   for (const r of [...have, ...more]) {
     out.delete(r.id);
     out.set(r.id, r);
@@ -113,15 +113,23 @@ export function foldWith(fold: Fold, ids: readonly string[], open: boolean): Fol
 export const closedIn = (tree: ListTree, fold: Fold): ReadonlySet<string> =>
   new Set(tree.parents.filter((id) => !isOpenIn(fold, id)));
 
-/** 描く行：閉じた親（closed）の子孫を外す。行の順に頼らず、手元に在る祖先をたどって決める */
-export function visibleRows(tree: ListTree, closed: ReadonlySet<string>): TreeRow[] {
-  if (closed.size === 0) return [...tree.rows];
-  const byId = new Map(tree.rows.map((r) => [r.id, r]));
-  return tree.rows.filter((r) => !upFrom(byId, r).some((id) => closed.has(id)));
+/** 親子の印だけを見る行（一覧の行・ガントの行） */
+interface Linked {
+  id: string;
+  /** 木の上の親の id（一番上の段は null。まだ手元に無いこともある） */
+  parentId: string | null;
 }
+/** 見える行：閉じた親（closed）の子孫を外す。行の順に頼らず、手元に在る祖先をたどって決める（一覧とガントが使う） */
+export function visibleOf<T extends Linked>(rows: readonly T[], closed: ReadonlySet<string>): T[] {
+  if (closed.size === 0) return [...rows];
+  const byId = new Map(rows.map((r) => [r.id, r]));
+  return rows.filter((r) => !upFrom(byId, r).some((id) => closed.has(id)));
+}
+/** 描く行 */
+export const visibleRows = (tree: ListTree, closed: ReadonlySet<string>): TreeRow[] => visibleOf(tree.rows, closed);
 
 /** 手元に在る祖先の id（近い順）。輪は止める */
-function upFrom(byId: ReadonlyMap<string, TreeRow>, row: TreeRow | undefined): string[] {
+function upFrom<T extends Linked>(byId: ReadonlyMap<string, T>, row: T | undefined): string[] {
   const out: string[] = [];
   let p = row?.parentId ?? null;
   while (p !== null && p !== row?.id && byId.has(p) && !out.includes(p)) {

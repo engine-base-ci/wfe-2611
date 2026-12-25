@@ -1,7 +1,7 @@
 // ガントの行（K-1678・listTickets の gantt=true）。DB に触らない純粋な関数だけ。
 //   入る物（GanttBone）：絞り込みに合う期限のある行と、その親（4 つ上まで・見える物だけ）。hooks.ts の BONES の文が読む。
 //     行の位置（k0）を持つのは絞り込みに合う期限のある行だけ。期限の無い親と絞り込みの外の親は、出ている子孫の中で一番先に来る行の位置に並ぶ（tree.ts）。
-//   棒の範囲（span）と期間（period）は、今の画面（apps/web/features/F7/gantt/gantt-period.ts の treeOf・gantt-view.tsx の spansOf・K-1592）と同じ答え：
+//   棒の範囲（span）と期間（period）は、前の画面の計算（K-1592 の treeOf・spansOf。試験の apps/api/test/features/F7/screen-gantt.ts に残す）と同じ答え：
 //     期限のある行は 開始（無ければ期限）〜期限。子に合わせて伸ばさない。期限の無い親は、木の上の直の子の範囲を全部合わせた物
 //     （期限の無い子はその子の範囲へ下りる・期限のある子はその子の日付だけで、その下の孫は見ない）。
 //   日付は YYYY-MM-DD の字のまま比べる（契約の日付は年 4 けた）

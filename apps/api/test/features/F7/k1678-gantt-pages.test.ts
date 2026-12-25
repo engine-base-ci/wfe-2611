@@ -1,13 +1,13 @@
 // K-1678「ガントの行を、API が木の並びで 50 件ずつ返す」の純粋な関数の試験（DB なし）。
 // テストの名前の頭の行 ID（K1678-UN-…）は 11_tickets/K-1678.md の表の行に 1 対 1 で結ぶ。
 //
-// 見ること：features/F4/ticket-list/gantt.ts の buildGantt（出る行・棒の範囲・期間）が、今のガントの画面（apps/web の gantt-period の treeOf・periodOf・K-1592）と
+// 見ること：features/F4/ticket-list/gantt.ts の buildGantt（出る行・棒の範囲・期間）が、前のガントの画面（screen-gantt.ts の treeOf・periodOf・K-1592）と
 //   同じ行・親子・範囲・期間になる（並びは決めが変わったので比べず、ここで決めた順を見る）。続きの鍵と、問い合わせ gantt の確かめ。
 import { describe, expect, it } from "vitest";
 import { buildGantt, type Gantt, type GanttBone } from "../../../src/features/F4/ticket-list/gantt.js";
 import { parseListQuery } from "../../../src/features/F4/ticket-list/query.js";
 import { buildTree, decodeTreeCursor, encodeTreeCursor, pageOf } from "../../../src/features/F4/ticket-list/tree.js";
-import { periodOf, treeOf, type Row } from "../../../../web/features/F7/gantt/gantt-period.js";
+import { periodOf, treeOf, type Row } from "./screen-gantt.js";
 
 const DAY_MS = 86_400_000;
 /** 完了の行の位置：hooks.ts の式と同じ形（完了でない行より必ず後ろ・期限の新しい順） */

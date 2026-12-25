@@ -90,10 +90,6 @@
 .k-f7-gantt-legend > .k-f7-gantt-summary {
   margin-left: auto;
 }
-/* 上限で止めた一言（凡例の上） */
-.k-f7-gantt-notice {
-  padding: var(--k-s-sm) var(--k-s-md) 0;
-}
 
 /* ---- 本体（svar-gantt）の置き場と、変数の置き換え ---- */
 /* 高さは目盛り 2 段（月と日）＋行 18 本（PC の 1 画面に 18 行ほど・それより多い行は本体の中で縦に送る・K-482） */
