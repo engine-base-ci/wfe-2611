@@ -1,0 +1,6 @@
+-- 20261225150000 読む守りの中の、行に依らない関数を 1 つの文で 1 回だけ計算する（v1.0.7 K-1674・関門 C2）
+--   表・列・関数・権限・書く守り（insert・update・delete）は変えない。変えるのは読む守り（for select）の字だけで、中身は同じ名前の policies のファイル
+--   （作り手：python3 scripts/ci/gen_rls.py --tables all --only-read-once -o packages/db/policies/20261225150000_rls_read_once.sql）。
+--   app.member_ok()・app.client_ok()・app.my_client()・app.my_guest_group()・visible_scopes(自分)・has_permission(自分, 決まった字) は表の欄を受け取らず stable なので、
+--   (select …) で包んでも答えは同じ。包まないと 1 行ごとに呼び直され、チケット 2,000 枚の会社で外枠の件数の文が 0.8 秒を超えた。
+--   もう 1 度当てても壊れない（drop policy if exists → create policy）。begin／commit は書かない。
