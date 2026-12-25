@@ -1,6 +1,6 @@
 "use client";
 // 請求書・請求先・プランを変える・値段が変わる知らせ（段 13・領域 user・下絵）。値を受け取って描くだけ（口は呼ばない・欄は読むだけ）。
-//   キャンバス WsBills・EdPlan・WsPriceChange を写す。値段は仮（無料 ¥0・チーム ¥15,000・ビジネス ¥40,000）。カード払いは後のフェーズ（押せない形で出す）。
+//   キャンバス WsBills・EdPlan・WsPriceChange を写す。値段は仮（無料 ¥0・チーム ¥15,000・ビジネス ¥40,000）。カード払いは作るまで画面に出さない（K-1913）。
 import type { Route } from "next";
 import {
   Badge,
@@ -177,7 +177,7 @@ export function Bills({
           )}
         </Section>
         <p className="k-ub-note">
-          請求書は請求先のメールにも届く。入金は運営が確かめてから「払われた」になる（数日かかることがある）。期限を過ぎると管理者にお知らせが出る。値段は仮。カード払いは後のフェーズ
+          請求書は請求先のメールにも届く。入金は運営が確かめてから「払われた」になる（数日かかることがある）。期限を過ぎると管理者にお知らせが出る。値段は仮
         </p>
       </div>
     </PageBody>
@@ -325,10 +325,7 @@ export function PlanDialog({
         </p>
         <p className="k-ub-note">
           払い方：請求書払い（月末締め・翌月 1 日に出す・月末払い） ・ <TextLink href={billingHref}>請求書</TextLink> ・
-          値段は仮 ・{" "}
-          <span className="k-ub-inert" aria-disabled="true" tabIndex={-1} title="まだ使えません">
-            カード払いは後のフェーズ
-          </span>
+          値段は仮
         </p>
       </div>
     </Dialog>

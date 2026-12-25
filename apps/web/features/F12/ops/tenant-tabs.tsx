@@ -268,11 +268,6 @@ export function BillingTab({ billing = SAMPLE_BILLING }: { billing?: BillingView
           月末締め・翌月 1 日に請求書を出す・月末払い。請求書はワークスペースの管理 › 設定 › 請求書
           に出て、請求先のメールにも届く
         </p>
-        <p className="k-op-inline">
-          <span className="k-op-pill-off" aria-disabled="true" title="まだ使えません">
-            カード払いは後のフェーズ
-          </span>
-        </p>
       </Card>
       <Card title="請求書">
         {billing.bills.length > 0 ? (

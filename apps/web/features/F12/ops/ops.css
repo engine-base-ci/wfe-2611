@@ -373,17 +373,6 @@
   gap: var(--k-s-sm);
   margin: 0;
 }
-.k-op-pill-off {
-  display: inline-flex;
-  align-items: center;
-  min-height: var(--k-c-approvals-chip-height);
-  padding: var(--k-c-approvals-chip-pad);
-  border: var(--k-c-approvals-chip-border);
-  border-radius: var(--k-c-approvals-chip-radius);
-  font-size: var(--k-text-body-sm);
-  opacity: var(--k-c-button-disabled-opacity);
-  cursor: not-allowed;
-}
 
 /* ---- 小窓の中 ---- */
 .k-op-form {

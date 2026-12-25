@@ -323,16 +323,13 @@ test("K962-UI-014 値段が変わる予定：1 行に「変わる」の札と、
   );
 });
 
-test("K962-UI-015 行き先：1 行と小窓の「請求書」は /billing へ。小窓の「カード払いは後のフェーズ」は押せない形", async ({
+test("K962-UI-015 行き先：1 行と小窓の「請求書」は /billing へ。小窓に「カード払い」の字は出さない（作るまで消す・K-1913・2026-12-26 決める人）", async ({
   page,
 }) => {
   await mockBilling(page);
   await openPlans(page);
   await expect(planDlg(page).getByRole("link", { name: "請求書", exact: true })).toHaveAttribute("href", "/billing");
-  await expect(planDlg(page).getByText("カード払いは後のフェーズ", { exact: true })).toHaveAttribute(
-    "aria-disabled",
-    "true",
-  );
+  await expect(planDlg(page)).not.toContainText("カード払い");
   await planDlg(page).getByRole("button", { name: "やめる", exact: true }).click();
   await card(page).getByRole("link", { name: "請求書", exact: true }).click();
   await expectArrived(page, /\/billing$/);
