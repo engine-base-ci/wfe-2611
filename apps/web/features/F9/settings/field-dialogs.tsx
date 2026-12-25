@@ -2,8 +2,20 @@
 // チケットの設定「項目」の小窓（K-720・下絵 v2 に無かった物を足した・字は仮）：追加項目を足す・項目を消す確かめ。
 //   見た目だけ（値は props・口は呼ばない）。押す関数は任意の props（無ければモックの形＝欄は読むだけ）。
 //   「消す」の注意の文は呼ぶ側が作って渡す（値の数で変わるので、この部品は文を持たない）
-import { Plus } from "lucide-react";
-import { Button, Checkbox, ColorFace, Confirm, Dialog, NoticeBox, Select, TextField } from "@/components/k";
+import { useState } from "react";
+import {
+  Button,
+  Checkbox,
+  ColorFace,
+  Confirm,
+  Dialog,
+  NoticeBox,
+  Select,
+  TextField,
+  type ColorKey,
+} from "@/components/k";
+import type { FieldOption } from "./fields-shape";
+import { AddOptionButton, OptionTail } from "./options-editor";
 import type { FieldType, KindRow } from "./views";
 import "./settings.css";
 
@@ -17,8 +29,8 @@ const isOptionType = (t: FieldType): boolean => t === "1 つ選ぶ" || t === "�
 export interface FieldAddProps {
   name: string;
   type: FieldType;
-  /** 選ぶ物の名前（選ぶ型のときだけ欄を出す） */
-  options: readonly string[];
+  /** 選ぶ物の名前と、選んだ色（選ぶ型のときだけ欄を出す） */
+  options: readonly Pick<FieldOption, "name" | "color_key">[];
   required: boolean;
   desc: string;
   /** 今ある種別（どの種別で出すかのチェックの並び） */
@@ -33,6 +45,7 @@ export interface FieldAddProps {
   onName?: (v: string) => void;
   onType?: (t: FieldType) => void;
   onOption?: (index: number, v: string) => void;
+  onOptionColor?: (index: number, color: ColorKey) => void;
   onAddOption?: () => void;
   onRemoveOption?: (index: number) => void;
   onRequired?: (v: boolean) => void;
@@ -44,6 +57,8 @@ export interface FieldAddProps {
 
 export function FieldAddDialog(p: FieldAddProps) {
   const live = Boolean(p.onName);
+  /** 色の選びを開いている選ぶ物（1 つだけ） */
+  const [coloring, setColoring] = useState<number | null>(null);
   return (
     <Dialog
       open
@@ -85,25 +100,25 @@ export function FieldAddDialog(p: FieldAddProps) {
                 <li key={i}>
                   <input
                     className="k-input"
-                    value={o}
+                    value={o.name}
                     aria-label={`選ぶ物 ${i + 1}`}
                     aria-invalid={p.errors?.options ? true : undefined}
                     {...(p.onOption ? { onChange: (e) => p.onOption?.(i, e.target.value) } : { readOnly: true })}
                   />
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    aria-label={`選ぶ物 ${i + 1}を外す`}
-                    onClick={() => p.onRemoveOption?.(i)}
-                  >
-                    外す
-                  </Button>
+                  <OptionTail
+                    option={o}
+                    index={i}
+                    pickName={`new_option_color_${i}`}
+                    open={coloring === i}
+                    removeLabel={`選ぶ物 ${i + 1}を外す`}
+                    onOpen={(on) => setColoring(on ? i : null)}
+                    onColor={(color) => p.onOptionColor?.(i, color)}
+                    onRemove={() => p.onRemoveOption?.(i)}
+                  />
                 </li>
               ))}
             </ul>
-            <Button variant="outlined" size="sm" icon={<Plus size={14} />} onClick={p.onAddOption ?? noop}>
-              選ぶ物を足す
-            </Button>
+            <AddOptionButton onClick={p.onAddOption ?? noop} />
             {p.errors?.options ? <p className="k-err">{p.errors.options}</p> : null}
           </fieldset>
         ) : null}

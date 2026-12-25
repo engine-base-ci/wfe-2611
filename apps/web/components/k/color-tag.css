@@ -59,3 +59,8 @@
   background: var(--k-tag-solid);
   color: var(--k-on-palette-solid);
 }
+/* グループの印（GroupMark・K-1626）：色だけ。大きさ・角・字の大きさは使う所のクラスが持つ（字の色はここが決める） */
+.k-color-mark[data-color] {
+  background: var(--k-tag-solid);
+  color: var(--k-on-palette-solid);
+}

@@ -8,10 +8,11 @@
 //     口は「入力の確かめ → 関数を呼ぶ → 答えの形にする」だけ。断りの言葉 → 番号：
 //       name_taken＝409 E-MIL-001／limit＝E-MIL-002／order_mismatch＝E-MIL-003／in_use＝E-MIL-004（detail.ticket_count）／
 //       bad_move_to＝E-MIL-005／not_found＝404 E-PAGE-001（欄・details なし）／forbidden＝403／invalid＝422（欄つき）。
+//     色 color_key は 16 の鍵（契約の isColorKey・K-1626）：足すときに送らなければ関数の既定（藍）・直すときに送らなければ今の色のまま。null と 16 の外は 422。
 //     想定外の例外（取引の終わりの引き金の失敗を含む）は 503 E-PAGE-003（1 つの取引なので何も残らない）。
 //   ログにマイルストーンの名前と説明を出さない（口の名前と例外の種類だけ）
 import type pg from "pg";
-import { isUuid, type TicketMilestoneSetting as MilestoneSettingContract } from "@kaname/contracts";
+import { isColorKey, isUuid, type TicketMilestoneSetting as MilestoneSettingContract } from "@kaname/contracts";
 import { withTenant } from "@kaname/db/context";
 import type { HookArgs, HookReply } from "../../../contract/deps.js";
 import { fnCaller, invalidField, kindOf, settlers, unavailable } from "./fn-reply.js";
@@ -127,7 +128,7 @@ export const createCreateTicketMilestone = (appPool: pg.Pool) =>
   callFn(
     appPool,
     "足す",
-    "select app.ticket_milestone_create($1, $2::date, $3) as v",
+    "select app.ticket_milestone_create($1, $2::date, $3, $4) as v",
     (a) => {
       const name = cleanName(a.input["name"]);
       if (name === null) return invalidField("name");
@@ -135,7 +136,9 @@ export const createCreateTicketMilestone = (appPool: pg.Pool) =>
       if (!isRealDate(due)) return invalidField("due_on");
       const description = a.input["description"] === undefined ? null : cleanDescription(a.input["description"]);
       if (description === undefined) return invalidField("description");
-      return [name, due, description];
+      const color = a.input["color_key"];
+      if (color !== undefined && !isColorKey(color)) return invalidField("color_key");
+      return [name, due, description, color ?? null];
     },
     (v) => settle(v, 201),
   );
@@ -160,6 +163,10 @@ export const createUpdateTicketMilestone = (appPool: pg.Pool) =>
         const description = cleanDescription(a.input["description"]);
         if (description === undefined) return invalidField("description");
         patch["description"] = description;
+      }
+      if (a.input["color_key"] !== undefined) {
+        if (!isColorKey(a.input["color_key"])) return invalidField("color_key");
+        patch["color_key"] = a.input["color_key"];
       }
       if (!Object.keys(patch).length) return invalidField("body");
       return [a.id, JSON.stringify(patch)];

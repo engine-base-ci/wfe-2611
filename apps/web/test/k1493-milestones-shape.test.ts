@@ -32,7 +32,7 @@ describe("K-1493 節目の部品の値", () => {
     expect(rows.map((r) => r.dueMmdd)).toEqual(["12/25", "01/15", "03/31"]);
     expect(rows.map((r) => r.used)).toEqual([14, 6, 0]);
     expect(rows.map((r) => r.description)).toEqual(["", "保守", ""]);
-    expect(Object.keys(rows[0]!).sort()).toEqual(["description", "due", "dueMmdd", "id", "name", "used"]);
+    expect(Object.keys(rows[0]!).sort()).toEqual(["description", "due", "dueMmdd", "id", "name", "tone", "used"]);
   });
 
   it("K1493-SH-002 milestonePatch と milestoneProblems：変えた欄だけ（名前は前後の空白〔半角・全角・タブ・改行〕を落として比べ、落とした字を送る・説明を空にしたら null）・同じなら空・誤りは 名前 空／41 字・期日 空・説明 501 字（字数はコードポイント）", () => {

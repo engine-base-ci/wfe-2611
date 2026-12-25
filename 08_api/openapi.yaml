@@ -18813,6 +18813,25 @@ components:
                 type: string
                 pattern: '[^ \t\n\r\v\f\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\ufeff]'
                 maxLength: 80
+              color_key:
+                type: string
+                enum:
+                - gray
+                - brown
+                - red
+                - coral
+                - orange
+                - amber
+                - sage
+                - green
+                - teal
+                - teal-light
+                - blue
+                - indigo
+                - violet
+                - lavender
+                - plum
+                - pink
       additionalProperties: false
       x-operation: createTicketField
       required:
@@ -18880,6 +18899,25 @@ components:
                 type: string
                 pattern: '[^ \t\n\r\v\f\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\ufeff]'
                 maxLength: 80
+              color_key:
+                type: string
+                enum:
+                - gray
+                - brown
+                - red
+                - coral
+                - orange
+                - amber
+                - sage
+                - green
+                - teal
+                - teal-light
+                - blue
+                - indigo
+                - violet
+                - lavender
+                - plum
+                - pink
         kind_ids:
           type: array
           items:
@@ -19126,12 +19164,22 @@ components:
         color:
           type: string
           enum:
-          - teal
-          - plum
-          - indigo
-          - amber
+          - gray
+          - brown
+          - red
           - coral
+          - orange
+          - amber
           - sage
+          - green
+          - teal
+          - teal-light
+          - blue
+          - indigo
+          - violet
+          - lavender
+          - plum
+          - pink
         manager_member_ids:
           type: array
           items:
@@ -19193,13 +19241,25 @@ components:
           maxLength: 100
         color:
           type: string
+          nullable: true
           enum:
-          - teal
-          - plum
-          - indigo
-          - amber
+          - gray
+          - brown
+          - red
           - coral
+          - orange
+          - amber
           - sage
+          - green
+          - teal
+          - teal-light
+          - blue
+          - indigo
+          - violet
+          - lavender
+          - plum
+          - pink
+          - null
         position:
           type: integer
           minimum: 1
@@ -20904,6 +20964,25 @@ components:
           type: string
           nullable: true
           maxLength: 500
+        color_key:
+          type: string
+          enum:
+          - gray
+          - brown
+          - red
+          - coral
+          - orange
+          - amber
+          - sage
+          - green
+          - teal
+          - teal-light
+          - blue
+          - indigo
+          - violet
+          - lavender
+          - plum
+          - pink
       additionalProperties: false
       x-operation: createTicketMilestone
       required:
@@ -20924,6 +21003,25 @@ components:
           type: string
           nullable: true
           maxLength: 500
+        color_key:
+          type: string
+          enum:
+          - gray
+          - brown
+          - red
+          - coral
+          - orange
+          - amber
+          - sage
+          - green
+          - teal
+          - teal-light
+          - blue
+          - indigo
+          - violet
+          - lavender
+          - plum
+          - pink
       additionalProperties: false
       x-operation: updateTicketMilestone
       anyOf:
@@ -20933,6 +21031,8 @@ components:
         - due_on
       - required:
         - description
+      - required:
+        - color_key
     TicketMilestoneOrderInput:
       type: object
       properties:
@@ -53724,7 +53824,7 @@ paths:
       - D-152.32
       - D-152.36
       x-permission: admin
-      x-permission-scope: チケットのマイルストーンを直せる人（ticket_milestones の edit・既定は管理者）。1 社 200 まで・最後に足す
+      x-permission-scope: チケットのマイルストーンを直せる人（ticket_milestones の edit・既定は管理者）。1 社 200 まで・最後に足す・色は無ければ indigo
       x-step-up: false
       security:
       - session: []
@@ -53812,7 +53912,7 @@ paths:
       - D-152.32
       - D-152.36
       x-permission: admin
-      x-permission-scope: 同上。名前・期日・説明を直す
+      x-permission-scope: 同上。名前・期日・説明・色を直す
       x-step-up: false
       security:
       - session: []

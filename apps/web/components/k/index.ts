@@ -70,6 +70,7 @@ export {
   ColorTag,
   ColorFace,
   ColorSwatch,
+  GroupMark,
   type ColorLook,
   type ColorTagDir,
   type ColorTagMark,

@@ -20,6 +20,8 @@ export interface ShellGroup {
   ticket_prefix: string | null;
   writable: boolean;
   open_count: number;
+  /** グループの色の鍵（K-1626・色を選んでいなければ null。無い答えは灰に見える） */
+  color_key?: string | null;
 }
 export interface ShellOpts {
   /** members.role_id（null・知らない値も入れられる）。既定 owner */

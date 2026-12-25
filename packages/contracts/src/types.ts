@@ -1,4 +1,4 @@
-// 生成物（scripts/ci/contract.mjs gen ← 08_api/types.ts ← openapi.yaml）。手で直さない。openapi:ffca72a93835cd60
+// 生成物（scripts/ci/contract.mjs gen ← 08_api/types.ts ← openapi.yaml）。手で直さない。openapi:b2aa90c34982d37a
 export type ApiResponse<T> = { data: T; meta?: { cursor?: string; limit?: number; total?: number } };
 export type ApiError = { error: string; code?: string; message?: string; details?: Array<{ field: string; message: string }>; retry_after_sec?: number };
 
@@ -431,7 +431,7 @@ export type ConversationAdoptInput = { ticket_id: string };
 export type ScopeCreateInput = { name: string; ticket_prefix: string; parent_id?: string; layer_id?: string; color?: string; manager_member_ids?: string[]; member_ids?: string[] };
 export type LayerCreateInput = { label: string; order_no?: number };
 export type LayerUpdateInput = { label?: string; order_no?: number };
-export type ScopeUpdateInput = { name?: string; color?: string; position?: number; manager_member_ids?: string[] };
+export type ScopeUpdateInput = { name?: string; color?: string | null; position?: number; manager_member_ids?: string[] };
 export type MemberRoleInput = { role_key: string; scope_id?: string };
 export type MemberGroupsInput = { primary_scope_id?: string; add_scope_ids?: string[]; remove_scope_ids?: string[]; role_key?: string };
 export type MemberSuspendInput = Record<string, never>;
@@ -499,8 +499,8 @@ export type OpsPwnedPendingAckInput = Record<string, never>;
 export type TicketPriorityCreateInput = { name: string; color_key: string; dir: string; reason_required?: boolean };
 export type TicketPriorityUpdateInput = { name?: string; color_key?: string; dir?: string; reason_required?: boolean };
 export type TicketPriorityOrderInput = { priority_ids: string[] };
-export type TicketMilestoneCreateInput = { name: string; due_on: string; description?: string | null };
-export type TicketMilestoneUpdateInput = { name?: string; due_on?: string; description?: string | null };
+export type TicketMilestoneCreateInput = { name: string; due_on: string; description?: string | null; color_key?: string };
+export type TicketMilestoneUpdateInput = { name?: string; due_on?: string; description?: string | null; color_key?: string };
 export type TicketMilestoneOrderInput = { milestone_ids: string[] };
 export type DeviceProbeInput = Record<string, never>;
 export type ProbeResultInput = { ok: boolean; answer?: string | null; code?: string | null; detail?: string | null };

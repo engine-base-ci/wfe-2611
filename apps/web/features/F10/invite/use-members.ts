@@ -4,9 +4,11 @@
 //   兼ねる人は主のグループの行に「<名前>も兼ねる」・兼ねる側の行に「兼ねている」・自分の行に「自分」。招待中は「あと <N> 日」
 import { useQuery } from "@tanstack/react-query";
 import { call } from "@/lib/api/call";
+import { colorOf } from "@/components/k/color-of";
+import { WS_MEMBERS_KEY } from "@/lib/api/master-keys";
 import type { InviteGroup, MemberGroup, MemberRow } from "./views";
 
-export const MEMBERS_KEY = ["k420", "members"] as const;
+export const MEMBERS_KEY = WS_MEMBERS_KEY;
 export const SCREEN = "members";
 
 /** 口の答え（K-419・K-808 の形）。契約の型は中身を持たないので、ここで読む形を決める */
@@ -32,6 +34,8 @@ export interface GroupAnswer {
   /** scopes.ticket_prefix（会社のグループなどは null） */
   code: string | null;
   name: string;
+  /** 設定で選んだ色の鍵（無ければ色なし＝灰） */
+  color_key?: string | null;
   members: Person[];
 }
 export interface InvitedAnswer {
@@ -65,7 +69,6 @@ const ROLE_LABEL: Record<string, string> = {
   viewer: "閲覧のみ",
   requester: "依頼する側",
 };
-const TONES: MemberGroup["tone"][] = ["teal", "plum", "amber", "indigo"];
 
 function stateOf(p: Person): Pick<MemberRow, "state" | "stateTone"> {
   switch (p.pc) {
@@ -107,7 +110,7 @@ export const toRow = (p: Person): MemberRow => {
 
 /** 口の答え → 部品の形。招待中の行は、招いたグループの人の並びの後ろに付ける */
 export function toView(a: MembersAnswer): MembersView {
-  const groups = a.groups.map((g, i): MemberGroup => {
+  const groups = a.groups.map((g): MemberGroup => {
     const invited = a.invitations
       .filter((v) => v.scope_id === g.id)
       .map((v): MemberRow => ({
@@ -124,7 +127,7 @@ export function toView(a: MembersAnswer): MembersView {
       id: g.id,
       code: g.code || g.name.slice(0, 1),
       name: g.name,
-      tone: TONES[i % TONES.length]!,
+      tone: colorOf(g),
       rows: [...g.members.map(toRow), ...invited],
     };
   });

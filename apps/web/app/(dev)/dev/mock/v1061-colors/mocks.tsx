@@ -26,4 +26,6 @@ export const MOCKS: readonly MockEntry[] = [
   { id: "v1061-colors-overview", screen: "tickets", label: "概要：状態ごとの数は状態のタグと数・内訳の棒は状態の濃い色・マイルストーンは旗のタグと選んだ色の進み", ticket: "K-1624" },
   { id: "v1061-colors-pick", screen: "tickets", label: "設定の色の選び 16：色相の順の 2 段（狭い幅は折り返す）・今の色に輪とチェック・下に見え方のタグと色の名前（状態・種別・優先度）", ticket: "K-1625" },
   { id: "v1061-colors-settings", screen: "tickets", label: "設定の一覧のタグ：状態・種別は丸・優先度は向きの矢印。直す行の色の選びも同じ部品", ticket: "K-1625" },
+  { id: "v1061-colors-pick-more", screen: "tickets", label: "設定の色の選び 16：マイルストーン（既定は藍・旗）・追加項目の選択肢（既定は灰・丸）・グループ", ticket: "K-1626" },
+  { id: "v1061-colors-more", screen: "tickets", label: "出す所：マイルストーンの旗のタグと期日・追加項目の値の選択肢のタグ（1 つ選ぶ・複数選ぶ）・グループの印（形は今の四角のまま・色を選んでいないグループは灰）", ticket: "K-1626" },
 ];

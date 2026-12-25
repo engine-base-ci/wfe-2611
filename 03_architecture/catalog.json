@@ -8042,7 +8042,8 @@
    "exports": [
     "ColorTag",
     "ColorFace",
-    "ColorSwatch"
+    "ColorSwatch",
+    "GroupMark"
    ],
    "what": "色のタグ（K-1622・D-192.13）。状態・種別・優先度・グループ・マイルストーン・追加項目の選択肢を、どこでも同じ 1 つの形で出す。"
   },

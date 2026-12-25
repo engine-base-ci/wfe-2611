@@ -1,9 +1,9 @@
 # K-804 グループを直す・並びを替える口（updateScope・PATCH /scopes/:id）と、グループの一覧（listScopes・K-60 の口）に足す鍵。
 # 形は K-800 の「契約」の節で決めたもの（口ごとの断片はこの葉が持つ）。
-# 直せる欄は 名前・色（tone の鍵 6 つ）・並び（兄弟の中の位置・1 から）・マネージャー（その会社の人 10 人まで・全員を指す形）。
+# 直せる欄は 名前・色（選べる色 16 の鍵）・並び（兄弟の中の位置・1 から）・マネージャー（その会社の人 10 人まで・全員を指す形）。
 # 短い名前（チケットの番号の頭）・上のグループ・層は変えられない（欄が無い・送ると strict で 422）。1 つは要る（INPUT_RULES の anyOf）
 INPUTS = {
-    "updateScope": ("ScopeUpdateInput", {"name": "string", "color": "string", "position": "integer", "manager_member_ids": "uuid[]"}),
+    "updateScope": ("ScopeUpdateInput", {"name": "string", "color": "string?", "position": "integer", "manager_member_ids": "uuid[]"}),
 }
 
 # 直した 1 行：createScope の答え（ScopeCreated）と同じ 10 の鍵（apps/api/src/features/F10/admin/scopes/input.ts の SCOPE_KEYS）。
@@ -17,11 +17,13 @@ RESPONSES = {
                                      "created_at": "string", "layer_id": "uuid?"}),
 }
 
-# 名前は空白だけでない 100 文字まで・色は 6 つ・並びは 1 以上・マネージャーは 10 人まで
+# 名前は空白だけでない 100 文字まで・色は 16（null で色なし）・並びは 1 以上・マネージャーは 10 人まで
+# K-1626：選べる色 16 の鍵（packages/contracts の COLOR_KEYS の写し）
+_COLORS = ["gray", "brown", "red", "coral", "orange", "amber", "sage", "green", "teal", "teal-light", "blue", "indigo", "violet", "lavender", "plum", "pink"]
 VALUE_RANGES = {
     "updateScope": {
         "name": {"pattern": "\\S", "maxLength": 100},
-        "color": {"enum": ["teal", "plum", "indigo", "amber", "coral", "sage"]},
+        "color": {"enum": [*_COLORS, None]},
         "position": {"minimum": 1, "maximum": 9007199254740991},   # 上は入口の整数が受ける 2^53-1 まで（DB の関数が int の上限に寄せる・group_update.sql）
         "manager_member_ids": {"maxItems": 10},
     },
@@ -47,7 +49,7 @@ ERRORS_4XX = {
          "ears_form": "UNWANTED: IF 名前が兄弟と重なる・選べない人がいるなら、Kaname は 409 と E-GRP-011・016・017 のどれかを返し、何も書かない"},
         {"status": 422, "code": "VALIDATION_ERROR", "body": {"error": "validation_failed", "code": "VALIDATION_ERROR", "details": []},
          "errors": ["E-GRP-001", "E-GRP-004", "E-GRP-005", "E-GRP-008", "E-GRP-009"],
-         "trigger": "名前が空・101 文字（E-GRP-001）・直す欄が無い（E-GRP-004）・色が 6 つの外（E-GRP-005）・並びが 0 以下（E-GRP-008）・人の数（E-GRP-009）・短い名前／上のグループ／層など知らない欄（strict）",
+         "trigger": "名前が空・101 文字（E-GRP-001）・直す欄が無い（E-GRP-004）・色が 16 の鍵の外（E-GRP-005）・並びが 0 以下（E-GRP-008）・人の数（E-GRP-009）・短い名前／上のグループ／層など知らない欄（strict）",
          "ears_form": "UNWANTED: IF 入力の形が決まりに合わないなら、Kaname は 422 と欄ごとの理由を返し、何も書かない"},
         {"status": 503, "code": "E-PAGE-003", "body": {"error": "unavailable", "code": "E-PAGE-003"}, "errors": ["E-PAGE-003"],
          "trigger": "グループ・所属・証跡を書く DB が落ちた",

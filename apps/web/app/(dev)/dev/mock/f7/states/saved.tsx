@@ -6,6 +6,7 @@
 import { Flame } from "lucide-react";
 import type { ReactNode } from "react";
 import { Button, Prose, Shell, Toaster, type Crumb } from "@/components/k";
+import { GroupMark } from "@/components/k/color-tag";
 import { errorText } from "@/components/k/error-of";
 import { KindPill, StagePill } from "@/features/F4/create-ticket/detail-head";
 import { NotionDetailPage } from "@/features/F4/doc/notion/notion-parts";
@@ -101,9 +102,9 @@ function PageHead({ scoped }: { scoped: boolean }) {
     <header className="k-page-head k-list-head">
       <div className="k-list-head-row">
         {scoped ? (
-          <span className="k-list-scope-mark" data-tone="teal" aria-hidden="true">
+          <GroupMark color="teal" className="k-list-scope-mark">
             EG
-          </span>
+          </GroupMark>
         ) : null}
         <h1 id="tickets-title">{scoped ? "営業" : "チケット"}</h1>
         <span className="k-list-dim">{scoped ? "（EG）" : "すべてのグループ"}</span>

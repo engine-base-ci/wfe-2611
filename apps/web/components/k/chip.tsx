@@ -1,8 +1,6 @@
 // 選ぶ物の顔と人の丸（v1.0.4・K-1434・D-128.190）。状態・種別・優先度・マイルストーンは色のタグ（color-tag.tsx の ColorFace・K-1623・D-192.13）、
 //   人は丸、役割は色の札 RoleChip（role-chip.tsx・正本の色の段 data-f7-tone）、ほかは字だけ。字を必ず持ち、色だけで伝えない。
-//   設定のマイルストーンの一覧（F9）だけはまだ前の見え方（SettingsLook）で描く。K-1626 が ColorLook に替えたら消す
 //   大きさ・余白は正本の部品 chip・chip-dot・avatar・avatar-sm・person-tag・person-tag-x（chip.css）。口を呼ばない
-import { Flag } from "lucide-react";
 import "@/features/F7/overview/tones.css";
 import "./chip.css";
 import type { ColorKey } from "./color-of";
@@ -40,9 +38,6 @@ export function Avatar({
   );
 }
 
-/** 設定のマイルストーンの一覧だけの前の見え方（色の段）。K-1626 が ColorLook に替えたら消す */
-export type SettingsLook = { kind: "milestone"; name: string; due?: string };
-
 /** 選ぶ物の見え方。色を持つ物（ColorLook）は color＝colorOf(参照) が要る */
 export type Look =
   | ColorLook
@@ -50,8 +45,7 @@ export type Look =
   | (Extract<ColorLook, { kind: "milestone" }> & { due?: string })
   | { kind: "person"; id: string; name: string; sub?: string }
   | { kind: "role"; name: string }
-  | { kind: "plain"; name: string; sub?: string }
-  | SettingsLook;
+  | { kind: "plain"; name: string; sub?: string };
 
 /** 色を持つ物の顔：色のタグ。マイルストーンの期日はタグの右に添える（選ぶ欄の行の中では読み上げない・K-1442） */
 function Colored({ look, inPick }: { look: Extract<Look, { color: ColorKey }>; inPick: boolean }) {
@@ -78,19 +72,6 @@ export function Face({ look, inPick = false }: { look: Look; inPick?: boolean })
   switch (look.kind) {
     case "role":
       return <RoleChip name={look.name} />;
-    case "milestone":
-      // 期日を読み上げから外すのは選ぶ欄の行の中だけ（inPick）。ほかでは今までどおり読み上げる
-      return (
-        <span className="k-face" data-f7-tone="indigo">
-          <Flag className="k-face-icon" size={14} aria-hidden="true" />
-          <span className="k-face-text">{look.name}</span>
-          {look.due ? (
-            <span className="k-face-sub" aria-hidden={inPick ? "true" : undefined}>
-              {look.due}
-            </span>
-          ) : null}
-        </span>
-      );
     case "person":
       return (
         <span className="k-face">

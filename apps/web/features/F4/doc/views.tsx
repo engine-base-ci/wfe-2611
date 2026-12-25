@@ -2,7 +2,7 @@
 // 段 5 の作り直した下絵の部品（項目の表＋自由な本文＋確認項目）。見た目だけ・値は props・口は呼ばない。
 //   本番では段 5 の葉が本物のデータと動きをつなぐ。色・字・余白は doc.css（正本のトークンだけ）
 import type { ReactNode } from "react";
-import { Button, Checkbox, Select, TextArea, TextField } from "@/components/k";
+import { Button, Checkbox, ColorTag, Select, TextArea, TextField } from "@/components/k";
 import { ParentEntry } from "@/features/F4/parent/views";
 import { NotifyPicker } from "@/features/F4/create-ticket/notify-picker";
 import { BAR_GROUPS } from "./bar-tools";
@@ -485,12 +485,14 @@ function CustomPairs({ all, errors }: { all: boolean; errors: CustomErrors }) {
             <fieldset className="k-f4d-multi">
               <legend className="k-f4d-sr">送る書類</legend>
               <Checkbox data-choice="f4-doc-views" defaultChecked>
-                請求書
+                <ColorTag color="blue">請求書</ColorTag>
               </Checkbox>
               <Checkbox data-choice="f4-doc-views" defaultChecked>
-                明細
+                <ColorTag color="green">明細</ColorTag>
               </Checkbox>
-              <Checkbox data-choice="f4-doc-views">納品書</Checkbox>
+              <Checkbox data-choice="f4-doc-views">
+                <ColorTag color="gray">納品書</ColorTag>
+              </Checkbox>
               <p className="k-f4d-hint">送るものをすべて選びます</p>
             </fieldset>
           </Pair>

@@ -44,6 +44,7 @@ function Painted({
   className: string;
   title?: string | undefined;
   "data-size"?: "sm" | undefined;
+  "aria-hidden"?: "true" | undefined;
 }) {
   return (
     <span className={className} data-color={color} {...rest}>
@@ -66,6 +67,16 @@ export function ColorTag({ color, children, size = "md", mark = "dot", title }: 
 export function ColorSwatch({ color, children }: { color: ColorKey; children?: ReactNode }) {
   return (
     <Painted className="k-color-swatch" color={color}>
+      {children}
+    </Painted>
+  );
+}
+
+/** グループの印（K-1626）：形は使う所の今の四角のまま（className）で、地はグループの色の濃い面・字は暗い字。タグではない。
+ *  色は colorOf(グループの参照) の答えだけを渡す（名前・頭文字・並びの順から決めない）。隣にグループの名前があるので読み上げない */
+export function GroupMark({ color, className, children }: { color: ColorKey; className: string; children?: ReactNode }) {
+  return (
+    <Painted className={`k-color-mark ${className}`} color={color} aria-hidden="true">
       {children}
     </Painted>
   );

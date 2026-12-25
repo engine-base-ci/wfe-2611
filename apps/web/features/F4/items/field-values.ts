@@ -10,6 +10,8 @@ export interface FieldOption {
   id: string;
   name: string;
   position: number;
+  /** 設定で選んだ色の鍵（無ければ灰で出す・K-1626） */
+  color_key?: string | null;
 }
 
 /** 追加項目のマスタの 1 行（K-563 の TicketField・鍵 7） */

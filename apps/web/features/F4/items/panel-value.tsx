@@ -3,13 +3,14 @@
 //   その行が div.k-f4d-editcell の中の入力（K-569 の CustomInput・説明は出さない）に替わる。決めると 1 項目だけを送る：
 //   短い文字・数・日付＝入力の Enter（form の送信に頼らない）／長い文章・複数選ぶ＝「〈名前〉を決める」／選ぶ＝選んだとき。
 //   入力から外れても決めない。Esc で何も送らずにやめる（選ぶ欄の一覧の中から伝わった Esc は一覧を閉じるだけ）。
+//   選ぶ型の値は、設定で選んだ色のタグの並び（K-1626）。
 //   チェックは値のボタンを使わず箱で、押した時点で箱を新しい形にして送る（断られたら元に戻す）。
 //   誤りの文はどれも CustomInput の error に渡す（枠が誤りの色になり .k-err は部品が出す）
-import { useEffect, useRef, useState, type KeyboardEvent } from "react";
-import { Button, useNotify } from "@/components/k";
+import { Fragment, useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { Button, ColorTag, colorOf, useNotify } from "@/components/k";
 import { CustomInput } from "./custom-input";
 import { checkField, toValue, type FieldValue, type TicketField } from "./field-values";
-import { show } from "./field-show";
+import { chosenOptions, show } from "./field-show";
 import type { SaveResult } from "./use-field-save";
 
 export interface PanelField extends TicketField {
@@ -146,9 +147,24 @@ function EditValue({ field: f, saver, onReload }: PanelValueProps) {
 
   if (!editing) {
     const text = show(f, cur);
+    const chosen = chosenOptions(f, cur);
     return (
       <button ref={btn} type="button" className="k-f4d-valbtn" aria-label={`${f.name}を直す`} onClick={open}>
-        {f.field_type === "long_text" ? <span className="k-pre">{text}</span> : text}
+        {chosen.length > 0 ? (
+          <span className="k-f4d-valtags">
+            {chosen.map((o, i) => (
+              <Fragment key={o.id}>
+                {/* 目に見えない区切り（写したときに名前がつながらない） */}
+                {i > 0 ? <span className="k-f4d-sr">、</span> : null}
+                <ColorTag color={colorOf(o)}>{o.name}</ColorTag>
+              </Fragment>
+            ))}
+          </span>
+        ) : f.field_type === "long_text" ? (
+          <span className="k-pre">{text}</span>
+        ) : (
+          text
+        )}
       </button>
     );
   }

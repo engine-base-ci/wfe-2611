@@ -4,7 +4,7 @@
 //   選んだ id のうちマスタに無い選択肢は「見つからない」の顔で最後に足す（外せる）。8 つ選んだら残りは押せない形（口の上限）。
 //   絞れる追加項目は 8 つまで（口の上限）：8 つ選んだら、まだ選んでいない追加項目の欄は押せない形にして、見える字で一言（黙って切り落とさない）。
 //   欄を描けない追加項目の絞り込み（マスタを読んでいる間・読めなかったとき・マスタに無い）は「追加項目：指定あり」と［外す］（何で絞っているか見え、外せる）
-import { KSelect, type KOption } from "@/components/k";
+import { KSelect, colorOf, type KOption } from "@/components/k";
 import {
   CF_FIELD_MAX,
   CF_FIELD_MAX_NOTE,
@@ -15,6 +15,7 @@ import {
   isFilterable,
   type CfValue,
   type CustomFieldDef,
+  type CustomOption,
 } from "./custom-fields";
 
 export interface CustomFieldFiltersProps {
@@ -30,11 +31,18 @@ export interface CustomFieldFiltersProps {
   onClearUnshown?: (fieldIds: string[]) => void;
 }
 
-const plain = (value: string, name: string): KOption => ({ value, label: name, look: { kind: "plain", name } });
+/** 選択肢の行：設定で選んだ色のタグ（色が無い・見つからない選択肢は灰・K-1626） */
+const optionRow = (value: string, o: Pick<CustomOption, "name" | "color_key">): KOption => ({
+  value,
+  label: o.name,
+  look: { kind: "option", name: o.name, color: colorOf(o) },
+});
 
 function optionsOf(def: CustomFieldDef, chosen: readonly string[]): KOption[] {
-  const known = def.options.map((o) => plain(o.id, o.name));
-  const lost = chosen.filter((id) => !def.options.some((o) => o.id === id)).map((id) => plain(id, MISSING_OPTION));
+  const known = def.options.map((o) => optionRow(o.id, o));
+  const lost = chosen
+    .filter((id) => !def.options.some((o) => o.id === id))
+    .map((id) => optionRow(id, { name: MISSING_OPTION }));
   const all = [...known, ...lost];
   return chosen.length < CF_OPTION_MAX
     ? all

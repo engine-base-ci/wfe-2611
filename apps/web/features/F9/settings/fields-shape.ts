@@ -1,6 +1,7 @@
 // チケットの設定「項目」の形（K-709）：口 listTicketFieldMaster の答え → 部品の値（FieldsPanel の FieldRow）と、
 //   右の欄で直している値（FieldDraft）・保存の差分の体（fieldPatch）・入力の確かめ（fieldProblems）・選ぶ物の並べ直し。
 //   画面の外の純粋な関数（@/ を読まない・単体の試験 k709-settings-fields-shape.test.ts が見る）。元の配列・物は変えない
+import type { ColorKey } from "../../../components/k/color-of";
 import { nameProblem } from "./kinds-shape";
 
 /** 項目の名前と選ぶ物の名前の上限（口 K-717 と同じ 40 字） */
@@ -47,6 +48,8 @@ export const FIELD_TYPE_OPTIONS: readonly { value: FieldTypeKey; label: FieldTyp
 export interface OptionAnswer {
   id: string;
   name: string;
+  /** 保存されている色の鍵（K-1626） */
+  color_key?: string | null;
   position?: number;
 }
 
@@ -79,6 +82,8 @@ export interface FieldRowShape {
 export interface FieldOption {
   id?: string;
   name: string;
+  /** 色の鍵（保存されている物か、選び直した物。選んでいなければ持たない・K-1626） */
+  color_key?: string | null;
 }
 
 /** 右の欄で直している値 */
@@ -112,8 +117,11 @@ export interface FieldProblems {
 const trimText = (s: string): string => s.replace(/^\s+|\s+$/g, "");
 const byPosition = <T extends { position?: number }>(xs: readonly T[]): T[] =>
   [...xs].sort((a, b) => (a.position ?? 0) - (b.position ?? 0));
+/** 色の鍵は字のときだけ持つ（色の無い選ぶ物に欄を足さない） */
+const colorPart = (v: string | null | undefined): { color_key?: string } =>
+  typeof v === "string" ? { color_key: v } : {};
 const optionsOf = (f: FieldAnswer): FieldOption[] =>
-  byPosition(f.options ?? []).map((o) => ({ id: o.id, name: o.name }));
+  byPosition(f.options ?? []).map((o) => ({ id: o.id, name: o.name, ...colorPart(o.color_key) }));
 const kindsOf = (f: FieldAnswer, allKindIds: readonly string[]): string[] =>
   f.all_kinds ? [...allKindIds] : [...(f.kind_ids ?? [])];
 
@@ -148,10 +156,16 @@ const sameSet = (a: readonly string[], b: readonly string[]): boolean => {
   const sb = new Set(b);
   return sa.size === sb.size && [...sa].every((x) => sb.has(x));
 };
-const cleanOptions = (os: readonly FieldOption[]): FieldOption[] =>
-  os.map((o) => (o.id ? { id: o.id, name: trimText(o.name) } : { name: trimText(o.name) }));
+/** 送る形の選ぶ物：名前は空白を落とす。色は、保存されている色の鍵とそのまま比べて違う物にだけ付ける（付けない選ぶ物は、口が今の色のまま保つ・K-1626） */
+const cleanOptions = (os: readonly FieldOption[], saved: ReadonlyMap<string, string | undefined>): FieldOption[] =>
+  os.map((o) => ({
+    ...(o.id ? { id: o.id } : {}),
+    name: trimText(o.name),
+    ...((o.color_key ?? undefined) !== (o.id ? saved.get(o.id) : undefined) ? colorPart(o.color_key) : {}),
+  }));
 const sameOptions = (a: readonly FieldOption[], b: readonly FieldOption[]): boolean =>
-  a.length === b.length && a.every((o, i) => o.id === b[i]!.id && o.name === b[i]!.name);
+  a.length === b.length &&
+  a.every((o, i) => o.id === b[i]!.id && o.name === b[i]!.name && o.color_key === b[i]!.color_key);
 
 export function fieldPatch(base: FieldAnswer, draft: FieldDraft, allKindIds: readonly string[]): FieldPatch {
   const name = trimText(draft.name);
@@ -159,9 +173,11 @@ export function fieldPatch(base: FieldAnswer, draft: FieldDraft, allKindIds: rea
   const description = descOf(draft.description);
   const baseKinds = kindsOf(base, allKindIds);
   const kindsChanged = !sameSet(draft.kindIds, baseKinds);
-  const options = cleanOptions(draft.options);
+  const now = optionsOf(base);
+  const saved = new Map(now.map((o) => [o.id ?? "", o.color_key ?? undefined]));
+  const options = cleanOptions(draft.options, saved);
   // 新しい型が選ぶ型なら、型を変えたとき（選ぶ型どうしも）は選ぶ物を必ず一緒に送る（K-717 の契約）
-  const sendOptions = isChoiceType(draft.type) && (typeChanged || !sameOptions(options, cleanOptions(optionsOf(base))));
+  const sendOptions = isChoiceType(draft.type) && (typeChanged || !sameOptions(options, cleanOptions(now, saved)));
   return {
     ...(name !== trimText(base.name) ? { name } : {}),
     ...(typeChanged ? { field_type: draft.type } : {}),
@@ -196,6 +212,9 @@ export const addOption = (options: readonly FieldOption[]): FieldOption[] => [..
 /** i 番目の選ぶ物を外す */
 export const removeOption = (options: readonly FieldOption[], i: number): FieldOption[] =>
   options.filter((_, j) => j !== i);
+/** i 番目の選ぶ物の色を選ぶ（K-1626） */
+export const setOptionColor = (options: readonly FieldOption[], i: number, color_key: ColorKey): FieldOption[] =>
+  options.map((o, j) => (j === i ? { ...o, color_key } : o));
 /** from 番目を to 番目へ動かす（範囲の外・同じ場所は元のまま） */
 export function moveOption<T>(options: readonly T[], from: number, to: number): readonly T[] {
   const n = options.length;

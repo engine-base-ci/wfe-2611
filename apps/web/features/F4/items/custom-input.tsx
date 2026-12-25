@@ -2,10 +2,11 @@
 // 追加項目の入力（K-569・7 つの型）。組み立ては下絵（features/F4/doc/views.tsx の CustomPairs・create-views.tsx の RequiredTypes）と同じ：
 //   文字・数・日付・選ぶは components/k の部品（説明は .k-desc）。複数選ぶは fieldset.k-f4d-multi（見出し legend.k-f4d-sr・説明 p.k-f4d-hint）。
 //   複数選ぶ・チェックの四角は共通の部品 Checkbox（K-1310）で、チェックの箱（label.k-f4d-check）の横の字は説明（無ければ項目の名前）。誤りがあるとき、複数選ぶ・チェックは説明の代わりに p.k-err。
+//   選択肢の顔は設定で選んだ色のタグ（K-1626）。
 //   見た目は doc.css のクラスだけを使う（新しい見た目は書かない）
 import type { KeyboardEvent } from "react";
-import { Checkbox, Select, TextArea, TextField } from "@/components/k";
-import type { FieldValue, TicketField } from "./field-values";
+import { Checkbox, ColorFace, Select, TextArea, TextField, colorOf, type ColorLook } from "@/components/k";
+import type { FieldOption, FieldValue, TicketField } from "./field-values";
 
 export interface CustomInputProps {
   field: TicketField;
@@ -24,6 +25,8 @@ export interface CustomInputProps {
 }
 
 export const NONE = "__none__";
+/** 選択肢の顔（色のタグ） */
+const optionLook = (o: FieldOption): ColorLook => ({ kind: "option", name: o.name, color: colorOf(o) });
 const textOf = (v: FieldValue | undefined): string =>
   typeof v === "string" ? v : typeof v === "number" ? String(v) : "";
 
@@ -81,7 +84,7 @@ export function CustomInput(p: CustomInputProps) {
           error={error}
           disabled={disabled}
           value={typeof value === "string" && value !== "" ? value : null}
-          options={[...none, ...options.map((o) => ({ value: o.id, label: o.name }))]}
+          options={[...none, ...options.map((o) => ({ value: o.id, label: o.name, look: optionLook(o) }))]}
           onValueChange={(v) => onChange(v === null || v === NONE ? null : v)}
         />
       );
@@ -104,7 +107,7 @@ export function CustomInput(p: CustomInputProps) {
                 onChange(options.filter((x) => next.has(x.id)).map((x) => x.id));
               }}
             >
-              {o.name}
+              <ColorFace look={optionLook(o)} />
             </Checkbox>
           ))}
           {error ? (

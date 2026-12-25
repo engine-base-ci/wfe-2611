@@ -11,15 +11,15 @@ SCREEN_API = {
 }
 
 PERMS = {
-    "createTicketMilestone": ("admin", "チケットのマイルストーンを直せる人（ticket_milestones の edit・既定は管理者）。1 社 200 まで・最後に足す", False),
-    "updateTicketMilestone": ("admin", "同上。名前・期日・説明を直す", False),
+    "createTicketMilestone": ("admin", "チケットのマイルストーンを直せる人（ticket_milestones の edit・既定は管理者）。1 社 200 まで・最後に足す・色は無ければ indigo", False),
+    "updateTicketMilestone": ("admin", "同上。名前・期日・説明・色を直す", False),
     "deleteTicketMilestone": ("admin", "同上。使っているチケットが在れば move_to のマイルストーンへ移すか clear=true で外してから消す", False),
     "reorderTicketMilestones": ("admin", "同上。全部のマイルストーンの並びを渡す", False),
 }
 
 INPUTS = {
-    "createTicketMilestone": ("TicketMilestoneCreateInput", {"name": "string", "due_on": "string", "description": "string?"}),
-    "updateTicketMilestone": ("TicketMilestoneUpdateInput", {"name": "string", "due_on": "string", "description": "string?"}),
+    "createTicketMilestone": ("TicketMilestoneCreateInput", {"name": "string", "due_on": "string", "description": "string?", "color_key": "string"}),
+    "updateTicketMilestone": ("TicketMilestoneUpdateInput", {"name": "string", "due_on": "string", "description": "string?", "color_key": "string"}),
     "reorderTicketMilestones": ("TicketMilestoneOrderInput", {"milestone_ids": "uuid[]"}),
 }
 
@@ -28,15 +28,17 @@ REQUIRED_INPUTS = {
     "reorderTicketMilestones": ["milestone_ids"],
 }
 
+# K-1626：選べる色 16 の鍵（packages/contracts の COLOR_KEYS の写し）
+_COLORS = ["gray", "brown", "red", "coral", "orange", "amber", "sage", "green", "teal", "teal-light", "blue", "indigo", "violet", "lavender", "plum", "pink"]
 VALUE_RANGES = {
-    "createTicketMilestone": {"name": {"pattern": "\\S", "maxLength": 40}, "due_on": {"format": "date"}, "description": {"maxLength": 500}},
-    "updateTicketMilestone": {"name": {"pattern": "\\S", "maxLength": 40}, "due_on": {"format": "date"}, "description": {"maxLength": 500}},
+    "createTicketMilestone": {"name": {"pattern": "\\S", "maxLength": 40}, "due_on": {"format": "date"}, "description": {"maxLength": 500}, "color_key": {"enum": list(_COLORS)}},
+    "updateTicketMilestone": {"name": {"pattern": "\\S", "maxLength": 40}, "due_on": {"format": "date"}, "description": {"maxLength": 500}, "color_key": {"enum": list(_COLORS)}},
     "reorderTicketMilestones": {"milestone_ids": {"minItems": 1}},
 }
 
-# 直すは 3 つの欄のどれか 1 つは要る（空の体は 422）
+# 直すは 4 つの欄のどれか 1 つは要る（空の体は 422）
 INPUT_RULES = {
-    "updateTicketMilestone": {"anyOf": [{"required": ["name"]}, {"required": ["due_on"]}, {"required": ["description"]}]},
+    "updateTicketMilestone": {"anyOf": [{"required": ["name"]}, {"required": ["due_on"]}, {"required": ["description"]}, {"required": ["color_key"]}]},
 }
 
 # 消すの問い合わせ：移す先のマイルストーン（uuid）か、マイルストーンを外す（clear=true）。どちらも無くてよい（使っていれば片方が要る＝409 E-MIL-004）。両方は 422
@@ -95,14 +97,14 @@ ERRORS_4XX = {
               "UNWANTED: IF 同じ名前のマイルストーンがあるなら、Kaname は 409 と E-MIL-001 を返し、マイルストーンを足さない"),
         _E409("E-MIL-002", "マイルストーンがもう 200 ある",
               "UNWANTED: IF マイルストーンがもう 200 あるなら、Kaname は 409 と E-MIL-002 を返し、マイルストーンを足さない"),
-        _E422("名前が空白だけか 40 字を超える・NUL・期日が無いか日付でない・説明が 500 字を超えるか字でない・知らない欄（strict）"),
+        _E422("名前が空白だけか 40 字を超える・NUL・期日が無いか日付でない・説明が 500 字を超えるか字でない・色が 16 の鍵の外・知らない欄（strict）"),
         _E503,
     ],
     "updateTicketMilestone": [
         _E404,
         _E409("E-MIL-001", "ほかのマイルストーンと同じ名前",
               "UNWANTED: IF ほかのマイルストーンと同じ名前なら、Kaname は 409 と E-MIL-001 を返し、マイルストーンを変えない"),
-        _E422("名前が空白だけか 40 字を超える・期日が日付でない・説明が 500 字を超える・空の体・知らない欄（strict）・:id が uuid でない"),
+        _E422("名前が空白だけか 40 字を超える・期日が日付でない・説明が 500 字を超える・色が 16 の鍵の外・空の体・知らない欄（strict）・:id が uuid でない"),
         _E503,
     ],
     "deleteTicketMilestone": [

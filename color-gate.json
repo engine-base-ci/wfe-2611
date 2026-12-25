@@ -159,16 +159,7 @@
           "reason": "役割の札（roleTone(name) だけ）。役割は会社が色を選ばないので、色の鍵 color_key を持たない（K-1625）"
         }
       ],
-      "pending": [
-        {
-          "path": "apps/web/features/F7/saved/saved-view-nav.tsx",
-          "ticket": "K-1626"
-        },
-        {
-          "path": "apps/web/components/k/chip.tsx",
-          "ticket": "K-1626"
-        }
-      ]
+      "pending": []
     },
     {
       "id": "old-look",
@@ -180,12 +171,7 @@
       ],
       "extensions": [".ts", ".tsx", ".jsx", ".mjs"],
       "allowed": [],
-      "pending": [
-        {
-          "path": "apps/web/features/F9/settings/milestone-panel.tsx",
-          "ticket": "K-1626"
-        }
-      ]
+      "pending": []
     }
   ]
 }

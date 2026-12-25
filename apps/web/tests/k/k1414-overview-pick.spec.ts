@@ -1,6 +1,6 @@
 // K-1414「概要でグループを選んでいないとき、グループの札から選べる・作れる役には「＋ グループを作る」（R7・answer=c7917e261133）」の画面の試験（実 Chrome・実装より先に積む）。
 //   正のモック：/dev/mock/v104-detail の v104-overview-empty（グループあり）・v104-overview-none（会社にグループが無い）。部品は K-1410 の features/F7/overview/pick-group。
-//   札の元は外枠の口 getShell の groups（名前・番号の頭・開いている数 open_count）。色は左のメニューと同じ（scopeTone）。口は足さない（外枠と同じ問い合わせ）。
+//   札の元は外枠の口 getShell の groups（名前・番号の頭・開いている数 open_count）。色は左のメニューと同じ（口の color_key・K-1626）。口は足さない（外枠と同じ問い合わせ）。
 //   作れるかは役（管理者 owner・admin＝R1・R2）。作る入口は /members?add=group（メンバーの頁で「グループを足す」の小窓を開いた形）。
 //   口は網の手前で差し替える（tests/k/f7-list-mock.ts・メンバーの頁は f10-kit.ts）。テストはチケットを作る人が書き、実装する人は変えない（D-128.125）
 import { expect, test, type Page, type Route } from "@playwright/test";
@@ -16,12 +16,13 @@ import type { FidelityPair } from "../../../../scripts/ci/fidelity_compare.mjs";
 
 const PATH = "/tickets?view=overview";
 const DEV = "77777777-0000-4000-8000-000000000001";
-const SALES_G = { id: SALES, name: "営業", ticket_prefix: "EG", writable: true, open_count: 18 };
-const DEV_G = { id: DEV, name: "受託開発", ticket_prefix: "JD", writable: true, open_count: 0 };
+const SALES_G = { id: SALES, name: "営業", ticket_prefix: "EG", color_key: "teal", writable: true, open_count: 18 };
+const DEV_G = { id: DEV, name: "受託開発", ticket_prefix: "JD", color_key: "plum", writable: true, open_count: 0 };
 const KR_G = {
   id: "88888888-0000-4000-8000-000000000001",
   name: "経理",
   ticket_prefix: "KR",
+  color_key: "amber",
   writable: true,
   open_count: 9,
 };
@@ -98,25 +99,29 @@ test("K1414-UI-001 管理者（owner）で /tickets?view=overview を開く：�
   expect(reads.overview).toBe(0);
 });
 
-test("K1414-UI-002 札の色と頭字は左のメニューのグループと同じ（data-tone が同じ・頭字は番号の頭）", async ({
+test("K1414-UI-002 札の色と頭字は左のメニューのグループと同じ（data-color が同じ・頭字は番号の頭）", async ({
   page,
 }) => {
   await setup(page);
   await open(page, PATH);
   await expect(cards(page)).toHaveCount(2);
   const nav = page.getByRole("navigation", { name: "メニュー", exact: true });
-  for (const name of ["営業", "受託開発"]) {
+  for (const [name, color] of [
+    ["営業", "teal"],
+    ["受託開発", "plum"],
+  ] as const) {
     const toneCard = await cards(page)
       .filter({ hasText: name })
       .locator(".k-list-scope-mark")
-      .getAttribute("data-tone");
+      .getAttribute("data-color");
     const toneNav = await nav
       .getByRole("link", { name })
       .first()
-      .locator("[data-tone]")
+      .locator("[data-color]")
       .first()
-      .getAttribute("data-tone");
+      .getAttribute("data-color");
     expect(toneCard, name).toBe(toneNav);
+    expect(toneCard, name).toBe(color);
   }
 });
 

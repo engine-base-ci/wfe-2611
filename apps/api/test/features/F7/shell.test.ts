@@ -9,7 +9,7 @@
 //       workspace            { id, name }  … 今の会社（名前は前後の空白を取る）
 //       approvals_waiting    整数  … app.approval_queue_count() の答えそのまま（段 9 が渡しを足して直しても同じ関数を使い続ける）
 //       notifications_unread 整数  … K-461 の一覧に出る未読の数（自分宛て・inapp・種類が表にある・チケットの種類は今そのチケットが見える）
-//       groups               [{ id, name, ticket_prefix, writable, open_count }]  … 自分に見えるグループ（作った順）。open_count＝そのグループとその下の
+//       groups               [{ id, name, ticket_prefix, color_key, writable, open_count }]  … 自分に見えるグループ（作った順）。open_count＝そのグループとその下の
 //                             グループの、完了でない・消していない・自分に見えるチケットの数。星付き・並べ替えの欄は無い（P9）
 //       pc                   { connected, count }  … 自分の PC（アカウント全体）：つながっている物があるか・外していない台数
 //       setup_left           整数  … はじめにやることの残り（使えない物・飛ばした物・済みの物・箱を閉じた後は数えない）
@@ -84,7 +84,14 @@ interface Shell {
   workspace: { id: string; name: string | null };
   approvals_waiting: number;
   notifications_unread: number;
-  groups: { id: string; name: string; ticket_prefix: string | null; writable: boolean; open_count: number }[];
+  groups: {
+    id: string;
+    name: string;
+    ticket_prefix: string | null;
+    color_key: string | null;
+    writable: boolean;
+    open_count: number;
+  }[];
   pc: { connected: boolean; count: number };
   setup_left: number;
   banner: {
@@ -163,7 +170,7 @@ describe("K-465 外枠の数と帯を 1 本で返す", () => {
     expect(Object.keys(s.member).sort()).toEqual(["id", "name", "role_id"]);
     expect(Object.keys(s.workspace).sort()).toEqual(["id", "name"]);
     for (const g of s.groups)
-      expect(Object.keys(g).sort()).toEqual(["id", "name", "open_count", "ticket_prefix", "writable"]);
+      expect(Object.keys(g).sort()).toEqual(["color_key", "id", "name", "open_count", "ticket_prefix", "writable"]);
     expect(Array.isArray(s.saved_views)).toBe(true);
     expect(s.saved_views).toHaveLength(1);
     expect(Array.isArray((s as unknown as { service_status: { bands: unknown } }).service_status.bands)).toBe(true);

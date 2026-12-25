@@ -6,7 +6,7 @@
 import { usePathname } from "next/navigation";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { notify } from "@/components/k";
-import { scopeTone } from "@/features/F4/create-ticket/ticket-shell";
+import { colorOf } from "@/components/k/color-of";
 import { hrefOf, isCurrent, rememberLook, takeUnreadableFlag, type ViewRow } from "./open-view";
 import { DeleteViewConfirm, RenameViewDialog } from "./saved-view-actions";
 import { SavedViewNav } from "./saved-view-nav";
@@ -66,7 +66,7 @@ export function SavedViewSlot({ enabled }: SavedViewSlotProps): ReactNode {
           group={{
             code: group.ticket_prefix || group.name.slice(0, 1),
             name: group.name,
-            tone: scopeTone(groups, group.id),
+            tone: colorOf(group),
           }}
           views={list.map((v) => ({
             id: v.id,

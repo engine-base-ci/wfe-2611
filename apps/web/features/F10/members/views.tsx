@@ -9,6 +9,8 @@
 import { ChevronDown, ChevronRight } from "lucide-react";
 import type { ReactNode } from "react";
 import { Band, Button, Callout } from "@/components/k";
+import type { ColorKey } from "@/components/k/color-of";
+import { GroupMark } from "@/components/k/color-tag";
 import "@/features/F10/invite/invite.css";
 import { PersonRow, type MemberRowData, type MenuKind, type MoreAction, type RoleName } from "./person-row";
 import "./members.css";
@@ -18,7 +20,8 @@ export interface GroupData {
   id?: string;
   code: string;
   name: string;
-  tone: "teal" | "plum" | "amber" | "indigo";
+  /** 印の色の鍵（colorOf の答え） */
+  tone: ColorKey;
   /** そのグループのマネージャー */
   manager: string;
   rows: readonly MemberRowData[];
@@ -94,9 +97,9 @@ function GroupCard({ d, open, menu, onToggle, emptyText, pending, acts, inv = {}
           {...(onToggle ? { onClick: () => onToggle(gid) } : {})}
         >
           {open ? <ChevronDown size={16} aria-hidden="true" /> : <ChevronRight size={16} aria-hidden="true" />}
-          <span className="k-inv-code" data-tone={d.tone} aria-hidden="true">
+          <GroupMark color={d.tone} className="k-inv-code">
             {d.code}
-          </span>
+          </GroupMark>
           <span id={`group-${gid}`} className="k-inv-group-name">
             {d.name}
           </span>
