@@ -1,0 +1,12 @@
+/* ふりかえり /review（K-2002・views.tsx）。値は --k-* だけ */
+
+.k-v2rev-diff {
+  font-weight: var(--k-fw-label-md);
+  font-variant-numeric: tabular-nums;
+}
+.k-v2rev-diff[data-tone="danger"] {
+  color: var(--k-st-danger);
+}
+.k-v2rev-diff[data-tone="success"] {
+  color: var(--k-st-success);
+}

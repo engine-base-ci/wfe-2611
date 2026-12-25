@@ -1,0 +1,68 @@
+/* 仮説と施策 /hypotheses（K-2002・views.tsx）。値は --k-* だけ */
+
+.k-v2hyp-stats {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: var(--k-s-sm);
+  min-width: 0;
+}
+@media (max-width: 1023px) {
+  .k-v2hyp-stats {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (max-width: 767px) {
+  .k-v2hyp-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.k-v2hyp-cell {
+  display: grid;
+  gap: var(--k-s-xs);
+  min-width: 0;
+}
+.k-v2hyp-strong {
+  font-weight: var(--k-fw-label-md);
+  overflow-wrap: anywhere;
+}
+.k-v2hyp-sub {
+  font-size: var(--k-text-body-sm);
+  line-height: var(--k-lh-body-sm);
+  color: var(--k-on-surface-variant);
+  overflow-wrap: anywhere;
+}
+.k-v2hyp-eff {
+  display: grid;
+  gap: var(--k-s-xs);
+  min-width: 0;
+}
+.k-v2hyp-rail {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  min-width: 0;
+}
+.k-v2hyp-rail progress {
+  width: 100%;
+  accent-color: var(--k-st-success);
+}
+.k-v2hyp-rail progress:first-child {
+  direction: rtl;
+  accent-color: var(--k-st-danger);
+}
+.k-v2hyp-eff[data-tone="warning"] progress {
+  accent-color: var(--k-st-warning);
+}
+.k-v2hyp-steps {
+  display: grid;
+  gap: var(--k-s-sm);
+  margin: 0;
+  padding-inline-start: var(--k-s-lg);
+  font-size: var(--k-text-body);
+  line-height: var(--k-lh-body);
+}
+.k-v2hyp-steps li > span {
+  display: block;
+}
+.k-table tbody tr[data-picked="true"] > td {
+  background: var(--k-surface-variant);
+}
