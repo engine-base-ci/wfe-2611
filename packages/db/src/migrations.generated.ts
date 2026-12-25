@@ -382,6 +382,7 @@ export const MIGRATIONS = [
   "20261224173200_item_restore_added_field_wording.sql",
   "20261224180000_ticket_list_due_desc_idx.sql",
   "20261225100000_color_write_more.sql",
+  "20261225130000_ticket_message_notify_auto.sql",
   "20261225150000_rls_read_once.sql",
   "20261225160000_knowledge_similar_fast.sql",
   "20261225160000_member_detail_more.sql",

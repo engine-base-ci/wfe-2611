@@ -160,7 +160,7 @@
   margin: var(--k-s-xs) 0 0;
   padding: var(--k-s-sm) var(--k-s-md);
   border: var(--k-c-approvals-card-border);
-  border-radius: var(--k-r-card);
+  border-radius: var(--k-r-sm) var(--k-r-lg) var(--k-r-lg);
   background: var(--k-card);
   line-height: var(--k-lh-body);
   overflow-wrap: anywhere;
@@ -176,7 +176,9 @@
 .k-talk-post[data-own] .k-talk-body {
   margin-left: auto;
   border-color: transparent;
-  background: var(--k-primary-soft);
+  border-radius: var(--k-r-lg) var(--k-r-sm) var(--k-r-lg) var(--k-r-lg);
+  /* 窓の地（薄い灰）の上でも見分けが付く濃さ（K-1720・前の primary-soft は薄かった） */
+  background: color-mix(in srgb, var(--k-primary) 16%, var(--k-card));
 }
 .k-talk-post[data-own] .k-talk-more-btn {
   margin-left: 0;
@@ -251,21 +253,32 @@
   color: var(--k-st-danger);
 }
 
-/* ---- 変更の 1 行・消した跡 ---- */
+/* ---- 変更の 1 行・消した跡 ----
+   書き込みと同じ寄せ方（自分がした更新は右・ほかの人と AI は左）の、吹き出しより小さい 1 行（K-1720） */
 .k-talk-line {
   display: flex;
   align-items: center;
   gap: var(--k-s-sm);
-  padding: var(--k-s-xs) 0 var(--k-s-xs) var(--k-s-xs);
+  padding: calc(var(--k-s-xs) / 2) 0;
   color: var(--k-on-surface-variant);
-  font-size: var(--k-text-body-sm);
+  font-size: var(--k-text-label-md);
 }
-/* 更新の記録は、書き込みの吹き出しと見分けが付くよう、中央に寄せた小さな 1 行（チャットの知らせの行・K-1579） */
-.k-talk-line {
-  justify-content: center;
+.k-talk-line[data-own] {
+  flex-direction: row-reverse;
 }
-.k-talk-line > span:not(.k-talk-avatar) {
+.k-talk-line-text {
   min-width: 0;
+  padding: calc(var(--k-s-xs) / 2) var(--k-s-sm);
+  border-radius: var(--k-r-lg);
+  background: color-mix(in srgb, var(--k-on-surface) 8%, var(--k-card));
+  overflow-wrap: anywhere;
+}
+.k-talk-line[data-own] .k-talk-line-text {
+  background: color-mix(in srgb, var(--k-primary) 10%, var(--k-card));
+}
+.k-talk-line-text > time {
+  margin-left: var(--k-s-xs);
+  white-space: nowrap;
 }
 .k-talk-line b {
   color: var(--k-on-surface);
@@ -323,7 +336,7 @@
   text-align: center;
 }
 
-/* ---- 書く欄 ---- */
+/* ---- 書く欄（チャットの入力の形・K-1720）：角の丸い 1 つの箱に、打つ所と道具の行と丸い送信ボタン ---- */
 .k-talk-composer {
   flex: none;
   display: grid;
@@ -334,23 +347,37 @@
 }
 .k-talk-box {
   border: var(--k-c-approvals-card-border);
-  border-radius: var(--k-r-field);
+  border-color: var(--k-line-strong);
+  border-radius: var(--k-r-xl);
   background: var(--k-card);
+}
+/* 書き込みを直す箱は道具の行が無いので、前からの角丸のまま */
+.k-talk-post .k-talk-box {
+  border-color: var(--k-line);
+  border-radius: var(--k-r-field);
 }
 /* 焦点で縁に色を付けない（v1.0.4 R2）。書いている場所はカーソルで示す */
 .k-talk-box .k-field {
   gap: 0;
 }
 /* 書く欄の字と高さ（代表の直し 2026-11-20：字が大きい）。広い幅は本文の書き込みと同じ字（13px・行 1.5）・1 行の高さから。
+   字が増えると箱が伸び、上限（xl の 3 つ分）の先は打つ所の中だけがスクロールする。
    幅 767 以下の打った字は 16px のまま（16px 未満だと iPhone が入力のたびに拡大する・D-144.7 の下限）。薄い字（案内）はどの幅も本文の字 */
 .k-talk-box .k-input {
-  min-height: calc(var(--k-s-lg) + var(--k-s-md));
-  padding: var(--k-s-sm);
+  min-height: calc(var(--k-s-lg) + var(--k-s-sm));
+  max-height: calc(var(--k-s-xl) * 3);
+  padding: var(--k-s-sm) var(--k-s-md) 0;
   border: 0;
-  border-radius: var(--k-r-field) var(--k-r-field) 0 0;
+  border-radius: var(--k-r-xl) var(--k-r-xl) 0 0;
+  background: transparent;
   font-size: var(--k-text-body);
   line-height: var(--k-lh-body-sm);
-  resize: vertical;
+  field-sizing: content;
+  overflow-y: auto;
+  resize: none;
+}
+.k-talk-post .k-talk-box .k-input {
+  padding: var(--k-s-sm);
 }
 .k-talk-box .k-input::placeholder {
   font-size: var(--k-text-body);
@@ -360,28 +387,55 @@
     font-size: var(--k-text-input);
   }
 }
+.k-talk-bar {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--k-s-xs);
+  padding: var(--k-s-xs) var(--k-s-sm) var(--k-s-sm);
+}
 .k-talk-tools {
+  flex: 1 1 auto;
+  min-width: 0;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--k-s-xs);
-  padding: var(--k-s-xs) var(--k-s-sm);
-  border-top: var(--k-c-approvals-note-border-top);
-  border-radius: 0 0 var(--k-r-field) var(--k-r-field);
-  background: var(--k-page);
+  gap: calc(var(--k-s-xs) / 2);
+}
+/* 道具は線の無い形。状態 ▾ は押せる形と押せない形で大きさを同じにする */
+.k-talk-tools .k-btn,
+.k-talk-tools .k-talk-stage-btn {
+  height: var(--k-c-run-chip-height);
+  min-height: 0;
+  padding: 0 var(--k-s-sm);
+  border: 0;
+  border-radius: var(--k-r-full);
+  background-color: transparent;
+  color: var(--k-on-surface-variant);
+  font-size: var(--k-text-body-sm);
+  font-weight: var(--k-fw-body-sm);
+  white-space: nowrap;
+}
+.k-talk-tools .k-talk-stage-btn:hover {
+  background-color: var(--k-select);
+}
+/* クリップ・@・送る：丸い的（md の 2 つ分） */
+.k-talk-tools .k-talk-icon,
+.k-talk-send .k-btn {
+  flex: none;
+  width: calc(var(--k-s-md) * 2);
+  height: calc(var(--k-s-md) * 2);
+  min-height: 0;
+  padding: 0;
+  border-radius: var(--k-r-full);
+}
+.k-talk-send .k-btn > span[aria-hidden="true"] {
+  display: inline-grid;
 }
 /* 箱の重なりの順は、メニューの型の置き場が持つ（K-381・components/k の .k-popup-layer）。ここでは当てない */
 .k-talk-menu {
 }
 .k-talk-stage-btn {
-  height: var(--k-c-run-chip-height);
-  padding: 0 var(--k-s-sm);
-  border: var(--k-c-approvals-card-border);
-  border-radius: var(--k-r-md);
-  background: var(--k-card);
-  color: var(--k-on-surface);
   font: inherit;
-  font-size: var(--k-text-body-sm);
   cursor: pointer;
 }
 .k-talk-stage-btn .k-color-tag {
@@ -416,49 +470,8 @@
 .k-talk-mentions .k-talk-sub {
   display: block;
 }
-.k-talk-notify {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--k-s-xs);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  font-size: var(--k-text-body-sm);
-}
-.k-talk-notify-who {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--k-s-xs);
-  padding: 0 var(--k-s-xs) 0 0;
-  border-radius: var(--k-r-full);
-  background: var(--k-primary-soft);
-}
-.k-talk-notify-who button,
-.k-talk-notify-add {
-  padding: 0 var(--k-s-xs);
-  border: 0;
-  background: transparent;
-  color: var(--k-primary);
-  font: inherit;
-  cursor: pointer;
-}
 .k-talk-send {
-  display: flex;
-  align-items: center;
-  gap: var(--k-s-sm);
-}
-/* 見出し「知らせる人」は折らずに 1 行。長い名前の札が並んだときは札の並びだけを折り返し、＋は並びの最後に付く（K-393） */
-.k-talk-send > .k-talk-sub {
   flex: none;
-  white-space: nowrap;
-}
-.k-talk-send > .k-talk-notify {
-  flex: 1 1 auto;
-  min-width: 0;
-}
-.k-talk-send .k-btn {
-  margin-left: auto;
 }
 .k-talk-hold {
   display: grid;
@@ -480,4 +493,15 @@
   .k-talk-thread {
     overflow: visible;
   }
+}
+
+/* ---- 窓（右・中央）のやり取りの区画（K-1720） ----
+   本文の下に続くので、ここから始まると分かるように枠と見出しの帯で囲む。高さには上限を作り、超えた分は時系列だけがスクロールして、
+   書く欄はいつも枠の下に残る（どの幅でも）。上限は画面の高さ（room-page-height ＝ 100dvh）の 7 割と 2xl の 7 つ分の小さい方。詳細の頁のパネルは高さがパネルいっぱいなので当てない */
+.k-nactivity .k-talk {
+  max-height: min(calc(var(--k-c-room-page-height) * 0.7), calc(var(--k-s-2xl) * 7));
+}
+.k-nactivity .k-talk-thread {
+  overflow: auto;
+  overscroll-behavior: contain;
 }

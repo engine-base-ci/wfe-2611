@@ -241,7 +241,7 @@ function TalkBody({ later }: { later: boolean }) {
           </>
         ) : null}
       </div>
-      <Composer notify={["佐藤"]} />
+      <Composer />
     </div>
   );
 }

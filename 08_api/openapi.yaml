@@ -13161,11 +13161,6 @@ components:
           items:
             type: string
             format: uuid
-        notify_member_ids:
-          type: array
-          items:
-            type: string
-            format: uuid
         quote_of_id:
           type: string
           format: uuid
