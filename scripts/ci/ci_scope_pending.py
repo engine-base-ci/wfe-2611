@@ -27,8 +27,12 @@ import glob as globmod
 import json
 import os
 import re
+import sys
 from types import ModuleType
 from typing import NamedTuple
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tickets"))
+import ticket_rows  # noqa: E402  チケットの一覧は md から読む（K-1650）
 
 BUNDLE_SUBJECT = re.compile(r"^v\d+\.\d+\.\d+(?:\.\d+)?-\d+ feat: 束")   # 版は枝番 v1.0.5.1 も（answer=8240dcaad861）
 ID_WORD = re.compile(r"K-\d+(?!\d)")
@@ -57,11 +61,10 @@ def _listed(v) -> list[str]:
 
 def _catalog(tickets_dir: str) -> tuple[dict[str, dict] | None, str]:
     path = os.path.join(tickets_dir, "tickets.json")
-    if not os.path.isfile(path):
+    if not os.path.isfile(path) and not ticket_rows.is_here(path):
         return None, ""
     try:
-        with open(path, encoding="utf-8") as fh:
-            rows = json.load(fh).get("tickets")
+        rows = ticket_rows.read_json(path).get("tickets")
         if not isinstance(rows, list):
             raise ValueError("tickets が並びでない")
     except (OSError, ValueError, AttributeError) as e:

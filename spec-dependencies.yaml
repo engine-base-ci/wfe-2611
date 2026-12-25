@@ -4100,9 +4100,11 @@ layer_checks:
 - file: 11_tickets/renumber-map.json
   manual: 古い番号 KN- と新しい番号 K- の対応（D-128.139）。振り直した時に 1 回だけ作る。古い記録を読むときに引く
 - file: 11_tickets/README.md
-  manual: 11_tickets の一覧と親子の木（scripts/tickets/build_index.py が作る）。手で直さない。形は G45 が見る
+  manual: 11_tickets の読み方（手で書く）。一覧と親子の木は build_index.py が作り、版に入れない（K-1650）
 - file: 11_tickets/tickets.json
   check: python3 scripts/tickets/build_index.py --check && python3 scripts/tickets/coverage_gate.py
+- file: 11_tickets/一覧.md
+  manual: 一覧と親子の木（build_index.py が作る・版に入れない・K-1650）。手で直さない
 - file: 11_tickets/tickets.csv
   manual: Kaname の汎用 CSV の取り込みに渡す形（build_index.py が作る）。手で直さない
 - file: 01_hearing/T12_取り残し_20261101.md
