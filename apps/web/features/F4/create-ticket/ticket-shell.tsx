@@ -20,6 +20,7 @@ import { useQuery, type QueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { useSyncExternalStore, type ReactNode } from "react";
 import { Shell, Toaster, requestLeave, type Crumb, type Group } from "@/components/k";
+import { initialOf } from "@/components/k/tone";
 import { ServiceBands, ServiceGate } from "@/features/F12/help/service-bands";
 import * as F7 from "@/features/F7/shell-slots";
 import { MeMenuBox, OrgMenuBox } from "@/features/F10/account/me-menu";
@@ -64,7 +65,8 @@ export interface ShellGroup {
 /** getShell の答え（K-465 の試験 apps/api/test/features/F7/shell.test.ts の形。契約の型 Shell は鍵の中身を決めていないので、ここで形を決めて確かめる） */
 export interface ShellAnswer {
   member: { id?: string; name: string | null; role_id: string | null };
-  workspace: { id?: string; name: string | null };
+  /** logo_url：会社のロゴの画像（ある会社だけ・K-1690） */
+  workspace: { id?: string; name: string | null; logo_url?: string };
   approvals_waiting: number;
   notifications_unread: number;
   groups: ShellGroup[];
@@ -243,6 +245,10 @@ export function TicketShell({ screen, crumbs, counts, onCreate, bridgeConnected,
   const role = navRoleOfRoleId(roleId);
   const name = (data ?? kept)?.member.name ?? "";
   const company = (data ?? kept)?.workspace.name?.trim() ?? "";
+  // 人の色は人の id から決まる。答えの前も残した値の id で塗る（渡さないと、開くたびに別の色から本人の色へちらつく・K-1690）
+  const keptId = kept?.member.id ?? undefined;
+  const logoUrl = data?.workspace.logo_url;
+  const logoComing = kept?.workspace.logo === true;
   const groups: Group[] = (data?.groups ?? kept?.groups.map(keptGroup) ?? []).map(toGroup);
   const approvals = ownCount ? counts?.["approvals"] : data?.approvals_waiting;
   const notices = data && data.notifications_unread > 0 ? data.notifications_unread : undefined;
@@ -266,8 +272,12 @@ export function TicketShell({ screen, crumbs, counts, onCreate, bridgeConnected,
           {...(role ? { role } : {})}
           screen={screen}
           crumbs={crumbs}
-          workspace={{ name: company, initial: company.slice(0, 1) }}
-          member={{ name, initial: name.slice(0, 1), ...(data?.member.id ? { id: data.member.id } : {}) }}
+          workspace={{ name: company, initial: logoComing ? "" : initialOf(company), ...(logoUrl ? { logoUrl } : {}) }}
+          member={{
+            name,
+            initial: name.slice(0, 1),
+            ...(data?.member.id ? { id: data.member.id } : keptId ? { id: keptId } : {}),
+          }}
           groups={groups}
           badges={badges}
           {...(notices !== undefined ? { notices } : {})}
@@ -280,6 +290,7 @@ export function TicketShell({ screen, crumbs, counts, onCreate, bridgeConnected,
             <MeMenuBox
               screen={screen}
               fallbackName={name}
+              memberId={data?.member.id ?? keptId}
               bridgeConnected={pending ? null : pcOn}
               theme={theme}
               onSignOut={leave}

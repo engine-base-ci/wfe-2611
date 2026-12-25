@@ -25,7 +25,7 @@ test.beforeEach(async () => {
 });
 
 /** 会社の帯が全部のタブで同じ形で、上の帯の裏に隠れていない */
-async function expectHead(page: Page, at: string, name = WS_NAME, mark = "E"): Promise<void> {
+async function expectHead(page: Page, at: string, name = WS_NAME, mark = "株"): Promise<void> {
   await expect(head(page), `${at}：会社の帯は 1 つ`).toHaveCount(1);
   await expect(head(page).locator(".k-inv-ws-name")).toHaveText(name);
   await expect(head(page).locator(".k-inv-ws-mark")).toHaveText(mark);
@@ -86,18 +86,19 @@ test("K1690-UI-007 つないだ AI へ移っても左のメニューを作り直
   await expect(page.locator('.k-nav[data-k1690="kept"]')).toHaveCount(1);
 });
 
-test("K1690-UI-008 設定で会社名を直すと、ほかのタブの会社の帯も新しい名前と印になる（頁を読み直さない）", async ({
+test("K1690-UI-008 設定で会社名を「株式会社ENGINE BASE」から「エンジンベース株式会社」に直すと、ほかのタブの会社の帯も左上も新しい名前と印（最初の 1 字「株」→「エ」）になる（頁を読み直さない）", async ({
   page,
 }) => {
   await openAt(page, owner.token, TABS[4].path);
   const box = page.getByLabel("名前", { exact: true });
   await expect(box).toHaveValue(WS_NAME);
-  await box.fill("株式会社カナメ");
+  await box.fill("エンジンベース株式会社");
   await box.press("Enter");
-  await expect(head(page).locator(".k-inv-ws-name")).toHaveText("株式会社カナメ");
+  await expect(head(page).locator(".k-inv-ws-name")).toHaveText("エンジンベース株式会社");
   await tab(page, 0).click();
   await expectArrived(page, (u) => u.pathname === TABS[0].path, { message: "メンバーへ移る" });
-  await expectHead(page, TABS[0].path, "株式会社カナメ", "カ");
+  await expectHead(page, TABS[0].path, "エンジンベース株式会社", "エ");
+  await expect(page.locator(".k-nav-top .k-ws-mark")).toHaveText("エ");
 });
 
 test("K1690-UI-009 スマホ幅 375：「ワークスペースの管理 › いまの項目 ▾」を開いて「記録」を押すと記録へ移る。会社の帯も出ている", async ({

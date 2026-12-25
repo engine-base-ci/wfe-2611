@@ -1,6 +1,6 @@
 // 自分の設定（K-839）：口 getMe の答え（K-833 の「画面が使う答えの形」）→ 部品 ProfileBody の値。名前・呼ばれ方の確かめと時刻の字。
 //   純粋な関数だけ（@/ を読まない・試験と K-840・K-841 も使う）
-import { initialOf } from "../ws/settings-shape";
+import { initialOf } from "../../../components/k/tone";
 import type { ProfileState, WsRow } from "./profile";
 
 export type MeRole = "admin" | "manager" | "member" | "viewer" | "requester";
@@ -104,7 +104,7 @@ export function clockText(iso: string): string {
 export function toWsRows(ws: readonly MeWorkspace[]): WsRow[] {
   return ws.map((w) => ({
     id: w.tenant_id,
-    mark: initialOf(w.name), // 会社の種類の字を外した頭文字（下絵の「株式会社ENGINE BASE」→「E」・設定のロゴと同じ）
+    mark: initialOf(w.name), // 名前の最初の 1 字（ほかの会社の印と同じ決まり・K-1690）
     name: w.name,
     role: w.own ? "自分だけ" : roleLabel(w.role),
     ...(w.group && !w.own ? { group: w.group } : {}),

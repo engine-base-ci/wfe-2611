@@ -400,7 +400,7 @@ export interface WsRow {
   own?: boolean;
 }
 export const WORKSPACES: readonly WsRow[] = [
-  { mark: "E", name: "株式会社ENGINE BASE", role: "管理者", group: "営業" },
+  { mark: "株", name: "株式会社ENGINE BASE", role: "管理者", group: "営業" },
   { mark: "高", name: "高本 聖斗（個人）", role: "自分だけ", own: true },
   { mark: "京", name: "京蟻システム株式会社", role: "メンバー", canLeave: true },
 ];

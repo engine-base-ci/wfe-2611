@@ -673,7 +673,7 @@ function Members({
         </>
       }
     >
-      <WsHead name="株式会社ENGINE BASE" initial="E" />
+      <WsHead name="株式会社ENGINE BASE" initial="株" />
       <div className="k-me-wrap">
         <WsSub members={new Set(groups.flatMap((g) => g.rows.map((r) => r.email))).size} />
         <MembersBody groups={groups} />

@@ -33,8 +33,9 @@
   height: calc(var(--k-s-lg) + var(--k-s-xs));
   flex: none;
   border-radius: var(--k-r-full);
-  background: var(--k-d-lavender);
-  color: var(--k-card);
+  /* だれか分かる前は色の無い灰（外枠の丸 .k-avatar と同じ・K-1690） */
+  background: var(--k-surface-variant);
+  color: var(--k-on-surface-variant);
   font-size: var(--k-text-body-sm);
 }
 /* 人の色（personTone の段・K-1487） */

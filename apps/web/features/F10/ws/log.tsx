@@ -11,6 +11,7 @@ import {
   ErrorState,
   LIVE_QUERY_WAIT_MS,
   PAGE_ERROR,
+  PersonName,
   SearchField,
   SkelBar,
   useLiveQuery,
@@ -34,6 +35,8 @@ export interface LogEntry {
   id: string;
   when: string;
   who: string;
+  /** 起こした人（who はこの名前で始まる）。人の丸と人の色を付ける。人でない行（Kaname）には無い（K-1690） */
+  person?: { id: string; name: string };
   /** 「が」より後ろの文 */
   text: string;
   reason?: string;
@@ -112,7 +115,17 @@ function Entry({ e }: { e: LogEntry }) {
       <time className="k-f10w-when">{e.when}</time>
       <div className="k-f10w-what">
         <p className="k-f10w-line">
-          <b>{e.who}</b> が {e.text}
+          <b>
+            {e.person ? (
+              <>
+                <PersonName id={e.person.id} name={e.person.name} />
+                {e.who.slice(e.person.name.length)}
+              </>
+            ) : (
+              e.who
+            )}
+          </b>{" "}
+          が {e.text}
         </p>
         {sub ? <p className="k-inv-sub">{sub}</p> : null}
       </div>

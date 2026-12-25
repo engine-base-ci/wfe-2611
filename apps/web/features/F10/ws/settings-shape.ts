@@ -104,10 +104,3 @@ export function withLogo(answer: SettingsAnswer, logo: SettingsAnswer["workspace
 export const LOGO_MAX_BYTES = 2 * 1024 * 1024;
 export const LOGO_TOO_BIG = "ロゴは 2 MB までです。小さい画像を選んでください";
 export const LOGO_ACCEPT = "image/png,image/jpeg,image/webp";
-
-const CORP = /^(株式会社|有限会社|合同会社)|(株式会社|有限会社|合同会社)$/g;
-/** ロゴが文字のときの頭文字（会社の種類の字を外した名前の最初の 1 字・英字は大文字。下絵の「ENGINE BASE」→「E」と同じ形・仮） */
-export function initialOf(name: string): string {
-  const core = name.replace(CORP, "").trim() || name.trim();
-  return (Array.from(core)[0] ?? "").toUpperCase();
-}

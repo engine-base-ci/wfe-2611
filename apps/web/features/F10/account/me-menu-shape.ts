@@ -1,6 +1,6 @@
 // 自分のメニューとワークスペースの切り替え（K-844）：口 getMe・listMyInvitations の答え → 部品 MeMenuPanel・OrgPanel の値。
 //   純粋な関数だけ（@/ を読まない・試験からも使える）
-import { initialOf } from "../ws/settings-shape";
+import { initialOf } from "../../../components/k/tone";
 import type { MeAnswer, MeRole, MeWorkspace } from "./me-shape";
 
 /** 役割の字（依頼する側は仮・D-154.23） */
@@ -42,9 +42,14 @@ const firstChar = (s: string): string => Array.from(s.trim())[0] ?? "";
 const nowOf = (a: MeAnswer): MeWorkspace | undefined => a.workspaces.find((w) => w.current);
 
 /** 誰か：名前・2 行目（今いる会社 ・ 主のグループ）・顔（今いる会社の物だけ）。読めなければ外枠の名前だけ */
-export function whoOf(a: MeAnswer | null, fallbackName: string): MenuWho {
+export function whoOf(a: MeAnswer | null, fallbackName: string, fallbackId?: string): MenuWho {
   if (!a)
-    return { name: fallbackName, line: null, face: { kind: "text", initial: firstChar(fallbackName), url: null } };
+    return {
+      ...(fallbackId ? { id: fallbackId } : {}),
+      name: fallbackName,
+      line: null,
+      face: { kind: "text", initial: firstChar(fallbackName), url: null },
+    };
   const m = a.member;
   const now = nowOf(a);
   const company = now?.name ?? a.workspace_name ?? "";

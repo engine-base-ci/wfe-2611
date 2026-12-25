@@ -23,7 +23,6 @@ import {
   LOGO_TOO_BIG,
   cleanName,
   clockText,
-  initialOf,
   nameProblem,
   noteText,
   toWhoRows,
@@ -35,7 +34,7 @@ import {
   type SettingsAnswer,
 } from "./settings-shape";
 import { deletingOf } from "./use-deletion";
-import { usePatchCompanyName } from "./use-company-name";
+import { usePatchCompany } from "./use-company-name";
 import { SCREEN, SettingsLoadError, usePatchSettings, useSettings } from "./use-settings";
 
 const SAVE_FAILED = "保存できませんでした。もう一度、入れ直してください";
@@ -93,7 +92,7 @@ export function SettingsScreen() {
   // プランの読み（K-962）を設定の読みと同時に始める（同じ鍵を PlanRow が読む・閲覧のみの役では呼ばない）
   usePlans(roles !== undefined && !blocked);
   const patch = usePatchSettings();
-  const patchCompany = usePatchCompanyName();
+  const patchCompany = usePatchCompany();
   const dialogs = useOpenDialog();
   const [denied, setDenied] = useState(false);
   const [name, setName] = useState<NameView>({});
@@ -147,7 +146,7 @@ export function SettingsScreen() {
         const ws = (r.data as unknown as { workspace?: Partial<SettingsAnswer["workspace"]> }).workspace;
         savedName.current = { from: data.workspace.name, to: ws?.name ?? next };
         patch((a) => withWorkspace(a, ws ?? { name: next }));
-        patchCompany(ws?.name ?? next);
+        patchCompany({ name: ws?.name ?? next });
         setName({ status: "saved", at: clockText(new Date()) });
       } else if (r.kind === "forbidden") setDenied(true);
       else if (r.kind === "invalid") setName({ error: r.fields["name"] ?? r.message ?? SAVE_FAILED });
@@ -171,7 +170,10 @@ export function SettingsScreen() {
       const r = await call("uploadWorkspaceLogo", { form, screenId: SCREEN });
       if (r.ok) {
         const logo = (r.data as unknown as { logo?: SettingsAnswer["workspace"]["logo"] }).logo;
-        if (logo) patch((a) => withLogo(a, logo));
+        if (logo) {
+          patch((a) => withLogo(a, logo));
+          if (logo.kind === "image" && logo.url) patchCompany({ logo_url: logo.url });
+        }
       } else if (r.kind === "forbidden") setDenied(true);
       else setLogoNotice(failText(r));
     } catch {
@@ -231,7 +233,6 @@ export function SettingsScreen() {
         <SettingsPage
           s={{
             name: company,
-            initial: initialOf(company),
             logo: data.workspace.logo.kind,
             ...(name.status ? { nameStatus: name.status } : {}),
             ...(name.at ? { nameSavedAt: name.at } : {}),
