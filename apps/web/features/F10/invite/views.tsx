@@ -109,7 +109,16 @@ export function WsSub({ members, active = "members", enabled = DEFAULT_ENABLED, 
           </MenuTrigger>
           <MenuPopup align="start" className="k-inv-sub-menu">
             {list.map((it) => (
-              <MenuItem key={it.key} className="k-select-item" disabled={!enabled.includes(it.key)}>
+              // 押したらその画面へ（K-1690：前は行き先を渡しておらず、スマホで押しても何も起きなかった）
+              <MenuItem
+                key={it.key}
+                disabled={!enabled.includes(it.key)}
+                {...(enabled.includes(it.key)
+                  ? {
+                      link: <Link href={routeOf(it.href)} aria-current={it.key === active ? "page" : undefined} />,
+                    }
+                  : {})}
+              >
                 {it.label}
               </MenuItem>
             ))}

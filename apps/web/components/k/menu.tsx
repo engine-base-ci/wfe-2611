@@ -6,7 +6,7 @@
 //   開いた箱の置き場は k-popup-layer（重なりの順は正本の popup-layer）。使う側で置き場を狙わない。
 //   並べ方：<Menu><MenuTrigger>…</MenuTrigger><MenuPopup><MenuItem>…</MenuItem></MenuPopup></Menu>
 import { Menu as M } from "@base-ui/react/menu";
-import type { ReactNode } from "react";
+import type { ReactElement, ReactNode } from "react";
 import type { ButtonProps } from "./button";
 
 /** 開くボタンと箱の間（外枠の自分のメニューと同じ） */
@@ -82,6 +82,8 @@ export function MenuPopup({ align = "end", className, children }: MenuPopupProps
 export interface MenuItemProps {
   /** 項目を選んだとき（押す・Enter） */
   onSelect?: (() => void) | undefined;
+  /** 項目がリンクのときの要素（next/link の Link。押すとその道へ移る・K-1690） */
+  link?: ReactElement;
   disabled?: boolean;
   /** 項目に足すクラス（取り消せない操作の色など） */
   className?: string;
@@ -89,12 +91,13 @@ export interface MenuItemProps {
 }
 
 /** 箱の中の 1 つの項目 */
-export function MenuItem({ onSelect, disabled, className, children }: MenuItemProps) {
+export function MenuItem({ onSelect, link, disabled, className, children }: MenuItemProps) {
   return (
     <M.Item
       className={className ? `k-select-item ${className}` : "k-select-item"}
       disabled={disabled}
       onClick={onSelect}
+      {...(link ? { render: link } : {})}
     >
       {children}
     </M.Item>
