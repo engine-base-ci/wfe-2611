@@ -137,7 +137,7 @@ export function TicketTalkPanel({ ticketId, me, number }: TicketTalkPanelProps):
   }, [qc, ticketId]);
   /** 送ってから、その後の会話を読み終えるまで（この間は画面が隠れても流れを切らない・K-1671） */
   const asked = useRef(false);
-  const answering = useRef(() => false);
+  const answering = useRef<() => boolean>(() => false);
   const view = s.data ?? null;
   const convId = view?.conversation?.id ?? null;
   answering.current = () => asked.current || Boolean(view?.work) || Boolean(view?.running_job_id);
