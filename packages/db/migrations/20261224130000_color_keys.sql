@@ -231,6 +231,8 @@ begin
 end $$;
 
 -- ---------------------------------------------------------------- ② 前の check を外す（値を移す前に外す：新しい鍵は前の check に通らない）
+--   グループ（scopes）の check はここで外さない：⑤ は scopes.color を書かないので先に外す要りが無く、外すと scopes の排他の錠を⑤の移しの間ずっと持つ
+--   （ほとんどの口がグループを読む）。外部キーを足す直前（②③の終わり）で外す
 --   守りは無くならない：同じ移しの終わり（②③）で、鍵の表への外部キーに付け替える（16 の外は 23503）。間は同じ取引の中なので外からは見えない
 -- squawk-ignore ban-drop-constraint
 alter table ticket_kinds drop constraint if exists ticket_kinds_color_key_check;
@@ -238,8 +240,6 @@ alter table ticket_kinds drop constraint if exists ticket_kinds_color_key_check;
 alter table ticket_stages drop constraint if exists ticket_stages_color_key_check;
 -- squawk-ignore ban-drop-constraint
 alter table ticket_priorities drop constraint if exists ticket_priorities_color_key_check;
--- squawk-ignore ban-drop-constraint
-alter table scopes drop constraint if exists scopes_color_check;
 
 -- ---------------------------------------------------------------- ⑤ 前の値の移し
 -- ⑤-1 優先度：鍵の名前が変わる 2 つ（全部の行・消した行も）
@@ -401,9 +401,6 @@ do $$ begin
   if not exists (select 1 from pg_constraint where conname = 'ticket_priorities_color_key_fk' and conrelid = 'public.ticket_priorities'::regclass) then
     alter table ticket_priorities add constraint ticket_priorities_color_key_fk foreign key (color_key) references app.color_keys (key);
   end if;
-  if not exists (select 1 from pg_constraint where conname = 'scopes_color_fk' and conrelid = 'public.scopes'::regclass) then
-    alter table scopes add constraint scopes_color_fk foreign key (color) references app.color_keys (key);
-  end if;
 end $$;
 
 -- マイルストーンの色（既定は藍＝今の旗の色。選ぶ欄と書く口は K-1626）。小さな表（会社ごとに数行）なので既定つきの not null を 1 度で足す
@@ -411,6 +408,16 @@ alter table ticket_milestones add column if not exists color_key text not null d
 do $$ begin
   if not exists (select 1 from pg_constraint where conname = 'ticket_milestones_color_key_fk' and conrelid = 'public.ticket_milestones'::regclass) then
     alter table ticket_milestones add constraint ticket_milestones_color_key_fk foreign key (color_key) references app.color_keys (key);
+  end if;
+end $$;
+
+-- グループ：check を外して、続けて外部キーを足す（錠を持つ間を短くするため、いちばん後ろに置く）。
+--   前の check が通していた値（と null）は全部 16 の鍵の中なので、値の移しは要らない
+-- squawk-ignore ban-drop-constraint
+alter table scopes drop constraint if exists scopes_color_check;
+do $$ begin
+  if not exists (select 1 from pg_constraint where conname = 'scopes_color_fk' and conrelid = 'public.scopes'::regclass) then
+    alter table scopes add constraint scopes_color_fk foreign key (color) references app.color_keys (key);
   end if;
 end $$;
 
