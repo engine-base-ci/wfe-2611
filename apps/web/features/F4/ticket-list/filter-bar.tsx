@@ -234,6 +234,34 @@ export function FilterBar({
   const word = (
     <SearchField label="題名か番号で絞る" placeholder="題名・番号で絞る" className="k-filter-q" {...live.input} />
   );
+  // 状態の札の行。一覧は頭の行（head）の下に 1 行で置く。カレンダーとガントは、言葉の欄・状態の札・「条件」を同じ 1 行に並べる
+  //   （行を増やさない＝開いた形でも、下の本体に使える高さを減らさない・K-1902）
+  const stages = (
+    <div className="k-filter-stages" role="group" aria-label="状態">
+      <span className="k-list-search-label">状態</span>
+      {plainStage(STAGE_ALL)}
+      {choices.stagesState === "loading" ? <StageWait /> : null}
+      {choices.stagesState === "error" && choices.stageChosen ? (
+        <button type="button" className="k-filter-stage" data-plain="true" aria-pressed="true" disabled>
+          {CHOSEN}
+        </button>
+      ) : null}
+      {choices.stages.map((s) => (
+        <button
+          key={s.id}
+          type="button"
+          className="k-filter-stage"
+          aria-pressed={value.stage === s.name}
+          onClick={() => set({ stage: s.name })}
+        >
+          {value.stage === s.name ? <Check className="k-filter-stage-check" aria-hidden="true" /> : null}
+          <ColorTag color={colorOf(s)}>{s.name}</ColorTag>
+        </button>
+      ))}
+      {plainStage(STAGE_NOT_DONE)}
+      {choices.stagesState === "error" ? <StageFailed onRetry={choices.onStagesRetry} /> : null}
+    </div>
+  );
   if (folded)
     return (
       <section className="k-list-search k-filter-bar" aria-label="検索条件" data-where={where} data-folded="">
@@ -257,38 +285,15 @@ export function FilterBar({
     );
   return (
     <section className="k-list-search k-filter-bar" aria-label="検索条件" data-where={where}>
-      {head ? (
-        head(fold, word)
-      ) : (
-        <div className="k-list-search-row">
+      {head ? head(fold, word) : null}
+      {head ? stages : null}
+      {head ? null : (
+        <div className="k-filter-top">
           {word}
+          {stages}
           {fold}
         </div>
       )}
-      <div className="k-filter-stages" role="group" aria-label="状態">
-        <span className="k-list-search-label">状態</span>
-        {plainStage(STAGE_ALL)}
-        {choices.stagesState === "loading" ? <StageWait /> : null}
-        {choices.stagesState === "error" && choices.stageChosen ? (
-          <button type="button" className="k-filter-stage" data-plain="true" aria-pressed="true" disabled>
-            {CHOSEN}
-          </button>
-        ) : null}
-        {choices.stages.map((s) => (
-          <button
-            key={s.id}
-            type="button"
-            className="k-filter-stage"
-            aria-pressed={value.stage === s.name}
-            onClick={() => set({ stage: s.name })}
-          >
-            {value.stage === s.name ? <Check className="k-filter-stage-check" aria-hidden="true" /> : null}
-            <ColorTag color={colorOf(s)}>{s.name}</ColorTag>
-          </button>
-        ))}
-        {plainStage(STAGE_NOT_DONE)}
-        {choices.stagesState === "error" ? <StageFailed onRetry={choices.onStagesRetry} /> : null}
-      </div>
       {groups}
       <div className="k-filter-fields">
         <KSelect

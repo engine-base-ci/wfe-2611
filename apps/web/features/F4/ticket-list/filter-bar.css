@@ -189,7 +189,28 @@
   color: var(--k-primary);
   font-weight: var(--k-c-list-search-seg-item-fw);
 }
-/* 開いた形の言葉の欄：帯の最初の行の左の端（一覧は頭の行・カレンダーとガントは k-list-search-row だけの行） */
+/* 言葉の欄の高さは、横に並ぶ道具（「条件」など）と同じにする（帯の行を高くしない） */
+.k-filter-q {
+  min-height: var(--k-c-list-tool-height);
+}
+/* カレンダーとガントの開いた形の最初の行：左に言葉の欄・真ん中に状態の札・右の端に「条件」。
+   1023 以下は 1 行目に言葉の欄と「条件」、2 行目に状態の札 */
+.k-filter-top {
+  display: grid;
+  grid-template-columns: minmax(0, calc(var(--k-c-filter-fields-column-width) * 2)) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--k-c-list-search-row-gap);
+}
+@media (max-width: 1023px) {
+  .k-filter-top {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .k-filter-top > .k-filter-stages {
+    grid-row: 2;
+    grid-column: 1 / -1;
+  }
+}
+/* 開いた形の言葉の欄：帯の最初の行の左の端（一覧は頭の行・カレンダーとガントは k-filter-top） */
 .k-list-search-row > .k-filter-q {
   flex: 0 1 calc(var(--k-c-filter-fields-column-width) * 2);
   min-width: 0;
