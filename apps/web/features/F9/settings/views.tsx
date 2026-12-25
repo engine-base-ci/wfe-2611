@@ -4,20 +4,10 @@
 //   見た目は props の値だけ（口は呼ばない）。項目の欄は live を渡すと値と動きを持つ（K-709・渡さない呼び方＝モックは見た目だけ）
 import { GripVertical, Plus } from "lucide-react";
 import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
-import {
-  Badge,
-  Button,
-  Checkbox,
-  ColorFace,
-  ColorPick,
-  Loading,
-  NoticeBox,
-  Select,
-  Tabs,
-  TextField,
-  type ColorKey,
-  type ColorLook,
-} from "@/components/k";
+import { Badge, Button, Checkbox, Loading, NoticeBox, Select, Tabs, TextField } from "@/components/k";
+import { ColorPick } from "@/components/k/color-pick";
+import { ColorFace, type ColorLook } from "@/components/k/color-tag";
+import type { ColorKey } from "@/components/k/color-of";
 import type { Block, Doc } from "@kaname/contracts";
 import { DocEditor } from "@/features/F4/doc/editor";
 import {

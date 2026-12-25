@@ -100,7 +100,7 @@ function PriorityFields({
         onValueChange={(v) => d.onChange({ dir: v as PriorityDir })}
       >
         {DIRS.map((x) => (
-          <Radio key={x.dir} value={x.dir}>
+          <Radio key={x.dir} value={x.dir} className="k-f9s-check">
             <ColorFace look={priorityLook(x.name, d.tone, x.dir)} />
           </Radio>
         ))}
@@ -128,7 +128,7 @@ function PriorityEdit({ p, live }: { p: PriorityRow; live: PrioritiesLive | unde
         <ColorPick value={p.tone} name="priority_tone" lookOf={(c) => priorityLook(p.name, c, p.dir)} />
         <RadioGroup legend="印" name="priority_dir" defaultValue={p.dir}>
           {DIRS.map((x) => (
-            <Radio key={x.dir} value={x.dir}>
+            <Radio key={x.dir} value={x.dir} className="k-f9s-check">
               <ColorFace look={priorityLook(x.name, p.tone, x.dir)} />
             </Radio>
           ))}

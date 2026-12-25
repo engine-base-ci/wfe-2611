@@ -1,3 +1,4 @@
+"use client";
 // 設定の色の選びと一覧のタグの下絵（K-1625・D-192.13・下絵 ticket-colors の 3 と 5）。本番の部品（ColorPick・設定の StagesPanel・PrioritiesPanel）に見本の値を渡すだけ（口は呼ばない）。
 //   色の選び：契約の COLOR_KEYS（16）を色相の順に並べ、PC は 1 行 8 つの 2 段・狭い幅は折り返す。下に、選んだ色の見え方（使う物と同じ形のタグ）を出す
 import type { ReactNode } from "react";
@@ -40,16 +41,17 @@ function Frame({ title, children }: { title: string; children: ReactNode }) {
 function Picks() {
   return (
     <Frame title="設定の色の選び">
-      {PICKS.map((p) => (
-        <section key={p.title} aria-label={p.title}>
+      <div className="k-f9s-stack">
+        {PICKS.map((p) => (
           <ColorPick
+            key={p.title}
             legend={p.title}
             name={`mock_${p.look.kind}_tone`}
             value={p.look.color}
             lookOf={(color) => ({ ...p.look, color })}
           />
-        </section>
-      ))}
+        ))}
+      </div>
     </Frame>
   );
 }
