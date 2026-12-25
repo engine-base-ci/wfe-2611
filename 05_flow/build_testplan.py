@@ -19,7 +19,9 @@ T = J("07_tasks/tickets.json"); TASKS = T["tasks"]; EARS = J("08_api/ears-ac-see
 FG = J("03_architecture/foundation_gates.json"); CP = J("03_architecture/choke-points.json")["choke_points"]; ST = J("02_tech_stack/selected-stack.json")["stack"]
 ERR = J("07_qa/test-specs/errors.json")["errors"]; JR = J("07_qa/test-specs/journeys/plan.json")["rows"]
 # 根拠の決定は作る仕事のチケット（11_tickets）と関門から。しまった 07_tasks の source は使わない（D-128.117）
-KN = J("11_tickets/tickets.json")["tickets"]
+sys.path.insert(0, "scripts/tickets")
+import build_index  # noqa: E402  チケットの一覧は md から読む（K-1650）
+KN = build_index.load()
 SRC = sorted({s for t in KN for s in t.get("decisions", []) if s.startswith("D-")} | {s for c in CP for s in c.get("source", []) if str(s).startswith("D-")})
 # ---------------------------------------------------------------- 3-tier AC ↔ テスト段
 TIER_MAP = [

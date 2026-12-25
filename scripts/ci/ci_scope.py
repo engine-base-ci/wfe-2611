@@ -53,6 +53,7 @@ sys.path.insert(0, os.path.join(ROOT, "scripts", "tickets"))
 from ticket_commit_gate import TICKET  # noqa: E402  目録の物（同じものを 2 つ作らない）
 from ticket_order_gate import _not_impl, generated_outputs, generator_scripts, is_doc_only  # noqa: E402  _not_impl：実装に数えないコミットの決まりは取り込む順の検査の物をそのまま使う（2 つ持たない・K-192）
 from build_index import parse as parse_ticket  # noqa: E402
+import ticket_rows  # noqa: E402
 import ci_scope_bundle, ci_scope_pending  # noqa: E402,E401  束の範囲の回の検査・同じ版のまだ入っていない束の試験を外す（2026-12-09）
 import web_select  # noqa: E402  web の組で流す試験を選ぶ（K-177）
 
@@ -569,10 +570,10 @@ def _full_scope_migrations(p: dict, repo: str, base: str, head: str, rules: dict
 
 
 def _rows_at(repo: str, rev: str, cfg: dict):
-    """その版のチケットの一覧の {id: 行}。ファイルが無ければ {}・JSON でない・形が違うなら None"""
+    """その版のチケットの一覧の {id: 行}。ファイルが無い版（K-1650 の後）は K-*.md から作り、それも無ければ {}・JSON でない・形が違うなら None"""
     r = git(repo, "show", f"{rev}:{cfg['file']}", check=False)
     if r.returncode != 0:
-        return {}
+        return {str(x["id"]): x for x in ticket_rows.rows_at(repo, rev) or []}
     try:
         rows = json.loads(r.stdout.decode("utf-8"))[cfg["list"]]
         return {str(x["id"]): x for x in rows}
@@ -1005,7 +1006,7 @@ def plan(repo: str, base: str, head: str, scope: str, rules: dict, tickets_dir: 
     jd, jw = rules["jobs"].get("database", {}), rules["jobs"].get("web", {})
     jaff = aff | affected(whole_pk, ws)   # 組も、パッケージの中の設定・消したファイルの使い手まで（K-170 Q #4）
     tr = jw.get("ticket_rows")
-    if tr and tr["file"] in any_path:
+    if tr and (tr["file"] in any_path or any(ticket_rows.TICKET_MD.match(x) for x in any_path)):   # 一覧は版に入れない（K-1650）
         p["web_ticket_rows"] = web_ticket_rows(repo, base, head, tr)
     web_dom = set(web_select.domain_g48(repo)) | set(web_select.domain_g59(repo)) if web_direct else set()
     web_direct &= web_dom   # 画面の試験の一覧（G48・G59）に無い物は流せない：組を起こさず止めもしない（K-248）
