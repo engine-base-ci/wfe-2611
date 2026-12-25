@@ -81408,7 +81408,11 @@
     "K-1622",
     "K-1625"
    ],
-   "tests": [],
+   "tests": [
+    "apps/api/test/features/F9/k1626-color-write.test.ts",
+    "apps/web/test/k1626-color-more.test.ts",
+    "apps/web/tests/k/k1626-color-more.spec.ts"
+   ],
    "changes": [
     "apps/web/components/k/chip.tsx",
     "apps/web/features/F7/saved/saved-view-nav.tsx",
@@ -81422,12 +81426,20 @@
     "color-gate.json",
     "apps/web/test/k1622-color-one-place.test.ts",
     "apps/web/app/(dev)/dev/mock/v104-controls/milestones.tsx",
-    "apps/web/app/(dev)/dev/mock/f9/ws-mocks.tsx"
+    "apps/web/app/(dev)/dev/mock/f9/ws-mocks.tsx",
+    "apps/api/test/features/F9/k1626-color-write.test.ts",
+    "apps/web/test/k1626-color-more.test.ts",
+    "apps/web/tests/k/k1626-color-more.spec.ts",
+    "apps/web/tests/k/milestones-mock.ts",
+    "apps/web/tests/k/settings-mock.ts",
+    "apps/web/tests/k/shell-answer.ts",
+    "apps/web/tests/k/detail-body-mock.ts",
+    "apps/web/tests/k/f10-kit.ts"
    ],
    "sections": {
     "目的": "同じ状態・種別・優先度（とマイルストーン・追加項目の選択肢・グループ）を、どの画面でも同じ色・同じ形のタグで出す（色は設定で選んだ 16 の鍵 1 つ・決める所は `colorOf` 1 つ・形は `ColorTag` 1 つ）。\n\n### 起きていたこと\n\nK-1620 がマイルストーンに色の列（既定 indigo）を、K-1621 が読む口の color_key（マイルストーン・追加項目の選択肢・グループ）を足したが、選ぶ手段がまだ無い。グループの書く関数は前の 6 色のまま。本人の決め：マイルストーンと追加項目の選択肢にも色を持たせる・グループも同じ 16 色（2026-12-24・D-192.13）。\n下絵：ticket-colors（本人が勧めを全部 OK・2026-12-24・D-192.13）。土台は K-1620（鍵・トークン・DB）・K-1621（口の color_key）・K-1622（部品と止める検査）。",
     "実施事項": "- マイルストーン：足す・直す口（createTicketMilestone・updateTicketMilestone）が `color_key`（16 の enum・無ければ indigo）を受ける。DB の書く関数（新しい移し 1 本）と契約（K-1491 の断片）・MCP の道具（create／update_ticket_milestone）の enum と説明。設定の画面（milestone-panel）に色の選び（K-1625 の部品）とタグ。\n- 追加項目の選択肢：足す・直す口が `options[].color_key`（16 の enum・無ければ gray）を受けて残す（今は id・name のほかを断る）。選択肢の id を保つ直しでも色が消えない。設定の画面と、項目の値を出す所（詳細・一覧の列）で選択肢を `ColorTag` に。MCP（ticket_field の道具）も同じ。\n- グループ：書く関数（グループを足す・直す）の色の候補を前の 6 色から 16 に。画面のグループの印（saved-view-nav の group.tone ほか）を口の `color_key`（K-1621 の ScopeRef）と `colorOf` に。\n- 新しい画面の字は「マイルストーン」「追加項目」を使う。\n- 名簿：`color-gate.json` の pending から、このチケットの行を全部消し、K1622-UT-012 の上限の数を下げる。\n- 正のモック（PM の決め 2026-12-24）：頭の mock: は替える画面の今の状態。**作る人は実装の前に、新しい見た目の状態（マイルストーン・追加項目の選択肢・グループの色の選びと、出す所のタグ）を下絵の置き場に足し**（本番の部品 `ColorTag`・`ColorFace` だけ・下絵 ticket-colors どおり・状態の ticket はこのチケット）、その id を mock: に足す。見本の置き場は `apps/web/app/(dev)/dev/mock/v1061-colors`（K-1622）。\n\n### 名簿（color-gate.json の pending のうち、このチケットが替えるファイル）\n\n- tone-attr（2）：`apps/web/features/F7/saved/saved-view-nav.tsx`・`apps/web/components/k/chip.tsx`（マイルストーンの前の形 SettingsLook・K-1625 から引き継ぎ）\n- old-look（1）：`apps/web/features/F9/settings/milestone-panel.tsx`",
-    "テスト仕様": "試験の行（下の表）はこのチケットを切った時に決めた。試験のコードは、このチケットを作る人が実装の前に書く（K-1622 のレビューで、名簿のチケットを先に切った・2026-12-24）。\n試験のファイル（作る人が作り、front-matter の tests: と changes: に足す。今は無いので tests: は空）：`apps/api/test/features/F9/k1626-color-write.test.ts`・`apps/web/test/k1626-color-more.test.ts`・`apps/web/tests/k/k1626-color-more.spec.ts`。\n\n| ID | 種類 | 見ること |\n|---|---|---|\n| K1626-API-001 | 統合 | マイルストーン：足す・直すで color_key を受ける・16 の外は 422（欄の名前つき）・無ければ indigo・証跡に色が残る |\n| K1626-API-002 | 統合 | 追加項目の選択肢：color_key を受けて残す・直しても消えない・16 の外は 422・無ければ gray |\n| K1626-API-003 | 統合 | グループ：16 の鍵を受ける・前の 6 色もそのまま通る・16 の外は断る・null（色なし）に戻せる |\n| K1626-API-004 | 統合 | 権限：設定を直せない人は 403・別の会社は 404（色だけの直しでも同じ） |\n| K1626-API-005 | 統合 | MCP：マイルストーン・追加項目の道具の color_key の enum は契約の 16・確かめのカードに色の名前が出る |\n| K1626-UT-001 | 単体 | 設定の画面：マイルストーン・追加項目の選択肢の色の選びは COLOR_KEYS の 16・選ぶとタグが変わる |\n| K1626-UT-002 | 単体 | グループの印：色は口の color_key（無ければ gray）・名前や頭文字から色を決めない |\n| K1626-UT-003 | 単体 | 止める検査：このチケットの名簿の行が 0（全部の規則の pending が 0 になる） |\n| K1626-E2E-001 | E2E | マイルストーンの色を選ぶと、概要・詳細・選ぶ欄に同じ色で出る |\n| K1626-E2E-002 | E2E | 追加項目の選択肢の色を選ぶと、詳細の項目と一覧の列に同じ色のタグで出る |\n| K1626-E2E-003 | E2E | グループの色を選ぶと、一覧のグループの印・保存した見方の並びに同じ色で出る |",
+    "テスト仕様": "試験の行（下の表）はこのチケットを切った時に決めた。試験のコードは、このチケットを作る人が実装の前に書く（K-1622 のレビューで、名簿のチケットを先に切った・2026-12-24）。\n試験のファイル（作る人が作り、front-matter の tests: と changes: に足す。2026-12-25 に足した）：`apps/api/test/features/F9/k1626-color-write.test.ts`・`apps/web/test/k1626-color-more.test.ts`・`apps/web/tests/k/k1626-color-more.spec.ts`。\n\n| ID | 種類 | 見ること |\n|---|---|---|\n| K1626-API-001 | 統合 | マイルストーン：足す・直すで color_key を受ける・16 の外は 422（欄の名前つき）・無ければ indigo・証跡に色が残る |\n| K1626-API-002 | 統合 | 追加項目の選択肢：color_key を受けて残す・直しても消えない・16 の外は 422・無ければ gray |\n| K1626-API-003 | 統合 | グループ：16 の鍵を受ける・前の 6 色もそのまま通る・16 の外は断る・null（色なし）に戻せる |\n| K1626-API-004 | 統合 | 権限：設定を直せない人は 403・別の会社は 404（色だけの直しでも同じ） |\n| K1626-API-005 | 統合 | MCP：マイルストーン・追加項目の道具の color_key の enum は契約の 16・確かめのカードに色の名前が出る |\n| K1626-UT-001 | 単体 | 設定の画面：マイルストーン・追加項目の選択肢の色の選びは COLOR_KEYS の 16・選ぶとタグが変わる |\n| K1626-UT-002 | 単体 | グループの印：色は口の color_key（無ければ gray）・名前や頭文字から色を決めない |\n| K1626-UT-003 | 単体 | 止める検査：このチケットの名簿の行が 0（全部の規則の pending が 0 になる） |\n| K1626-E2E-001 | E2E | マイルストーンの色を選ぶと、概要・詳細・選ぶ欄に同じ色で出る |\n| K1626-E2E-002 | E2E | 追加項目の選択肢の色を選ぶと、詳細の項目と、一覧で追加項目を選ぶ欄に同じ色のタグで出る（一覧の表に列を描くのは K-1596 の第 2 段。列のセルの部品は K1626-UT-001 が見る） |\n| K1626-E2E-003 | E2E | グループの色を選ぶと、一覧のグループの印・保存した見方の並びに同じ色で出る |",
     "完了の条件": "- 手元で 型（`pnpm type-check`・web の tsc）・リント・デザインの検査・色の検査（`node apps/web/test/_lib/color-gate.ts`）が緑\n- `color-gate.json` の pending に、このチケットの行が 1 つも無い（K1622-UT-012 の上限の数も下げてある）\n- PR の上で `ci` が緑（試験は CI だけで流す）\n- 色は K-1620〜K-1625 を同じ版で出す。staging の確認の行 T-19・T-20 で、設定の色と各画面が食い違わないことを見る"
    },
    "file": "11_tickets/K-1626.md"
