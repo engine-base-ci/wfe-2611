@@ -252,6 +252,31 @@ def write(name: str, text: str) -> None:
     os.replace(tmp, os.path.join(DIR, name))
 
 
+def counts(ts: list[dict]) -> tuple[list[dict], list[dict], int]:
+    """1 作業のチケット・まだ切っていないまとまり・完了の数"""
+    leaves = [t for t in ts if t.get("split") != "これから" and not any((x.get("parent") or "") == t["id"] for x in ts)]
+    pending = [t for t in ts if t.get("split") == "これから"]
+    return leaves, pending, sum(1 for t in leaves if t.get("stage") == "完了")
+
+
+def write_all(ts: list[dict]) -> None:
+    """一覧の 3 つ（一覧.md・tickets.json・tickets.csv）を書く。どれも版に入れない（K-1650）"""
+    leaves, pending, done = counts(ts)
+    md = ["# Kaname を作るためのチケット（11_tickets）", "",
+          "`python3 scripts/tickets/build_index.py` が 11_tickets/K-*.md から作った一覧（版に入れない・手で直さない）。", "",
+          f"チケット {len(ts)} 枚（1 作業 {len(leaves)}・完了 {done}・まだ切っていないまとまり {len(pending)}）", "",
+          "印：✓ 完了 ／ ・ これから ／ … まだ 1 作業に切っていないまとまり", "", tree(ts), ""]
+    write("一覧.md", "\n".join(md))
+    write("tickets.json", as_json(ts))
+    buf = io.StringIO()
+    w = csv.writer(buf)
+    w.writerow(["番号", "題名", "種別", "親", "作業の段", "担当", "期限", "分類", "目的", "完了の条件"])
+    for t in ts:
+        w.writerow([t["id"], t["title"], t.get("kind", "タスク"), t.get("parent", ""), t.get("stage", ""), t.get("assignee", ""), t.get("due", ""),
+                    "・".join(x for x in [t.get("milestone", ""), t.get("area", "")] if x), t["sections"].get("目的", ""), t["sections"].get("完了の条件", "")])
+    write("tickets.csv", buf.getvalue())
+
+
 def main() -> int:
     if "--selftest" in sys.argv:
         return selftest()
@@ -260,23 +285,9 @@ def main() -> int:
         print(as_json(ts))
         return 0
     bad = check(ts)
-    leaves = [t for t in ts if t.get("split") != "これから" and not any((x.get("parent") or "") == t["id"] for x in ts)]
-    pending = [t for t in ts if t.get("split") == "これから"]
-    done = sum(1 for t in leaves if t.get("stage") == "完了")
+    leaves, pending, done = counts(ts)
     if "--check" not in sys.argv:
-        md = ["# Kaname を作るためのチケット（11_tickets）", "",
-              "`python3 scripts/tickets/build_index.py` が 11_tickets/K-*.md から作った一覧（版に入れない・手で直さない）。", "",
-              f"チケット {len(ts)} 枚（1 作業 {len(leaves)}・完了 {done}・まだ切っていないまとまり {len(pending)}）", "",
-              "印：✓ 完了 ／ ・ これから ／ … まだ 1 作業に切っていないまとまり", "", tree(ts), ""]
-        write("一覧.md", "\n".join(md))
-        write("tickets.json", as_json(ts))
-        buf = io.StringIO()
-        w = csv.writer(buf)
-        w.writerow(["番号", "題名", "種別", "親", "作業の段", "担当", "期限", "分類", "目的", "完了の条件"])
-        for t in ts:
-            w.writerow([t["id"], t["title"], t.get("kind", "タスク"), t.get("parent", ""), t.get("stage", ""), t.get("assignee", ""), t.get("due", ""),
-                        "・".join(x for x in [t.get("milestone", ""), t.get("area", "")] if x), t["sections"].get("目的", ""), t["sections"].get("完了の条件", "")])
-        write("tickets.csv", buf.getvalue())
+        write_all(ts)
     print(f"チケット {len(ts)} 枚（1 作業 {len(leaves)}・完了 {done}・まだ切っていないまとまり {len(pending)}）／ 形の赤 {len(bad)}")
     for b in bad:
         print("  ★ " + b)

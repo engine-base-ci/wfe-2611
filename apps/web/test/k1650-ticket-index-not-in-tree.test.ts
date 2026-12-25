@@ -113,6 +113,18 @@ describe("K-1650 チケットの一覧は版に入れない", () => {
     expect(JSON.parse(out)).toEqual([["K-1", "K-2"], ["K-1"], true]);
   });
 
+  it("K1650-CI-006 一覧をファイルで読む監査のために、段 A（spec_check.py）が始まりに一覧の 3 つを今の md から作る", () => {
+    const dir = repo();
+    mkdirSync(join(dir, "scripts/ci"));
+    cpSync(join(ROOT, "scripts/ci/spec_check.py"), join(dir, "scripts/ci/spec_check.py"));
+    writeFileSync(join(dir, "spec-dependencies.yaml"), "counters: []\nreferences: []\ndeprecated_terms: []\n");
+    writeFileSync(join(dir, "11_tickets/tickets.json"), '{"tickets":[{"id":"K-999"}]}');
+    spawnSync("python3", ["scripts/ci/spec_check.py", "--tier", "a"], { cwd: dir });
+    const made = JSON.parse(readFileSync(join(dir, LISTS[0]), "utf8")) as { tickets: { id: string }[] };
+    expect(made.tickets.map((t) => t.id)).toEqual(["K-1"]);
+    for (const f of LISTS.slice(1)) expect(readFileSync(join(dir, f), "utf8"), f).toContain("K-1");
+  });
+
   it("K1650-CI-005 本物のチケットの全部が、一覧にちょうど 1 回ずつ出る", () => {
     const files = git(ROOT, "ls-files", "--", "11_tickets/K-*.md")
       .split("\n")

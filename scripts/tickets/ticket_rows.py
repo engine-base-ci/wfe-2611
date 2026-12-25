@@ -33,9 +33,8 @@ def read_json(path: str) -> dict:
 
 
 def ensure() -> None:
-    """ファイルそのものを読む道具（spec-validator の印の検査など）のために、11_tickets の一覧を今の md から書く"""
-    ts = build_index.load()
-    build_index.write("tickets.json", build_index.as_json(ts))
+    """ファイルそのものを読む道具（spec-sync の監査の写しなど。写しは手で直さない）のために、11_tickets の一覧を今の md から書く"""
+    build_index.write_all(build_index.load())
 
 
 def _git(repo: str, *args: str, stdin: bytes | None = None) -> bytes:
