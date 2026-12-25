@@ -8,6 +8,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { local, mockOps, shellOf, signInOps } from "./ops-mock";
 import { count, mockWs, type WsMock } from "./ops-ws-mock";
 import { WS_ID, WS_INQUIRIES, wsBillingOf } from "./ops-ws-answers";
+import { BILLS_A, mockBills, NOW } from "./ops-bills-mock";
 
 const PATH = `/ops/tenants/${WS_ID}`;
 const CAPS = ["inquiry", "money", "peek", "stop", "notice"];
@@ -54,6 +55,44 @@ test.describe("K-1931 入金を記録（1 社の画面）", () => {
     await expect(links).toHaveCount(1);
     await expect(links.first()).toHaveAttribute("href", `/ops/billing?month=2026-10&pay=${unpaid.id}`);
     await expect(page.locator('[title="まだ使えません"]')).toHaveCount(0);
+  });
+});
+
+test.describe("K-1931 入金を記録（請求の画面の側）", () => {
+  const MINATO = BILLS_A[2]!; // 合同会社ミナト企画 ・ 10 月分 ・ お支払い待ち
+  const PAID = BILLS_A[3]!; // 払われた行（記録できない）
+  async function openBills(page: Page, baseURL: string | undefined, q: string) {
+    await page.clock.setFixedTime(NOW);
+    const ops = await mockOps(page);
+    ops.on.shell = () => ({ status: 200, body: { data: shellOf({ operator: { member_id: "op", caps: ["money"] } }) } });
+    const m = await mockBills(page);
+    await signInOps(page, local(baseURL), `/ops/billing${q}`);
+    await expect(page.locator(".k-page-head h1")).toHaveText("請求");
+    await expect(page.getByRole("row").filter({ hasText: MINATO.workspace.name })).toBeVisible();
+    return m;
+  }
+
+  test("K1931-UI-002 /ops/billing?month=2026-10&pay=<請求書の id> を開く：その請求書の小窓「入金を記録」が 1 回開く（合同会社ミナト企画 ・ 10 月分）。やめた後は開き直さない。入金の口は呼ばない", async ({
+    page,
+    baseURL,
+  }) => {
+    const m = await openBills(page, baseURL, `?month=2026-10&pay=${MINATO.id}`);
+    const d = dialog(page, "入金を記録");
+    await expect(d).toBeVisible();
+    await expect(d).toContainText("合同会社ミナト企画 ・ 10 月分");
+    await d.getByRole("button", { name: "やめる", exact: true }).click();
+    await expect(d).toHaveCount(0);
+    expect(m.bodies.pay ?? []).toEqual([]);
+  });
+
+  test("K1931-UI-003 pay が一覧に無い id：小窓は開かない", async ({ page, baseURL }) => {
+    await openBills(page, baseURL, "?month=2026-10&pay=0193c5a0-0000-7000-8000-00000000dead");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+  });
+
+  test("K1931-UI-004 pay が記録できない行（払われた）の id：小窓は開かない", async ({ page, baseURL }) => {
+    await openBills(page, baseURL, `?month=2026-10&pay=${PAID.id}`);
+    await expect(page.getByRole("dialog")).toHaveCount(0);
   });
 });
 
