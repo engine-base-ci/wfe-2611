@@ -10,6 +10,7 @@ import { ErrorState, Loading, MeSub, useNotify } from "@/components/k";
 import { PAGE_ERROR, errorCodeOf } from "@/components/k/error-of";
 import { call, type CallErr, type CallResult } from "@/lib/api/call";
 import { getToken } from "@/lib/api/client";
+import { loginHref } from "@/lib/auth/login-href";
 import { signOut } from "@/lib/auth";
 import { clearMfaReason, mfaReason } from "@/lib/mfa-gate";
 import { NoShell, ShellFrame } from "@/features/F4/create-ticket/shell-host";
@@ -127,7 +128,7 @@ export function SecurityScreen({ add, next }: { add: boolean; next: string | nul
     if (started.current) return;
     started.current = true;
     if (!getToken()) {
-      window.location.replace(`/login?next=${encodeURIComponent(hereNow())}`);
+      window.location.replace(loginHref(hereNow()));
       return;
     }
     setUnsupported(typeof window.PublicKeyCredential !== "function");
@@ -320,7 +321,7 @@ export function SecurityScreen({ add, next }: { add: boolean; next: string | nul
   if (loadErr)
     return frame(
       loadErr === PAGE_ERROR.sessionExpired ? (
-        <ErrorState code={loadErr} acts={[`/login?next=${encodeURIComponent(hereNow())}`]} />
+        <ErrorState code={loadErr} acts={[loginHref(hereNow())]} />
       ) : (
         <ErrorState
           code={loadErr}

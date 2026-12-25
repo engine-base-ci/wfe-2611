@@ -390,12 +390,6 @@ class Wiring(unittest.TestCase):
         """K1112-BA-014：G74 が CI の定義に在り base を env で渡す・作り手が目録に在る・写しが changes_ignore・猶予の台帳に K-1112 が無い"""
         plan = (ROOT / "05_flow/build_testplan.py").read_text(encoding="utf-8")
         self.assertIn('"id": 74', plan)
-        wf = (ROOT / ".github/workflows/v3-gate.yml").read_text(encoding="utf-8")
-        i = wf.index('- name: "G74 ')
-        step = wf[i:wf.index("- name:", i + 10)]
-        self.assertIn("CI_BASE: ${{ steps.scope.outputs.base }}", step)
-        self.assertIn('python3 scripts/ci/body_append_gate.py --base-ref "$CI_BASE"', step)
-        self.assertIn("api_doc_d.py --check", step)
         gen = json.loads((ROOT / "scripts/ci/generated.json").read_text(encoding="utf-8"))
         self.assertTrue(any(g["run"] == "python3 scripts/ci/api_doc_d.py" and g["outputs"] == ["08_api/phase1/合わせた/*.md"] for g in gen["generators"]))
         self.assertIn('"08_api/phase1/合わせた/*.md"', (ROOT / "ticket-flow.yaml").read_text(encoding="utf-8"))

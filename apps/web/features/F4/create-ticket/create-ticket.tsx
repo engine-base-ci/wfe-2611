@@ -570,7 +570,7 @@ export function CreateTicket({ choices, seed, onCreated, onClose, onExpired }: C
       />
       <CreateTalkFrame talk={talk} draft={draftNow} onApply={applyProposal}>
         <section className="k-create-wrap" aria-label="チケットを作る">
-          {opened.kind === "loading" ? <Loading label="書きかけを読み込んでいます…" /> : null}
+          {opened.kind === "loading" ? <Loading label="書きかけを読み込んでいます…" place="panel" /> : null}
           {opened.kind === "failed" ? (
             <Callout tone="danger" title="下書きを読み込めませんでした">
               <Button variant="outlined" size="sm" type="button" onClick={retryOpen}>

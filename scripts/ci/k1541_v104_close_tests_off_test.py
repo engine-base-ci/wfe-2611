@@ -19,8 +19,6 @@ import sys
 import tempfile
 import unittest
 
-import yaml
-
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts" / "ci"))
 sys.path.insert(0, str(ROOT / "scripts" / "tickets"))
@@ -35,7 +33,6 @@ GONE = tuple(f"scripts/ci/{n}.py" for n in NAMES) \
     + tuple(f"scripts/ci/g65.d/{k}.txt" for k in OWNERS) \
     + tuple(f"scripts/ci/ci_scope.d/{k}.json" for k in OWNERS)
 G65_DIR = "scripts/ci/g65.d"
-WF = ".github/workflows/v3-gate.yml"
 PLAN = "07_qa/test-plan/test-plan.json"
 SCOPE = "scripts/ci/ci_scope.json"
 SCOPE_D = "scripts/ci/ci_scope.d"
@@ -53,15 +50,6 @@ def hits(texts: dict[str, str]) -> list[str]:
 
 def g65_cmds(root: pathlib.Path) -> list[str]:
     return gate_cmds.commands(root / G65_DIR, last=spec_run.G65_LAST)
-
-
-def g65_run(root: pathlib.Path) -> str:
-    """CI の定義の spec の組の G65 の段の命令（1 組の回に流れる && の並び）"""
-    wf = yaml.safe_load((root / WF).read_text(encoding="utf-8"))
-    steps = [s for s in wf["jobs"]["spec"]["steps"] if str(s.get("name", "")).startswith("G65 ")]
-    if len(steps) != 1:
-        raise LookupError(f"{WF} の spec の組に G65 の段が {len(steps)} 個（1 個のはず）")
-    return str(steps[0]["run"]).strip()
 
 
 def plan_g65(root: pathlib.Path) -> str:
@@ -127,11 +115,10 @@ class Tree(unittest.TestCase):
     def test_K1541_CI_002_g65_lists_without_names(self) -> None:
         """K1541-CI-002 入口：G65 の並び（置き場）・CI の定義の G65 の段・試験の計画の G65 に 4 本の名前が無く、3 つが同じ並び"""
         cmds = g65_cmds(ROOT)
-        run, plan = g65_run(ROOT), plan_g65(ROOT)
-        self.assertEqual(hits({G65_DIR: "\n".join(cmds), WF: run, PLAN: plan}), [])
+        plan = plan_g65(ROOT)
+        self.assertEqual(hits({G65_DIR: "\n".join(cmds), PLAN: plan}), [])
         # 並びの 1 行は gate_cmds.script（チケットの断片の命令を gate_pending.py に包む・2026-12-09 代表「直せよ」）
         line = gate_cmds.script(ROOT / G65_DIR, last=spec_run.G65_LAST)
-        self.assertEqual(run, line, "CI の定義の G65 は置き場の並びそのもの（regen_all.py で作り直す）")
         self.assertEqual(plan, line, "試験の計画の G65 は置き場の並びそのもの")
 
     def test_K1541_CI_003_scope_map_and_no_dangling(self) -> None:

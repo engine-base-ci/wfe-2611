@@ -145,14 +145,44 @@ function pathIn(nodes: readonly TreeNodeAnswer[], pageId: string): string[] | nu
   return null;
 }
 
-/** 開いているページの親フォルダの id（棚の直下から）。木に無いページは空 */
-export function openPathOf(answer: TreeAnswer, pageId: string | undefined): string[] {
-  if (!pageId) return [];
+/** 開いているページの親フォルダの id（棚の直下から）。木に在れば並び（棚の直下のページは空の並び）・木に無ければ null（K-1599） */
+export function findOpenPath(answer: TreeAnswer, pageId: string): string[] | null {
   for (const shelf of [answer.company_nodes, ...answer.groups.map((g) => g.nodes), answer.my_nodes]) {
     const hit = pathIn(shelf, pageId);
     if (hit) return hit;
   }
-  return [];
+  return null;
+}
+
+/** 開いているページの親フォルダの id（棚の直下から）。木に無いページは空 */
+export function openPathOf(answer: TreeAnswer, pageId: string | undefined): string[] {
+  if (!pageId) return [];
+  return findOpenPath(answer, pageId) ?? [];
+}
+
+/** 初めから開くフォルダの 1 歩の答え。seededFor＝開き終えたページの印（次の 1 歩に渡す）・open＝足して開くフォルダ */
+export interface SeedStep {
+  seededFor: string | null;
+  open: readonly string[];
+}
+
+/**
+ * 初めから開くフォルダを決める 1 歩（K-1599）。木が届くたび・ページを替えるたびに呼ぶ。
+ *   木がまだ無い・同じページで開き終えている → 何もしない（閉じた物は戻さない）。
+ *   ページが木にまだ無い（足した直後に、読み直す前の木で描いた）→ 印を付けずに待ち、次に届いた木でもう一度試す。
+ *   ページが木に在る → 親を開いて印を付ける（棚の直下なら開く物は無いが、印は付ける）。
+ */
+export function seedOpenFolders(
+  seededFor: string | null,
+  answer: TreeAnswer | undefined,
+  pageId: string | undefined,
+): SeedStep {
+  const key = pageId ?? "";
+  if (!answer || seededFor === key) return { seededFor, open: [] };
+  if (!pageId) return { seededFor: key, open: [] };
+  const path = findOpenPath(answer, pageId);
+  if (path === null) return { seededFor, open: [] };
+  return { seededFor: key, open: path };
 }
 
 // ---------------------------------------------------------------- ページ
