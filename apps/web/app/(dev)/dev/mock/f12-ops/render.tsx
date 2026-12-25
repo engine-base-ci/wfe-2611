@@ -9,6 +9,7 @@ import {
   PeekPanel,
   NoticeDialog,
   PeekDialog,
+  PeekListDialog,
   PlanChangeDialog,
   StopDialog,
 } from "@/features/F12/ops/tenant-dialogs";
@@ -187,6 +188,13 @@ export function MockView({ id }: { id: string; theme: Theme }): ReactNode {
     case "op-peek":
       return (
         <Tenant tab="status" below={<PeekDialog />}>
+          <StatusTab />
+        </Tenant>
+      );
+    case "op-peek-list":
+      return (
+        <Tenant tab="status" banner={<PeekBand />} below={<PeekListDialog />}>
+          <PeekPanel />
           <StatusTab />
         </Tenant>
       );

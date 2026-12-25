@@ -7,6 +7,7 @@ import { OpsShell, type OpsScreen } from "@/features/F12/ops/ops-shell";
 import { InboxPage } from "@/features/F12/ops2/views-inbox";
 import { NoticeNewPage, NoticePage, NoticePublishConfirm, NoticesPage } from "@/features/F12/ops2/views-notices";
 import { BillsIssueConfirm, BillsPage, PayDialog } from "@/features/F12/ops2/views-bills";
+import { OperationAddDialog, PlanAddDialog, TemplateAddDialog } from "@/features/F12/ops2/views-add";
 import { PlanEditPage, PlanLogPage, PlanReviewPage, PlansPage } from "@/features/F12/ops2/views-plans";
 import {
   OperationVersionDialog,
@@ -211,6 +212,33 @@ export function MockView({ id, theme }: { id: string; theme: Theme }): ReactNode
         >
           <OperationsPage onVersion={() => undefined} />
           <OperationVersionDialog />
+        </Ops>
+      );
+    case "oq-operation-add":
+      return (
+        <Ops
+          screen="ops-skills"
+          crumbs={[{ label: "配るもの", href: "/dev/mock/f12-ops2/oq-plans" }, { label: "操作" }]}
+        >
+          <OperationsPage />
+          <OperationAddDialog />
+        </Ops>
+      );
+    case "oq-template-add":
+      return (
+        <Ops
+          screen="ops-skills"
+          crumbs={[{ label: "配るもの", href: "/dev/mock/f12-ops2/oq-plans" }, { label: "ひな形" }]}
+        >
+          <TemplatesPage />
+          <TemplateAddDialog />
+        </Ops>
+      );
+    case "oq-plan-add":
+      return (
+        <Ops screen="ops-skills" crumbs={[{ label: "配るもの" }]}>
+          <PlansPage />
+          <PlanAddDialog />
         </Ops>
       );
     case "oq-operations":
