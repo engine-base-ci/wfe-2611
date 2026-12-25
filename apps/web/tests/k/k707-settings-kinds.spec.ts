@@ -68,7 +68,8 @@ test("K707-UI-002 道を開くと見出し「チケットの設定」と 3 つ�
   const mk = await mockSettings(page);
   await openAt(page, "?tab=nonsense");
   await expect(page.getByRole("heading", { name: "チケットの設定", level: 1 })).toBeVisible();
-  for (const n of ["種別", "状態", "項目"]) await expect(page.getByRole("tab", { name: n, exact: true })).toBeVisible();
+  for (const n of ["種別", "状態", "追加項目"])
+    await expect(page.getByRole("tab", { name: n, exact: true })).toBeVisible();
   await expect(page.getByRole("tab", { name: "種別", exact: true })).toHaveAttribute("aria-selected", "true");
   await expect(page.locator(LIST).getByRole("link")).toHaveCount(5);
   await expect.poll(() => mk.count("kinds")).toBe(1);

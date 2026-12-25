@@ -121,11 +121,6 @@
   flex-wrap: wrap;
   gap: var(--k-s-sm);
 }
-.k-f10a-quiet {
-  border: var(--k-c-pc-card-border);
-  background: var(--k-card);
-  color: var(--k-on-surface);
-}
 
 /* ---- 開いたメニュー（外枠の上に重ねる見本） ---- */
 .k-f10a-pop {

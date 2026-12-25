@@ -104,10 +104,13 @@ export function renderAccount(id: string, theme: Theme): ReactNode | null {
   }
 }
 
+/** 夜と休みの日を変えた後（下絵 ② の形：毎日 22:00〜翌 7:00 と、日・祝日・K-1593） */
+const QUIET_CHANGED = { night: true, start: "22:00", end: "07:00", days: ["sun"], holidays: true };
+
 function renderNotify(id: string, theme: Theme): ReactNode {
   const s =
     id === "me-notify-quiet"
-      ? { menuOpen: true, stopped: true }
+      ? { stopped: true, quiet: QUIET_CHANGED }
       : id === "me-notify-failed"
         ? { saveFailed: true }
         : {};

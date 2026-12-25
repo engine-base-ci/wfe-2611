@@ -1,7 +1,7 @@
 "use client";
 // 会社の側の「ひな形がこう変わります」（K-1016・画面 masters・道 /settings/template-updates・行為 A120）。外枠（TicketShell）の中に、
 //   届いた版の差（手を付けていない所だけ）と「変える」「そのままにする」。見た目はモック /dev/mock/f12-ops2 の oq-template-update と同じ部品（views-skills.tsx）。
-//   届いた版が 2 つ以上なら部の順（種別・状態・項目）の最初の 1 つを出し、選ぶと次が出る。選んだ版は読み直しの答えに残っていても出さない。
+//   届いた版が 2 つ以上なら部の順（種別・状態・追加項目）の最初の 1 つを出し、選ぶと次が出る。選んだ版は読み直しの答えに残っていても出さない。
 //   読む口は 1 回。403 は「この権限では見えない」（E-PAGE-002）、ほかの失敗は「読めなかった」（E-PAGE-007・「もう一度」で読み直す）
 import { useRef, useState } from "react";
 import { ErrorState, NoAccess, PAGE_ERROR, PageBody, PageLoading, errorCodeOf, errorText } from "@/components/k";

@@ -6,6 +6,7 @@ import { OverviewPanels, ScopeHead, ViewTabs, type ViewKey } from "@/features/F7
 import { CalendarGrid, NoDateTray } from "@/features/F7/calendar/views";
 import { GanttChart } from "@/features/F7/gantt/views";
 import { ListTable } from "@/features/F4/ticket-list/list-table";
+import type { CustomFieldDef } from "@/features/F4/ticket-list/custom-fields";
 import { FilterBar, type FilterOpen, type FilterValue } from "@/features/F4/ticket-list/filter-bar";
 import "@/features/F4/ticket-list/ticket-list.css";
 import type { Theme } from "@/lib/theme";
@@ -40,6 +41,8 @@ export interface ViewMockProps {
   ganttScale?: "day" | "week" | "month";
   /** 読んでいる間（前の並びを薄く出したまま）。一覧だけ：印は答えの表の箱（ListTable の stale → .k-list-scroll）だけに付け、面の箱・道具・帯は薄くしない（K-1400） */
   stale?: boolean;
+  /** 会社の追加項目（選ぶ形）を帯に出す見本（K-1596）。無ければ帯に何も出さない */
+  customFields?: readonly CustomFieldDef[];
 }
 
 /** 担当者の id を見本の人の id にそろえる（人の色が画面をまたいで同じになるように・高本＝taka・佐藤＝sato） */
@@ -52,7 +55,7 @@ const rows = () =>
       r.assignee ? { ...r, assignee: { ...r.assignee, id: WHO_ID[r.assignee.display_name] ?? r.assignee.id } } : r,
     );
 
-/** 帯で絞ったガントの行：節目（会社の節目の旗）は絞っても残す。状態の札で絞ると、その状態の行と親だけ */
+/** 帯で絞ったガントの行：マイルストーン（会社のマイルストーンの旗）は絞っても残す。状態の札で絞ると、その状態の行と親だけ */
 function ganttRows(v: FilterValue) {
   if (v.stage === "すべて" || v.stage === "完了以外") return GANTT_ROWS;
   return GANTT_ROWS.filter((r) => r.kind === "milestone" || r.kind === "parent" || r.stage === v.stage);
@@ -60,7 +63,7 @@ function ganttRows(v: FilterValue) {
 
 const WHERE = { list: "一覧", calendar: "カレンダー", gantt: "ガント", overview: "概要" } as const;
 
-/** 概要の節目の進み（期日の早い順。全部完了なら「MM/DD 終了」） */
+/** 概要のマイルストーンの進み（期日の早い順。全部完了なら「MM/DD 終了」） */
 const OVERVIEW_MILESTONES = [
   { name: "11 月の締め", percent: 100, end: "11/30 終了", done: true },
   { name: "12 月の締め", percent: 62, end: "12/25 まで ・ 残り 13 件" },
@@ -68,7 +71,16 @@ const OVERVIEW_MILESTONES = [
   { name: "新年度の準備", percent: 0, end: "03/31 まで ・ 残り 4 件" },
 ];
 
-export function ViewMock({ theme, view, open = null, value = {}, stale = false, ganttScale = "day" }: ViewMockProps) {
+export function ViewMock({
+  theme,
+  view,
+  open = null,
+  value = {},
+  stale = false,
+  ganttScale = "day",
+  customFields,
+}: ViewMockProps) {
+  const choices = customFields ? { ...FILTER_CHOICES, customFields } : FILTER_CHOICES;
   const [v, setV] = useState<FilterValue>({ ...FILTER_EMPTY, ...value });
   const crumbs = [{ label: "営業", href: "#" }, { label: WHERE[view] }];
   return (
@@ -83,7 +95,7 @@ export function ViewMock({ theme, view, open = null, value = {}, stale = false, 
         <div className="k-list-body">
           <section className="k-list-main" aria-label={WHERE[view]}>
             {view === "overview" ? null : (
-              <FilterBar where={WHERE[view]} value={v} choices={FILTER_CHOICES} onChange={setV} open={open} />
+              <FilterBar where={WHERE[view]} value={v} choices={choices} onChange={setV} open={open} />
             )}
             <div className={view === "list" ? "k-list-panel" : undefined}>
               {view === "overview" ? (

@@ -92,10 +92,12 @@ test("K1426-UI-002 タブ「優先度」が種別・状態の次に在り（項�
     "種別",
     "状態",
     "優先度",
-    "節目",
-    "項目",
+    "マイルストーン",
+    "追加項目",
   ]);
-  await expect(page.getByText("チケットの種別・状態・優先度・節目・項目を、会社のやり方に合わせます")).toBeVisible();
+  await expect(
+    page.getByText("チケットの種別・状態・優先度・マイルストーン・追加項目を、会社のやり方に合わせます"),
+  ).toBeVisible();
   await page.getByRole("tab", { name: "優先度", exact: true }).click();
   await expectArrived(page, /tab=priorities/);
   await expect(page.locator(LIST)).toBeVisible();

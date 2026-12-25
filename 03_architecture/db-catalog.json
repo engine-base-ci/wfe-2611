@@ -161,6 +161,10 @@
    "class": "frozen",
    "why": "どの口もコードも使わない。後のフェーズ用に先に作ってあった表（D-128.127）"
   },
+  "embedding_models": {
+   "class": "internal",
+   "why": "口は無いがコードが使う（検索用のベクトルを作るモデルのマスタ・K-1612。Bridge の口 K-1613 と探す口 K-1614 が読む）"
+  },
   "erasure_certificates": {
    "class": "frozen",
    "why": "どの口もコードも使わない。後のフェーズ用に先に作ってあった表（D-128.127）"
@@ -465,6 +469,10 @@
    "class": "skeleton",
    "why": "第1フェーズの口が使う（08_api/endpoints.json）"
   },
+  "search_embeddings": {
+   "class": "internal",
+   "why": "口は無いがコードが使う（検索用のベクトル・K-1612。Bridge の口 K-1613 が書き、探す口 K-1614 が読む）"
+  },
   "security_events": {
    "class": "skeleton",
    "why": "第1フェーズの口が使う（08_api/endpoints.json）"
@@ -615,7 +623,7 @@
   },
   "ticket_milestones": {
    "class": "skeleton",
-   "why": "第1フェーズの口が使う（08_api/endpoints.json・節目のマスタ K-1490）"
+   "why": "第1フェーズの口が使う（08_api/endpoints.json・マイルストーンのマスタ K-1490）"
   },
   "ticket_sections": {
    "class": "skeleton",
@@ -668,6 +676,14 @@
   "mcp_group_uses": {
    "class": "internal",
    "why": "口は無いが、判定の関数 app.mcp_plan_gate が書き、運営の関数が数える（K-1517）"
+  },
+  "embedding_workers": {
+   "class": "internal",
+   "why": "検索語の取り口を待っている PC（Bridge）の印（app スキーマ・アプリの役は触れない）。関数 app.bridge_embedding_queries_take が書き、app.embedding_query_ask が「本人の PC が 45 秒の内に待っているか」を見る（K-1613）"
+  },
+  "embedding_queries": {
+   "class": "internal",
+   "why": "探している間だけ在る検索語と、その PC が返したベクトル（app スキーマ・アプリの役は触れない）。関数 app.embedding_query_ask が置き、本人の PC だけが app.bridge_embedding_queries_take で受け取り、app.embedding_query_result が受け取った行を消す。1 分を過ぎた行は片づける（K-1613）"
   },
   "mail_outbox": {
    "class": "internal",

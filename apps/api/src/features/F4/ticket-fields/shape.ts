@@ -1,4 +1,4 @@
-// 会社が足す項目の答えの形（K-563・D-150.36・D-150.37）。読む口（list.ts）と、値を書く口（K-564・K-437）が同じ形で使う。
+// 追加項目の答えの形（K-563・D-150.36・D-150.37）。読む口（list.ts）と、値を書く口（K-564・K-437）が同じ形で使う。
 //   TicketField = { id, name, field_type, required, description, options, position }（鍵ちょうど 7）。
 //   options は選ぶ型（select・multi_select）だけ [{ id, name, position }] を position の順に持ち、ほかの型は []。
 //   会社の id・作った人・時刻は出さない

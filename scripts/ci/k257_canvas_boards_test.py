@@ -374,7 +374,10 @@ class Boards(unittest.TestCase):
         h20 = (CANVAS / "TicketDetail.dc.html").read_text(encoding="utf-8")
         self.assertRegex(h22, r"<h1[^>]*font-size: ?22px")
         self.assertRegex(h20, r"<h1[^>]*font-size: ?20px")
-        # 題のほかは起こし直した絵とちょうど同じ（決める人が題の大きさだけを見比べられる）
+        # 題のほかは起こし直した絵とちょうど同じ（決める人が題の大きさだけを見比べられる）。
+        # 前の版の絵はその時の記録で直さないので、後の言葉の呼び替え（K-1595・D-192.12：節目 → マイルストーン。製品の段取りの「節目①②③」は別の意味で残す）を
+        # 読んだ字に当ててから比べる
+        h22 = re.sub(r"節目(?![①②③])", "マイルストーン", h22)
         self.assertEqual(re.sub(r"(<h1[^>]*font-size: ?)22px", r"\g<1>20px", h22, count=1), h20)
 
     def test_K257_CV_013_k219_review_unchanged(self):

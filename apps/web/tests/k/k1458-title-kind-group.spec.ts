@@ -156,7 +156,7 @@ test("K1458-UI-010 種別：頁を開いた時は種別の一覧を読まず（�
   await openNotion(page, 1440);
   await expect.poll(() => m.reads).toBe(1);
   // 印：後から起きる口（節目の一覧）が届いた後でも、種別の一覧は読んでいない
-  await combo(page, "節目").click();
+  await combo(page, "マイルストーン").click();
   await expect(msOption(page, "12月 締め")).toBeVisible();
   await expect.poll(() => m.milestoneReads).toBe(1);
   await page.keyboard.press("Escape");
@@ -243,7 +243,7 @@ test("K1458-UI-014 節目（answer=64c4dc682019・K-1490・K-1492）：頁を開
   await page.keyboard.press("Escape");
   await expect(page.getByRole("listbox")).toHaveCount(0);
   expect(m.milestoneReads).toBe(0);
-  await combo(page, "節目").click();
+  await combo(page, "マイルストーン").click();
   await expect(msOption(page, "12月 締め")).toBeVisible();
   const names = (await page.getByRole("option").allTextContents()).map((s) =>
     s
@@ -251,10 +251,10 @@ test("K1458-UI-014 節目（answer=64c4dc682019・K-1490・K-1492）：頁を開
       .replace(/\s*\d+\/\d+$/, "")
       .trim(),
   );
-  expect(names).toEqual(["節目なし", "11月 締め", "12月 締め"]);
+  expect(names).toEqual(["マイルストーンなし", "11月 締め", "12月 締め"]);
   await msOption(page, "12月 締め").click();
   await expect.poll(() => m.patches).toEqual([{ milestone_id: MS_12 }]);
-  await expect(combo(page, "節目")).toContainText("12月 締め");
+  await expect(combo(page, "マイルストーン")).toContainText("12月 締め");
   await expect.poll(() => m.milestoneReads).toBe(1);
 });
 
@@ -306,11 +306,11 @@ test("K1458-UI-017 節目を外す：節目が「11月 締め」のチケット�
 }) => {
   const m = await mockNotion(page, { t: { milestone: { id: MS_11, name: "11月 締め", due_on: "2026-11-30" } } });
   await openNotion(page, 1440);
-  await expect(combo(page, "節目")).toContainText("11月 締め");
-  await combo(page, "節目").click();
-  await msOption(page, "節目なし").click();
+  await expect(combo(page, "マイルストーン")).toContainText("11月 締め");
+  await combo(page, "マイルストーン").click();
+  await msOption(page, "マイルストーンなし").click();
   await expect.poll(() => m.patches).toEqual([{ milestone_id: null }]);
-  await expect(combo(page, "節目")).not.toContainText("11月 締め");
+  await expect(combo(page, "マイルストーン")).not.toContainText("11月 締め");
 });
 
 test("K1458-UI-018 節目の口が 404 E-PAGE-001（その間に消された・無い節目・K-1492）：知らせ「節目を選び直してください」が出て、値は元（節目なし）に戻り、次に欄を開くと選び肢を読み直す", async ({
@@ -326,13 +326,13 @@ test("K1458-UI-018 節目の口が 404 E-PAGE-001（その間に消された・�
     },
   });
   await openNotion(page, 1440);
-  await combo(page, "節目").click();
+  await combo(page, "マイルストーン").click();
   await msOption(page, "11月 締め").click();
-  await expect(page.getByText("節目を選び直してください")).toBeVisible();
-  await expect(combo(page, "節目")).not.toContainText("11月 締め");
+  await expect(page.getByText("マイルストーンを選び直してください")).toBeVisible();
+  await expect(combo(page, "マイルストーン")).not.toContainText("11月 締め");
   await expect.poll(() => m.patches).toEqual([{ milestone_id: MS_11 }]);
   await expect.poll(() => m.milestoneReads).toBe(1);
-  await combo(page, "節目").click();
+  await combo(page, "マイルストーン").click();
   await expect(msOption(page, "12月 締め")).toBeVisible();
   await expect.poll(() => m.milestoneReads).toBe(2);
 });
@@ -342,10 +342,10 @@ test("K1458-UI-019 節目が 0 件の会社：選び肢は「節目なし」だ�
 }) => {
   const m = await mockNotion(page, { milestones: [] });
   await openNotion(page, 1440);
-  await combo(page, "節目").click();
-  await expect(msOption(page, "節目なし")).toBeVisible();
+  await combo(page, "マイルストーン").click();
+  await expect(msOption(page, "マイルストーンなし")).toBeVisible();
   await expect(page.getByRole("option")).toHaveCount(1);
-  await msOption(page, "節目なし").click();
+  await msOption(page, "マイルストーンなし").click();
   await expect(page.getByRole("listbox")).toHaveCount(0);
   await expect.poll(() => m.milestoneReads).toBe(1);
   // 印の送り：ここで送る 1 回だけが届いていれば、前の「節目なし」は送っていない

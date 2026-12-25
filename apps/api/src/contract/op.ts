@@ -150,14 +150,14 @@ const guardDown = (c: Ctx, operationId: string, where: string, e: unknown) => {
 };
 
 /** 入口の uuid（D-129.42・K-144）：契約で format: uuid の道の値と問い合わせ（registry の uuidParams）が正式な uuid か。
- *  道の値は届いたまま確かめる（中で使う値と同じもの）。問い合わせの空の値（?x=）は指定なし。*_ids はカンマ区切りの中身を 1 つずつ */
+ *  道の値は届いたまま確かめる（中で使う値と同じもの）。問い合わせの空の値（?x=）は指定なし。*_ids と ids（K-1592）はカンマ区切りの中身を 1 つずつ */
 function uuidParamIssues(c: Ctx, def: EndpointDef): { field: string; message: string }[] {
   const out: { field: string; message: string }[] = [];
   for (const name of def.uuidParams) {
     const inPath = def.path.includes(`:${name}`);
     const v = inPath ? (c.req.param(name) ?? "") : (c.req.query(name) ?? "");
     if (!inPath && v === "") continue;
-    const values = !inPath && name.endsWith("_ids") ? v.split(",") : [v];
+    const values = !inPath && (name === "ids" || name.endsWith("_ids")) ? v.split(",") : [v];
     if (!values.every(isUuid)) out.push({ field: name, message: "uuid" });
   }
   return out;

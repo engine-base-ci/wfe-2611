@@ -12,6 +12,7 @@ import { createDeviceResolver, createSessionResolver } from "@kaname/auth/resolv
 import { withDevice } from "./middleware/tenant.js";
 import { HOOK_MODULES } from "./hooks/all.generated.js";
 import { buildHooks, type HookMailer } from "./hooks/registry.js";
+import { bridgeEmbedQuery } from "./features/F3/embedding/query.js";
 import { ObjectStore, s3Client, s3Driver, s3Presigner, type StorageDriver } from "@kaname/storage";
 import { createApp } from "./app.js";
 import { edgeRequest } from "./edge.js";
@@ -192,6 +193,8 @@ export async function bootApi(config: Config, o: BootOptions = {}): Promise<Boot
     config,
     hub,
     freshSession: createSessionResolver(auth, appPool),
+    // 検索語のベクトルは探した人の PC（Bridge）の取り口に作らせる（K-1613）。返らなければ探す口は言葉の一致だけで答える（K-1614）
+    embedQuery: bridgeEmbedQuery(appPool),
     ...(mailer ? { mailer } : {}),
   };
   // 口の振る舞いは apps/api/src/hooks の各ファイルの register（作り手の一覧 all.generated.ts・K-326）。

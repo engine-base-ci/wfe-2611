@@ -27,7 +27,9 @@ describe("K-1468 足した欄の更新の行の文", () => {
     expect(t({ field: "scope", from: "営業", to: "受託開発" })).toBe("グループを 営業 → 受託開発 に変えました");
     expect(t({ field: "title", from: "前の題名", to: "後の題名" })).toBe("題名を 前の題名 → 後の題名 に変えました");
     expect(t({ field: "kind", from: "タスク", to: "課題" })).toBe("種別を タスク → 課題 に変えました");
-    expect(t({ field: "milestone", from: null, to: "12月 締め" })).toBe("節目を （空） → 12月 締め に変えました");
+    expect(t({ field: "milestone", from: null, to: "12月 締め" })).toBe(
+      "マイルストーンを （空） → 12月 締め に変えました",
+    );
     expect(t({ field: "title", from: null, to: "あ".repeat(41) })).toBe(
       `題名を （空） → ${"あ".repeat(40)}… に変えました`,
     );

@@ -395,7 +395,7 @@ test.describe("K-1111 部・守り", () => {
     await expect(d.getByText("本文のひな形", { exact: true })).toHaveCount(0);
     await d.getByRole("button", { name: "やめる", exact: true }).click();
     await page.goto(`${local(baseURL)}${NEW(FIELD.id)}`);
-    await btn(page, "項目を足す").click();
+    await btn(page, "追加項目を足す").click();
     d = page.getByRole("dialog");
     for (const l of ["名前", "種類", "説明"]) await expect(d.getByLabel(new RegExp(`^${l}\\*?$`))).toBeVisible(); // 必須の印 * は見出しの字に入る
     await expect(d.getByRole("checkbox", { name: "必須", exact: true })).toBeVisible();

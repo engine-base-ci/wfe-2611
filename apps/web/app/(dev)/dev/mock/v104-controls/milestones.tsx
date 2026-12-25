@@ -1,5 +1,5 @@
 "use client";
-// v1.0.4 のチケットの設定 › 節目のマスタの下絵（D2・answer=64c4dc682019・置き場の登録と一緒に K-1493 が運ぶ）。外枠と見出しとタブは今のチケットの設定の頁（WsFrame・TicketSettings）
+// v1.0.4 のチケットの設定 › マイルストーンのマスタの下絵（D2・answer=64c4dc682019・置き場の登録と一緒に K-1493 が運ぶ）。外枠と見出しとタブは今のチケットの設定の頁（WsFrame・TicketSettings）
 import { MilestoneDeleteDialog, MilestonesPanel } from "@/features/F9/settings/milestone-panel";
 import type { MilestoneRow } from "@/features/F9/settings/milestones-shape";
 import { TicketSettings } from "@/features/F9/settings/views";

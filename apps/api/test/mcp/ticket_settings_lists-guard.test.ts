@@ -44,7 +44,7 @@ describe("節目の道具", () => {
   });
   it("K1540-API-026 create_ticket_milestone：名前・期日が入り、説明を渡さなければ null・最後に入る・口の証跡 ticket_milestone.create（本人）", async () => {
     const w = await fresh();
-    await addMile(w, "先の節目");
+    await addMile(w, "先のマイルストーン");
     const r = await call(w.admin, "create_ticket_milestone", { name: "1 月の締め", due_on: "2027-01-29" });
     expect(r.isError).toBe(false);
     const made = r.data as { id: string; name: string; due_on: string; description: string | null };
@@ -84,7 +84,7 @@ describe("節目の道具", () => {
   });
   it("K1540-API-029 delete_ticket_milestone：使っていない節目は data { id, moved: 0 }・口の読みから消える", async () => {
     const w = await fresh();
-    const id = await addMile(w, "消す節目");
+    const id = await addMile(w, "消すマイルストーン");
     const r = await call(w.admin, "delete_ticket_milestone", { id });
     expect(r.isError).toBe(false);
     expect(r.data).toEqual({ id, moved: 0 });
@@ -92,9 +92,9 @@ describe("節目の道具", () => {
   });
   it("K1540-API-030 delete_ticket_milestone の使っている節目：どうするか無しは 409 E-MIL-004（detail.ticket_count 1・本文に「1 枚」）・move_to で data { id, moved: 1 } とチケットは移す先・clear true でチケットの節目は null", async () => {
     const w = await fresh();
-    const a = await addMile(w, "節目あ");
-    const b = await addMile(w, "節目い");
-    const c = await addMile(w, "節目う");
+    const a = await addMile(w, "マイルストーンあ");
+    const b = await addMile(w, "マイルストーンい");
+    const c = await addMile(w, "マイルストーンう");
     const t1 = await ticketWith(w, { milestone: a });
     const t2 = await ticketWith(w, { milestone: c });
     const no = await call(w.admin, "delete_ticket_milestone", { id: a });
@@ -114,8 +114,8 @@ describe("節目の道具", () => {
   });
   it("K1540-API-031 delete_ticket_milestone の揺れ：move_to と clear true を両方は口の 422（本文に move_to）・clear false は渡さないのと同じ（使っていれば 409 E-MIL-004）・どちらも消えない", async () => {
     const w = await fresh();
-    const a = await addMile(w, "節目あ");
-    const b = await addMile(w, "節目い");
+    const a = await addMile(w, "マイルストーンあ");
+    const b = await addMile(w, "マイルストーンい");
     await ticketWith(w, { milestone: a });
     const both = await call(w.admin, "delete_ticket_milestone", { id: a, move_to: b, clear: true });
     expect(both.status).toBe(422);
@@ -126,19 +126,19 @@ describe("節目の道具", () => {
   });
   it("K1540-API-032 reorder_ticket_milestones：渡した順になる・別の会社の節目を混ぜると 409 E-MIL-003 で何も変わらない", async () => {
     const w = await fresh();
-    const a = await addMile(w, "節目あ");
-    const b = await addMile(w, "節目い");
+    const a = await addMile(w, "マイルストーンあ");
+    const b = await addMile(w, "マイルストーンい");
     const r = await call(w.admin, "reorder_ticket_milestones", { milestone_ids: [b, a] });
     expect(r.isError).toBe(false);
     expect((await miles(w)).map((x) => x.id)).toEqual([b, a]);
-    const other = await addMile(B, `よその節目 ${Math.random().toString(36).slice(2, 6)}`);
+    const other = await addMile(B, `よそのマイルストーン ${Math.random().toString(36).slice(2, 6)}`);
     const mixed = await call(w.admin, "reorder_ticket_milestones", { milestone_ids: [b, a, other] });
     expect([mixed.status, mixed.code]).toEqual([409, "E-MIL-003"]);
     expect((await miles(w)).map((x) => x.id)).toEqual([b, a]);
   });
   it("K1540-API-033 節目を書く 4 つの道具は、設定の edit を持たない人には 403 FORBIDDEN・何も変わらない", async () => {
     const w = await fresh();
-    const id = await addMile(w, "節目");
+    const id = await addMile(w, "マイルストーン");
     const before = await miles(w);
     const rs = [
       await call(w.member, "create_ticket_milestone", { name: "権限なし", due_on: "2026-12-25" }),

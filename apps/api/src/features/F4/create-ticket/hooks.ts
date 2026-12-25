@@ -1,10 +1,10 @@
 // チケットを作る（K-60）の契約の口の振る舞い。
-//   createTicket：入口で形を確かめ（題名・期限・優先度・見込み・本文 body・会社の項目 fields・確認項目 specs の形）、app.ticket_create（関門 C2・K-437 で作り直し）が
-//     グループに書けるか・種別・担当者・親・知らせる人が同じ会社か・会社の項目の値（K-564 の app.ticket_fields_set）・確認項目の文を確かめ、
+//   createTicket：入口で形を確かめ（題名・期限・優先度・見込み・本文 body・追加項目 fields・確認項目 specs の形）、app.ticket_create（関門 C2・K-437 で作り直し）が
+//     グループに書けるか・種別・担当者・親・知らせる人が同じ会社か・追加項目の値（K-564 の app.ticket_fields_set）・確認項目の文を確かめ、
 //     チケット・本文の行と版 1・項目の値・確認項目・つながり（K-581・K-441 の app.ticket_link_add）・受け箱の知らせ・下書きの片付けを 1 つの処理で書く（K-437）。
 //     つなぐ相手が無い・見えないは 404 E-PAGE-001・相手に書けないは 403（欄なし）。
-//     断り：選べない選び先（種別・担当者・知らせる人・親・項目の id・節目〔K-1492〕）は 404 E-PAGE-001／親子が 3 段を超える 409 E-VAL-015／期限が今日より前 409 E-VAL-012／
-//     開始が期限より後 409 E-VAL-028／会社の項目の 409 E-FLD-001〜004（どれも欄・details・detail を付けない＝在るかを漏らさない）。422 は契約に書ける形の誤りだけ（欄つき）。
+//     断り：選べない選び先（種別・担当者・知らせる人・親・項目の id・マイルストーン〔K-1492〕）は 404 E-PAGE-001／親子が 3 段を超える 409 E-VAL-015／期限が今日より前 409 E-VAL-012／
+//     開始が期限より後 409 E-VAL-028／追加項目の 409 E-FLD-001〜004（どれも欄・details・detail を付けない＝在るかを漏らさない）。422 は契約に書ける形の誤りだけ（欄つき）。
 //     区画の入力（sections）は契約に無い欄で、入口が 422 にする（K-578）。DB が落ちたら口の中で 503 E-PAGE-003（何も残らない・D-136.1）
 //     状態 stage_id（K-1488・D-128.198）：無い・消した・別の会社の段は 404 E-PAGE-001／作るときに選べない段（仕組みの段・完了・保留）は 409 E-CONF-040（どちらも欄なし）
 //   複製（K-438・A129）：duplicate_of があれば同じ取引で ①app.ticket_duplicate_read（元を止めて材料を読む）→ ②app.ticket_create（材料から組んだ体）→
@@ -13,8 +13,8 @@
 //   優先度（K-1424・D-150.62）：同じ取引で app.ticket_create の前に会社の優先度のマスタ（ticket_priorities）の段を 1 行引く（複製は ① と写しの組み立ての後に写した体で）。
 //     段が無い・消した・別の会社 404 E-PAGE-001／理由を必須にする段で理由なし 409 E-CONF-041／必須でない段に理由 409 E-CONF-042（欄なし・何も書かない）。
 //     複製で写した理由は、写した段が今も理由の必須のときだけ残す。確かめと書くの間に段が消された・必須にされたら、K-1422 の引き金の 23503・23514 を文で見分けて 404・409
-//   listTicketKinds：種別と、種別のひな形・会社の項目のマスタを返す（区画は返さない・K-578） ／ listScopes：グループの一覧と、チケットを書けるグループ（meta.writable）
-//   getTicket：読むだけの詳細（属性・種別・段・担当者。区画は返さない・K-578。K-560 で本文 body・会社の項目 fields・確認項目の数・親・子とつながりの数・結果の場所） ／ listMyTicketDrafts・saveMyTicketDraft：書きかけの下書き（サーバーに残す・D-128.138）
+//   listTicketKinds：種別と、種別のひな形・追加項目のマスタを返す（区画は返さない・K-578） ／ listScopes：グループの一覧と、チケットを書けるグループ（meta.writable）
+//   getTicket：読むだけの詳細（属性・種別・段・担当者。区画は返さない・K-578。K-560 で本文 body・追加項目 fields・確認項目の数・親・子とつながりの数・結果の場所） ／ listMyTicketDrafts・saveMyTicketDraft：書きかけの下書き（サーバーに残す・D-128.138）
 // ログに題名と本文を出さない（共通の決まり）
 import type pg from "pg";
 import { isUuid } from "@kaname/contracts";
@@ -37,7 +37,7 @@ const withoutFrozen = (t: Row): Row =>
   Object.fromEntries(Object.entries(t).filter(([k]) => !k.startsWith(FROZEN_PREFIX)));
 
 /** DB の答えの言葉 → 404 E-PAGE-001 になるもの（選べない・見えない選び先・欄なし・在るかを漏らさない） */
-//   LINK_GONE（K-581）：つなぐ相手が無い・消した・見えない・別の会社／MILESTONE_GONE（K-1492）：節目が無い・消した・別の会社／
+//   LINK_GONE（K-581）：つなぐ相手が無い・消した・見えない・別の会社／MILESTONE_GONE（K-1492）：マイルストーンが無い・消した・別の会社／
 //   STAGE_GONE（K-1488）：選んだ状態の段が無い・消した・別の会社
 const GONE = new Set([
   "KIND_GONE",
@@ -89,7 +89,7 @@ function refusal(r: Record<string, unknown>): HookReply {
 }
 
 const kindOf = (e: unknown): string => (e instanceof Error ? e.name : typeof e);
-/** 節目の守りの引き金の断り（errcode 23503 と文「節目が無い」の両方で見分ける） */
+/** マイルストーンの守りの引き金の断り（errcode 23503 と文「節目が無い」の両方で見分ける） */
 const milestoneGone = (e: unknown): boolean =>
   (e as { code?: unknown })?.code === "23503" &&
   String((e as { message?: unknown })?.message ?? "").includes("節目が無い");
@@ -139,9 +139,9 @@ interface DetailExtras {
   h: Record<string, unknown> | null;
   /** 見ている人が渡せる種類（K-405・pass・distribute・offer） */
   k: string[] | null;
-  /** 本文・会社の項目・確認項目の数・親・子とつながりの数・結果の場所（K-560・app.ticket_read_adds。見えなければ null） */
+  /** 本文・追加項目・確認項目の数・親・子とつながりの数・結果の場所（K-560・app.ticket_read_adds。見えなければ null） */
   f: TicketReadAdds | null;
-  /** 今の節目（K-1492・app.ticket_milestone_of。名前と期日はいつも今の値・due_on は YYYY-MM-DD。無い・見えなければ null） */
+  /** 今のマイルストーン（K-1492・app.ticket_milestone_of。名前と期日はいつも今の値・due_on は YYYY-MM-DD。無い・見えなければ null） */
   m: { id: string; name: string; due_on: string } | null;
 }
 /** 詳細に足す読み（DB の app.ticket_read_adds の答え・K-560） */
@@ -209,7 +209,7 @@ function detailExtras(x: DetailExtras | undefined, t: Row): Row {
     // 渡しの今（帯の「→ 〇〇（返事待ち）」）と入口の出し分け（K-405）
     handover: x?.h ?? null,
     handover_kinds: x?.k ?? [],
-    // 今の節目（K-1492）
+    // 今のマイルストーン（K-1492）
     milestone: x?.m ?? null,
     ...readAdds(x?.f),
   };
@@ -250,8 +250,13 @@ async function checkPriority(
 }
 
 /** 作る（duplicate_of が無ければ K-437 の道のまま 1 文）か、複製の 3 文（①→②→③）を同じ取引で。
- *  ① の断りは { dup: 言葉 }・② の断りはその答えのまま（どちらも何も書いていないので取引を閉じて返す）。③ の断りは例外（取引ごと戻る） */
-async function createOrDuplicate(cl: pg.PoolClient, value: Record<string, unknown>): Promise<Record<string, unknown>> {
+ *  ① の断りは { dup: 言葉 }・② の断りはその答えのまま（どちらも何も書いていないので取引を閉じて返す）。③ の断りは例外（取引ごと戻る）。
+ *  today は口が checkCreate に渡したのと同じ日本の暦の今日（K-1631：③ が、元の開始日が空の子に入れる登録日。日の作り方を 2 つ持たない） */
+async function createOrDuplicate(
+  cl: pg.PoolClient,
+  value: Record<string, unknown>,
+  today: string,
+): Promise<Record<string, unknown>> {
   const { duplicate_of: source, copy, ...input } = value;
   const create = async (v: Record<string, unknown>) =>
     (await cl.query<{ v: Record<string, unknown> }>("select app.ticket_create($1::jsonb) as v", [JSON.stringify(v)]))
@@ -277,7 +282,10 @@ async function createOrDuplicate(cl: pg.PoolClient, value: Record<string, unknow
   if ("prio" in checked) return checked;
   const r = await create(checked.value);
   if (r["ok"] !== true) return r;
-  await cl.query("select app.ticket_duplicate_apply($1::uuid, $2::jsonb)", [r["id"], JSON.stringify(plan.apply)]);
+  await cl.query("select app.ticket_duplicate_apply($1::uuid, $2::jsonb)", [
+    r["id"],
+    JSON.stringify({ ...plan.apply, today }),
+  ]);
   return r;
 }
 
@@ -286,7 +294,8 @@ export function createTicketHooks(appPool: pg.Pool): Record<string, Hook> {
     createTicket: {
       before: async (a: HookArgs) => {
         const sent = await sentParts(a);
-        const checked = checkCreate(a.input, todayJst(), sent.title, sent.raw);
+        const today = todayJst();
+        const checked = checkCreate(a.input, today, sent.title, sent.raw);
         if (!checked.ok) {
           // 今の状態で決まる 2 つは、ほかの形の誤りより先に 409（欄なし）：期限が今日より前 → 開始が期限より後
           for (const c of ["E-VAL-012", "E-VAL-028"])
@@ -297,7 +306,7 @@ export function createTicketHooks(appPool: pg.Pool): Record<string, Hook> {
         }
         let r: Record<string, unknown>;
         try {
-          r = await withTenant(appPool, a.ctx, (cl) => createOrDuplicate(cl, checked.value));
+          r = await withTenant(appPool, a.ctx, (cl) => createOrDuplicate(cl, checked.value, today));
           if (r["dup"] === "gone") return bare("E-DUP-001", 404);
           if (r["dup"] === "depth") return bare("E-DUP-002", 409);
           if (r["dup"] === "not_member") return fail(403, "forbidden", "FORBIDDEN");
@@ -305,7 +314,7 @@ export function createTicketHooks(appPool: pg.Pool): Record<string, Hook> {
           if (prio) return bare(prio.code, prio.status);
           if (r["ok"] !== true) return refusal(r);
         } catch (ex) {
-          // 節目の守りの引き金（K-1490 の tickets_milestone_guard・23503・文「節目が無い」）：確かめと書くの間に節目が消えた（app.ticket_create が
+          // マイルストーンの守りの引き金（K-1490 の tickets_milestone_guard・23503・文「節目が無い」）：確かめと書くの間にマイルストーンが消えた（app.ticket_create が
           //   for share で押さえるので普段は出ない最後の砦・K-1492）。ほかの 23503（優先度の段など）の見分けより前に見て、取り違えない
           if (milestoneGone(ex)) return bare("E-PAGE-001", 404);
           // 確かめと書くの間に段が消された・理由の必須にされた（K-1422 の引き金・何も書かれていない）
@@ -321,7 +330,7 @@ export function createTicketHooks(appPool: pg.Pool): Record<string, Hook> {
     },
     listTicketKinds: {
       before: async (a: HookArgs) => {
-        // 種別と、その種別で出す会社の項目のマスタ（app.ticket_field_master・K-560）を 1 文で読む（文の数を増やさない・K234-API-002）
+        // 種別と、その種別で出す追加項目のマスタ（app.ticket_field_master・K-560）を 1 文で読む（文の数を増やさない・K234-API-002）
         const kinds = await withTenant(
           appPool,
           a.ctx,
@@ -345,7 +354,7 @@ export function createTicketHooks(appPool: pg.Pool): Record<string, Hook> {
           color_key: k["color_key"] ?? null,
           position: k["position"],
           is_builtin: k["is_builtin"],
-          // 種別のひな形（本文に入れる文書の木か null）と会社の項目のマスタ（値なし・並び位置の順・K-560）
+          // 種別のひな形（本文に入れる文書の木か null）と追加項目のマスタ（値なし・並び位置の順・K-560）
           body_template: k["body_template"] ?? null,
           fields: k["fields"] ?? [],
         }));

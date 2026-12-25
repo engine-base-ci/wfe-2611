@@ -26,7 +26,7 @@ test.use({ timezoneId: "Asia/Tokyo" });
 const ALL = "/tickets?view=all";
 const NOW = "2026-11-02T10:00:00+09:00";
 const lastOf = (xs: readonly URLSearchParams[]) => queryOf(xs[xs.length - 1] ?? new URLSearchParams());
-const ms = (p: Page) => field(p, "節目");
+const ms = (p: Page) => field(p, "マイルストーン");
 
 /** マスタの答えが届き（route.fulfill の後）、その答えを受けた描画を 2 コマ待つ（読む前と同じ形の確かめを、答えの後に見るため） */
 async function afterAnswer(page: Page, k: MilestoneListMock) {
@@ -228,7 +228,7 @@ test("K1495-UI-013 保存した見方：グループの一覧で節目を絞っ�
   const bodies = await mockSaveView(page);
   await expect(ms(page)).toContainText("12 月の締め");
   await saveBtn(page).click();
-  await expect(dlg(page).getByRole("list", { name: "条件", exact: true })).toContainText("節目：12 月の締め");
+  await expect(dlg(page).getByRole("list", { name: "条件", exact: true })).toContainText("マイルストーン：12 月の締め");
   await dlg(page).getByRole("textbox", { name: "名前", exact: true }).fill("12 月の締めの分");
   await dlg(page).getByRole("button", { name: "保存する", exact: true }).click();
   await expect(dlg(page)).toHaveCount(0);

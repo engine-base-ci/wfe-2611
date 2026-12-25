@@ -8,11 +8,11 @@ import type { SlotTicket } from "./detail-slots";
 /** 既定の 3 段の key → 既定の名前（優先度のマスタを読む前・読めないときに詳細のパネルが出す・K-1427） */
 export const DEFAULT_PRIORITY_NAMES: Readonly<Record<string, string>> = { high: "高", mid: "中", low: "低" };
 
-/** 会社の項目の型（K-563 の field_type） */
+/** 追加項目の型（K-563 の field_type） */
 export type DetailFieldType =
   "short_text" | "long_text" | "number" | "money" | "date" | "select" | "multi_select" | "check";
 
-/** 詳細の答えの会社の項目（鍵 8・並びの順・K-560） */
+/** 詳細の答えの追加項目（鍵 8・並びの順・K-560） */
 export interface DetailField {
   id: string;
   name: string;
@@ -63,7 +63,7 @@ export interface Detail {
   sections: DetailSection[];
   /** 本文 1 枚（文書の木・字・版） */
   body?: { doc: unknown; text: string; version: number } | null;
-  /** 会社の項目（並びの順） */
+  /** 追加項目（並びの順） */
   fields?: DetailField[] | null;
   spec_count?: number | null;
   spec_unchecked?: number | null;

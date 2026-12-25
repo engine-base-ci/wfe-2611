@@ -157,7 +157,7 @@ test("K1435-UI-006 押せない欄：「節目」の引き金はネイティブ�
   page,
 }) => {
   await open(page);
-  const b = box(page, "節目");
+  const b = box(page, "マイルストーン");
   await expectDisabled(b);
   expect(await b.evaluate((e) => e.hasAttribute("disabled"))).toBe(true);
   await expect(b).toContainText("12 月の締め");
@@ -368,8 +368,8 @@ test("K1435-UI-016 選べる物が 0 の欄（empty あり・K-1442 の節目が
   page,
 }) => {
   await open(page);
-  await box(page, "空の節目").click();
-  await expect(kList(page).locator(".k-kselect-empty")).toHaveText("まだ節目がありません");
+  await box(page, "空のマイルストーン").click();
+  await expect(kList(page).locator(".k-kselect-empty")).toHaveText("まだマイルストーンがありません");
   await expect(kList(page).getByRole("option")).toHaveCount(0);
   await page.keyboard.press("Escape");
   await expect(kList(page)).toHaveCount(0);
@@ -379,7 +379,7 @@ test("K1435-UI-016 選べる物が 0 の欄（empty あり・K-1442 の節目が
   await expect(kList(page).locator(".k-kselect-empty")).toHaveCount(0);
   await page.keyboard.press("Escape");
   await expect(kList(page)).toHaveCount(0);
-  await box(page, "在る節目").click();
+  await box(page, "在るマイルストーン").click();
   await expect(kList(page).getByRole("option").first()).toBeVisible();
   await expect(kList(page).locator(".k-kselect-empty")).toHaveCount(0);
 });

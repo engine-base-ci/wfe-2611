@@ -3,10 +3,12 @@
 // 渡せる人・答える人・引き取れる人・二度押しの断り（E-HND-004・005）は口と DB の関数のまま（道具の側で役割を見ない）。
 // 確かめの 3 つ（card confirm）は direct が真でない呼びでは書く口を呼ばず、下書きで読む口（operationIds の 2 つ目）だけを呼んで
 //   structuredContent { draft: { tool, input, preview | handovers | current } } を返す。カードの「押す」は同じ道具を draft.input と direct: true で呼ぶ（D-191.11）。
+//   ゲストに見せる相手の下書きは、読んだ current から名前の表 labels（id → 名前）も入れる（K-1608・口は増やさない）。
 // 識別子の前後の空白と形・小文字は K-1516 の checkInput が見る（description の「uuid」が印・P5・P13）。ここでは整えない。
 // 照らしの検査が字で読むので、1 つの道具は name → … → operationIds の順に字で書く（名前の参照・定数を使わない）。
 import type { ApiReply, McpTool, ToolResult } from "../types.js";
 import { toResult } from "../gate.js";
+import { labelsOfRows } from "../ticket-labels.js";
 
 type Input = Record<string, unknown>;
 
@@ -47,13 +49,33 @@ const isDirect = (input: Input): boolean => input["direct"] === true;
  * 下書きの答え：読む口が断ればその断りを、通れば { draft: { tool, input（direct を除いたまま）, <key>: 読む口の data } }。
  * 下書きはサーバーに置かない（押すは同じ道具を direct: true で呼ぶ）。
  */
-const draftOf = (tool: string, input: Input, key: string, read: ApiReply, web: string): ToolResult => {
+const draftOf = (
+  tool: string,
+  input: Input,
+  key: string,
+  read: ApiReply,
+  web: string,
+  labels?: (value: unknown) => Record<string, string>,
+): ToolResult => {
   if (read.status < 200 || read.status >= 300) return reply(read, web);
   const body = read.body;
   const value = body !== null && typeof body === "object" && "data" in body ? (body as Input)["data"] : body;
   const rest = Object.fromEntries(Object.entries(input).filter(([k]) => k !== "direct"));
-  return toResult({ status: 200, body: { draft: { tool, input: rest, [key]: value } } }, web);
+  const draft = { tool, input: rest, [key]: value, ...(labels ? { labels: labels(value) } : {}) };
+  return toResult({ status: 200, body: { draft } }, web);
 };
+
+/**
+ * ゲストに見せる相手の下書きの名前の表（K-1608：カードが add・remove の id を名前で出す）。
+ * 読んだ今の相手（shared・鍵 guest_group_id）と選べる相手（choices・鍵 id）から取る（口は増やさない）。名前の無い id は入れない（カードは「—」）
+ */
+const guestLabels =
+  (input: Input) =>
+  (current: unknown): Record<string, string> => {
+    const c = current !== null && typeof current === "object" && !Array.isArray(current) ? (current as Input) : {};
+    const ids = [input["add"], input["remove"]].flatMap((v) => (Array.isArray(v) ? v : []));
+    return { ...labelsOfRows(c["shared"], "guest_group_id", ids), ...labelsOfRows(c["choices"], "id", ids) };
+  };
 
 const DIRECT = {
   type: "boolean",
@@ -347,7 +369,7 @@ export const tools: readonly McpTool[] = [
       const id = String(input["ticket_id"]);
       if (!isDirect(input)) {
         const read = await api("listTicketGuestShares", { params: { id } });
-        return draftOf("update_ticket_guest_shares", input, "current", read, ctx.openLink("/"));
+        return draftOf("update_ticket_guest_shares", input, "current", read, ctx.openLink("/"), guestLabels(input));
       }
       return reply(
         await api("updateTicketGuestShares", { params: { id }, body: pick(input, ["add", "remove"]) }),

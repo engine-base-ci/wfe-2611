@@ -1,5 +1,5 @@
 import type { McpTool } from "../types.js";
-// K-1539 MCP の道具 M14a（チケットの設定 1：種別・ひな形の新しい版・会社の項目・12 個）。
+// K-1539 MCP の道具 M14a（チケットの設定 1：種別・ひな形の新しい版・追加項目・12 個）。
 //   道具は口を中で呼ぶだけ（D-191.5）：役割・権限・値の決まりは口（op.ts）が判定し、道具は判定を持たない。
 //   答えは K-1516 の toResult（Kaname の住所は ctx.openLink("/") だけ・決め P3）。識別子は渡されたまま口へ（整えは checkInput・決め P5）。
 //   口を呼び直さない（429・503 も 1 回で返す）。送らない欄（undefined）は query・body に付けない。
@@ -54,18 +54,18 @@ const PAGE = {
 };
 const KIND_ID = str("種別の id（uuid）");
 const COLOR: JsonProp = { type: "string", description: "種別の色", enum: [...COLOR_KEYS] };
-const FIELD_TYPE: JsonProp = { type: "string", description: "項目の型", enum: [...FIELD_TYPES] };
+const FIELD_TYPE: JsonProp = { type: "string", description: "追加項目の型", enum: [...FIELD_TYPES] };
 const FIELD_BODY = {
-  name: str("項目の名前"),
+  name: str("追加項目の名前"),
   field_type: FIELD_TYPE,
   required: { type: "boolean", description: "入力を必須にするか" } satisfies JsonProp,
-  description: str("項目の説明"),
+  description: str("追加項目の説明"),
   options: {
     type: "array",
-    description: "選ぶ型の項目の選ぶ物（並びの順に出る）",
+    description: "選ぶ型の追加項目の選ぶ物（並びの順に出る）",
     items: { type: "object" },
   } satisfies JsonProp,
-  kind_ids: ids("この項目を出す種別の id（uuid）の並び"),
+  kind_ids: ids("この追加項目を出す種別の id（uuid）の並び"),
 };
 
 export const tools: readonly McpTool[] = [
@@ -176,8 +176,8 @@ export const tools: readonly McpTool[] = [
   },
   {
     name: "list_ticket_fields",
-    title: "会社の項目を読む",
-    description: "会社の項目を読む（種別を渡せばその種別で出す物・渡さなければ全部＝管理者）",
+    title: "追加項目を読む",
+    description: "追加項目を読む（種別を渡せばその種別で出す物・渡さなければ全部＝管理者）",
     operationIds: ["listTicketFields", "listTicketFieldMaster"],
     readOnly: true,
     destructive: false,
@@ -189,8 +189,8 @@ export const tools: readonly McpTool[] = [
   },
   {
     name: "create_ticket_field",
-    title: "会社の項目を作る",
-    description: "会社の項目を作る",
+    title: "追加項目を作る",
+    description: "追加項目を作る",
     operationIds: ["createTicketField"],
     readOnly: false,
     destructive: false,
@@ -201,38 +201,38 @@ export const tools: readonly McpTool[] = [
   },
   {
     name: "update_ticket_field",
-    title: "会社の項目を直す",
-    description: "会社の項目を直す",
+    title: "追加項目を直す",
+    description: "追加項目を直す",
     operationIds: ["updateTicketField"],
     readOnly: false,
     destructive: false,
     group: "settings_write",
     card: null,
-    inputSchema: schema({ id: str("直す項目の id（uuid）"), ...FIELD_BODY }, ["id"]),
+    inputSchema: schema({ id: str("直す追加項目の id（uuid）"), ...FIELD_BODY }, ["id"]),
     run: (input, api, ctx) => callOnce(api, ctx, "updateTicketField", input, true),
   },
   {
     name: "delete_ticket_field",
-    title: "会社の項目を消す",
-    description: "会社の項目を消す（入っている値も見えなくなる）",
+    title: "追加項目を消す",
+    description: "追加項目を消す（入っている値も見えなくなる）",
     operationIds: ["deleteTicketField"],
     readOnly: false,
     destructive: true,
     group: "settings_write",
     card: null,
-    inputSchema: schema({ id: str("消す項目の id（uuid）") }, ["id"]),
+    inputSchema: schema({ id: str("消す追加項目の id（uuid）") }, ["id"]),
     run: (input, api, ctx) => callOnce(api, ctx, "deleteTicketField", input, false),
   },
   {
     name: "reorder_ticket_fields",
-    title: "会社の項目を並べ替える",
-    description: "会社の項目を並べ替える",
+    title: "追加項目を並べ替える",
+    description: "追加項目を並べ替える",
     operationIds: ["reorderTicketFields"],
     readOnly: false,
     destructive: false,
     group: "settings_write",
     card: null,
-    inputSchema: schema({ field_ids: ids("新しい並びの項目の id（uuid）・今の項目を全部") }, ["field_ids"]),
+    inputSchema: schema({ field_ids: ids("新しい並びの追加項目の id（uuid）・今の追加項目を全部") }, ["field_ids"]),
     run: (input, api, ctx) => callOnce(api, ctx, "reorderTicketFields", input, true),
   },
 ];

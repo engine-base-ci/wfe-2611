@@ -10,7 +10,7 @@ export interface ChangeEntry {
   to: unknown;
   note?: string | null;
 }
-/** 会社の項目の名前の引き先（詳細の答えの fields から作る・change-ctx.ts） */
+/** 追加項目の名前の引き先（詳細の答えの fields から作る・change-ctx.ts） */
 export interface ChangeCtx {
   fieldName(id: string): string | null;
 }

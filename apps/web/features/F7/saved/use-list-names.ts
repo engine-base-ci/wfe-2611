@@ -1,9 +1,11 @@
 "use client";
 // 絞りの選びに出す名前（K-478）：人（listMembers）・種別（listTicketKinds）・段（listTicketStages）。
 //   人と種別は /tickets の呼んでよい口（速さの台帳）で、問い合わせの鍵を分け合って 1 回だけ読む（口を増やさない）。
+//   会社の追加項目のマスタ（K-1596）も種別の口の答え（各種別の fields）から読む（useListFields・同じ鍵＝口を足さない）。
 //   段は台帳に無いので開いたときは読まない。enabled が真になるか load() を呼んだとき 1 回だけ読み、以後は覚える
 import { useQuery } from "@tanstack/react-query";
 import { useCallback, useState } from "react";
+import { fieldsOfKinds, type CustomFieldDef } from "@/features/F4/ticket-list/custom-fields";
 import { call } from "@/lib/api/call";
 
 export interface NameItem {
@@ -31,10 +33,15 @@ async function readMembers(): Promise<NameItem[]> {
     .map((m) => ({ id: String(m["id"]), name: String(m["display_name"] ?? "") }));
 }
 
-async function readKinds(): Promise<NameItem[]> {
+/** 種別の名前と、その種別で出す追加項目（口の答えのまま・K-1596） */
+interface KindItem extends NameItem {
+  fields: unknown;
+}
+
+async function readKinds(): Promise<KindItem[]> {
   const r = await call("listTicketKinds", { screenId: "tickets" });
   if (!r.ok) throw new Error(r.code);
-  return rowsOf(r.data).map((k) => ({ id: String(k["id"]), name: String(k["name"] ?? "") }));
+  return rowsOf(r.data).map((k) => ({ id: String(k["id"]), name: String(k["name"] ?? ""), fields: k["fields"] }));
 }
 
 async function readStages(): Promise<StageItem[]> {
@@ -52,6 +59,18 @@ export function useListNames(enabled = true): { people: readonly NameItem[]; kin
   const people = useQuery({ queryKey: MEMBERS_KEY, queryFn: readMembers, enabled, ...ONCE });
   const kinds = useQuery({ queryKey: KINDS_KEY, queryFn: readKinds, enabled, ...ONCE });
   return { people: people.data ?? [], kinds: kinds.data ?? [] };
+}
+
+export type ListFieldsState = "loading" | "ok" | "error";
+const NO_FIELDS: readonly CustomFieldDef[] = [];
+
+/** 会社の追加項目のマスタ（種別の口の答えから・K-1596）。読む前・読めないときは空（state で見分ける） */
+export function useListFields(enabled = true): { fields: readonly CustomFieldDef[]; state: ListFieldsState } {
+  const kinds = useQuery({ queryKey: KINDS_KEY, queryFn: readKinds, enabled, ...ONCE, select: fieldsOfKinds });
+  return {
+    fields: kinds.data ?? NO_FIELDS,
+    state: kinds.isSuccess ? "ok" : kinds.isError ? "error" : "loading",
+  };
 }
 
 /** 段の名前。読む前・読んでいる間は null */

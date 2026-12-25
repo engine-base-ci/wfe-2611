@@ -131,7 +131,7 @@ export function useFieldEdit(ctx: FieldCtx) {
         });
         if (r.ok) {
           setDialog({ kind: "none" });
-          ctx.notify(`項目「${body.name}」を足しました`);
+          ctx.notify(`追加項目「${body.name}」を足しました`);
           await qc.invalidateQueries({ queryKey: FIELDS_KEY });
           const id = (r.data as { id?: string } | undefined)?.id;
           if (id) ctx.select(id);
@@ -165,7 +165,7 @@ export function useFieldEdit(ctx: FieldCtx) {
         const r = await call("deleteTicketField", { params: { id }, screenId: SCREEN });
         if (r.ok) {
           setDialog({ kind: "none" });
-          ctx.notify(`項目「${trimText(name)}」を消しました`);
+          ctx.notify(`追加項目「${trimText(name)}」を消しました`);
           await qc.invalidateQueries({ queryKey: FIELDS_KEY });
           const rest = byPosition(qc.getQueryData<FieldAnswer[]>(FIELDS_KEY) ?? []);
           if (rest[0]) ctx.select(rest[0].id);

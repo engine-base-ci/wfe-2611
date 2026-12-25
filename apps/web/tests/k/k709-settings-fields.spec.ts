@@ -25,8 +25,8 @@ import { expectDisabled } from "../_lib/hydrated";
 import { expectArrived } from "../_lib/arrive";
 
 const PATH = "/workspace/ticket-settings";
-const LIST = 'ul[aria-label="会社が足した項目"]';
-const FORM = (name: string) => `form[aria-label="項目「${name.replace(/["\\]/g, "\\$&")}」を直す"]`;
+const LIST = 'ul[aria-label="追加項目"]';
+const FORM = (name: string) => `form[aria-label="追加項目「${name.replace(/["\\]/g, "\\$&")}」を直す"]`;
 const DLG = ".k-dialog";
 const WIDTHS = [320, 375, 768, 1024, 1440] as const;
 const overflowX = (p: Page) =>
@@ -105,7 +105,7 @@ test("K709-UI-002 タブ「項目」を押すと ?tab=fields で項目の口 1 �
   await page.goto(PATH);
   await expect(page.locator('ul[aria-label="種別"]')).toBeVisible();
   const release = mk.hold("fields");
-  await page.getByRole("tab", { name: "項目", exact: true }).click();
+  await page.getByRole("tab", { name: "追加項目", exact: true }).click();
   await expect.poll(() => mk.count("kinds")).toBe(1);
   await expect.poll(() => mk.count("fields")).toBe(1);
   release();
@@ -114,7 +114,7 @@ test("K709-UI-002 タブ「項目」を押すと ?tab=fields で項目の口 1 �
   await expect(page.locator(LIST)).toBeVisible();
   await expect.poll(() => mk.count("kinds")).toBe(1);
   await page.reload();
-  await expect(page.getByRole("tab", { name: "項目", exact: true })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("tab", { name: "追加項目", exact: true })).toHaveAttribute("aria-selected", "true");
   await expect(page.locator(LIST)).toBeVisible();
 });
 
@@ -143,8 +143,8 @@ test("K709-UI-004 会社が足した項目が 0 件のときは「会社が足�
 }) => {
   await mockSettings(page, { fields: [] });
   await openAt(page, "?tab=fields");
-  await expect(page.getByText("会社が足した項目はまだありません", { exact: true })).toBeVisible();
-  await expect(page.locator("form[aria-label^='項目「']")).toHaveCount(0);
+  await expect(page.getByText("追加項目はまだありません", { exact: true })).toBeVisible();
+  await expect(page.locator("form[aria-label^='追加項目「']")).toHaveCount(0);
 });
 
 test("K709-UI-005 右の欄：名前・型（今の型が選ばれる）・選ぶ物（選ぶ型だけ）・必須・説明・どの種別で出すか（チェック）・「保存する」", async ({
@@ -176,7 +176,7 @@ test("K709-UI-006 種別の行が 1 つも無い前からの項目（all_kinds�
   await expect(kindsBox(page, "請求額").getByRole("checkbox", { checked: true })).toHaveCount(5);
   await nameBox(page, "請求額").fill("請求の額");
   await save(page).click();
-  await expect(page.locator(".k-toast")).toContainText("項目「請求の額」を保存しました");
+  await expect(page.locator(".k-toast")).toContainText("追加項目「請求の額」を保存しました");
   await expect.poll(() => mk.last("updateField")?.body).toEqual({ name: "請求の額" });
   await kindsBox(page, "請求の額").getByRole("checkbox", { name: "不具合", exact: true }).uncheck();
   await save(page).click();
@@ -192,7 +192,7 @@ test("K709-UI-007 名前を直して保存：書く口 1 回・体は名前だ�
   const mk = await open(page);
   await nameBox(page, "請求額").fill("請求の額");
   await save(page).click();
-  await expect(page.locator(".k-toast")).toContainText("項目「請求の額」を保存しました");
+  await expect(page.locator(".k-toast")).toContainText("追加項目「請求の額」を保存しました");
   await expect.poll(() => mk.last("updateField")?.id).toBe(F_AMOUNT);
   await expect.poll(() => mk.last("updateField")?.body).toEqual({ name: "請求の額" });
   await expect(item(page, "請求の額")).toBeVisible();
@@ -302,7 +302,7 @@ test("K709-UI-012 値が入っている項目（PJコード）は型の欄が押
 }) => {
   const mk = await open(page, F_PJ, "PJコード");
   await expectDisabled(typeSel(page, "PJコード"));
-  await expect(page.locator(FORM("PJコード"))).toContainText("値が入っている項目は、型を変えられません");
+  await expect(page.locator(FORM("PJコード"))).toContainText("値が入っている追加項目は、型を変えられません");
   await page.goto(`${PATH}?tab=fields&id=${F_AMOUNT}`);
   await expect(page.locator(FORM("請求額"))).toBeVisible();
   await expect(typeSel(page, "請求額")).toBeEnabled();
@@ -414,7 +414,7 @@ test("K709-UI-017 口が 503・網の切れ・403：赤い箱に正本の文（E
   await expect(page.getByRole("alert").filter({ hasText: msg("E-PAGE-002").split("。")[0]! })).toBeVisible();
   await expect(nameBox(page, "請求額")).toHaveValue("請求の額");
   await save(page).click();
-  await expect(page.locator(".k-toast")).toContainText("項目「請求の額」を保存しました");
+  await expect(page.locator(".k-toast")).toContainText("追加項目「請求の額」を保存しました");
   await expect.poll(() => mk.count("updateField")).toBe(4);
   mk.fields = mk.fields.filter((x) => x.id !== F_AMOUNT);
   await nameBox(page, "請求の額").fill("もう一度");
@@ -441,7 +441,7 @@ test("K709-UI-018 保存していない変更のまま別の項目・別のタ�
   await expect(dlg.getByRole("heading", { name: "保存していない変更があります" })).toBeVisible();
   await dlg.getByRole("button", { name: "捨てて移る", exact: true }).click();
   await expectArrived(page, /tab=kinds/);
-  await page.getByRole("tab", { name: "項目", exact: true }).click();
+  await page.getByRole("tab", { name: "追加項目", exact: true }).click();
   // タブを押した道は ?id= を持たないので先頭（PJコード）が選ばれる（「無い id は先頭」）。請求額を選び直して、変更が消えたことを見る
   await item(page, "請求額").click();
   await expect(nameBox(page, "請求額")).toHaveValue("請求額");

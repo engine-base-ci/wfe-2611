@@ -10,7 +10,7 @@ SCREEN_API = {
 }
 
 PERMS = {
-    "updateTicketField": ("admin", "会社の項目を直せる人（custom_fields の edit・既定は管理者・D-125.66）。送った欄だけ直す。値が入っている項目の型は変えられない", False),
+    "updateTicketField": ("admin", "追加項目を直せる人（custom_fields の edit・既定は管理者・D-125.66）。送った欄だけ直す。値が入っている項目の型は変えられない", False),
     "deleteTicketField": ("admin", "同上。値が入っていても消せる（値の行は残り、見えなくなるだけ）", False),
     "reorderTicketFields": ("admin", "同上。全部の項目の並びを渡す", False),
 }
@@ -98,7 +98,7 @@ ERRORS_4XX = {
     ],
     "deleteTicketField": [_E404, _E503],
     "reorderTicketFields": [
-        _E409("E-FMS-003", "並びが今の生きている項目の全部と合わない（足りない・余る・重なる・消した項目・別の会社の項目）"),
+        _E409("E-FMS-003", "並びが今の生きている項目の全部と合わない（足りない・余る・重なる・消した項目・別の会社の追加項目）"),
         _E422("field_ids が無い・空・uuid でない要素・知らない欄（strict）"),
         _E503,
     ],

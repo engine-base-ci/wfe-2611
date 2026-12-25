@@ -4019,6 +4019,177 @@
      ]
     },
     {
+     "act": "A09",
+     "role": "data_fetch",
+     "method": "GET",
+     "path_draft": "/api/bridge/embedding-model",
+     "table": "sessions",
+     "operation_id": "getBridgeEmbeddingModel",
+     "auth": "session（会社・層・権限）",
+     "related_entities": [
+      "E-061",
+      "E-031"
+     ],
+     "choke_points": [
+      "C1",
+      "C2",
+      "C4"
+     ],
+     "source": [
+      "D-125.143",
+      "D-125.146",
+      "D-055",
+      "D-125.167",
+      "D-015",
+      "D-004",
+      "D-004.1",
+      "D-015.1",
+      "D-015.6",
+      "D-019.1",
+      "D-040.4",
+      "D-055.1",
+      "D-055.2",
+      "D-055.3",
+      "D-109.3",
+      "D-119.1",
+      "D-119.2",
+      "D-119.4",
+      "D-120.1",
+      "D-120.2",
+      "D-120.3",
+      "D-120.4",
+      "D-125.142"
+     ]
+    },
+    {
+     "act": "A09",
+     "role": "action",
+     "method": "POST",
+     "path_draft": "/api/bridge/embeddings/take",
+     "table": "sessions",
+     "operation_id": "takeEmbeddingTargets",
+     "auth": "session（会社・層・権限）",
+     "related_entities": [
+      "E-061",
+      "E-106"
+     ],
+     "choke_points": [
+      "C1",
+      "C2",
+      "C4"
+     ],
+     "source": [
+      "D-125.143",
+      "D-125.146",
+      "D-055",
+      "D-125.167",
+      "D-015",
+      "D-004",
+      "D-004.1",
+      "D-015.1",
+      "D-015.6",
+      "D-019.1",
+      "D-040.4",
+      "D-055.1",
+      "D-055.2",
+      "D-055.3",
+      "D-109.3",
+      "D-119.1",
+      "D-119.2",
+      "D-119.4",
+      "D-120.1",
+      "D-120.2",
+      "D-120.3",
+      "D-120.4",
+      "D-125.142"
+     ]
+    },
+    {
+     "act": "A09",
+     "role": "action",
+     "method": "POST",
+     "path_draft": "/api/bridge/embeddings",
+     "table": "sessions",
+     "operation_id": "putTicketEmbedding",
+     "auth": "session（会社・層・権限）",
+     "related_entities": [
+      "E-061",
+      "E-032"
+     ],
+     "choke_points": [
+      "C1",
+      "C2",
+      "C4"
+     ],
+     "source": [
+      "D-125.143",
+      "D-125.146",
+      "D-055",
+      "D-125.167",
+      "D-015",
+      "D-004",
+      "D-004.1",
+      "D-015.1",
+      "D-015.6",
+      "D-019.1",
+      "D-040.4",
+      "D-055.1",
+      "D-055.2",
+      "D-055.3",
+      "D-109.3",
+      "D-119.1",
+      "D-119.2",
+      "D-119.4",
+      "D-120.1",
+      "D-120.2",
+      "D-120.3",
+      "D-120.4",
+      "D-125.142"
+     ]
+    },
+    {
+     "act": "A09",
+     "role": "action",
+     "method": "POST",
+     "path_draft": "/api/bridge/embedding-queries/take",
+     "table": "sessions",
+     "operation_id": "takeEmbeddingQueries",
+     "auth": "session（会社・層・権限）",
+     "related_entities": [
+      "E-061"
+     ],
+     "choke_points": [
+      "C1",
+      "C2",
+      "C4"
+     ],
+     "source": [
+      "D-125.143",
+      "D-125.146",
+      "D-055",
+      "D-125.167",
+      "D-015",
+      "D-004",
+      "D-004.1",
+      "D-015.1",
+      "D-015.6",
+      "D-019.1",
+      "D-040.4",
+      "D-055.1",
+      "D-055.2",
+      "D-055.3",
+      "D-109.3",
+      "D-119.1",
+      "D-119.2",
+      "D-119.4",
+      "D-120.1",
+      "D-120.2",
+      "D-120.3",
+      "D-120.4",
+      "D-125.142"
+     ]
+    },
+    {
      "role": "transition",
      "method": "navigate",
      "path_draft": "/account",
@@ -5466,6 +5637,177 @@
      ]
     },
     {
+     "act": "A09",
+     "role": "data_fetch",
+     "method": "GET",
+     "path_draft": "/api/bridge/embedding-model",
+     "table": "sessions",
+     "operation_id": "getBridgeEmbeddingModel",
+     "auth": "session（会社・層・権限）",
+     "related_entities": [
+      "E-061",
+      "E-031"
+     ],
+     "choke_points": [
+      "C1",
+      "C2",
+      "C4"
+     ],
+     "source": [
+      "D-125.143",
+      "D-125.146",
+      "D-055",
+      "D-125.167",
+      "D-015",
+      "D-004",
+      "D-004.1",
+      "D-015.1",
+      "D-015.6",
+      "D-019.1",
+      "D-040.4",
+      "D-055.1",
+      "D-055.2",
+      "D-055.3",
+      "D-109.3",
+      "D-119.1",
+      "D-119.2",
+      "D-119.4",
+      "D-120.1",
+      "D-120.2",
+      "D-120.3",
+      "D-120.4",
+      "D-125.142"
+     ]
+    },
+    {
+     "act": "A09",
+     "role": "action",
+     "method": "POST",
+     "path_draft": "/api/bridge/embeddings/take",
+     "table": "sessions",
+     "operation_id": "takeEmbeddingTargets",
+     "auth": "session（会社・層・権限）",
+     "related_entities": [
+      "E-061",
+      "E-106"
+     ],
+     "choke_points": [
+      "C1",
+      "C2",
+      "C4"
+     ],
+     "source": [
+      "D-125.143",
+      "D-125.146",
+      "D-055",
+      "D-125.167",
+      "D-015",
+      "D-004",
+      "D-004.1",
+      "D-015.1",
+      "D-015.6",
+      "D-019.1",
+      "D-040.4",
+      "D-055.1",
+      "D-055.2",
+      "D-055.3",
+      "D-109.3",
+      "D-119.1",
+      "D-119.2",
+      "D-119.4",
+      "D-120.1",
+      "D-120.2",
+      "D-120.3",
+      "D-120.4",
+      "D-125.142"
+     ]
+    },
+    {
+     "act": "A09",
+     "role": "action",
+     "method": "POST",
+     "path_draft": "/api/bridge/embeddings",
+     "table": "sessions",
+     "operation_id": "putTicketEmbedding",
+     "auth": "session（会社・層・権限）",
+     "related_entities": [
+      "E-061",
+      "E-032"
+     ],
+     "choke_points": [
+      "C1",
+      "C2",
+      "C4"
+     ],
+     "source": [
+      "D-125.143",
+      "D-125.146",
+      "D-055",
+      "D-125.167",
+      "D-015",
+      "D-004",
+      "D-004.1",
+      "D-015.1",
+      "D-015.6",
+      "D-019.1",
+      "D-040.4",
+      "D-055.1",
+      "D-055.2",
+      "D-055.3",
+      "D-109.3",
+      "D-119.1",
+      "D-119.2",
+      "D-119.4",
+      "D-120.1",
+      "D-120.2",
+      "D-120.3",
+      "D-120.4",
+      "D-125.142"
+     ]
+    },
+    {
+     "act": "A09",
+     "role": "action",
+     "method": "POST",
+     "path_draft": "/api/bridge/embedding-queries/take",
+     "table": "sessions",
+     "operation_id": "takeEmbeddingQueries",
+     "auth": "session（会社・層・権限）",
+     "related_entities": [
+      "E-061"
+     ],
+     "choke_points": [
+      "C1",
+      "C2",
+      "C4"
+     ],
+     "source": [
+      "D-125.143",
+      "D-125.146",
+      "D-055",
+      "D-125.167",
+      "D-015",
+      "D-004",
+      "D-004.1",
+      "D-015.1",
+      "D-015.6",
+      "D-019.1",
+      "D-040.4",
+      "D-055.1",
+      "D-055.2",
+      "D-055.3",
+      "D-109.3",
+      "D-119.1",
+      "D-119.2",
+      "D-119.4",
+      "D-120.1",
+      "D-120.2",
+      "D-120.3",
+      "D-120.4",
+      "D-125.142"
+     ]
+    },
+    {
      "role": "transition",
      "method": "navigate",
      "path_draft": "/account",
@@ -5916,7 +6258,9 @@
     "E-042",
     "E-052",
     "E-094",
-    "E-127"
+    "E-127",
+    "E-031",
+    "E-032"
    ],
    "mock_path": "06_mockup/v1/v1-bridge-setup.html",
    "route": "/setup/bridge",
@@ -26432,7 +26776,7 @@
   {
    "id": "ops-skills",
    "name": "運営：配るもの",
-   "purpose": "全部のワークスペースに効く物を版で持つ：操作（読むだけ・版はコードで出す）・ひな形（新しく入る会社が最初に使う既定の形。種別・状態・項目の版を出し、会社が手を付けていない所だけ「そのままにする／変える」を選ぶ）・プラン（値段と中身。変えるときは案を作り別の人が決める）",
+   "purpose": "全部のワークスペースに効く物を版で持つ：操作（読むだけ・版はコードで出す）・ひな形（新しく入る会社が最初に使う既定の形。種別・状態・追加項目の版を出し、会社が手を付けていない所だけ「そのままにする／変える」を選ぶ）・プラン（値段と中身。変えるときは案を作り別の人が決める）",
    "acts": [
     "A128",
     "A133",
@@ -42694,7 +43038,7 @@
   {
    "id": "masters",
    "name": "チケットの設定",
-   "purpose": "ワークスペースの管理 › チケットの設定。種別（名前・色・本文のひな形）・状態（名前・色・並び）・項目（会社が足す項目）を会社のやり方に合わせて足す・直す・並べる・消す。管理者だけが開ける",
+   "purpose": "ワークスペースの管理 › チケットの設定。種別（名前・色・本文のひな形）・状態（名前・色・並び）・追加項目（会社が足す欄）を会社のやり方に合わせて足す・直す・並べる・消す。管理者だけが開ける",
    "acts": [
     "A118",
     "A120"
@@ -42703,7 +43047,7 @@
     "種別",
     "作業の段",
     "優先度の段",
-    "会社が足す項目",
+    "追加項目",
     "ひな形"
    ],
    "primary_action": "保存する",
@@ -44165,7 +44509,7 @@
    "section_h2_texts": [
     "種別",
     "状態",
-    "項目"
+    "追加項目"
    ],
    "checklist": [],
    "release": "v1",

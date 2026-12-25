@@ -30,7 +30,7 @@
       "max_begins": 1
     },
     {
-      "name": "会社の節目（作る面の節目の欄・K-1442）",
+      "name": "会社のマイルストーン（作る面のマイルストーンの欄・K-1442）",
       "method": "GET",
       "path": "/api/v1/ticket_milestones",
       "max_statements": 7,

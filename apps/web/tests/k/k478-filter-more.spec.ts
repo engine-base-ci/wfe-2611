@@ -76,7 +76,7 @@ test("K478-UI-017 一覧のかんたん：分類・節目の選びは押せな�
   await open(page, "/tickets?view=all");
   await expect(rowsOf(page)).toHaveCount(3);
   // 分類・節目は共通の選ぶ欄（KSelect）のネイティブの disabled（v1.0.4 K-1446）。押しても口を呼ばず書く口も 0
-  for (const t of ["分類", "節目"]) {
+  for (const t of ["分類", "マイルストーン"]) {
     const it = box(page).getByRole("combobox", { name: t, exact: true });
     await expectDisabled(it, t);
     const before = m.listCalls.length;
@@ -194,7 +194,7 @@ test("K478-UI-021 条件を組むの押せない物：「まとまり」を足�
   await expect(builder(page).getByRole("list", { name: "条件", exact: true }).getByRole("listitem")).toHaveCount(1);
 });
 
-test("K478-UI-022 一覧の表示設定（箱の名前は前からの「一覧の見え方」・列の group は「表に出す列」）：「1 行の高さ」を「詰める」にすると行が低くなり、開き直しても残る。「並べ方」は口の sort に出る。「まとめる」の 4 つと「この見え方をグループの全員の既定にする」は押せない形。箱は 1 つで「はじめに戻す」も 1 つ", async ({
+test("K478-UI-022 一覧の表示設定（箱の名前は前からの「一覧の見え方」・列の group は「表に出す列」）：「1 行の高さ」を「詰める」にすると行が低くなり、開き直しても残る。「並べ方」は口の sort に出る。「まとめる」は「親子」が選ばれ「なし」と 2 つが押せる（K-1594）・「状態」「担当」と「この見え方をグループの全員の既定にする」は押せない形。箱は 1 つで「はじめに戻す」も 1 つ", async ({
   page,
 }) => {
   const m = await mockMine(page);
@@ -222,10 +222,13 @@ test("K478-UI-022 一覧の表示設定（箱の名前は前からの「一覧�
   await expect(sel).toHaveText("更新が新しい順");
   await kPick(page, sel, "期限の近い順");
   await expect.poll(() => lastQueryCalls(m)["sort"]).toBe("due_on");
-  for (const t of ["親子", "状態", "担当", "なし"]) {
-    const it = dlg
-      .getByRole("group", { name: "まとめる", exact: true })
-      .locator('[aria-disabled="true"]', { hasText: t });
+  // K-1594：「親子」（既定）と「なし」は押せる。開け閉めと平らな一覧は K-1594 の試験（K1594-UI-014）が見る
+  const groupBy = dlg.getByRole("group", { name: "まとめる", exact: true });
+  await expect(groupBy.getByRole("button", { name: "親子", exact: true })).toHaveAttribute("aria-pressed", "true");
+  for (const t of ["親子", "なし"])
+    await expect(groupBy.getByRole("button", { name: t, exact: true }), t).not.toHaveAttribute("aria-disabled");
+  for (const t of ["状態", "担当"]) {
+    const it = groupBy.locator('[aria-disabled="true"]', { hasText: t });
     await expectInert(page, it, `まとめる ${t}`, writes, 1);
   }
   await expectInert(

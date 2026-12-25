@@ -1,4 +1,4 @@
-// 生成物（scripts/ci/contract.mjs gen ← 08_api/types.ts ← openapi.yaml）。手で直さない。openapi:f8d460930799433d
+// 生成物（scripts/ci/contract.mjs gen ← 08_api/types.ts ← openapi.yaml）。手で直さない。openapi:66cc4f9b7dfb16b8
 export type ApiResponse<T> = { data: T; meta?: { cursor?: string; limit?: number; total?: number } };
 export type ApiError = { error: string; code?: string; message?: string; details?: Array<{ field: string; message: string }>; retry_after_sec?: number };
 
@@ -62,10 +62,10 @@ export type MemoryDigests = { member_id?: string | null; from_on?: string | null
 export type MemoryDigestsInput = { member_id?: string | null; from_on?: string | null; to_on?: string | null; conversation_count?: number | null; state_id?: string | null; result?: unknown | null; bridge_job_id?: string | null; started_at?: string | null; finished_at?: string | null };
 export type MemoryProposals = { memory_id?: string | null; target_scope_id?: string | null; proposer_member_id?: string | null; reviewer_member_id?: string | null; state_id?: string | null; conflict_group_id?: string | null; evidence?: unknown | null; decided_at?: string | null; id: string; tenant_id?: string; created_at?: string; updated_at?: string; created_by?: string | null; deleted_at?: string | null; scope_id?: string; updated_by?: string | null };
 export type MemoryProposalsInput = { memory_id?: string | null; target_scope_id?: string | null; proposer_member_id?: string | null; reviewer_member_id?: string | null; state_id?: string | null; conflict_group_id?: string | null; evidence?: unknown | null; decided_at?: string | null };
-export type EmbeddingModels = { key?: string; label?: string; dim?: number; state_id?: string; artifact_url?: string; sha256?: string; id: string; tenant_id?: string; created_at?: string; updated_at?: string };
-export type EmbeddingModelsInput = { key?: string; label?: string; dim?: number; state_id?: string; artifact_url?: string; sha256?: string };
-export type SearchEmbeddings = { target_type_id?: string; target_id?: string; model_id?: string; chunk_no?: string; content_hash?: string; embedding?: string; id: string; tenant_id?: string; created_at?: string; updated_at?: string };
-export type SearchEmbeddingsInput = { target_type_id?: string; target_id?: string; model_id?: string; chunk_no?: string };
+export type EmbeddingModels = { key?: string; label?: string; dim?: number; state_id?: string; artifact_url?: string | null; sha256?: string | null; id: string; tenant_id?: string; created_at?: string; updated_at?: string };
+export type EmbeddingModelsInput = { key?: string; label?: string; dim?: number; state_id?: string; artifact_url?: string | null; sha256?: string | null };
+export type SearchEmbeddings = { target_type_id?: string; target_id?: string; model_id?: string; chunk_no?: number; content_hash?: string; embedding?: string[]; id: string; tenant_id?: string; created_at?: string; updated_at?: string; created_by?: string | null; deleted_at?: string | null; scope_id?: string; updated_by?: string | null };
+export type SearchEmbeddingsInput = { target_type_id?: string; target_id?: string; model_id?: string; chunk_no?: number };
 export type Tasks = { parent_task_id?: string; goal_id?: string | null; measure_id?: string | null; assignee_member_id?: string | null; status_id?: string | null; due_on?: string | null; title?: string | null; origin_id?: string | null; goal_changed_at?: string | null; next_action?: string | null; estimate_minutes?: number | null; actual_minutes?: number | null; planned_for?: string | null; blocked_reason_id?: string | null; blocked_since?: string | null; id: string; tenant_id?: string; created_at?: string; updated_at?: string; created_by?: string | null; deleted_at?: string | null; scope_id?: string; updated_by?: string | null };
 export type TasksInput = { parent_task_id?: string; goal_id?: string | null; measure_id?: string | null; assignee_member_id?: string | null; status_id?: string | null; due_on?: string | null; title?: string | null; origin_id?: string | null; goal_changed_at?: string | null; next_action?: string | null; estimate_minutes?: number | null; actual_minutes?: number | null; planned_for?: string | null; blocked_reason_id?: string | null; blocked_since?: string | null };
 export type TaskHandovers = { task_id?: string | null; from_member_id?: string | null; to_member_id?: string | null; mode_id?: string | null; agreement_status_id?: string | null; reason?: string | null; id: string; tenant_id?: string; created_at?: string; updated_at?: string; created_by?: string | null; deleted_at?: string | null; updated_by?: string | null };
@@ -504,11 +504,14 @@ export type TicketMilestoneUpdateInput = { name?: string; due_on?: string; descr
 export type TicketMilestoneOrderInput = { milestone_ids: string[] };
 export type DeviceProbeInput = Record<string, never>;
 export type ProbeResultInput = { ok: boolean; answer?: string | null; code?: string | null; detail?: string | null };
-export type OAuthConsentDecision = { request: string; decision: string; workspace_id?: string };
+export type OAuthConsentDecision = { request: string; decision: string; workspace_id?: string; confirm_mode?: string };
 export type OpsMcpPlanCapsPreviewInput = { closed: Record<string, unknown> };
 export type ClaudeRunStartInput = Record<string, never>;
 export type ClaudeRunProgressInput = { kind: string; text: string };
 export type ClaudeRunResultInput = { outcome: string; artifact?: string | null; checks?: string[] | null; reason?: string | null };
+export type EmbeddingTargetsTakeInput = { model_key: string; limit?: number };
+export type TicketEmbeddingInput = { ticket_id: string; model_key: string; content_hash: string; vectors: string[] };
+export type EmbeddingQueriesTakeInput = { model_key: string; wait_sec?: number; results?: string[] };
 export type ScopeOverview = { by_stage?: string[]; milestones?: string[]; recent?: string[]; total?: number };
 export type TicketKindChangePreview = { added_sections?: string[]; removed_sections?: string[]; moved_to_body?: string[]; checks_reset?: boolean };
 export type TicketDeletePreview = { children?: number; descendants?: number; attachments?: number; artifacts?: number; pending_approvals?: number; links?: number; running_runs?: number; descendant_pending_approvals?: number; descendant_running_runs?: number; restorable_until?: string };
@@ -764,6 +767,10 @@ export type MyAiConnections = { connections?: string[] };
 export type AiConnectionRevoked = { revoked?: boolean };
 export type AiConnections = { connections?: string[]; capped?: boolean };
 export type ClaudeRunView = { ticket?: Record<string, unknown>; todo?: Record<string, unknown>; checks?: Record<string, unknown>; run?: Record<string, unknown> | null; busy?: Record<string, unknown> | null; can?: Record<string, unknown> };
+export type BridgeEmbeddingModel = { key?: string | null; dim?: number | null; artifact?: Record<string, unknown> | null; file?: Record<string, unknown> | null };
+export type EmbeddingTargets = { targets?: string[]; model_ok?: boolean; next_ms?: number };
+export type TicketEmbeddingWritten = { state?: string };
+export type EmbeddingQueries = { queries?: string[]; model_ok?: boolean; next_ms?: number };
 export type UpdateConversationInput = { title?: string; participant_member_ids?: string[] | null; area?: string | null; subject_type?: string | null; parent_conversation_id?: string | null; agent_session_id?: string | null; branched_from_message_id?: string | null; owner_member_id?: string | null; closed_at?: string | null; title_auto?: boolean; starred_at?: string | null; incognito?: boolean; last_read_at?: string | null; talk_kind?: string; ticket_id?: string | null };
 
 export const ENDPOINTS = [
@@ -1337,9 +1344,9 @@ export const ENDPOINTS = [
  {
   "id": "EP-052",
   "method": "GET",
-  "path": "/api/v1/bridge/files/:ref",
+  "path": "/api/v1/bridge/embedding-model",
   "acts": [
-   "A104"
+   "A09"
   ],
   "screens": [
    "bridge-setup"
@@ -1348,7 +1355,7 @@ export const ENDPOINTS = [
  {
   "id": "EP-053",
   "method": "POST",
-  "path": "/api/v1/bridge/heartbeat",
+  "path": "/api/v1/bridge/embedding-queries/take",
   "acts": [
    "A09"
   ],
@@ -1359,6 +1366,50 @@ export const ENDPOINTS = [
  {
   "id": "EP-054",
   "method": "POST",
+  "path": "/api/v1/bridge/embeddings",
+  "acts": [
+   "A09"
+  ],
+  "screens": [
+   "bridge-setup"
+  ]
+ },
+ {
+  "id": "EP-055",
+  "method": "POST",
+  "path": "/api/v1/bridge/embeddings/take",
+  "acts": [
+   "A09"
+  ],
+  "screens": [
+   "bridge-setup"
+  ]
+ },
+ {
+  "id": "EP-056",
+  "method": "GET",
+  "path": "/api/v1/bridge/files/:ref",
+  "acts": [
+   "A104"
+  ],
+  "screens": [
+   "bridge-setup"
+  ]
+ },
+ {
+  "id": "EP-057",
+  "method": "POST",
+  "path": "/api/v1/bridge/heartbeat",
+  "acts": [
+   "A09"
+  ],
+  "screens": [
+   "bridge-setup"
+  ]
+ },
+ {
+  "id": "EP-058",
+  "method": "POST",
   "path": "/api/v1/bridge/jobs/:id/artifacts",
   "acts": [
    "A95"
@@ -1368,7 +1419,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-055",
+  "id": "EP-059",
   "method": "POST",
   "path": "/api/v1/bridge/jobs/:id/browser",
   "acts": [
@@ -1379,7 +1430,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-056",
+  "id": "EP-060",
   "method": "POST",
   "path": "/api/v1/bridge/jobs/:id/client-request-draft",
   "acts": [
@@ -1390,7 +1441,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-057",
+  "id": "EP-061",
   "method": "GET",
   "path": "/api/v1/bridge/jobs/:id/control",
   "acts": [
@@ -1401,7 +1452,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-058",
+  "id": "EP-062",
   "method": "POST",
   "path": "/api/v1/bridge/jobs/:id/conversation-entries",
   "acts": [
@@ -1412,7 +1463,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-059",
+  "id": "EP-063",
   "method": "POST",
   "path": "/api/v1/bridge/jobs/:id/finish",
   "acts": [
@@ -1423,7 +1474,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-060",
+  "id": "EP-064",
   "method": "POST",
   "path": "/api/v1/bridge/jobs/:id/progress",
   "acts": [
@@ -1434,7 +1485,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-061",
+  "id": "EP-065",
   "method": "POST",
   "path": "/api/v1/bridge/jobs/:id/questions",
   "acts": [
@@ -1445,7 +1496,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-062",
+  "id": "EP-066",
   "method": "GET",
   "path": "/api/v1/bridge/jobs/:id/questions/:qid",
   "acts": [
@@ -1456,7 +1507,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-063",
+  "id": "EP-067",
   "method": "POST",
   "path": "/api/v1/bridge/jobs/:id/tools/:name",
   "acts": [
@@ -1467,7 +1518,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-064",
+  "id": "EP-068",
   "method": "POST",
   "path": "/api/v1/bridge/jobs/take",
   "acts": [
@@ -1478,7 +1529,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-065",
+  "id": "EP-069",
   "method": "GET",
   "path": "/api/v1/bridge/mirror-targets",
   "acts": [
@@ -1489,7 +1540,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-066",
+  "id": "EP-070",
   "method": "POST",
   "path": "/api/v1/bridge/pairing-codes",
   "acts": [
@@ -1500,7 +1551,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-067",
+  "id": "EP-071",
   "method": "POST",
   "path": "/api/v1/bridge/probes/:id/result",
   "acts": [
@@ -1511,7 +1562,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-068",
+  "id": "EP-072",
   "method": "GET",
   "path": "/api/v1/bridge/releases/:name/file",
   "acts": [
@@ -1522,7 +1573,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-069",
+  "id": "EP-073",
   "method": "GET",
   "path": "/api/v1/bridge/releases/latest",
   "acts": [
@@ -1533,7 +1584,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-070",
+  "id": "EP-074",
   "method": "POST",
   "path": "/api/v1/bridge/usage",
   "acts": [
@@ -1544,7 +1595,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-071",
+  "id": "EP-075",
   "method": "GET",
   "path": "/api/v1/client_requests",
   "acts": [
@@ -1555,7 +1606,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-072",
+  "id": "EP-076",
   "method": "GET",
   "path": "/api/v1/client_requests/:id",
   "acts": [
@@ -1566,7 +1617,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-073",
+  "id": "EP-077",
   "method": "PATCH",
   "path": "/api/v1/client_requests/:id",
   "acts": [
@@ -1577,7 +1628,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-074",
+  "id": "EP-078",
   "method": "POST",
   "path": "/api/v1/client_requests/:id/accept",
   "acts": [
@@ -1588,7 +1639,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-075",
+  "id": "EP-079",
   "method": "POST",
   "path": "/api/v1/client_requests/:id/decline",
   "acts": [
@@ -1599,7 +1650,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-076",
+  "id": "EP-080",
   "method": "POST",
   "path": "/api/v1/client_requests/:id/draft",
   "acts": [
@@ -1610,7 +1661,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-077",
+  "id": "EP-081",
   "method": "POST",
   "path": "/api/v1/client_requests/:id/reply",
   "acts": [
@@ -1621,7 +1672,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-078",
+  "id": "EP-082",
   "method": "GET",
   "path": "/api/v1/clones/me",
   "acts": [
@@ -1632,7 +1683,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-079",
+  "id": "EP-083",
   "method": "PATCH",
   "path": "/api/v1/clones/me",
   "acts": [
@@ -1643,7 +1694,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-080",
+  "id": "EP-084",
   "method": "GET",
   "path": "/api/v1/clones/me/activity",
   "acts": [
@@ -1654,7 +1705,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-081",
+  "id": "EP-085",
   "method": "GET",
   "path": "/api/v1/clones/me/growth",
   "acts": [
@@ -1665,7 +1716,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-082",
+  "id": "EP-086",
   "method": "GET",
   "path": "/api/v1/clones/me/now",
   "acts": [
@@ -1676,54 +1727,9 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-083",
-  "method": "GET",
-  "path": "/api/v1/conversations",
-  "acts": [
-   "A88"
-  ],
-  "screens": [
-   "clone-chat"
-  ]
- },
- {
-  "id": "EP-084",
-  "method": "POST",
-  "path": "/api/v1/conversations",
-  "acts": [
-   "A100",
-   "A88"
-  ],
-  "screens": [
-   "clone-chat"
-  ]
- },
- {
-  "id": "EP-085",
-  "method": "GET",
-  "path": "/api/v1/conversations/:id",
-  "acts": [
-   "A88"
-  ],
-  "screens": [
-   "clone-chat"
-  ]
- },
- {
-  "id": "EP-086",
-  "method": "PATCH",
-  "path": "/api/v1/conversations/:id",
-  "acts": [
-   "A88"
-  ],
-  "screens": [
-   "clone-chat"
-  ]
- },
- {
   "id": "EP-087",
-  "method": "DELETE",
-  "path": "/api/v1/conversations/:id",
+  "method": "GET",
+  "path": "/api/v1/conversations",
   "acts": [
    "A88"
   ],
@@ -1734,6 +1740,51 @@ export const ENDPOINTS = [
  {
   "id": "EP-088",
   "method": "POST",
+  "path": "/api/v1/conversations",
+  "acts": [
+   "A100",
+   "A88"
+  ],
+  "screens": [
+   "clone-chat"
+  ]
+ },
+ {
+  "id": "EP-089",
+  "method": "GET",
+  "path": "/api/v1/conversations/:id",
+  "acts": [
+   "A88"
+  ],
+  "screens": [
+   "clone-chat"
+  ]
+ },
+ {
+  "id": "EP-090",
+  "method": "PATCH",
+  "path": "/api/v1/conversations/:id",
+  "acts": [
+   "A88"
+  ],
+  "screens": [
+   "clone-chat"
+  ]
+ },
+ {
+  "id": "EP-091",
+  "method": "DELETE",
+  "path": "/api/v1/conversations/:id",
+  "acts": [
+   "A88"
+  ],
+  "screens": [
+   "clone-chat"
+  ]
+ },
+ {
+  "id": "EP-092",
+  "method": "POST",
   "path": "/api/v1/conversations/:id/attachments",
   "acts": [
    "A90"
@@ -1743,7 +1794,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-089",
+  "id": "EP-093",
   "method": "GET",
   "path": "/api/v1/conversations/:id/messages",
   "acts": [
@@ -1754,7 +1805,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-090",
+  "id": "EP-094",
   "method": "POST",
   "path": "/api/v1/conversations/:id/messages",
   "acts": [
@@ -1766,7 +1817,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-091",
+  "id": "EP-095",
   "method": "POST",
   "path": "/api/v1/conversations/:id/permissions/:pid",
   "acts": [
@@ -1777,7 +1828,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-092",
+  "id": "EP-096",
   "method": "POST",
   "path": "/api/v1/conversations/:id/stop",
   "acts": [
@@ -1788,7 +1839,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-093",
+  "id": "EP-097",
   "method": "GET",
   "path": "/api/v1/conversations/:id/stream",
   "acts": [
@@ -1799,53 +1850,9 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-094",
+  "id": "EP-098",
   "method": "GET",
   "path": "/api/v1/credentials",
-  "acts": [
-   "A10"
-  ],
-  "screens": [
-   "credentials"
-  ]
- },
- {
-  "id": "EP-095",
-  "method": "POST",
-  "path": "/api/v1/credentials",
-  "acts": [
-   "A10"
-  ],
-  "screens": [
-   "credentials"
-  ]
- },
- {
-  "id": "EP-096",
-  "method": "PATCH",
-  "path": "/api/v1/credentials/:id",
-  "acts": [
-   "A10"
-  ],
-  "screens": [
-   "credentials"
-  ]
- },
- {
-  "id": "EP-097",
-  "method": "DELETE",
-  "path": "/api/v1/credentials/:id",
-  "acts": [
-   "A10"
-  ],
-  "screens": [
-   "credentials"
-  ]
- },
- {
-  "id": "EP-098",
-  "method": "POST",
-  "path": "/api/v1/credentials/:id/login-check",
   "acts": [
    "A10"
   ],
@@ -1856,7 +1863,7 @@ export const ENDPOINTS = [
  {
   "id": "EP-099",
   "method": "POST",
-  "path": "/api/v1/credentials/:id/login-check/answer",
+  "path": "/api/v1/credentials",
   "acts": [
    "A10"
   ],
@@ -1866,6 +1873,50 @@ export const ENDPOINTS = [
  },
  {
   "id": "EP-100",
+  "method": "PATCH",
+  "path": "/api/v1/credentials/:id",
+  "acts": [
+   "A10"
+  ],
+  "screens": [
+   "credentials"
+  ]
+ },
+ {
+  "id": "EP-101",
+  "method": "DELETE",
+  "path": "/api/v1/credentials/:id",
+  "acts": [
+   "A10"
+  ],
+  "screens": [
+   "credentials"
+  ]
+ },
+ {
+  "id": "EP-102",
+  "method": "POST",
+  "path": "/api/v1/credentials/:id/login-check",
+  "acts": [
+   "A10"
+  ],
+  "screens": [
+   "credentials"
+  ]
+ },
+ {
+  "id": "EP-103",
+  "method": "POST",
+  "path": "/api/v1/credentials/:id/login-check/answer",
+  "acts": [
+   "A10"
+  ],
+  "screens": [
+   "credentials"
+  ]
+ },
+ {
+  "id": "EP-104",
   "method": "GET",
   "path": "/api/v1/guest-groups",
   "acts": [
@@ -1876,7 +1927,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-101",
+  "id": "EP-105",
   "method": "POST",
   "path": "/api/v1/guest-groups",
   "acts": [
@@ -1887,7 +1938,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-102",
+  "id": "EP-106",
   "method": "PATCH",
   "path": "/api/v1/guest-groups/:id",
   "acts": [
@@ -1898,7 +1949,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-103",
+  "id": "EP-107",
   "method": "DELETE",
   "path": "/api/v1/guest-groups/:id",
   "acts": [
@@ -1909,7 +1960,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-104",
+  "id": "EP-108",
   "method": "GET",
   "path": "/api/v1/handover_rules",
   "acts": [
@@ -1920,53 +1971,9 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-105",
-  "method": "GET",
-  "path": "/api/v1/inquiries",
-  "acts": [
-   "A67"
-  ],
-  "screens": [
-   "inquiry"
-  ]
- },
- {
-  "id": "EP-106",
-  "method": "POST",
-  "path": "/api/v1/inquiries",
-  "acts": [
-   "A67"
-  ],
-  "screens": [
-   "inquiry"
-  ]
- },
- {
-  "id": "EP-107",
-  "method": "GET",
-  "path": "/api/v1/inquiries/:id",
-  "acts": [
-   "A67"
-  ],
-  "screens": [
-   "inquiry"
-  ]
- },
- {
-  "id": "EP-108",
-  "method": "POST",
-  "path": "/api/v1/inquiries/:id/messages",
-  "acts": [
-   "A67"
-  ],
-  "screens": [
-   "inquiry"
-  ]
- },
- {
   "id": "EP-109",
-  "method": "POST",
-  "path": "/api/v1/inquiries/:id/resolve",
+  "method": "GET",
+  "path": "/api/v1/inquiries",
   "acts": [
    "A67"
   ],
@@ -1977,7 +1984,7 @@ export const ENDPOINTS = [
  {
   "id": "EP-110",
   "method": "POST",
-  "path": "/api/v1/inquiries/attachments",
+  "path": "/api/v1/inquiries",
   "acts": [
    "A67"
   ],
@@ -1987,6 +1994,50 @@ export const ENDPOINTS = [
  },
  {
   "id": "EP-111",
+  "method": "GET",
+  "path": "/api/v1/inquiries/:id",
+  "acts": [
+   "A67"
+  ],
+  "screens": [
+   "inquiry"
+  ]
+ },
+ {
+  "id": "EP-112",
+  "method": "POST",
+  "path": "/api/v1/inquiries/:id/messages",
+  "acts": [
+   "A67"
+  ],
+  "screens": [
+   "inquiry"
+  ]
+ },
+ {
+  "id": "EP-113",
+  "method": "POST",
+  "path": "/api/v1/inquiries/:id/resolve",
+  "acts": [
+   "A67"
+  ],
+  "screens": [
+   "inquiry"
+  ]
+ },
+ {
+  "id": "EP-114",
+  "method": "POST",
+  "path": "/api/v1/inquiries/attachments",
+  "acts": [
+   "A67"
+  ],
+  "screens": [
+   "inquiry"
+  ]
+ },
+ {
+  "id": "EP-115",
   "method": "POST",
   "path": "/api/v1/invitations",
   "acts": [
@@ -1997,7 +2048,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-112",
+  "id": "EP-116",
   "method": "DELETE",
   "path": "/api/v1/invitations/:id",
   "acts": [
@@ -2008,7 +2059,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-113",
+  "id": "EP-117",
   "method": "POST",
   "path": "/api/v1/invitations/:id/resend",
   "acts": [
@@ -2019,7 +2070,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-114",
+  "id": "EP-118",
   "method": "POST",
   "path": "/api/v1/invitations/link",
   "acts": [
@@ -2030,7 +2081,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-115",
+  "id": "EP-119",
   "method": "GET",
   "path": "/api/v1/invoices/:id/pdf",
   "acts": [
@@ -2041,7 +2092,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-116",
+  "id": "EP-120",
   "method": "GET",
   "path": "/api/v1/knowledge/approvals",
   "acts": [
@@ -2052,7 +2103,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-117",
+  "id": "EP-121",
   "method": "POST",
   "path": "/api/v1/knowledge/folders",
   "acts": [
@@ -2063,7 +2114,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-118",
+  "id": "EP-122",
   "method": "PATCH",
   "path": "/api/v1/knowledge/folders/:id",
   "acts": [
@@ -2074,7 +2125,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-119",
+  "id": "EP-123",
   "method": "DELETE",
   "path": "/api/v1/knowledge/folders/:id",
   "acts": [
@@ -2085,7 +2136,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-120",
+  "id": "EP-124",
   "method": "DELETE",
   "path": "/api/v1/knowledge/requests/:id",
   "acts": [
@@ -2096,7 +2147,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-121",
+  "id": "EP-125",
   "method": "POST",
   "path": "/api/v1/knowledge/requests/:id/approve",
   "acts": [
@@ -2107,7 +2158,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-122",
+  "id": "EP-126",
   "method": "POST",
   "path": "/api/v1/knowledge/requests/:id/decline",
   "acts": [
@@ -2118,7 +2169,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-123",
+  "id": "EP-127",
   "method": "POST",
   "path": "/api/v1/knowledge/requests/:id/dismiss",
   "acts": [
@@ -2129,7 +2180,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-124",
+  "id": "EP-128",
   "method": "GET",
   "path": "/api/v1/knowledge/review",
   "acts": [
@@ -2140,7 +2191,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-125",
+  "id": "EP-129",
   "method": "GET",
   "path": "/api/v1/knowledge/shares",
   "acts": [
@@ -2151,7 +2202,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-126",
+  "id": "EP-130",
   "method": "PUT",
   "path": "/api/v1/knowledge/shares",
   "acts": [
@@ -2162,7 +2213,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-127",
+  "id": "EP-131",
   "method": "POST",
   "path": "/api/v1/knowledge/similar",
   "acts": [
@@ -2173,7 +2224,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-128",
+  "id": "EP-132",
   "method": "GET",
   "path": "/api/v1/knowledge/tree",
   "acts": [
@@ -2184,7 +2235,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-129",
+  "id": "EP-133",
   "method": "POST",
   "path": "/api/v1/knowledge_pages",
   "acts": [
@@ -2195,7 +2246,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-130",
+  "id": "EP-134",
   "method": "GET",
   "path": "/api/v1/knowledge_pages/:id",
   "acts": [
@@ -2206,53 +2257,9 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-131",
-  "method": "PATCH",
-  "path": "/api/v1/knowledge_pages/:id",
-  "acts": [
-   "A114"
-  ],
-  "screens": [
-   "knowledge"
-  ]
- },
- {
-  "id": "EP-132",
-  "method": "DELETE",
-  "path": "/api/v1/knowledge_pages/:id",
-  "acts": [
-   "A114"
-  ],
-  "screens": [
-   "knowledge"
-  ]
- },
- {
-  "id": "EP-133",
-  "method": "POST",
-  "path": "/api/v1/knowledge_pages/:id/copy",
-  "acts": [
-   "A114"
-  ],
-  "screens": [
-   "knowledge"
-  ]
- },
- {
-  "id": "EP-134",
-  "method": "PATCH",
-  "path": "/api/v1/knowledge_pages/:id/draft",
-  "acts": [
-   "A114"
-  ],
-  "screens": [
-   "knowledge"
-  ]
- },
- {
   "id": "EP-135",
-  "method": "DELETE",
-  "path": "/api/v1/knowledge_pages/:id/draft",
+  "method": "PATCH",
+  "path": "/api/v1/knowledge_pages/:id",
   "acts": [
    "A114"
   ],
@@ -2262,8 +2269,8 @@ export const ENDPOINTS = [
  },
  {
   "id": "EP-136",
-  "method": "PUT",
-  "path": "/api/v1/knowledge_pages/:id/must",
+  "method": "DELETE",
+  "path": "/api/v1/knowledge_pages/:id",
   "acts": [
    "A114"
   ],
@@ -2274,7 +2281,7 @@ export const ENDPOINTS = [
  {
   "id": "EP-137",
   "method": "POST",
-  "path": "/api/v1/knowledge_pages/:id/publish",
+  "path": "/api/v1/knowledge_pages/:id/copy",
   "acts": [
    "A114"
   ],
@@ -2284,6 +2291,50 @@ export const ENDPOINTS = [
  },
  {
   "id": "EP-138",
+  "method": "PATCH",
+  "path": "/api/v1/knowledge_pages/:id/draft",
+  "acts": [
+   "A114"
+  ],
+  "screens": [
+   "knowledge"
+  ]
+ },
+ {
+  "id": "EP-139",
+  "method": "DELETE",
+  "path": "/api/v1/knowledge_pages/:id/draft",
+  "acts": [
+   "A114"
+  ],
+  "screens": [
+   "knowledge"
+  ]
+ },
+ {
+  "id": "EP-140",
+  "method": "PUT",
+  "path": "/api/v1/knowledge_pages/:id/must",
+  "acts": [
+   "A114"
+  ],
+  "screens": [
+   "knowledge"
+  ]
+ },
+ {
+  "id": "EP-141",
+  "method": "POST",
+  "path": "/api/v1/knowledge_pages/:id/publish",
+  "acts": [
+   "A114"
+  ],
+  "screens": [
+   "knowledge"
+  ]
+ },
+ {
+  "id": "EP-142",
   "method": "POST",
   "path": "/api/v1/knowledge_pages/:id/raise",
   "acts": [
@@ -2294,7 +2345,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-139",
+  "id": "EP-143",
   "method": "GET",
   "path": "/api/v1/knowledge_pages/:id/versions",
   "acts": [
@@ -2305,7 +2356,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-140",
+  "id": "EP-144",
   "method": "GET",
   "path": "/api/v1/knowledge_pages/:id/versions/:v",
   "acts": [
@@ -2316,7 +2367,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-141",
+  "id": "EP-145",
   "method": "GET",
   "path": "/api/v1/layers",
   "acts": [
@@ -2327,7 +2378,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-142",
+  "id": "EP-146",
   "method": "POST",
   "path": "/api/v1/layers",
   "acts": [
@@ -2338,7 +2389,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-143",
+  "id": "EP-147",
   "method": "PATCH",
   "path": "/api/v1/layers/:id",
   "acts": [
@@ -2349,7 +2400,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-144",
+  "id": "EP-148",
   "method": "GET",
   "path": "/api/v1/me",
   "acts": [
@@ -2361,7 +2412,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-145",
+  "id": "EP-149",
   "method": "PATCH",
   "path": "/api/v1/me",
   "acts": [
@@ -2372,7 +2423,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-146",
+  "id": "EP-150",
   "method": "GET",
   "path": "/api/v1/me/ai-connections",
   "acts": [
@@ -2383,7 +2434,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-147",
+  "id": "EP-151",
   "method": "DELETE",
   "path": "/api/v1/me/ai-connections/:id",
   "acts": [
@@ -2394,7 +2445,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-148",
+  "id": "EP-152",
   "method": "POST",
   "path": "/api/v1/me/avatar",
   "acts": [
@@ -2405,7 +2456,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-149",
+  "id": "EP-153",
   "method": "POST",
   "path": "/api/v1/me/backup-codes",
   "acts": [
@@ -2416,7 +2467,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-150",
+  "id": "EP-154",
   "method": "POST",
   "path": "/api/v1/me/email-change",
   "acts": [
@@ -2427,7 +2478,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-151",
+  "id": "EP-155",
   "method": "POST",
   "path": "/api/v1/me/email-change/verify",
   "acts": [
@@ -2438,7 +2489,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-152",
+  "id": "EP-156",
   "method": "GET",
   "path": "/api/v1/me/invitations",
   "acts": [
@@ -2449,7 +2500,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-153",
+  "id": "EP-157",
   "method": "GET",
   "path": "/api/v1/me/notification-settings",
   "acts": [
@@ -2460,7 +2511,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-154",
+  "id": "EP-158",
   "method": "PATCH",
   "path": "/api/v1/me/notification-settings",
   "acts": [
@@ -2471,7 +2522,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-155",
+  "id": "EP-159",
   "method": "POST",
   "path": "/api/v1/me/notification-settings/copy",
   "acts": [
@@ -2482,7 +2533,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-156",
+  "id": "EP-160",
   "method": "PATCH",
   "path": "/api/v1/me/passkeys/:id",
   "acts": [
@@ -2493,7 +2544,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-157",
+  "id": "EP-161",
   "method": "DELETE",
   "path": "/api/v1/me/passkeys/:id",
   "acts": [
@@ -2504,7 +2555,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-158",
+  "id": "EP-162",
   "method": "POST",
   "path": "/api/v1/me/password",
   "acts": [
@@ -2515,7 +2566,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-159",
+  "id": "EP-163",
   "method": "PATCH",
   "path": "/api/v1/me/password",
   "acts": [
@@ -2526,7 +2577,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-160",
+  "id": "EP-164",
   "method": "GET",
   "path": "/api/v1/me/security",
   "acts": [
@@ -2538,7 +2589,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-161",
+  "id": "EP-165",
   "method": "GET",
   "path": "/api/v1/me/sessions",
   "acts": [
@@ -2549,7 +2600,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-162",
+  "id": "EP-166",
   "method": "DELETE",
   "path": "/api/v1/me/sessions/:id",
   "acts": [
@@ -2560,7 +2611,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-163",
+  "id": "EP-167",
   "method": "POST",
   "path": "/api/v1/me/sessions/revoke-others",
   "acts": [
@@ -2571,7 +2622,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-164",
+  "id": "EP-168",
   "method": "GET",
   "path": "/api/v1/me/setup-tasks",
   "acts": [
@@ -2582,7 +2633,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-165",
+  "id": "EP-169",
   "method": "POST",
   "path": "/api/v1/me/setup-tasks/dismiss",
   "acts": [
@@ -2593,7 +2644,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-166",
+  "id": "EP-170",
   "method": "GET",
   "path": "/api/v1/me/ticket-drafts",
   "acts": [
@@ -2604,7 +2655,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-167",
+  "id": "EP-171",
   "method": "POST",
   "path": "/api/v1/me/ticket-drafts",
   "acts": [
@@ -2615,7 +2666,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-168",
+  "id": "EP-172",
   "method": "DELETE",
   "path": "/api/v1/me/two-factor",
   "acts": [
@@ -2626,7 +2677,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-169",
+  "id": "EP-173",
   "method": "POST",
   "path": "/api/v1/me/two-factor/confirm",
   "acts": [
@@ -2637,7 +2688,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-170",
+  "id": "EP-174",
   "method": "POST",
   "path": "/api/v1/me/two-factor/enable",
   "acts": [
@@ -2648,7 +2699,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-171",
+  "id": "EP-175",
   "method": "GET",
   "path": "/api/v1/me/usage",
   "acts": [
@@ -2659,7 +2710,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-172",
+  "id": "EP-176",
   "method": "DELETE",
   "path": "/api/v1/me/workspaces/:id",
   "acts": [
@@ -2670,7 +2721,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-173",
+  "id": "EP-177",
   "method": "POST",
   "path": "/api/v1/me/workspaces/:id/switch",
   "acts": [
@@ -2681,7 +2732,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-174",
+  "id": "EP-178",
   "method": "GET",
   "path": "/api/v1/members",
   "acts": [
@@ -2692,7 +2743,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-175",
+  "id": "EP-179",
   "method": "GET",
   "path": "/api/v1/members/:id",
   "acts": [
@@ -2703,7 +2754,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-176",
+  "id": "EP-180",
   "method": "PATCH",
   "path": "/api/v1/members/:id/groups",
   "acts": [
@@ -2714,7 +2765,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-177",
+  "id": "EP-181",
   "method": "POST",
   "path": "/api/v1/members/:id/remove",
   "acts": [
@@ -2725,7 +2776,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-178",
+  "id": "EP-182",
   "method": "GET",
   "path": "/api/v1/members/:id/remove-preview",
   "acts": [
@@ -2736,7 +2787,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-179",
+  "id": "EP-183",
   "method": "POST",
   "path": "/api/v1/members/:id/resume",
   "acts": [
@@ -2747,7 +2798,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-180",
+  "id": "EP-184",
   "method": "PATCH",
   "path": "/api/v1/members/:id/role",
   "acts": [
@@ -2758,7 +2809,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-181",
+  "id": "EP-185",
   "method": "POST",
   "path": "/api/v1/members/:id/suspend",
   "acts": [
@@ -2769,7 +2820,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-182",
+  "id": "EP-186",
   "method": "POST",
   "path": "/api/v1/members/:id/two-factor/reset",
   "acts": [
@@ -2781,7 +2832,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-183",
+  "id": "EP-187",
   "method": "POST",
   "path": "/api/v1/messages/:id/artifacts",
   "acts": [
@@ -2792,7 +2843,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-184",
+  "id": "EP-188",
   "method": "GET",
   "path": "/api/v1/notices",
   "acts": [
@@ -2803,7 +2854,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-185",
+  "id": "EP-189",
   "method": "POST",
   "path": "/api/v1/notices/:id/read",
   "acts": [
@@ -2814,7 +2865,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-186",
+  "id": "EP-190",
   "method": "GET",
   "path": "/api/v1/notifications",
   "acts": [
@@ -2825,7 +2876,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-187",
+  "id": "EP-191",
   "method": "PATCH",
   "path": "/api/v1/notifications/:id",
   "acts": [
@@ -2836,7 +2887,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-188",
+  "id": "EP-192",
   "method": "POST",
   "path": "/api/v1/notifications/read-all",
   "acts": [
@@ -2847,7 +2898,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-189",
+  "id": "EP-193",
   "method": "GET",
   "path": "/api/v1/ops/inquiries",
   "acts": [
@@ -2858,7 +2909,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-190",
+  "id": "EP-194",
   "method": "GET",
   "path": "/api/v1/ops/inquiries/:id",
   "acts": [
@@ -2869,7 +2920,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-191",
+  "id": "EP-195",
   "method": "PATCH",
   "path": "/api/v1/ops/inquiries/:id",
   "acts": [
@@ -2880,7 +2931,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-192",
+  "id": "EP-196",
   "method": "POST",
   "path": "/api/v1/ops/inquiries/:id/notes",
   "acts": [
@@ -2891,7 +2942,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-193",
+  "id": "EP-197",
   "method": "POST",
   "path": "/api/v1/ops/inquiries/:id/replies",
   "acts": [
@@ -2902,7 +2953,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-194",
+  "id": "EP-198",
   "method": "GET",
   "path": "/api/v1/ops/invoice-template",
   "acts": [
@@ -2913,7 +2964,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-195",
+  "id": "EP-199",
   "method": "PUT",
   "path": "/api/v1/ops/invoice-template",
   "acts": [
@@ -2924,7 +2975,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-196",
+  "id": "EP-200",
   "method": "GET",
   "path": "/api/v1/ops/invoices",
   "acts": [
@@ -2935,7 +2986,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-197",
+  "id": "EP-201",
   "method": "POST",
   "path": "/api/v1/ops/invoices/:id/payments",
   "acts": [
@@ -2946,7 +2997,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-198",
+  "id": "EP-202",
   "method": "POST",
   "path": "/api/v1/ops/invoices/issue",
   "acts": [
@@ -2957,7 +3008,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-199",
+  "id": "EP-203",
   "method": "GET",
   "path": "/api/v1/ops/mcp_plan_caps",
   "acts": [
@@ -2968,7 +3019,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-200",
+  "id": "EP-204",
   "method": "PUT",
   "path": "/api/v1/ops/mcp_plan_caps",
   "acts": [
@@ -2979,7 +3030,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-201",
+  "id": "EP-205",
   "method": "POST",
   "path": "/api/v1/ops/mcp_plan_caps/impact",
   "acts": [
@@ -2990,7 +3041,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-202",
+  "id": "EP-206",
   "method": "GET",
   "path": "/api/v1/ops/members",
   "acts": [
@@ -3001,7 +3052,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-203",
+  "id": "EP-207",
   "method": "POST",
   "path": "/api/v1/ops/members",
   "acts": [
@@ -3012,7 +3063,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-204",
+  "id": "EP-208",
   "method": "PATCH",
   "path": "/api/v1/ops/members/:id",
   "acts": [
@@ -3023,7 +3074,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-205",
+  "id": "EP-209",
   "method": "DELETE",
   "path": "/api/v1/ops/members/:id",
   "acts": [
@@ -3034,53 +3085,9 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-206",
-  "method": "GET",
-  "path": "/api/v1/ops/notices",
-  "acts": [
-   "A71"
-  ],
-  "screens": [
-   "ops-notices"
-  ]
- },
- {
-  "id": "EP-207",
-  "method": "POST",
-  "path": "/api/v1/ops/notices",
-  "acts": [
-   "A71"
-  ],
-  "screens": [
-   "ops-notices"
-  ]
- },
- {
-  "id": "EP-208",
-  "method": "GET",
-  "path": "/api/v1/ops/notices/:id",
-  "acts": [
-   "A71"
-  ],
-  "screens": [
-   "ops-notices"
-  ]
- },
- {
-  "id": "EP-209",
-  "method": "PATCH",
-  "path": "/api/v1/ops/notices/:id",
-  "acts": [
-   "A71"
-  ],
-  "screens": [
-   "ops-notices"
-  ]
- },
- {
   "id": "EP-210",
-  "method": "POST",
-  "path": "/api/v1/ops/notices/:id/publish",
+  "method": "GET",
+  "path": "/api/v1/ops/notices",
   "acts": [
    "A71"
   ],
@@ -3091,7 +3098,7 @@ export const ENDPOINTS = [
  {
   "id": "EP-211",
   "method": "POST",
-  "path": "/api/v1/ops/notices/:id/updates",
+  "path": "/api/v1/ops/notices",
   "acts": [
    "A71"
   ],
@@ -3102,6 +3109,50 @@ export const ENDPOINTS = [
  {
   "id": "EP-212",
   "method": "GET",
+  "path": "/api/v1/ops/notices/:id",
+  "acts": [
+   "A71"
+  ],
+  "screens": [
+   "ops-notices"
+  ]
+ },
+ {
+  "id": "EP-213",
+  "method": "PATCH",
+  "path": "/api/v1/ops/notices/:id",
+  "acts": [
+   "A71"
+  ],
+  "screens": [
+   "ops-notices"
+  ]
+ },
+ {
+  "id": "EP-214",
+  "method": "POST",
+  "path": "/api/v1/ops/notices/:id/publish",
+  "acts": [
+   "A71"
+  ],
+  "screens": [
+   "ops-notices"
+  ]
+ },
+ {
+  "id": "EP-215",
+  "method": "POST",
+  "path": "/api/v1/ops/notices/:id/updates",
+  "acts": [
+   "A71"
+  ],
+  "screens": [
+   "ops-notices"
+  ]
+ },
+ {
+  "id": "EP-216",
+  "method": "GET",
   "path": "/api/v1/ops/operations",
   "acts": [
    "A80"
@@ -3111,7 +3162,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-213",
+  "id": "EP-217",
   "method": "DELETE",
   "path": "/api/v1/ops/peeks/:id",
   "acts": [
@@ -3122,7 +3173,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-214",
+  "id": "EP-218",
   "method": "GET",
   "path": "/api/v1/ops/plan_history",
   "acts": [
@@ -3133,53 +3184,9 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-215",
-  "method": "GET",
-  "path": "/api/v1/ops/plan_proposals",
-  "acts": [
-   "A133"
-  ],
-  "screens": [
-   "ops-skills"
-  ]
- },
- {
-  "id": "EP-216",
-  "method": "POST",
-  "path": "/api/v1/ops/plan_proposals",
-  "acts": [
-   "A133"
-  ],
-  "screens": [
-   "ops-skills"
-  ]
- },
- {
-  "id": "EP-217",
-  "method": "PATCH",
-  "path": "/api/v1/ops/plan_proposals/:id",
-  "acts": [
-   "A133"
-  ],
-  "screens": [
-   "ops-skills"
-  ]
- },
- {
-  "id": "EP-218",
-  "method": "POST",
-  "path": "/api/v1/ops/plan_proposals/:id/decide",
-  "acts": [
-   "A133"
-  ],
-  "screens": [
-   "ops-skills"
-  ]
- },
- {
   "id": "EP-219",
   "method": "GET",
-  "path": "/api/v1/ops/plan_proposals/:id/impact",
+  "path": "/api/v1/ops/plan_proposals",
   "acts": [
    "A133"
   ],
@@ -3190,7 +3197,7 @@ export const ENDPOINTS = [
  {
   "id": "EP-220",
   "method": "POST",
-  "path": "/api/v1/ops/plan_proposals/:id/return",
+  "path": "/api/v1/ops/plan_proposals",
   "acts": [
    "A133"
   ],
@@ -3200,8 +3207,8 @@ export const ENDPOINTS = [
  },
  {
   "id": "EP-221",
-  "method": "POST",
-  "path": "/api/v1/ops/plan_proposals/:id/submit",
+  "method": "PATCH",
+  "path": "/api/v1/ops/plan_proposals/:id",
   "acts": [
    "A133"
   ],
@@ -3211,8 +3218,8 @@ export const ENDPOINTS = [
  },
  {
   "id": "EP-222",
-  "method": "GET",
-  "path": "/api/v1/ops/plans",
+  "method": "POST",
+  "path": "/api/v1/ops/plan_proposals/:id/decide",
   "acts": [
    "A133"
   ],
@@ -3223,6 +3230,50 @@ export const ENDPOINTS = [
  {
   "id": "EP-223",
   "method": "GET",
+  "path": "/api/v1/ops/plan_proposals/:id/impact",
+  "acts": [
+   "A133"
+  ],
+  "screens": [
+   "ops-skills"
+  ]
+ },
+ {
+  "id": "EP-224",
+  "method": "POST",
+  "path": "/api/v1/ops/plan_proposals/:id/return",
+  "acts": [
+   "A133"
+  ],
+  "screens": [
+   "ops-skills"
+  ]
+ },
+ {
+  "id": "EP-225",
+  "method": "POST",
+  "path": "/api/v1/ops/plan_proposals/:id/submit",
+  "acts": [
+   "A133"
+  ],
+  "screens": [
+   "ops-skills"
+  ]
+ },
+ {
+  "id": "EP-226",
+  "method": "GET",
+  "path": "/api/v1/ops/plans",
+  "acts": [
+   "A133"
+  ],
+  "screens": [
+   "ops-skills"
+  ]
+ },
+ {
+  "id": "EP-227",
+  "method": "GET",
   "path": "/api/v1/ops/pwned",
   "acts": [
    "A138"
@@ -3232,7 +3283,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-224",
+  "id": "EP-228",
   "method": "POST",
   "path": "/api/v1/ops/pwned/pending/ack",
   "acts": [
@@ -3243,7 +3294,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-225",
+  "id": "EP-229",
   "method": "GET",
   "path": "/api/v1/ops/shell",
   "acts": [
@@ -3254,7 +3305,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-226",
+  "id": "EP-230",
   "method": "GET",
   "path": "/api/v1/ops/templates",
   "acts": [
@@ -3265,7 +3316,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-227",
+  "id": "EP-231",
   "method": "GET",
   "path": "/api/v1/ops/templates/:id",
   "acts": [
@@ -3276,7 +3327,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-228",
+  "id": "EP-232",
   "method": "POST",
   "path": "/api/v1/ops/templates/:id/versions",
   "acts": [
@@ -3287,7 +3338,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-229",
+  "id": "EP-233",
   "method": "GET",
   "path": "/api/v1/ops/workspaces",
   "acts": [
@@ -3298,7 +3349,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-230",
+  "id": "EP-234",
   "method": "GET",
   "path": "/api/v1/ops/workspaces/:id",
   "acts": [
@@ -3309,7 +3360,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-231",
+  "id": "EP-235",
   "method": "GET",
   "path": "/api/v1/ops/workspaces/:id/audit",
   "acts": [
@@ -3320,7 +3371,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-232",
+  "id": "EP-236",
   "method": "GET",
   "path": "/api/v1/ops/workspaces/:id/billing",
   "acts": [
@@ -3331,7 +3382,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-233",
+  "id": "EP-237",
   "method": "GET",
   "path": "/api/v1/ops/workspaces/:id/inquiries",
   "acts": [
@@ -3342,7 +3393,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-234",
+  "id": "EP-238",
   "method": "GET",
   "path": "/api/v1/ops/workspaces/:id/members",
   "acts": [
@@ -3353,7 +3404,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-235",
+  "id": "EP-239",
   "method": "POST",
   "path": "/api/v1/ops/workspaces/:id/members/:mid/resend-verification",
   "acts": [
@@ -3364,7 +3415,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-236",
+  "id": "EP-240",
   "method": "POST",
   "path": "/api/v1/ops/workspaces/:id/notices",
   "acts": [
@@ -3375,7 +3426,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-237",
+  "id": "EP-241",
   "method": "POST",
   "path": "/api/v1/ops/workspaces/:id/peeks",
   "acts": [
@@ -3386,7 +3437,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-238",
+  "id": "EP-242",
   "method": "POST",
   "path": "/api/v1/ops/workspaces/:id/plan",
   "acts": [
@@ -3397,7 +3448,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-239",
+  "id": "EP-243",
   "method": "POST",
   "path": "/api/v1/ops/workspaces/:id/pwned/ack",
   "acts": [
@@ -3408,7 +3459,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-240",
+  "id": "EP-244",
   "method": "POST",
   "path": "/api/v1/ops/workspaces/:id/resume",
   "acts": [
@@ -3419,7 +3470,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-241",
+  "id": "EP-245",
   "method": "POST",
   "path": "/api/v1/ops/workspaces/:id/stop",
   "acts": [
@@ -3430,7 +3481,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-242",
+  "id": "EP-246",
   "method": "GET",
   "path": "/api/v1/portal",
   "acts": [
@@ -3441,7 +3492,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-243",
+  "id": "EP-247",
   "method": "POST",
   "path": "/api/v1/portal/attachments",
   "acts": [
@@ -3452,7 +3503,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-244",
+  "id": "EP-248",
   "method": "GET",
   "path": "/api/v1/portal/notices",
   "acts": [
@@ -3463,7 +3514,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-245",
+  "id": "EP-249",
   "method": "POST",
   "path": "/api/v1/portal/requests",
   "acts": [
@@ -3474,7 +3525,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-246",
+  "id": "EP-250",
   "method": "GET",
   "path": "/api/v1/portal/requests/:id",
   "acts": [
@@ -3485,7 +3536,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-247",
+  "id": "EP-251",
   "method": "POST",
   "path": "/api/v1/portal/requests/:id/messages",
   "acts": [
@@ -3496,7 +3547,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-248",
+  "id": "EP-252",
   "method": "POST",
   "path": "/api/v1/portal/requests/questions",
   "acts": [
@@ -3507,7 +3558,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-249",
+  "id": "EP-253",
   "method": "GET",
   "path": "/api/v1/portal/tickets/:id",
   "acts": [
@@ -3518,7 +3569,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-250",
+  "id": "EP-254",
   "method": "POST",
   "path": "/api/v1/portal/tickets/:id/messages",
   "acts": [
@@ -3529,86 +3580,42 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-251",
-  "method": "GET",
-  "path": "/api/v1/saved_views",
-  "acts": [
-   "A58"
-  ],
-  "screens": [
-   "tickets"
-  ]
- },
- {
-  "id": "EP-252",
-  "method": "POST",
-  "path": "/api/v1/saved_views",
-  "acts": [
-   "A58"
-  ],
-  "screens": [
-   "tickets"
-  ]
- },
- {
-  "id": "EP-253",
-  "method": "PATCH",
-  "path": "/api/v1/saved_views/:id",
-  "acts": [
-   "A58"
-  ],
-  "screens": [
-   "tickets"
-  ]
- },
- {
-  "id": "EP-254",
-  "method": "DELETE",
-  "path": "/api/v1/saved_views/:id",
-  "acts": [
-   "A58"
-  ],
-  "screens": [
-   "tickets"
-  ]
- },
- {
   "id": "EP-255",
   "method": "GET",
-  "path": "/api/v1/scopes",
+  "path": "/api/v1/saved_views",
   "acts": [
-   "A117"
+   "A58"
   ],
   "screens": [
-   "layers"
+   "tickets"
   ]
  },
  {
   "id": "EP-256",
   "method": "POST",
-  "path": "/api/v1/scopes",
+  "path": "/api/v1/saved_views",
   "acts": [
-   "A117"
+   "A58"
   ],
   "screens": [
-   "layers"
+   "tickets"
   ]
  },
  {
   "id": "EP-257",
   "method": "PATCH",
-  "path": "/api/v1/scopes/:id",
+  "path": "/api/v1/saved_views/:id",
   "acts": [
-   "A117"
+   "A58"
   ],
   "screens": [
-   "layers"
+   "tickets"
   ]
  },
  {
   "id": "EP-258",
-  "method": "GET",
-  "path": "/api/v1/scopes/:id/overview",
+  "method": "DELETE",
+  "path": "/api/v1/saved_views/:id",
   "acts": [
    "A58"
   ],
@@ -3619,6 +3626,50 @@ export const ENDPOINTS = [
  {
   "id": "EP-259",
   "method": "GET",
+  "path": "/api/v1/scopes",
+  "acts": [
+   "A117"
+  ],
+  "screens": [
+   "layers"
+  ]
+ },
+ {
+  "id": "EP-260",
+  "method": "POST",
+  "path": "/api/v1/scopes",
+  "acts": [
+   "A117"
+  ],
+  "screens": [
+   "layers"
+  ]
+ },
+ {
+  "id": "EP-261",
+  "method": "PATCH",
+  "path": "/api/v1/scopes/:id",
+  "acts": [
+   "A117"
+  ],
+  "screens": [
+   "layers"
+  ]
+ },
+ {
+  "id": "EP-262",
+  "method": "GET",
+  "path": "/api/v1/scopes/:id/overview",
+  "acts": [
+   "A58"
+  ],
+  "screens": [
+   "tickets"
+  ]
+ },
+ {
+  "id": "EP-263",
+  "method": "GET",
   "path": "/api/v1/search",
   "acts": [
    "A21"
@@ -3628,7 +3679,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-260",
+  "id": "EP-264",
   "method": "GET",
   "path": "/api/v1/service-status",
   "acts": [
@@ -3639,7 +3690,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-261",
+  "id": "EP-265",
   "method": "GET",
   "path": "/api/v1/shell",
   "acts": [
@@ -3650,7 +3701,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-262",
+  "id": "EP-266",
   "method": "PATCH",
   "path": "/api/v1/test_specs/:id",
   "acts": [
@@ -3661,7 +3712,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-263",
+  "id": "EP-267",
   "method": "DELETE",
   "path": "/api/v1/test_specs/:id",
   "acts": [
@@ -3672,7 +3723,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-264",
+  "id": "EP-268",
   "method": "GET",
   "path": "/api/v1/ticket-field-master",
   "acts": [
@@ -3683,7 +3734,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-265",
+  "id": "EP-269",
   "method": "GET",
   "path": "/api/v1/ticket-fields",
   "acts": [
@@ -3694,7 +3745,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-266",
+  "id": "EP-270",
   "method": "POST",
   "path": "/api/v1/ticket-fields",
   "acts": [
@@ -3705,7 +3756,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-267",
+  "id": "EP-271",
   "method": "PATCH",
   "path": "/api/v1/ticket-fields/:id",
   "acts": [
@@ -3716,7 +3767,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-268",
+  "id": "EP-272",
   "method": "DELETE",
   "path": "/api/v1/ticket-fields/:id",
   "acts": [
@@ -3727,7 +3778,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-269",
+  "id": "EP-273",
   "method": "POST",
   "path": "/api/v1/ticket-fields/order",
   "acts": [
@@ -3738,7 +3789,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-270",
+  "id": "EP-274",
   "method": "PATCH",
   "path": "/api/v1/ticket_decisions/:id",
   "acts": [
@@ -3749,7 +3800,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-271",
+  "id": "EP-275",
   "method": "POST",
   "path": "/api/v1/ticket_draft_conversations",
   "acts": [
@@ -3761,7 +3812,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-272",
+  "id": "EP-276",
   "method": "POST",
   "path": "/api/v1/ticket_draft_conversations/:id/adopt",
   "acts": [
@@ -3773,7 +3824,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-273",
+  "id": "EP-277",
   "method": "POST",
   "path": "/api/v1/ticket_draft_conversations/:id/messages",
   "acts": [
@@ -3785,7 +3836,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-274",
+  "id": "EP-278",
   "method": "PATCH",
   "path": "/api/v1/ticket_handovers/:id",
   "acts": [
@@ -3797,7 +3848,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-275",
+  "id": "EP-279",
   "method": "POST",
   "path": "/api/v1/ticket_handovers/:id/claim",
   "acts": [
@@ -3808,7 +3859,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-276",
+  "id": "EP-280",
   "method": "POST",
   "path": "/api/v1/ticket_handovers/:id/remind",
   "acts": [
@@ -3820,7 +3871,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-277",
+  "id": "EP-281",
   "method": "POST",
   "path": "/api/v1/ticket_handovers/:id/withdraw",
   "acts": [
@@ -3833,7 +3884,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-278",
+  "id": "EP-282",
   "method": "POST",
   "path": "/api/v1/ticket_imports",
   "acts": [
@@ -3844,7 +3895,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-279",
+  "id": "EP-283",
   "method": "GET",
   "path": "/api/v1/ticket_imports/:id",
   "acts": [
@@ -3855,7 +3906,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-280",
+  "id": "EP-284",
   "method": "POST",
   "path": "/api/v1/ticket_imports/:id/commit",
   "acts": [
@@ -3866,7 +3917,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-281",
+  "id": "EP-285",
   "method": "GET",
   "path": "/api/v1/ticket_kinds",
   "acts": [
@@ -3877,7 +3928,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-282",
+  "id": "EP-286",
   "method": "POST",
   "path": "/api/v1/ticket_kinds",
   "acts": [
@@ -3888,7 +3939,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-283",
+  "id": "EP-287",
   "method": "PATCH",
   "path": "/api/v1/ticket_kinds/:id",
   "acts": [
@@ -3899,7 +3950,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-284",
+  "id": "EP-288",
   "method": "DELETE",
   "path": "/api/v1/ticket_kinds/:id",
   "acts": [
@@ -3910,7 +3961,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-285",
+  "id": "EP-289",
   "method": "POST",
   "path": "/api/v1/ticket_kinds/order",
   "acts": [
@@ -3921,7 +3972,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-286",
+  "id": "EP-290",
   "method": "GET",
   "path": "/api/v1/ticket_kinds/template-updates",
   "acts": [
@@ -3932,7 +3983,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-287",
+  "id": "EP-291",
   "method": "POST",
   "path": "/api/v1/ticket_kinds/template-updates/:id/apply",
   "acts": [
@@ -3943,7 +3994,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-288",
+  "id": "EP-292",
   "method": "DELETE",
   "path": "/api/v1/ticket_links/:id",
   "acts": [
@@ -3954,7 +4005,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-289",
+  "id": "EP-293",
   "method": "PATCH",
   "path": "/api/v1/ticket_messages/:id",
   "acts": [
@@ -3965,7 +4016,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-290",
+  "id": "EP-294",
   "method": "DELETE",
   "path": "/api/v1/ticket_messages/:id",
   "acts": [
@@ -3976,7 +4027,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-291",
+  "id": "EP-295",
   "method": "POST",
   "path": "/api/v1/ticket_messages/:id/star",
   "acts": [
@@ -3987,7 +4038,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-292",
+  "id": "EP-296",
   "method": "GET",
   "path": "/api/v1/ticket_milestones",
   "acts": [
@@ -3998,7 +4049,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-293",
+  "id": "EP-297",
   "method": "POST",
   "path": "/api/v1/ticket_milestones",
   "acts": [
@@ -4009,7 +4060,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-294",
+  "id": "EP-298",
   "method": "PATCH",
   "path": "/api/v1/ticket_milestones/:id",
   "acts": [
@@ -4020,7 +4071,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-295",
+  "id": "EP-299",
   "method": "DELETE",
   "path": "/api/v1/ticket_milestones/:id",
   "acts": [
@@ -4031,7 +4082,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-296",
+  "id": "EP-300",
   "method": "POST",
   "path": "/api/v1/ticket_milestones/order",
   "acts": [
@@ -4042,7 +4093,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-297",
+  "id": "EP-301",
   "method": "GET",
   "path": "/api/v1/ticket_priorities",
   "acts": [
@@ -4053,7 +4104,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-298",
+  "id": "EP-302",
   "method": "POST",
   "path": "/api/v1/ticket_priorities",
   "acts": [
@@ -4064,7 +4115,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-299",
+  "id": "EP-303",
   "method": "PATCH",
   "path": "/api/v1/ticket_priorities/:id",
   "acts": [
@@ -4075,7 +4126,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-300",
+  "id": "EP-304",
   "method": "DELETE",
   "path": "/api/v1/ticket_priorities/:id",
   "acts": [
@@ -4086,7 +4137,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-301",
+  "id": "EP-305",
   "method": "POST",
   "path": "/api/v1/ticket_priorities/order",
   "acts": [
@@ -4097,7 +4148,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-302",
+  "id": "EP-306",
   "method": "GET",
   "path": "/api/v1/ticket_stages",
   "acts": [
@@ -4108,7 +4159,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-303",
+  "id": "EP-307",
   "method": "POST",
   "path": "/api/v1/ticket_stages",
   "acts": [
@@ -4119,7 +4170,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-304",
+  "id": "EP-308",
   "method": "PATCH",
   "path": "/api/v1/ticket_stages/:id",
   "acts": [
@@ -4130,7 +4181,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-305",
+  "id": "EP-309",
   "method": "DELETE",
   "path": "/api/v1/ticket_stages/:id",
   "acts": [
@@ -4141,7 +4192,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-306",
+  "id": "EP-310",
   "method": "POST",
   "path": "/api/v1/ticket_stages/order",
   "acts": [
@@ -4152,7 +4203,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-307",
+  "id": "EP-311",
   "method": "GET",
   "path": "/api/v1/tickets",
   "acts": [
@@ -4165,7 +4216,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-308",
+  "id": "EP-312",
   "method": "POST",
   "path": "/api/v1/tickets",
   "acts": [
@@ -4178,7 +4229,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-309",
+  "id": "EP-313",
   "method": "GET",
   "path": "/api/v1/tickets/:id",
   "acts": [
@@ -4189,7 +4240,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-310",
+  "id": "EP-314",
   "method": "PATCH",
   "path": "/api/v1/tickets/:id",
   "acts": [
@@ -4203,7 +4254,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-311",
+  "id": "EP-315",
   "method": "DELETE",
   "path": "/api/v1/tickets/:id",
   "acts": [
@@ -4214,7 +4265,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-312",
+  "id": "EP-316",
   "method": "GET",
   "path": "/api/v1/tickets/:id/agent-session",
   "acts": [
@@ -4225,7 +4276,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-313",
+  "id": "EP-317",
   "method": "POST",
   "path": "/api/v1/tickets/:id/agent-session/apply",
   "acts": [
@@ -4236,7 +4287,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-314",
+  "id": "EP-318",
   "method": "POST",
   "path": "/api/v1/tickets/:id/agent-session/messages",
   "acts": [
@@ -4248,7 +4299,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-315",
+  "id": "EP-319",
   "method": "GET",
   "path": "/api/v1/tickets/:id/artifacts",
   "acts": [
@@ -4259,7 +4310,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-316",
+  "id": "EP-320",
   "method": "POST",
   "path": "/api/v1/tickets/:id/attachments",
   "acts": [
@@ -4270,7 +4321,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-317",
+  "id": "EP-321",
   "method": "PATCH",
   "path": "/api/v1/tickets/:id/body",
   "acts": [
@@ -4281,7 +4332,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-318",
+  "id": "EP-322",
   "method": "GET",
   "path": "/api/v1/tickets/:id/claude-run",
   "acts": [
@@ -4292,7 +4343,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-319",
+  "id": "EP-323",
   "method": "POST",
   "path": "/api/v1/tickets/:id/claude-run",
   "acts": [
@@ -4303,7 +4354,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-320",
+  "id": "EP-324",
   "method": "POST",
   "path": "/api/v1/tickets/:id/complete",
   "acts": [
@@ -4314,7 +4365,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-321",
+  "id": "EP-325",
   "method": "GET",
   "path": "/api/v1/tickets/:id/decisions",
   "acts": [
@@ -4325,7 +4376,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-322",
+  "id": "EP-326",
   "method": "POST",
   "path": "/api/v1/tickets/:id/decisions",
   "acts": [
@@ -4336,7 +4387,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-323",
+  "id": "EP-327",
   "method": "POST",
   "path": "/api/v1/tickets/:id/delegate",
   "acts": [
@@ -4347,7 +4398,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-324",
+  "id": "EP-328",
   "method": "GET",
   "path": "/api/v1/tickets/:id/delete-preview",
   "acts": [
@@ -4358,7 +4409,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-325",
+  "id": "EP-329",
   "method": "POST",
   "path": "/api/v1/tickets/:id/dry-run",
   "acts": [
@@ -4369,7 +4420,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-326",
+  "id": "EP-330",
   "method": "GET",
   "path": "/api/v1/tickets/:id/guest-shares",
   "acts": [
@@ -4380,7 +4431,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-327",
+  "id": "EP-331",
   "method": "PATCH",
   "path": "/api/v1/tickets/:id/guest-shares",
   "acts": [
@@ -4391,7 +4442,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-328",
+  "id": "EP-332",
   "method": "GET",
   "path": "/api/v1/tickets/:id/handover-preview",
   "acts": [
@@ -4404,7 +4455,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-329",
+  "id": "EP-333",
   "method": "GET",
   "path": "/api/v1/tickets/:id/handovers",
   "acts": [
@@ -4416,7 +4467,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-330",
+  "id": "EP-334",
   "method": "POST",
   "path": "/api/v1/tickets/:id/handovers",
   "acts": [
@@ -4430,7 +4481,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-331",
+  "id": "EP-335",
   "method": "GET",
   "path": "/api/v1/tickets/:id/item-changes",
   "acts": [
@@ -4441,7 +4492,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-332",
+  "id": "EP-336",
   "method": "POST",
   "path": "/api/v1/tickets/:id/item-changes/restore",
   "acts": [
@@ -4452,7 +4503,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-333",
+  "id": "EP-337",
   "method": "GET",
   "path": "/api/v1/tickets/:id/kind-change-preview",
   "acts": [
@@ -4463,7 +4514,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-334",
+  "id": "EP-338",
   "method": "GET",
   "path": "/api/v1/tickets/:id/links",
   "acts": [
@@ -4474,7 +4525,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-335",
+  "id": "EP-339",
   "method": "POST",
   "path": "/api/v1/tickets/:id/links",
   "acts": [
@@ -4485,7 +4536,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-336",
+  "id": "EP-340",
   "method": "POST",
   "path": "/api/v1/tickets/:id/messages",
   "acts": [
@@ -4496,7 +4547,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-337",
+  "id": "EP-341",
   "method": "GET",
   "path": "/api/v1/tickets/:id/references",
   "acts": [
@@ -4507,7 +4558,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-338",
+  "id": "EP-342",
   "method": "POST",
   "path": "/api/v1/tickets/:id/restore",
   "acts": [
@@ -4519,7 +4570,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-339",
+  "id": "EP-343",
   "method": "GET",
   "path": "/api/v1/tickets/:id/runs",
   "acts": [
@@ -4530,7 +4581,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-340",
+  "id": "EP-344",
   "method": "GET",
   "path": "/api/v1/tickets/:id/test-specs",
   "acts": [
@@ -4541,7 +4592,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-341",
+  "id": "EP-345",
   "method": "POST",
   "path": "/api/v1/tickets/:id/test-specs",
   "acts": [
@@ -4552,7 +4603,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-342",
+  "id": "EP-346",
   "method": "POST",
   "path": "/api/v1/tickets/:id/test-specs/lint",
   "acts": [
@@ -4563,7 +4614,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-343",
+  "id": "EP-347",
   "method": "POST",
   "path": "/api/v1/tickets/:id/test-specs/suggest",
   "acts": [
@@ -4574,7 +4625,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-344",
+  "id": "EP-348",
   "method": "GET",
   "path": "/api/v1/tickets/:id/timeline",
   "acts": [
@@ -4585,7 +4636,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-345",
+  "id": "EP-349",
   "method": "POST",
   "path": "/api/v1/tickets/:id/timeline/seen",
   "acts": [
@@ -4596,7 +4647,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-346",
+  "id": "EP-350",
   "method": "GET",
   "path": "/api/v1/tickets/:id/versions",
   "acts": [
@@ -4607,7 +4658,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-347",
+  "id": "EP-351",
   "method": "POST",
   "path": "/api/v1/tickets/:id/versions/:v/restore",
   "acts": [
@@ -4618,7 +4669,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-348",
+  "id": "EP-352",
   "method": "POST",
   "path": "/api/v1/tickets/bulk",
   "acts": [
@@ -4630,7 +4681,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-349",
+  "id": "EP-353",
   "method": "GET",
   "path": "/api/v1/workspace",
   "acts": [
@@ -4641,7 +4692,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-350",
+  "id": "EP-354",
   "method": "PATCH",
   "path": "/api/v1/workspace",
   "acts": [
@@ -4652,7 +4703,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-351",
+  "id": "EP-355",
   "method": "GET",
   "path": "/api/v1/workspace/billing",
   "acts": [
@@ -4663,7 +4714,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-352",
+  "id": "EP-356",
   "method": "PATCH",
   "path": "/api/v1/workspace/billing-contact",
   "acts": [
@@ -4674,7 +4725,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-353",
+  "id": "EP-357",
   "method": "POST",
   "path": "/api/v1/workspace/deletion",
   "acts": [
@@ -4685,7 +4736,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-354",
+  "id": "EP-358",
   "method": "DELETE",
   "path": "/api/v1/workspace/deletion",
   "acts": [
@@ -4696,7 +4747,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-355",
+  "id": "EP-359",
   "method": "POST",
   "path": "/api/v1/workspace/logo",
   "acts": [
@@ -4707,7 +4758,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-356",
+  "id": "EP-360",
   "method": "GET",
   "path": "/api/v1/workspace/members",
   "acts": [
@@ -4718,7 +4769,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-357",
+  "id": "EP-361",
   "method": "PATCH",
   "path": "/api/v1/workspace/permissions",
   "acts": [
@@ -4729,7 +4780,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-358",
+  "id": "EP-362",
   "method": "POST",
   "path": "/api/v1/workspace/plan",
   "acts": [
@@ -4740,7 +4791,7 @@ export const ENDPOINTS = [
   ]
  },
  {
-  "id": "EP-359",
+  "id": "EP-363",
   "method": "GET",
   "path": "/api/v1/workspace/plans",
   "acts": [

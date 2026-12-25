@@ -1,7 +1,7 @@
 "use client";
-// チケットの設定 › 節目のマスタ（v1.0.4・D-128.210・代表の答え answer=64c4dc682019・K-1493）。会社ごとに節目（名前と期日）を足す・直す・並べる・消す。
-//   並びと形は状態・優先度のタブと同じ：左のつまみで並べ替え・直す・消す。節目の見え方は選ぶ欄の顔（Face・milestone：旗の印と期日）と同じ。
-//   消す：使っているチケットがある節目は「別の節目に移す」か「節目を外す」を選んでから消す（Confirm の中）。
+// チケットの設定 › マイルストーンのマスタ（v1.0.4・D-128.210・代表の答え answer=64c4dc682019・K-1493）。会社ごとにマイルストーン（名前と期日）を足す・直す・並べる・消す。
+//   並びと形は状態・優先度のタブと同じ：左のつまみで並べ替え・直す・消す。マイルストーンの見え方は選ぶ欄の顔（Face・milestone：旗の印と期日）と同じ。
+//   消す：使っているチケットがあるマイルストーンは「別のマイルストーンに移す」か「マイルストーンを外す」を選んでから消す（Confirm の中）。
 //   値を受け取って描くだけ（口は呼ばない）。live を渡すと値と動きを持つ（入れ物 milestones-container.tsx）・渡さない呼び方（下絵）は見た目だけ
 import { GripVertical } from "lucide-react";
 import {
@@ -28,7 +28,7 @@ import { AddDialog } from "./settings-dialogs";
 import { dropProps, gripProps, type GripLive } from "./use-grip-order";
 
 const DESC_PLACEHOLDER = "例：この日までに 12 月分の請求をすべて送る";
-const LIMIT_TITLE = "節目は 200 までです";
+const LIMIT_TITLE = "マイルストーンは 200 までです";
 
 const face = (m: MilestoneRow) => <Face look={{ kind: "milestone", name: m.name, due: m.dueMmdd }} />;
 
@@ -105,7 +105,7 @@ function MilestoneEdit({ m, today, live }: { m: MilestoneRow; today: string; liv
   return (
     <form
       className="k-f9s-stage-edit"
-      aria-label={`節目「${m.name}」を直す`}
+      aria-label={`マイルストーン「${m.name}」を直す`}
       noValidate
       onSubmit={(ev) => {
         ev.preventDefault();
@@ -140,12 +140,12 @@ export function MilestonesPanel({
   return (
     <div className="k-f9s-stack">
       <p className="k-f9s-hint">
-        上から順に、節目を選ぶ所に並びます。左のつまみで並べ替えます。期日を過ぎた節目も、消すまでは選べます。
+        上から順に、マイルストーンを選ぶ所に並びます。左のつまみで並べ替えます。期日を過ぎたマイルストーンも、消すまでは選べます。
       </p>
       {rows.length === 0 ? (
-        <p className="k-f9s-hint">節目はまだありません</p>
+        <p className="k-f9s-hint">マイルストーンはまだありません</p>
       ) : (
-        <ol className="k-f9s-stages" aria-label="節目">
+        <ol className="k-f9s-stages" aria-label="マイルストーン">
           {rows.map((m) => (
             <li
               key={m.id}
@@ -190,7 +190,12 @@ export function MilestonesPanel({
           ))}
         </ol>
       )}
-      <AddRowButton label="節目を足す" full={Boolean(live?.full)} fullTitle={LIMIT_TITLE} onAdd={live?.onAdd} />
+      <AddRowButton
+        label="マイルストーンを足す"
+        full={Boolean(live?.full)}
+        fullTitle={LIMIT_TITLE}
+        onAdd={live?.onAdd}
+      />
     </div>
   );
 }
@@ -212,7 +217,7 @@ export interface MilestoneDeleteLive {
   onClose: () => void;
 }
 
-/** 節目を消す：使っていなければ確かめだけ・使っていれば別の節目に移すか、節目を外すかを選んでから消す */
+/** マイルストーンを消す：使っていなければ確かめだけ・使っていれば別のマイルストーンに移すか、マイルストーンを外すかを選んでから消す */
 export function MilestoneDeleteDialog({
   target,
   rows,
@@ -234,7 +239,7 @@ export function MilestoneDeleteDialog({
       onOpenChange={(o) => (o || !live ? undefined : live.onClose())}
       onConfirm={() => live?.onConfirm()}
       busy={live?.busy ?? false}
-      title={`節目「${target.name}」を消す`}
+      title={`マイルストーン「${target.name}」を消す`}
       {...(used
         ? {
             description: `「${target.name}」は ${plan.used} 件のチケットで使われています。そのチケットをどうするかを選んでください。`,
@@ -242,8 +247,8 @@ export function MilestoneDeleteDialog({
         : {})}
       caution={[
         used
-          ? "消した節目は元に戻せません。チケットの記録には節目を替えたことが残ります。"
-          : "消した節目は元に戻せません。",
+          ? "消したマイルストーンは元に戻せません。チケットの記録にはマイルストーンを替えたことが残ります。"
+          : "消したマイルストーンは元に戻せません。",
       ]}
       confirmLabel={plan.label}
     >
@@ -259,12 +264,12 @@ export function MilestoneDeleteDialog({
             size="sm"
           >
             <Radio value="move" disabled={!plan.canMove}>
-              別の節目に移す
+              別のマイルストーンに移す
             </Radio>
-            <Radio value="clear">節目を外す（節目なしにする）</Radio>
+            <Radio value="clear">マイルストーンを外す（マイルストーンなしにする）</Radio>
           </RadioGroup>
           <KSelect
-            label="移す先の節目"
+            label="移す先のマイルストーン"
             name="milestone_move_to"
             required
             disabled={plan.how !== "move"}
@@ -294,12 +299,12 @@ export interface MilestoneAddLive extends MilestoneDraftLive {
   onClose: () => void;
 }
 
-/** 節目を足す小窓（名前・期日〔初めは空〕・説明） */
+/** マイルストーンを足す小窓（名前・期日〔初めは空〕・説明） */
 export function MilestoneAddDialog({ today, live }: { today: string; live: MilestoneAddLive }) {
   return (
     <AddDialog
       open={live.open}
-      title="節目を足す"
+      title="マイルストーンを足す"
       notice={live.notice}
       busy={live.busy}
       onSubmit={live.onSubmit}

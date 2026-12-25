@@ -1,52 +1,39 @@
 "use client";
-// ガントの棒と「開始・期限が無いもの」の読み（K-482）。口は一覧の listTickets だけ（K-473 の欄）。
-//   読みは react-query（開発の二重の描きでも 1 回・同じ問い合わせを二重にしない）。
+// ガントの棒と「期限なし」の読み（K-482・K-1592）。口は一覧の listTickets だけ（K-473 の欄）。読む手順は gantt-read.ts（口の呼び方を渡す純な手順）。
+//   読みは react-query（開発の二重の描きでも 1 回・同じ問い合わせを二重にしない）。queryFn の signal を口まで渡す（帯・言葉を替えて要らなくなった読みは止める）。
 //   棒と期限なしの両方に、上の検索条件の帯の欄（band・URL の欄そのまま）と言葉（q・空でなければ）を足す（K-1448・D-128.195）。
-//   棒：view=all・scope_id・帯の欄・q・due_from＝見える範囲の最初の日・fields=start_on・sort=due_on・limit=100 を next_cursor が無くなるまで。
-//     範囲・目盛り・帯・言葉が替わったら読み直す。呼び出しごとの印で、遅れて届いた前の答えでは描かない。
-//   期限なし：view=all・scope_id・帯の欄・q・due=none・done=false・limit=50 を 1 回（範囲を替えても読み直さない。帯・言葉を替えたとき・「もう一度」・日を入れた後だけ）。
+//   棒：view=all・scope_id・帯の欄・q・fields=start_on・limit=100 を next_cursor が無くなるまで（K-1592：見える期間で切らない＝due_from を付けない）。
+//     帯を絞っていなければ見えるチケット全部（全員分）。読むのは 2,000 件まで（GANTT_CAP）。それより多ければ capped（画面が帯で絞るように一言）。
+//     帯が完了の欄を持たなければ、完了以外（done=false・sort=due_on）を先に読み、残りを完了（done=true・sort=due_on_desc）で埋める（gantt-read.ts・口は 21 回まで）。
+//     期限の無い行も答えに来る（棒にしない・親の行には使う）。帯・言葉が替わったら読み直す（目盛り・「今日」・横に送るのでは読み直さない）。
+//     見た帯の答えは 30 秒使い回す（BARS_STALE_MS・帯を行き来しても口の上限 1 分 120 回に当たらない）。ほかの画面で書いた後は一覧の頁が鍵の頭 f7-gantt を読み直す。
+//   絞り込みの外の親（K-1592）：出す行（期限のある行）の親で答えに無い物を ids（uuid をコンマで 100 個まで）・fields=start_on で読み、その親の親もたどる（5 段まで）。
+//     帯の欄と言葉は付けない（scope_id も付けない＝別のグループの親も見えれば出す）。見えない親は口が答えない（出さない）。答えのうち頼んだ id だけを使う。
+//   棒を動かした・日を入れた後（patch）：全部は読み直さない。その id の 1 行だけを帯の欄つきの ids で読み、手元の答え（react-query の持ち物）の行を作り直す
+//     （期間と木は画面が手元の行から作り直す・帯に合わなくなった行は外す）。全部を読んでいる途中・手元に答えが無いときだけ、全部を読み直す。
+//     1 行の読みが落ちたとき（429 を含む）は全部を読み直さない：手元の行のまま知らせを出す（書くのは成功しているので画面全体を失敗にしない・429 は待つ秒）。
+//     同じ行を続けて動かしたら前の読みを止める（古い答えが新しい答えを上書きしない）。ほかの帯の手元の答えは古い印を付ける（戻ったときに読み直す）。
+//   期限なし：view=all・scope_id・帯の欄・q・due=none・done=false・limit=50 を 1 回（帯・言葉を替えたとき・「もう一度」だけ）。
 //     日を入れて外した印（dropped）は帯を替えても残す（読み直しが追いつく前の答えに、日を入れた行を戻さない）。
-//   見える範囲（日本時間の暦）：日＝今日の週の月曜の 1 週前から 36 日・週＝今日の月曜の 4 週前から 20 週・月＝今月の 2 か月前から 12 か月。
-//     「前へ」「次へ」は 日＝28 日・週＝8 週・月＝6 か月ずつ。enabled が偽（スマホ）なら何も読まない
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { useCallback, useState } from "react";
-import { PAGE_ERROR, errorCodeOf } from "@/components/k";
+//   enabled が偽（スマホ）なら何も読まない
+import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { PAGE_ERROR, errorCodeOf, useNotify } from "@/components/k";
+import { waitText } from "@/features/F1/sign-up/wait-text";
 import { call } from "@/lib/api/call";
-import { addDays } from "../due/due-dates";
-import type { GanttScale } from "./gantt-inner";
-import { shiftBy } from "./use-move-bars";
+import type { Row } from "./gantt-period";
+import { patchOne, readBars, type Bars, type ListFn, type PatchOutcome } from "./gantt-read";
 
-const BAR_LIMIT = 100;
 const NONE_LIMIT = 50;
-/** 目盛りごとの範囲の長さと送りの幅（日） */
-const SPAN: Readonly<Record<GanttScale, { lead: number; length: number; step: number }>> = {
-  day: { lead: 7, length: 36, step: 28 },
-  week: { lead: 28, length: 140, step: 56 },
-  month: { lead: 2, length: 12, step: 6 },
-};
+/** 見た帯の棒の答えを使い回す長さ（ミリ秒） */
+export const BARS_STALE_MS = 30_000;
+/** 1 行の読み直しが落ちたときの知らせ（書くのは成功している） */
+export const PATCH_STALE_NOTE = "変更は保存しました。表示を新しくできなかったので、前の内容のままです";
+/** その知らせのボタン（全件を読み直す） */
+export const PATCH_RELOAD = "読み直す";
 
-export type Row = Record<string, unknown>;
-export interface Range {
-  /** 最初の日と最後の日（どちらも含む・YYYY-MM-DD） */
-  from: string;
-  to: string;
-}
+export type { Range, Row } from "./gantt-period";
 export type LoadState = "loading" | "ok" | "error";
-
-const weekday = (ymd: string): number => new Date(`${ymd}T00:00:00Z`).getUTCDay();
-const mondayOf = (ymd: string): string => addDays(ymd, -((weekday(ymd) + 6) % 7));
-
-/** 見える範囲（offset は「前へ」「次へ」を押した数・今日なら 0） */
-export function rangeOf(scale: GanttScale, today: string, offset: number): Range {
-  const s = SPAN[scale];
-  if (scale === "month") {
-    const first = `${today.slice(0, 7)}-01`;
-    const from = shiftBy(first, offset * s.step - s.lead, "month");
-    return { from, to: addDays(shiftBy(from, s.length, "month"), -1) };
-  }
-  const from = addDays(mondayOf(today), offset * s.step - s.lead);
-  return { from, to: addDays(from, s.length - 1) };
-}
 
 const rowsOf = (data: unknown): Row[] => (Array.isArray(data) ? (data as Row[]) : []);
 const cursorOf = (meta: Record<string, unknown>): string | null =>
@@ -54,7 +41,6 @@ const cursorOf = (meta: Record<string, unknown>): string | null =>
 
 export interface GanttDataArgs {
   scopeId: string | null;
-  range: Range;
   /** 検索条件の帯の欄（URL の欄の名前と値そのまま・空の欄は入れない） */
   band: Readonly<Record<string, string>>;
   /** 言葉（空は付けない） */
@@ -66,9 +52,14 @@ export interface GanttData {
   state: LoadState;
   code: string;
   rows: readonly Row[];
+  /** 絞り込みの外の親（ids で読んだ行） */
+  parents: readonly Row[];
+  /** 上限（2,000 件）で止めた */
+  capped: boolean;
   none: { state: LoadState; rows: readonly Row[]; more: boolean };
-  /** 棒の口を読み直す */
-  reload: () => void;
+  /** その id の 1 行だけを読み直して、手元の行を作り直す（棒を動かした・日を入れた後）。
+   *  答え：reload＝全件の読み直しに任せた・patched＝差し替えた・dropped＝帯に合わないので外した・stale＝止めた・failed＝読みが落ちた（知らせを出した） */
+  patch: (id: string) => Promise<PatchOutcome | "failed">;
   /** 「もう一度」：棒も期限なしも読み直す */
   retry: () => void;
   /** 日を入れた行を期限なしから外す（口を呼ばない） */
@@ -91,71 +82,61 @@ const bandSig = (band: Readonly<Record<string, string>>): string =>
     .map((k) => `${k}=${band[k]}`)
     .join("&");
 
-async function readBars(scopeId: string | null, filter: Record<string, string>, from: string): Promise<Row[]> {
-  const out: Row[] = [];
-  let cursor: string | null = null;
-  do {
-    const res = await call("listTickets", {
-      query: {
-        view: "all",
-        ...(scopeId ? { scope_id: scopeId } : {}),
-        ...filter,
-        due_from: from,
-        fields: "start_on",
-        sort: "due_on",
-        limit: BAR_LIMIT,
-        ...(cursor ? { cursor } : {}),
-      },
-      screenId: "tickets",
-    });
-    if (!res.ok) throw new BarsError(errorCodeOf(res));
-    out.push(...rowsOf(res.data));
-    cursor = cursorOf(res.meta);
-  } while (cursor);
-  return out;
-}
-
-async function readNone(
-  scopeId: string | null,
-  filter: Record<string, string>,
-): Promise<{ rows: Row[]; more: boolean }> {
-  const res = await call("listTickets", {
-    query: {
-      view: "all",
-      ...(scopeId ? { scope_id: scopeId } : {}),
-      ...filter,
-      due: "none",
-      done: "false",
-      limit: NONE_LIMIT,
-    },
-    screenId: "tickets",
-  });
-  if (!res.ok) throw new BarsError(errorCodeOf(res));
-  return { rows: rowsOf(res.data), more: cursorOf(res.meta) !== null };
-}
-
 class BarsError extends Error {
-  constructor(readonly code: string) {
+  constructor(
+    readonly code: string,
+    /** 429 のとき待つ秒（分からなければ null）。429 でなければ undefined */
+    readonly waitSec?: number | null,
+  ) {
     super(code);
   }
 }
 
-export function useGanttData({ scopeId, range, band, q, enabled }: GanttDataArgs): GanttData {
+/** 一覧の口を 1 回（落ちたら正本の番号を持って投げる） */
+const listTickets: ListFn = async (query, signal) => {
+  const res = await call("listTickets", { query, screenId: "tickets", ...(signal ? { signal } : {}) });
+  if (!res.ok) throw new BarsError(errorCodeOf(res), res.kind === "rate_limited" ? res.retryAfterSec : undefined);
+  return { rows: rowsOf(res.data), cursor: cursorOf(res.meta) };
+};
+
+/** view・scope_id・帯の欄・言葉 */
+const baseOf = (scopeId: string | null, filter: Record<string, string>): Record<string, string> => ({
+  view: "all",
+  ...(scopeId ? { scope_id: scopeId } : {}),
+  ...filter,
+});
+
+async function readNone(
+  base: Readonly<Record<string, string>>,
+  signal: AbortSignal,
+): Promise<{ rows: Row[]; more: boolean }> {
+  const page = await listTickets({ ...base, due: "none", done: "false", limit: NONE_LIMIT }, signal);
+  return { rows: page.rows, more: page.cursor !== null };
+}
+
+export function useGanttData({ scopeId, band, q, enabled }: GanttDataArgs): GanttData {
   const sig = bandSig(band);
-  const filter = filterOf(band, q);
-  // 鍵ごとに答えを持つので、遅れて届いた前の範囲の答えは今の範囲に描かれない。読んでいる間は前の範囲の行を残す（範囲の外は画面が落とす）
+  // view・scope_id・帯の欄・言葉（中身が同じ間は同じ物を渡す）
+  const base = useMemo(
+    () => baseOf(scopeId, filterOf(band, q)),
+    // band は毎回作り直されるので、中身の字（sig）で比べる
+    [scopeId, sig, q],
+  );
+  // 鍵ごとに答えを持つので、遅れて届いた前の帯の答えは今の帯に描かれない。読んでいる間は前の答えの行を残す
+  //   （鍵に期間を入れない＝横に送っても目盛りを替えても読み直さない・K-1592）
+  const barsKey = useMemo(() => ["f7-gantt", "bars", scopeId, sig, q] as const, [scopeId, sig, q]);
   const bars = useQuery({
-    queryKey: ["f7-gantt", "bars", scopeId, sig, q, range.from],
-    queryFn: () => readBars(scopeId, filter, range.from),
+    queryKey: barsKey,
+    queryFn: ({ signal }) => readBars(listTickets, base, signal),
     enabled,
     placeholderData: keepPreviousData,
     ...ONCE,
-    // 前に見た範囲へ戻ったときも読み直す（「今日」で最初の範囲に戻すと口がもう一度飛ぶ）
-    staleTime: 0,
+    // 見た帯へ 30 秒のうちに戻ったら手元の答えを使う（それより後は読み直す）
+    staleTime: BARS_STALE_MS,
   });
   const none = useQuery({
     queryKey: ["f7-gantt", "none", scopeId, sig, q],
-    queryFn: () => readNone(scopeId, filter),
+    queryFn: ({ signal }) => readNone(base, signal),
     enabled,
     // 帯・言葉を替えて読み直す間は前の答えを残す（ガント全体を読み込み中に戻さない。日を入れて外した行は dropped が落とす）
     placeholderData: keepPreviousData,
@@ -164,7 +145,59 @@ export function useGanttData({ scopeId, range, band, q, enabled }: GanttDataArgs
   const [dropped, setDropped] = useState<ReadonlySet<string>>(new Set());
   const { refetch: refetchBars } = bars;
   const { refetch: refetchNone } = none;
-  const reload = useCallback(() => void refetchBars(), [refetchBars]);
+  const qc = useQueryClient();
+  const notify = useNotify();
+  // 行ごとの 1 行の読み直し（同じ行をもう一度読むときは前の読みを止める・画面を外すときは全部止める）
+  const running = useRef(new Map<string, AbortController>());
+  useEffect(() => {
+    const map = running.current;
+    return () => {
+      for (const ac of map.values()) ac.abort();
+      map.clear();
+    };
+  }, []);
+  const patch = useCallback(
+    (id: string): Promise<PatchOutcome | "failed"> => {
+      running.current.get(id)?.abort();
+      const ac = new AbortController();
+      running.current.set(id, ac);
+      const reload = () => void refetchBars();
+      return patchOne(
+        {
+          list: listTickets,
+          base,
+          fetching: () => qc.isFetching({ queryKey: barsKey, exact: true }) > 0,
+          get: () => qc.getQueryData<Bars>(barsKey),
+          set: (next) => qc.setQueryData<Bars>(barsKey, (old) => (old ? next(old) : old)),
+          reload,
+        },
+        id,
+        ac.signal,
+      )
+        .then((outcome) => {
+          // ほかの帯の手元の答えには当てていない：古い印だけ付ける（今は読まない・戻ったときに読み直す）
+          void qc.invalidateQueries({
+            queryKey: ["f7-gantt", "bars"],
+            predicate: (query) => query.queryKey.join("\u0000") !== barsKey.join("\u0000"),
+            refetchType: "none",
+          });
+          return outcome;
+        })
+        .catch((e: unknown): PatchOutcome | "failed" => {
+          // 止めた読み（同じ行の新しい読みに任せた・画面を外した）は知らせない
+          if (ac.signal.aborted) return "stale";
+          // 書くのは成功している：全件は読み直さず、手元の行のまま知らせる（429 は待つ秒・ほかは自分で読み直せるボタン）
+          const wait = e instanceof BarsError ? e.waitSec : undefined;
+          if (wait !== undefined) notify(PATCH_STALE_NOTE, { description: waitText(wait) });
+          else notify(PATCH_STALE_NOTE, { action: { label: PATCH_RELOAD, onClick: reload } });
+          return "failed";
+        })
+        .finally(() => {
+          if (running.current.get(id) === ac) running.current.delete(id);
+        });
+    },
+    [qc, barsKey, base, refetchBars, notify],
+  );
   const retry = useCallback(() => {
     void refetchBars();
     void refetchNone();
@@ -176,13 +209,15 @@ export function useGanttData({ scopeId, range, band, q, enabled }: GanttDataArgs
   return {
     state,
     code,
-    rows: bars.data ?? [],
+    rows: bars.data?.rows ?? [],
+    parents: bars.data?.parents ?? [],
+    capped: bars.data?.capped ?? false,
     none: {
       state: none.isError ? "error" : none.data ? "ok" : "loading",
       rows: noneRows,
       more: none.data?.more ?? false,
     },
-    reload,
+    patch,
     retry,
     dropNone,
   };

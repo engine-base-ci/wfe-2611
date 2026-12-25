@@ -1,5 +1,5 @@
 "use client";
-// チケットの設定「項目」の小窓（K-720・下絵 v2 に無かった物を足した・字は仮）：項目を足す・項目を消す確かめ。
+// チケットの設定「項目」の小窓（K-720・下絵 v2 に無かった物を足した・字は仮）：追加項目を足す・項目を消す確かめ。
 //   見た目だけ（値は props・口は呼ばない）。押す関数は任意の props（無ければモックの形＝欄は読むだけ）。
 //   「消す」の注意の文は呼ぶ側が作って渡す（値の数で変わるので、この部品は文を持たない）
 import { Plus } from "lucide-react";
@@ -13,7 +13,7 @@ const noop = (): void => undefined;
 const TYPES: readonly FieldType[] = ["1 行", "複数行", "数", "金額", "日付", "1 つ選ぶ", "複数選ぶ", "チェック"];
 const isOptionType = (t: FieldType): boolean => t === "1 つ選ぶ" || t === "複数選ぶ";
 
-// ---------------------------------------------------------------- 項目を足す
+// ---------------------------------------------------------------- 追加項目を足す
 export interface FieldAddProps {
   name: string;
   type: FieldType;
@@ -48,7 +48,7 @@ export function FieldAddDialog(p: FieldAddProps) {
     <Dialog
       open
       onOpenChange={(o) => (o ? undefined : (p.onClose ?? noop)())}
-      title="項目を足す"
+      title="追加項目を足す"
       actions={
         <>
           <Button variant="outlined" onClick={p.onClose ?? noop} disabled={p.busy}>
@@ -165,7 +165,7 @@ export function FieldDeleteDialog(p: FieldDeleteProps) {
     <Confirm
       open
       onOpenChange={(o) => (o ? undefined : (p.onClose ?? noop)())}
-      title={`項目「${p.name}」を消しますか`}
+      title={`追加項目「${p.name}」を消しますか`}
       caution={p.caution}
       confirmLabel="消す"
       busy={Boolean(p.busy)}

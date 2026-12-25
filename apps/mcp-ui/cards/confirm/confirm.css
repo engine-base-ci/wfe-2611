@@ -34,3 +34,68 @@
 .ccl-bad {
   color: var(--color-text-danger);
 }
+
+/* 何件かをまとめて作る・直す（K-1608）：行の並び。値は Claude の変数と --k-s-* だけ（新しい色・書体は無い） */
+.ccl-rows {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: var(--border-width-regular) solid var(--color-border-tertiary);
+}
+.ccl-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  padding: var(--k-s-sm) 0;
+  border-bottom: var(--border-width-regular) solid var(--color-border-tertiary);
+  min-width: 0;
+}
+.ccl-row-main {
+  display: grid;
+  min-width: 0;
+}
+.ccl-row-title {
+  overflow-wrap: anywhere;
+}
+.ccl-row-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--k-s-sm);
+  color: var(--color-text-tertiary);
+  font-size: var(--font-text-xs-size);
+  line-height: var(--font-text-xs-line-height);
+}
+.ccl-row-meta .ccl-after {
+  color: var(--color-text-primary);
+}
+/* 行の状態（できた・できなかった訳・押せない訳）。色だけに頼らず印と字で言う */
+.ccl-row-state {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--k-s-xs);
+  font-size: var(--font-text-xs-size);
+  line-height: var(--font-text-xs-line-height);
+}
+.ccl-row-state svg {
+  flex: none;
+}
+.ccl-row-state[data-tone="ok"] {
+  color: var(--color-text-success);
+}
+.ccl-row-state[data-tone="bad"] {
+  color: var(--color-text-danger);
+}
+/* 「ほか n 件を見る」：開くと残りの行が続く */
+.ccl-more > summary {
+  padding: var(--k-s-sm) 0;
+  color: var(--color-text-secondary);
+  font-size: var(--font-text-xs-size);
+  line-height: var(--font-text-xs-line-height);
+  cursor: pointer;
+}
+.ccl-more[open] > summary {
+  border-bottom: var(--border-width-regular) solid var(--color-border-tertiary);
+}
+.ccl-more .ccl-rows {
+  border-top: 0;
+}

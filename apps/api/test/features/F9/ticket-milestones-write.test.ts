@@ -31,12 +31,12 @@ let s: Settings;
 let B: World;
 beforeAll(async () => {
   s = await startSettings(["ticket-milestones"]);
-  B = await s.world("設定 節目を書く B");
+  B = await s.world("設定 マイルストーンを書く B");
 });
 afterAll(async () => {
   await s.close();
 });
-const fresh = (): Promise<World> => s.world("設定 節目を書く 一時");
+const fresh = (): Promise<World> => s.world("設定 マイルストーンを書く 一時");
 const create = (w: World, body: unknown, who = w.admin) => s.call(who, "POST", "/ticket_milestones", body);
 const update = (w: World, id: string, body: unknown, who = w.admin) =>
   s.call(who, "PATCH", `/ticket_milestones/${id}`, body);
@@ -133,16 +133,17 @@ describe("節目を足す", () => {
     const w = await fresh();
     await s.f.admin.query(
       `insert into ticket_milestones (tenant_id, name, due_on, position)
-       select $1, '節目 ' || g, date '2026-12-01' + g, g * 10 from generate_series(1, 199) g`,
+       select $1, 'マイルストーン ' || g, date '2026-12-01' + g, g * 10 from generate_series(1, 199) g`,
       [w.tenantId],
     );
     expect((await create(w, { name: "200 個目", due_on: "2027-06-30" })).status).toBe(201);
     const r = await create(w, { name: "201 個目", due_on: "2027-06-30" });
     expect(r.status).toBe(409);
     expect(await code(r)).toBe("E-MIL-002");
-    await s.f.admin.query("update ticket_milestones set deleted_at = now() where tenant_id = $1 and name = '節目 1'", [
-      w.tenantId,
-    ]);
+    await s.f.admin.query(
+      "update ticket_milestones set deleted_at = now() where tenant_id = $1 and name = 'マイルストーン 1'",
+      [w.tenantId],
+    );
     expect((await create(w, { name: "201 個目", due_on: "2027-06-30" })).status).toBe(201);
   });
 });
@@ -189,9 +190,9 @@ describe("節目を直す・並べる", () => {
   });
   it("K1491-API-007 無い・消した・別の会社の節目は直す・消すとも 404 E-PAGE-001（欄・details なし）・道の id が uuid でないは 422", async () => {
     const w = await fresh();
-    const gone = await add(w, "消す節目");
+    const gone = await add(w, "消すマイルストーン");
     await del(w, gone);
-    const other = await add(B, `B の節目 ${Math.random()}`);
+    const other = await add(B, `B のマイルストーン ${Math.random()}`);
     for (const id of [gone, other, "00000000-0000-4000-8000-000000000000"]) {
       for (const r of [await update(w, id, { name: "直す" }), await del(w, id)]) {
         expect(r.status, id).toBe(404);
@@ -491,7 +492,7 @@ describe("守り・記録・失敗", () => {
     const v = await fresh();
     await s.f.admin.query(
       `insert into ticket_milestones (tenant_id, name, due_on, position)
-       select $1, '節目 ' || g, date '2026-12-01' + g, g * 10 from generate_series(1, 199) g`,
+       select $1, 'マイルストーン ' || g, date '2026-12-01' + g, g * 10 from generate_series(1, 199) g`,
       [v.tenantId],
     );
     const [c1, c2] = await Promise.all([

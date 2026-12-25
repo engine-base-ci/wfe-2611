@@ -1,4 +1,4 @@
-// K-568「本文の道具の残り」のうち、Markdown を貼ったときの変換（features/F4/doc/editor/markdown.ts）の単体試験。
+// K-568「本文の道具の残り」のうち、Markdown を貼ったときの変換（K-1609 で packages/contracts/src/markdown.ts へ移した。入口は @kaname/contracts/markdown）の単体試験。
 //   行 ID は 11_tickets/K-568.md の行の表（K568-UN-001〜008）。テストはチケットを作る人が書き、実装する人は変えない（D-128.125）。
 //   変換の決め（本文の道具に在る物にそのまま写す・D-150.61）：# は見出し 1（level 2）・## は見出し 2（level 3）・### 以降は見出し 3（level 4）／番号つきは番号つきの並び（始まりが 1 以外なら start）／
 //     ~~ は取り消し線・インラインのコードは行の中のコード／--- は区切りの線／画像は代わりの字（alt）の段落／リンクは http・https・mailto だけ（それ以外は字だけ）／生の HTML は字のまま（HTML として読まない）。
@@ -24,7 +24,7 @@ function expectOrigin(file: string): void {
   expect(h, `${file}：著作権の表示`).toMatch(/Copyright/i);
 }
 
-const MD = "../features/F4/doc/editor/markdown";
+const MD = "@kaname/contracts/markdown";
 const CONTRACTS = "@kaname/contracts";
 
 type Node = {

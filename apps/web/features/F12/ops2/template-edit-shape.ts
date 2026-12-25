@@ -2,9 +2,9 @@
 //   今の版の中身（items）は持たず、直し（Edits）だけを持つ：写しは読むたびに口から（今の版の並びのまま直しを当てる）。
 //   出す items・今の版との差の字（下絵 op-template-edit の 3 行）・出す理由・下書きの戻し・足す鍵を作る
 
-/** ひな形の部（K-992 の key）。種別・状態・項目 */
+/** ひな形の部（K-992 の key）。種別・状態・追加項目 */
 export type Part = "kind" | "state" | "field";
-export const PART_NAME: Record<Part, string> = { kind: "種別", state: "状態", field: "項目" };
+export const PART_NAME: Record<Part, string> = { kind: "種別", state: "状態", field: "追加項目" };
 export const partOf = (key: string): Part => (key === "state" || key === "field" ? key : "kind");
 
 /** 中身の 1 つ（K-992 の items・部ごとに使う欄だけを持つ） */

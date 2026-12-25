@@ -2,7 +2,7 @@
  "ops": {
   "restoreTicketItems": {
    "file": "apps/api/test/features/F4/ticket-item-restore.test.ts",
-   "reason": "項目を点の形に戻すは、本物の DB のやり取りの更新の行の並び・各組の関数（期限・優先度・予定時間・会社の項目）の決まり・完了したチケット・書ける人の判定・1 つの取引で答えが変わる。生成の試験の偽のセッションでは作れない（K-576）",
+   "reason": "項目を点の形に戻すは、本物の DB のやり取りの更新の行の並び・各組の関数（期限・優先度・予定時間・追加項目）の決まり・完了したチケット・書ける人の判定・1 つの取引で答えが変わる。生成の試験の偽のセッションでは作れない（K-576）",
    "covers": {
     "test_post_tickets_id_item_changes_restore_ok": "K576-API-001",
     "test_post_tickets_id_item_changes_restore_shape": "K576-API-001",

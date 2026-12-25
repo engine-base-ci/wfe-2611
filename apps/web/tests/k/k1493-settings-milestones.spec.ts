@@ -13,7 +13,7 @@ import { M_DEC, M_HOSHU, M_NENDO, milestonesTaka, mockMilestones, type MileA, ty
 import { err, mockSettings, msg } from "./settings-mock";
 
 const PATH = "/workspace/ticket-settings";
-const LIST = 'ol[aria-label="節目"]';
+const LIST = 'ol[aria-label="マイルストーン"]';
 const DLG = ".k-dialog";
 const MOCK = "/dev/mock/v104-controls";
 const NOW = new Date("2026-12-02T09:00:00+09:00");
@@ -30,7 +30,7 @@ const grip = (page: Page, name: string) => page.getByRole("button", { name: `${n
 const edit = (page: Page, name: string) => row(page, name).locator(".k-f9s-stage-edit");
 const faces = (page: Page) => page.locator(`${LIST} .k-f9s-stage-row .k-face-text`);
 const names = (page: Page) => faces(page).allTextContents();
-const addBtn = (page: Page) => page.getByRole("button", { name: "節目を足す", exact: true });
+const addBtn = (page: Page) => page.getByRole("button", { name: "マイルストーンを足す", exact: true });
 /** 日付の欄（K-1436 の DateField）で日を 1 つ選ぶ：引き金を押し、格子の日を押す（1 回で決まって閉じる） */
 async function pickDay(scope: ReturnType<Page["locator"]>, page: Page, label: string): Promise<void> {
   await scope.locator(".k-datefield-trigger").click();
@@ -101,16 +101,18 @@ test("K1493-UI-002 タブ「節目」が種別・状態・優先度の次・項�
     "種別",
     "状態",
     "優先度",
-    "節目",
-    "項目",
+    "マイルストーン",
+    "追加項目",
   ]);
-  await expect(page.getByText("チケットの種別・状態・優先度・節目・項目を、会社のやり方に合わせます")).toBeVisible();
-  await page.getByRole("tab", { name: "節目", exact: true }).click();
+  await expect(
+    page.getByText("チケットの種別・状態・優先度・マイルストーン・追加項目を、会社のやり方に合わせます"),
+  ).toBeVisible();
+  await page.getByRole("tab", { name: "マイルストーン", exact: true }).click();
   await expectArrived(page, /tab=milestones/);
   await expect(page.locator(LIST)).toBeVisible();
   await expect.poll(() => mk.count("list")).toBe(1);
   await page.reload();
-  await expect(page.getByRole("tab", { name: "節目", exact: true })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("tab", { name: "マイルストーン", exact: true })).toHaveAttribute("aria-selected", "true");
   await expect(page.locator(LIST)).toBeVisible();
 });
 
@@ -131,7 +133,7 @@ test("K1493-UI-003 一覧：上から 12 月の締め・保守契約の更新・
   }
   await expect(
     page.getByText(
-      "上から順に、節目を選ぶ所に並びます。左のつまみで並べ替えます。期日を過ぎた節目も、消すまでは選べます。",
+      "上から順に、マイルストーンを選ぶ所に並びます。左のつまみで並べ替えます。期日を過ぎたマイルストーンも、消すまでは選べます。",
     ),
   ).toBeVisible();
 });
@@ -145,7 +147,7 @@ test("K1493-UI-004 節目が 0 件：一覧の代わりに「節目はまだあ�
   await page.setViewportSize({ width: 1440, height: 900 });
   await loginAs(page, owner.token);
   await page.goto(`${PATH}?tab=milestones`);
-  await expect(page.getByText("節目はまだありません", { exact: true })).toBeVisible();
+  await expect(page.getByText("マイルストーンはまだありません", { exact: true })).toBeVisible();
   await expect(page.locator(`${LIST} li`)).toHaveCount(0);
   await expect(addBtn(page)).not.toHaveAttribute("aria-disabled", "true");
   await expect.poll(() => mk.count("list")).toBe(1);
@@ -188,7 +190,9 @@ test("K1493-UI-006 名前・期日・説明を直して保存：書く口 1 回�
       body: { name: "12 月の請求の締め", due_on: "2026-12-28", description: "この日までに 12 月分の請求をすべて送る" },
     });
   await expect.poll(() => Object.keys(mk.last("update")?.body ?? {}).sort()).toEqual(["description", "due_on", "name"]);
-  await expect(page.getByRole("status").filter({ hasText: "節目「12 月の請求の締め」を保存しました" })).toBeVisible();
+  await expect(
+    page.getByRole("status").filter({ hasText: "マイルストーン「12 月の請求の締め」を保存しました" }),
+  ).toBeVisible();
   await expect(page.locator(`${LIST} .k-f9s-stage-edit`)).toHaveCount(0);
   await expect(row(page, "12 月の請求の締め").locator(".k-face .k-face-sub")).toHaveText("12/28");
   await expect.poll(() => mk.count("list")).toBe(2);
@@ -294,7 +298,7 @@ test("K1493-UI-010 「節目を足す」の小窓（名前・期日〔初めは�
   const mk = await open(page);
   await addBtn(page).click();
   const d = page.locator(DLG);
-  await expect(d.getByRole("heading", { name: "節目を足す" })).toBeVisible();
+  await expect(d.getByRole("heading", { name: "マイルストーンを足す" })).toBeVisible();
   await expect(d.locator(".k-datefield-trigger")).toContainText("日付を選ぶ");
   await d.getByRole("button", { name: "足す", exact: true }).click();
   await expect(d.getByText("名前を入れてください")).toBeVisible();
@@ -315,7 +319,9 @@ test("K1493-UI-010 「節目を足す」の小窓（名前・期日〔初めは�
     .toEqual({ name: "4 月の新人の受け入れ", due_on: "2026-12-10", description: "入社の前に席と端末を用意する" });
   await expect(page.locator(DLG)).toHaveCount(0);
   await expect(faces(page)).toHaveText(["12 月の締め", "保守契約の更新", "新年度の準備", "4 月の新人の受け入れ"]);
-  await expect(page.getByRole("status").filter({ hasText: "節目「4 月の新人の受け入れ」を足しました" })).toBeVisible();
+  await expect(
+    page.getByRole("status").filter({ hasText: "マイルストーン「4 月の新人の受け入れ」を足しました" }),
+  ).toBeVisible();
 });
 
 test("K1493-UI-011 説明を空のまま足すと体に description が入らない／200 のときは「節目を足す」が押せない形（title「節目は 200 までです」）・口が 409 E-MIL-002 のときは小窓の中の赤字で閉じない／503・網の切れは小窓の中の赤い箱で閉じず中身が残る／二度押しでも口は 1 回", async ({
@@ -323,7 +329,7 @@ test("K1493-UI-011 説明を空のまま足すと体に description が入らな
 }) => {
   const many: MileA[] = Array.from({ length: 200 }, (_, i) => ({
     id: `0193c5a0-0000-7000-8000-0000000b${String(i).padStart(4, "0")}`,
-    name: `節目${i + 1}`,
+    name: `マイルストーン${i + 1}`,
     due_on: "2027-01-01",
     description: null,
     position: (i + 1) * 10,
@@ -331,7 +337,7 @@ test("K1493-UI-011 説明を空のまま足すと体に description が入らな
   }));
   const mk = await open(page, many);
   await expect(addBtn(page)).toHaveAttribute("aria-disabled", "true");
-  await expect(addBtn(page)).toHaveAttribute("title", "節目は 200 までです");
+  await expect(addBtn(page)).toHaveAttribute("title", "マイルストーンは 200 までです");
   await addBtn(page).click({ force: true });
   await expect(page.locator(DLG)).toHaveCount(0);
   await page.unrouteAll({ behavior: "ignoreErrors" });
@@ -376,11 +382,11 @@ test("K1493-UI-012 使っていない節目を消す：確かめの小窓（「�
   const mk = await open(page);
   await delBtn(page, "新年度の準備").click();
   const d = page.locator(DLG);
-  await expect(d.getByRole("heading", { name: "節目「新年度の準備」を消す" })).toBeVisible();
-  await expect(d).toContainText("消した節目は元に戻せません。");
-  await expect(d).not.toContainText("チケットの記録には節目を替えたことが残ります");
+  await expect(d.getByRole("heading", { name: "マイルストーン「新年度の準備」を消す" })).toBeVisible();
+  await expect(d).toContainText("消したマイルストーンは元に戻せません。");
+  await expect(d).not.toContainText("チケットの記録にはマイルストーンを替えたことが残ります");
   await expect(d.getByRole("radio")).toHaveCount(0);
-  await expect(d.getByRole("combobox", { name: "移す先の節目" })).toHaveCount(0);
+  await expect(d.getByRole("combobox", { name: "移す先のマイルストーン" })).toHaveCount(0);
   await d.getByRole("button", { name: "やめる", exact: true }).click();
   await expect.poll(() => mk.count("remove")).toBe(0);
   await delBtn(page, "新年度の準備").click();
@@ -388,7 +394,9 @@ test("K1493-UI-012 使っていない節目を消す：確かめの小窓（「�
   await expect.poll(() => mk.count("remove")).toBe(1);
   await expect.poll(() => mk.last("remove")).toMatchObject({ id: M_NENDO, moveTo: null, clear: null });
   await expect(faces(page)).toHaveText(["12 月の締め", "保守契約の更新"]);
-  await expect(page.getByRole("status").filter({ hasText: "節目「新年度の準備」を消しました" })).toBeVisible();
+  await expect(
+    page.getByRole("status").filter({ hasText: "マイルストーン「新年度の準備」を消しました" }),
+  ).toBeVisible();
 });
 
 test("K1493-UI-013 使っている節目を別の節目に移して消す：小窓に「「12 月の締め」は 14 件のチケットで使われています」・「別の節目に移す」が選ばれ、移す先（共通の選ぶ欄・消す節目は出ない・並びの先頭の保守契約の更新が選ばれる）→「14 件を移して消す」で口 1 回（move_to＝保守契約の更新の id）・一覧から消え、保守契約の更新が 20 件に", async ({
@@ -398,8 +406,8 @@ test("K1493-UI-013 使っている節目を別の節目に移して消す：小�
   await delBtn(page, "12 月の締め").click();
   const d = page.locator(DLG);
   await expect(d).toContainText("「12 月の締め」は 14 件のチケットで使われています");
-  await expect(d.getByRole("radio", { name: "別の節目に移す", exact: true })).toBeChecked();
-  const sel = d.getByRole("combobox", { name: "移す先の節目" });
+  await expect(d.getByRole("radio", { name: "別のマイルストーンに移す", exact: true })).toBeChecked();
+  const sel = d.getByRole("combobox", { name: "移す先のマイルストーン" });
   await expect(sel).toContainText("保守契約の更新");
   await sel.click();
   await expect(page.getByRole("option")).toHaveText([/保守契約の更新/, /新年度の準備/]);
@@ -417,18 +425,20 @@ test("K1493-UI-014 使っている節目を、節目を外して消す：「節�
   const mk = await open(page);
   await delBtn(page, "12 月の締め").click();
   const d = page.locator(DLG);
-  await d.getByRole("radio", { name: "節目を外す（節目なしにする）", exact: true }).check();
-  await expectDisabled(d.getByRole("combobox", { name: "移す先の節目" }));
-  await d.getByRole("button", { name: "14 件の節目を外して消す", exact: true }).click();
+  await d.getByRole("radio", { name: "マイルストーンを外す（マイルストーンなしにする）", exact: true }).check();
+  await expectDisabled(d.getByRole("combobox", { name: "移す先のマイルストーン" }));
+  await d.getByRole("button", { name: "14 件のマイルストーンを外して消す", exact: true }).click();
   await expect.poll(() => mk.count("remove")).toBe(1);
   await expect.poll(() => mk.last("remove")).toMatchObject({ id: M_DEC, moveTo: null, clear: "true" });
   await page.unrouteAll({ behavior: "ignoreErrors" });
   await open(page, [milestonesTaka()[0]!]);
   await delBtn(page, "12 月の締め").click();
   const d2 = page.locator(DLG);
-  await expectDisabled(d2.getByRole("radio", { name: "別の節目に移す", exact: true }));
-  await expect(d2.getByRole("radio", { name: "節目を外す（節目なしにする）", exact: true })).toBeChecked();
-  await expect(d2.getByRole("button", { name: "14 件の節目を外して消す", exact: true })).toBeVisible();
+  await expectDisabled(d2.getByRole("radio", { name: "別のマイルストーンに移す", exact: true }));
+  await expect(
+    d2.getByRole("radio", { name: "マイルストーンを外す（マイルストーンなしにする）", exact: true }),
+  ).toBeChecked();
+  await expect(d2.getByRole("button", { name: "14 件のマイルストーンを外して消す", exact: true })).toBeVisible();
 });
 
 test("K1493-UI-015 消す口の失敗：409 E-MIL-004（その間に使われた）は小窓に正本の文と移すか外すかの選びを出して閉じない・409 E-MIL-005（移す先が消された）は小窓の中の赤字と一覧の読み直し・503 は赤い箱。どれも一覧に残る", async ({
@@ -442,7 +452,7 @@ test("K1493-UI-015 消す口の失敗：409 E-MIL-004（その間に使われた
   await page.locator(DLG).getByRole("button", { name: "消す", exact: true }).click();
   const d = page.locator(DLG);
   await expect(d).toContainText(msg("E-MIL-004"));
-  await expect(d.getByRole("radio", { name: "別の節目に移す", exact: true })).toBeChecked();
+  await expect(d.getByRole("radio", { name: "別のマイルストーンに移す", exact: true })).toBeChecked();
   await expect(d.getByRole("button", { name: "3 件を移して消す", exact: true })).toBeVisible();
   // E-MIL-004 の後の読み直しが済んでから数える（E-MIL-005 の後の読み直しを別に見る）
   await expect.poll(() => mk.count("list")).toBeGreaterThan(1);
@@ -519,7 +529,7 @@ test("K1493-UI-018 節目の口が 503 のときは「節目を読めません�
   await page.setViewportSize({ width: 1440, height: 900 });
   await loginAs(page, owner.token);
   await page.goto(`${PATH}?tab=milestones`);
-  await expect(page.getByText("節目を読めませんでした")).toBeVisible();
+  await expect(page.getByText("マイルストーンを読めませんでした")).toBeVisible();
   await page.getByRole("button", { name: "もう一度読む", exact: true }).click();
   await expect(page.locator(LIST)).toBeVisible();
   await expect.poll(() => mk.count("list")).toBe(2);
