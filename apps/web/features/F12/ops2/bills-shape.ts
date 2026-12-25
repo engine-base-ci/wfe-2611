@@ -216,37 +216,93 @@ const CHIP_LABELS: Record<BillFilter, string> = {
   overdue: "期限を過ぎた（前の月の分）",
 };
 
-/** 札 4 つと上の数 3 つ（month は選んだ月） */
+/** 一覧の件数と合計（税込の円）。month と monthAmount は選んだ月の請求書だけ・overdue は前の月の分も入る */
+export interface BillTotals extends Record<BillFilter, number> {
+  month: number;
+  monthAmount: number;
+  overdueAmount: number;
+}
+/** 一覧の口が 1 回に返す行の上限（契約の limit の既定と上限） */
+export const BILLS_PAGE_MAX = 100;
+
+/** 行から数える（行が全部そろっているときだけ正しい） */
+export function totalsOf(rows: readonly BillAnswer[], month: string): BillTotals {
+  const count = (s: BillState) => rows.filter((r) => r.state === s).length;
+  const sum = (part: readonly BillAnswer[]) => part.reduce((s, r) => s + r.amount_total, 0);
+  const inMonth = rows.filter((r) => r.month === month);
+  return {
+    all: rows.length,
+    unpaid: count("unpaid"),
+    paid: count("paid"),
+    overdue: count("overdue"),
+    month: inMonth.length,
+    monthAmount: sum(inMonth),
+    overdueAmount: sum(rows.filter((r) => r.state === "overdue")),
+  };
+}
+
+/** 一覧の口の答え → 件数と合計（K-1676）。口が全部の行から数えた meta を使う。
+ *  meta に数が無い（前の API）ときは、行が上限より少なければ全部そろっているので行から数え、上限いっぱいなら null（切れた行の数を出さない） */
+export function totalsOfAnswer(meta: unknown, rows: readonly BillAnswer[], month: string): BillTotals | null {
+  const m = isObj(meta) ? meta : {};
+  const c = isObj(m["counts"]) ? m["counts"] : {};
+  const a = isObj(m["amounts"]) ? m["amounts"] : {};
+  const got = {
+    all: c["total"],
+    unpaid: c["unpaid"],
+    paid: c["paid"],
+    overdue: c["overdue"],
+    month: c["month"],
+    monthAmount: a["month"],
+    overdueAmount: a["overdue"],
+  };
+  if (Object.values(got).every((v) => typeof v === "number" && Number.isFinite(v))) return got as BillTotals;
+  return rows.length < BILLS_PAGE_MAX ? totalsOf(rows, month) : null;
+}
+
+/** 1 行を置き換えた後の件数と合計（その行の差だけを当てる・一覧を読み直さない） */
+export function swapTotals(t: BillTotals, before: BillAnswer, after: BillAnswer, month: string): BillTotals {
+  const [out, into] = [totalsOf([before], month), totalsOf([after], month)];
+  const move = (k: keyof BillTotals) => t[k] - out[k] + into[k];
+  return {
+    all: move("all"),
+    unpaid: move("unpaid"),
+    paid: move("paid"),
+    overdue: move("overdue"),
+    month: move("month"),
+    monthAmount: move("monthAmount"),
+    overdueAmount: move("overdueAmount"),
+  };
+}
+
+/** 札 4 つと上の数 3 つ（month は選んだ月・totals は口が数えた件数と合計。省くと行から数える） */
 export function statsView(
   rows: readonly BillAnswer[],
   month: string,
+  totals: BillTotals = totalsOf(rows, month),
 ): { chips: BillChipView[]; stats: BillStatView[] } {
-  const of = (s: BillState) => rows.filter((r) => r.state === s);
   const chips: BillChipView[] = (["all", ...STATES] as const).map((key) => ({
     key,
     label: CHIP_LABELS[key],
-    count: key === "all" ? rows.length : of(key).length,
+    count: totals[key],
   }));
-  const inMonth = rows.filter((r) => r.month === month);
-  const overdue = of("overdue");
-  const overdueSum = overdue.reduce((s, r) => s + r.amount_total, 0);
   return {
     chips,
     stats: [
       {
         label: monthLabel(month),
-        value: yenWide(inMonth.reduce((s, r) => s + r.amount_total, 0)),
-        sub: `税込 ・ ${inMonth.length} 件 ・ 無料は請求なし`,
+        value: yenWide(totals.monthAmount),
+        sub: `税込 ・ ${totals.month} 件 ・ 無料は請求なし`,
       },
       {
         label: "お支払い待ち",
-        value: `${of("unpaid").length} 件`,
-        sub: `期限 ${nextMonthEnd(month)} ・ 払われた ${of("paid").length} 件`,
+        value: `${totals.unpaid} 件`,
+        sub: `期限 ${nextMonthEnd(month)} ・ 払われた ${totals.paid} 件`,
       },
       {
         label: "期限を過ぎた",
-        value: yenWide(overdueSum),
-        sub: overdue.length > 0 ? `${overdue.length} 件 ・ 前の月の分` : "0 件",
+        value: yenWide(totals.overdueAmount),
+        sub: totals.overdue > 0 ? `${totals.overdue} 件 ・ 前の月の分` : "0 件",
         tone: "danger",
       },
     ],
