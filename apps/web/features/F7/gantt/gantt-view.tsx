@@ -48,6 +48,10 @@ const ownerOf = (r: Row): string => {
   const a = r["assignee"];
   return a && typeof a === "object" ? str((a as Row)["display_name"]) : "";
 };
+const ownerIdOf = (r: Row): string => {
+  const a = r["assignee"];
+  return a && typeof a === "object" ? str((a as Row)["id"]) : "";
+};
 const localDate = (ymd: string): Date =>
   new Date(Number(ymd.slice(0, 4)), Number(ymd.slice(5, 7)) - 1, Number(ymd.slice(8, 10)));
 
@@ -65,7 +69,7 @@ function clipTo(from: string, to: string, range: Range) {
   return { start, end, clipStart, clipEnd };
 }
 
-/** 行 → 棒の値。親の下に子、子の下に孫（gantt-period の treeOf の並び）。子を持つ行は「【親】題名」の細い帯。
+/** 行 → 棒の値。親の下に子、子の下に孫（gantt-period の treeOf の並び）。子を持つ行は「【親】題名」の帯（棒の字は【親】を付けない「番号 題名」・K-1677）。
  *  ctxParents は絞り込みの外の親（ids で読んだ行・薄く出し、期間は動かせない）。期間の外へはみ出た絞り込みの外の親の棒は端で切る */
 export function rowsOf(items: readonly Row[], ctxParents: readonly Row[] = [], range?: Range): GanttRow[] {
   return treeOf(items, ctxParents).map((n) => {
@@ -78,6 +82,7 @@ export function rowsOf(items: readonly Row[], ctxParents: readonly Row[] = [], r
       number: str(r["number"]),
       title: n.parent ? `【親】${str(r["title"])}` : `${str(r["number"])} ${str(r["title"])}`,
       owner: ownerOf(r),
+      ownerId: ownerIdOf(r),
       stage: nameOf(r["stage"]),
       stageKey: keyOf(r["stage"]),
       kind: n.parent ? "parent" : "task",
@@ -282,7 +287,7 @@ export function GanttView({ scopeId, onOpen, waiting }: GanttViewProps) {
     groupBy: "親子" as const,
     noDateCount: data.none.rows.length,
     noDateMore: data.none.more,
-    // 棒・左の表の行を押したら窓で開く。題名は読んだ行の題名（棒の字の「番号 題名」「【親】題名」でなく）
+    // 棒・左の表の行を押したら窓で開く。題名は読んだ行の題名（件名の字の「番号 題名」「【親】題名」でなく）
     ...(onOpen
       ? { onOpen: (t: PeekTarget) => onOpen({ ...t, title: str(byId.get(t.id)?.["title"]) || t.title }) }
       : {}),

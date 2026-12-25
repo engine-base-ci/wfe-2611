@@ -583,16 +583,19 @@ test("K482-UI-017 スマホ（幅 375）：ガントのタブは出ない。URL 
   await expect(bar(page, "EG-126")).toBeVisible();
 });
 
-test("K482-UI-018 幅 768・1024・1440：ページの横溢れ 0（チャートは中でスクロールする）。左の表は 件名が伸び、担当者・状態は決めた幅（72）", async ({
+test("K482-UI-018 幅 768・1024・1440：ページの横溢れ 0（チャートは中でスクロールする）。左の表は 件名が伸び、担当者（丸いアイコン＋名前・K-1677）は 120・状態は 72 の決めた幅", async ({
   page,
 }) => {
   await setup(page);
   for (const w of WIDTHS.filter((x) => x >= 768)) {
     await openGantt(page, w);
     expect(await overflowX(page), `幅 ${w}`).toBe(0);
-    for (const name of ["担当者", "状態"]) {
+    for (const [name, width] of [
+      ["担当者", 120],
+      ["状態", 72],
+    ] as const) {
       const head = page.locator(".wx-grid .wx-header .wx-cell", { hasText: name }).first();
-      expect(Math.round((await head.boundingBox())!.width), `幅 ${w} ${name}`).toBe(72);
+      expect(Math.round((await head.boundingBox())!.width), `幅 ${w} ${name}`).toBe(width);
     }
   }
 });

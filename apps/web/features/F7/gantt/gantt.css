@@ -185,17 +185,41 @@
   display: flex;
   align-items: center;
   box-sizing: border-box;
-  padding: 0 var(--k-s-sm);
   overflow: hidden;
   border-radius: inherit;
   background: var(--k-f7-tone);
   color: var(--k-on-primary);
-  font-size: var(--k-text-label-md);
-  white-space: nowrap;
 }
 .k-f7-gantt-bar[data-kind="parent"] {
-  padding: 0;
   background: none;
+}
+/* 棒の名前（K-1677）：全部入る棒は中（棒の字の色）、入らない棒は横に普通の字の色で。どちらも押せない（棒をつかむ・押すは下の棒と本体が受ける）。
+   書体・大きさ・太さは label-kit.tsx が字の幅を測る名前と同じ物を読む（替える時は両方）。左右の余白・間も同じ --k-s-sm */
+.k-f7-gantt-name {
+  flex: none;
+  padding: 0 var(--k-s-sm);
+  font-family: var(--k-font);
+  font-size: var(--k-text-label-md);
+  font-weight: var(--k-fw-body-sm);
+  line-height: normal;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.k-f7-gantt-name:not([data-side="in"]) {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: max-content;
+  height: max-content;
+  margin-block: auto;
+  padding: 0;
+  color: var(--k-on-surface);
+}
+.k-f7-gantt-name[data-side="end"] {
+  left: calc(100% + var(--k-s-sm));
+}
+.k-f7-gantt-name[data-side="start"] {
+  right: calc(100% + var(--k-s-sm));
 }
 .k-f7-gantt-bar[data-late] {
   box-shadow: inset 0 0 0 calc(var(--k-s-xs) / 2) var(--k-error);
