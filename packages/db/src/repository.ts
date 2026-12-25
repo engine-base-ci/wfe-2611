@@ -173,7 +173,14 @@ export interface ListOptions {
   limit?: number;
   offset?: number;
   orderBy?: string;
+  /** 決まった名前の絞り（式はこのファイルの LIST_FILTERS だけ・外の文字列は SQL に入らない） */
+  filter?: ListFilter;
 }
+/** 一覧の決まった絞り。usable_members＝担当に選べる人だけ（K-1676・app.member_usable）。見える行を減らすだけで、行の守りはそのまま */
+export type ListFilter = "usable_members";
+const LIST_FILTERS: Record<ListFilter, { table: TableName; sql: string }> = {
+  usable_members: { table: "members", sql: 'app.member_usable("id")' },
+};
 
 function ident(name: string, allowed?: ReadonlySet<string>): string {
   if (!IDENT.test(name) || (allowed && !allowed.has(name))) throw new Error(`許可されていない識別子: ${name}`);
@@ -353,6 +360,11 @@ export class Repository {
           for (const [k, v] of Object.entries(o.where ?? {})) {
             params.push(v);
             where.push(`${col(k)} = $${params.length}`);
+          }
+          if (o.filter) {
+            const f = LIST_FILTERS[o.filter];
+            if (f.table !== name) throw new Error(`${name} には使えない絞り: ${o.filter}`);
+            where.push(f.sql);
           }
           const limit = Math.min(Math.max(o.limit ?? 100, 1), 1000);
           params.push(limit, o.offset ?? 0);

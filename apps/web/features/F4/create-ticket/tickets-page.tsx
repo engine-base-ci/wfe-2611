@@ -12,6 +12,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ErrorState, Loading } from "@/components/k";
 import { PAGE_ERROR, errorCodeOf } from "@/components/k/error-of";
 import { call } from "@/lib/api/call";
+import { USABLE_MEMBERS_QUERY, usablePeople } from "@/lib/api/usable-members";
 import { viewReady } from "@/features/F7/list-slots";
 import { getToken } from "@/lib/api/client";
 import { me } from "@/lib/auth/ext";
@@ -63,7 +64,7 @@ export async function loadChoices(qc: QueryClient): Promise<Load> {
     settle(qc.fetchQuery({ queryKey: ["me"], queryFn: me, ...ONCE })),
     settle(fetchScopes(qc, "tickets")),
     call("listTicketKinds", { screenId: "tickets" }),
-    call("listMembers", { query: { limit: 200 }, screenId: "tickets" }),
+    call("listMembers", { query: USABLE_MEMBERS_QUERY, screenId: "tickets" }),
     prefetchCreateMasters(qc),
     // 優先度の失敗で作る面ごと止めない（prefetchQuery は投げない・欄ごとの読めない形にする）
     qc.prefetchQuery({ queryKey: PRIORITIES_KEY, queryFn: readPriorities, retry: false, staleTime: Infinity }),
@@ -103,18 +104,8 @@ export async function loadChoices(qc: QueryClient): Promise<Load> {
         .filter((s) => writableIds.has(s.id))
         .map((s) => ({ id: s.id, name: s.name, ticket_prefix: s.ticket_prefix ?? null })),
       kinds: kindRows.map((k) => ({ id: k.id, name: k.name, body_template: k.body_template ?? null })),
-      // 担当者に選べるのは、抜けていない・止められていない人だけ
-      members: (
-        members.data as unknown as {
-          id: string;
-          display_name: string;
-          deleted_at?: string | null;
-          suspended_at?: string | null;
-          kind_id?: string;
-        }[]
-      )
-        .filter((m) => !m.deleted_at && !m.suspended_at && (m.kind_id ?? "human") === "human")
-        .map((m) => ({ id: m.id, display_name: m.display_name })),
+      // 担当者に選べるのは、抜けていない・止められていない会社の人だけ（口が切る前に絞る・K-1676）
+      members: usablePeople(members.data).map((m) => ({ id: m.id, display_name: m.display_name })),
     },
   };
 }

@@ -1,4 +1,4 @@
-// 生成物（scripts/ci/contract.mjs gen ← openapi.yaml）。手で直さない。openapi:66cc4f9b7dfb16b8
+// 生成物（scripts/ci/contract.mjs gen ← openapi.yaml）。手で直さない。openapi:f8d57cd75bdd56d2
 import type * as T from "./types.js";
 
 /** 口ごとの型：path の値・問い合わせ・入力・成功の答えの data */
@@ -18,7 +18,7 @@ export interface Ops {
   withdrawApproval: { params: { id: string }; query: never; body: T.ApprovalWithdrawInput; data: T.ApprovalWithdrawn };
   bulkApprove: { params: never; query: never; body: T.BulkApproveInput; data: T.BulkResult };
   previewBulkApproval: { params: never; query: never; body: T.BulkApprovalPreviewInput; data: T.BulkApprovalPreview };
-  listApprovalHistory: { params: never; query: { "decision"?: string | number; "from"?: string | number; "to"?: string | number; "cursor"?: string | number; "limit"?: string | number }; body: never; data: T.ApprovalHistoryItem[] };
+  listApprovalHistory: { params: never; query: { "decision"?: string | number; "from"?: string | number; "to"?: string | number; "ticket_id"?: string | number; "cursor"?: string | number; "limit"?: string | number }; body: never; data: T.ApprovalHistoryItem[] };
   listApprovalQueue: { params: never; query: { "kind"?: string | number; "sort"?: string | number; "cursor"?: string | number; "limit"?: string | number }; body: never; data: T.ApprovalQueueItem[] };
   getArtifactVersion: { params: { id: string }; query: never; body: never; data: T.ArtifactVersions };
   restoreArtifactVersion: { params: { id: string }; query: never; body: T.ArtifactVersionsInput; data: T.ArtifactVersions };
@@ -180,7 +180,7 @@ export interface Ops {
   getMyUsage: { params: never; query: never; body: never; data: T.MyUsage };
   leaveWorkspace: { params: { id: string }; query: never; body: never; data: T.WorkspaceLeft };
   switchWorkspace: { params: { id: string }; query: never; body: T.WorkspaceSwitchInput; data: T.WorkspaceSwitched };
-  listMembers: { params: never; query: { "scope_id"?: string | number; "q"?: string | number; "cursor"?: string | number; "limit"?: string | number; "sort"?: string | number }; body: never; data: T.Members[] };
+  listMembers: { params: never; query: { "scope_id"?: string | number; "q"?: string | number; "usable"?: string | number; "cursor"?: string | number; "limit"?: string | number; "sort"?: string | number }; body: never; data: T.Members[] };
   getMember: { params: { id: string }; query: never; body: never; data: T.MemberDetail };
   updateMemberGroups: { params: { id: string }; query: never; body: T.MemberGroupsInput; data: T.MemberGroupsChanged };
   removeMember: { params: { id: string }; query: never; body: T.MemberRemoveInput; data: T.MemberRemoved };

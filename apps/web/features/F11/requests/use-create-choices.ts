@@ -4,6 +4,7 @@
 //   自分ではやり直さない（読めないときは小窓の「もう一度」で）
 import { useQuery } from "@tanstack/react-query";
 import { call } from "@/lib/api/call";
+import { USABLE_MEMBERS_QUERY, usablePeople } from "@/lib/api/usable-members";
 import { ONCE, SCOPES_KEY, readScopes } from "@/features/F4/create-ticket/ticket-shell";
 import { RequestCallError, SCREEN } from "./use-requests";
 
@@ -25,22 +26,11 @@ export interface CreateChoices {
 
 const MEMBERS_KEY = ["k930", "members"] as const;
 
-interface MemberRow {
-  id: string;
-  display_name: string;
-  deleted_at?: string | null;
-  suspended_at?: string | null;
-  kind_id?: string;
-  role_id?: string | null;
-}
-
 async function readMembers(): Promise<Choice[]> {
-  const r = await call("listMembers", { query: { limit: 200 }, screenId: SCREEN });
+  const r = await call("listMembers", { query: USABLE_MEMBERS_QUERY, screenId: SCREEN });
   if (!r.ok) throw new RequestCallError(r);
-  // 担当に選べるのは、抜けていない・止められていない会社の人だけ（段 4 の作る画面と同じ）。ゲスト（役 requester・K-918）は会社の人でないので外す
-  return (r.data as unknown as MemberRow[])
-    .filter((m) => !m.deleted_at && !m.suspended_at && (m.kind_id ?? "human") === "human" && m.role_id !== "requester")
-    .map((m) => ({ id: m.id, name: m.display_name }));
+  // 担当に選べるのは、抜けていない・止められていない会社の人だけ（段 4 の作る画面と同じ・口が切る前に絞る・K-1676）。ゲスト（役 requester・K-918）は会社の人でないので外す
+  return usablePeople(r.data).map((m) => ({ id: m.id, name: m.display_name }));
 }
 
 const stateOf = (q: { isError: boolean; data: unknown }): ChoicesState =>

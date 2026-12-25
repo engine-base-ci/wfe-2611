@@ -1091,10 +1091,10 @@ LIST_DETAILS = {
 QUERIES = {
     "search": ["q", "kinds"],
     "listNotifications": ["unread", "actor_member_id"],
-    "listMembers": ["scope_id", "q"],
+    "listMembers": ["scope_id", "q", "usable"],   # usable=true：担当に選べる人だけ（K-1676）
     "listSavedViews": ["share"],
     "listApprovalQueue": ["kind", "sort"],
-    "listApprovalHistory": ["decision", "from", "to"],
+    "listApprovalHistory": ["decision", "from", "to", "ticket_id"],   # ticket_id：1 つのチケットの分だけ（K-1676）
     "listConversations": [],   # 探す（q）・星（starred）は作らない（D-153.16・K-757）。cursor と limit はいつも付く
     "listCloneActivity": ["kind", "from", "to"],
     "listCredentials": [],   # 絞り込みを受けない（会社はセッションから決める・cursor と limit は形だけ・K-351）

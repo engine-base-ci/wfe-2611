@@ -7,6 +7,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useCallback, useState } from "react";
 import { fieldsOfKinds, type CustomFieldDef } from "@/features/F4/ticket-list/custom-fields";
 import { call } from "@/lib/api/call";
+import { USABLE_MEMBERS_QUERY, usablePeople } from "@/lib/api/usable-members";
 
 export interface NameItem {
   id: string;
@@ -25,12 +26,10 @@ const rowsOf = (data: unknown): Record<string, unknown>[] =>
   Array.isArray(data) ? (data as Record<string, unknown>[]) : [];
 
 async function readMembers(): Promise<NameItem[]> {
-  const r = await call("listMembers", { query: { limit: 200 }, screenId: "tickets" });
+  const r = await call("listMembers", { query: USABLE_MEMBERS_QUERY, screenId: "tickets" });
   if (!r.ok) throw new Error(r.code);
-  // 担当者に選べるのは、抜けていない・止められていない人だけ（作る面と同じ）
-  return rowsOf(r.data)
-    .filter((m) => !m["deleted_at"] && !m["suspended_at"] && (m["kind_id"] ?? "human") === "human")
-    .map((m) => ({ id: String(m["id"]), name: String(m["display_name"] ?? "") }));
+  // 担当者に選べるのは、抜けていない・止められていない会社の人だけ（作る面と同じ・口が切る前に絞る・K-1676）
+  return usablePeople(r.data).map((m) => ({ id: String(m.id), name: String(m.display_name ?? "") }));
 }
 
 /** 種別の名前と、その種別で出す追加項目（口の答えのまま・K-1596） */
