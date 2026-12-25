@@ -406,7 +406,7 @@
 /* ---- やり取り・更新の記録（本文の下）：枠と見出しの帯で囲み、ここから始まると分かるようにする（K-1720） ---- */
 .k-nactivity {
   margin-top: var(--k-s-xl);
-  border: var(--k-c-detail-rule-border);
+  border: var(--k-c-approvals-card-border);
   border-color: var(--k-line-strong);
   border-radius: var(--k-r-lg);
   overflow: hidden;
