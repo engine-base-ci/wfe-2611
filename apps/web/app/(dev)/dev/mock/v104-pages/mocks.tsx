@@ -144,7 +144,7 @@ function ListHead({ view }: { view: "calendar" | "gantt" }) {
 const DAY = 24 * 60 * 60 * 1000;
 const GANTT_START = new Date(Date.UTC(2026, 10, 2));
 
-function Customer({ id, theme }: { id: string; theme: Theme }): ReactNode {
+function customerPage(id: string, theme: Theme): ReactNode {
   switch (id) {
     case "v104-pages-audit":
       return (
@@ -203,7 +203,7 @@ function Customer({ id, theme }: { id: string; theme: Theme }): ReactNode {
   }
 }
 
-function MorePages({ id, theme }: { id: string; theme: Theme }): ReactNode {
+function morePage(id: string, theme: Theme): ReactNode {
   switch (id) {
     case "v104-pages-billing":
       return (
@@ -306,7 +306,7 @@ function MorePages({ id, theme }: { id: string; theme: Theme }): ReactNode {
   }
 }
 
-function Ops({ id }: { id: string }): ReactNode {
+function opsPage(id: string): ReactNode {
   switch (id) {
     case "v104-pages-ops-first":
       return (
@@ -332,9 +332,8 @@ function Ops({ id }: { id: string }): ReactNode {
 }
 
 export function MockView({ id, theme }: { id: string; theme: Theme }) {
-  const entry = MOCKS.find((m) => m.id === id);
-  if (!entry) return <p>この状態はまだありません：{id}</p>;
-  if (entry.ticket === "K-1405") return <Customer id={id} theme={theme} />;
-  if (entry.ticket === "K-1406") return <MorePages id={id} theme={theme} />;
-  return <Ops id={id} />;
+  // 描く物は状態の id だけで決める（持ち主のチケットが替わっても絵は変わらない・K-1681）。描く物が無い id は空にせず知らせる
+  const missing = <p>この状態はまだありません：{id}</p>;
+  if (!MOCKS.some((m) => m.id === id)) return missing;
+  return customerPage(id, theme) ?? morePage(id, theme) ?? opsPage(id) ?? missing;
 }
