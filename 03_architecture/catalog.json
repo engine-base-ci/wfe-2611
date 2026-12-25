@@ -905,7 +905,9 @@
     "sessions"
    ],
    "status": "作った",
-   "owner_tickets": []
+   "owner_tickets": [
+    "K-1613"
+   ]
   },
   {
    "op": "takeEmbeddingQueries",
@@ -920,7 +922,9 @@
     "sessions"
    ],
    "status": "作った",
-   "owner_tickets": []
+   "owner_tickets": [
+    "K-1613"
+   ]
   },
   {
    "op": "putTicketEmbedding",
@@ -935,7 +939,9 @@
     "sessions"
    ],
    "status": "作った",
-   "owner_tickets": []
+   "owner_tickets": [
+    "K-1613"
+   ]
   },
   {
    "op": "takeEmbeddingTargets",
@@ -950,7 +956,9 @@
     "sessions"
    ],
    "status": "作った",
-   "owner_tickets": []
+   "owner_tickets": [
+    "K-1613"
+   ]
   },
   {
    "op": "getFileForBridge",

@@ -332,10 +332,10 @@ API 363（作った 321・後のフェーズの行為だけ 20）・前の道す
 | `revokeMyDevice` | DELETE /api/v1/bridge/devices/:id | 削除（bridge）— 自分の PC をつなぐ | F3 | 作った | K-362 |
 | `checkMyDeviceBrowser` | POST /api/v1/bridge/devices/:id/browser-check | 作成・実行（bridge）— 自分の PC をつなぐ | F3 | 作った | K-365 |
 | `askDeviceProbe` | POST /api/v1/bridge/devices/:id/probe | 作成・実行（bridge）— 自分の PC をつなぐ | F3 | 作った | K-1510 |
-| `getBridgeEmbeddingModel` | GET /api/v1/bridge/embedding-model | 取得（bridge）— 自分の PC をつなぐ | F3 | 作った |  |
-| `takeEmbeddingQueries` | POST /api/v1/bridge/embedding-queries/take | 作成・実行（bridge）— 自分の PC をつなぐ | F3 | 作った |  |
-| `putTicketEmbedding` | POST /api/v1/bridge/embeddings | 作成・実行（bridge）— 自分の PC をつなぐ | F3 | 作った |  |
-| `takeEmbeddingTargets` | POST /api/v1/bridge/embeddings/take | 作成・実行（bridge）— 自分の PC をつなぐ | F3 | 作った |  |
+| `getBridgeEmbeddingModel` | GET /api/v1/bridge/embedding-model | 取得（bridge）— 自分の PC をつなぐ | F3 | 作った | K-1613 |
+| `takeEmbeddingQueries` | POST /api/v1/bridge/embedding-queries/take | 作成・実行（bridge）— 自分の PC をつなぐ | F3 | 作った | K-1613 |
+| `putTicketEmbedding` | POST /api/v1/bridge/embeddings | 作成・実行（bridge）— 自分の PC をつなぐ | F3 | 作った | K-1613 |
+| `takeEmbeddingTargets` | POST /api/v1/bridge/embeddings/take | 作成・実行（bridge）— 自分の PC をつなぐ | F3 | 作った | K-1613 |
 | `sendHeartbeat` | POST /api/v1/bridge/heartbeat | 作成・実行（bridge）— 自分の PC をつなぐ | F3 | 作った | K-57,K-1510 |
 | `createPairingCode` | POST /api/v1/bridge/pairing-codes | 作成・実行（bridge）— 自分の PC をつなぐ | F3 | 作った | K-57,K-1512 |
 | `reportProbeResult` | POST /api/v1/bridge/probes/:id/result | 作成・実行（bridge）— 自分の PC をつなぐ | F3 | 作った | K-1510 |
