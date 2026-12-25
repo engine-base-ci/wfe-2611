@@ -2,7 +2,7 @@
 
 > 生成物（`python3 scripts/ci/build_catalog.py`）。手で直さない。チケットを切るときは、まずここを探す。使えるなら依存として書き、無いときだけ作る（D-128.125・D-128.129）。
 
-API 359（作った 317・後のフェーズの行為だけ 20）・前の道すじ 16・表 166・画面の部品 26・共通の処理 13・エラー 541・部品 84・設定 48
+API 363（作った 321・後のフェーズの行為だけ 20）・前の道すじ 16・表 170・画面の部品 26・共通の処理 13・エラー 541・部品 85・設定 49
 
 ## 共通の処理
 
@@ -77,6 +77,9 @@ API 359（作った 317・後のフェーズの行為だけ 20）・前の道す
 | `custom_fields` | skeleton | F9 | F4 | ○ |
 | `distribution_versions` | internal |  |  |  |
 | `distributions` | skeleton | F12 |  |  |
+| `embedding_models` | internal |  |  |  |
+| `embedding_queries` | internal |  |  |  |
+| `embedding_workers` | internal |  |  |  |
 | `error_events` | internal |  |  |  |
 | `export_jobs` | skeleton |  |  |  |
 | `guest_group_members` | skeleton |  |  |  |
@@ -122,6 +125,7 @@ API 359（作った 317・後のフェーズの行為だけ 20）・前の道す
 | `schema_migrations` | internal |  |  |  |
 | `scope_memberships` | skeleton | F10 |  |  |
 | `scopes` | skeleton | F10 |  |  |
+| `search_embeddings` | internal |  |  |  |
 | `security_events` | skeleton | F1,F10,F12 |  | ○ |
 | `sessions` | skeleton | F1,F10,F12,F3 |  | ○ |
 | `status_incidents` | skeleton | F12 | F1 | ○ |
@@ -328,6 +332,10 @@ API 359（作った 317・後のフェーズの行為だけ 20）・前の道す
 | `revokeMyDevice` | DELETE /api/v1/bridge/devices/:id | 削除（bridge）— 自分の PC をつなぐ | F3 | 作った | K-362 |
 | `checkMyDeviceBrowser` | POST /api/v1/bridge/devices/:id/browser-check | 作成・実行（bridge）— 自分の PC をつなぐ | F3 | 作った | K-365 |
 | `askDeviceProbe` | POST /api/v1/bridge/devices/:id/probe | 作成・実行（bridge）— 自分の PC をつなぐ | F3 | 作った | K-1510 |
+| `getBridgeEmbeddingModel` | GET /api/v1/bridge/embedding-model | 取得（bridge）— 自分の PC をつなぐ | F3 | 作った |  |
+| `takeEmbeddingQueries` | POST /api/v1/bridge/embedding-queries/take | 作成・実行（bridge）— 自分の PC をつなぐ | F3 | 作った |  |
+| `putTicketEmbedding` | POST /api/v1/bridge/embeddings | 作成・実行（bridge）— 自分の PC をつなぐ | F3 | 作った |  |
+| `takeEmbeddingTargets` | POST /api/v1/bridge/embeddings/take | 作成・実行（bridge）— 自分の PC をつなぐ | F3 | 作った |  |
 | `sendHeartbeat` | POST /api/v1/bridge/heartbeat | 作成・実行（bridge）— 自分の PC をつなぐ | F3 | 作った | K-57,K-1510 |
 | `createPairingCode` | POST /api/v1/bridge/pairing-codes | 作成・実行（bridge）— 自分の PC をつなぐ | F3 | 作った | K-57,K-1512 |
 | `reportProbeResult` | POST /api/v1/bridge/probes/:id/result | 作成・実行（bridge）— 自分の PC をつなぐ | F3 | 作った | K-1510 |
@@ -580,6 +588,7 @@ API 359（作った 317・後のフェーズの行為だけ 20）・前の道す
 | `MAIL_SUPPRESS_PREFIX` | 本番は空のまま（必ず送る）・staging は `delivered+`（試験の宛先だけ送らず箱に残す・D-140.5・D-140.1 を改めた 2026-12-23） |
 | `BRIDGE_RELEASE_DIR` | 作った Bridge のインストーラを手元のフォルダから配る（開発だけ。staging／本番は空にして BRIDGE_RELEASE_BASE の置き場から配る） |
 | `BRIDGE_RELEASE_BASE` | 空＝まだ配布していない（画面は「まだ配布していません」と言い、自動更新も見に行かない） |
+| `BRIDGE_MODEL_BASE` | 空＝まだ配っていない（本人の PC は埋め込みを作らず、探す口は言葉の検索だけ）。配るファイルの名前と指紋は表 embedding_models の行が持つ |
 | `KANAME_EDGE_SECRET` | 画面と口の両方のプロジェクトに同じ値をサーバーだけの環境変数で入れる（NEXT_PUBLIC にしない）。空なら写した頭を消すだけ。値は K-263 で入れる |
 | `KANAME_EDGE_ECHO` | 確かめの口 GET /api/edge/echo を開く（1 で開く）。staging の確かめ（scripts/ci/staging_edge_check.py）の間だけ。本番には入れない |
 | `BILLING_TERMS` | 請求書の画面の支払い条件（K-958）。空なら「請求書払い ・ 月末締め 翌月 1 日に出す ・ 月末払い」 |
@@ -605,6 +614,7 @@ API 359（作った 317・後のフェーズの行為だけ 20）・前の道す
 | `@fontsource-variable/noto-sans-jp` | 記録にある名前のまま |
 | `@hono/node-server` | API を Node で動かす |
 | `@hookform/resolvers` | 入力の形を Zod で確かめる |
+| `@huggingface/transformers` | 本人の PC（Bridge）で検索の埋め込みを作る（Ruri v3 の ONNX を onnxruntime-node で動かす・駄目なら WASM・K-1613） |
 | `@playwright/mcp` | 記録にある名前のまま |
 | `@playwright/test` | 実ブラウザの試験 |
 | `@svar-ui/react-gantt` | 記録にある名前のまま |

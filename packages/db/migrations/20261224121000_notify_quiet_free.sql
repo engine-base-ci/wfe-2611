@@ -1,4 +1,4 @@
--- 20261224120000 静かにする時間を曜日・時刻・祝日で自由に選ぶ形にする（K-1593・D-192.11・D-154.60 を改める・関門 C2）
+-- 20261224121000 静かにする時間を曜日・時刻・祝日で自由に選ぶ形にする（K-1593・D-192.11・D-154.60 を改める・関門 C2）
 --
 -- 前の形：notification_settings.quiet_hours（0075）は { "preset": "weekdays_night_weekend" | "every_night" | "weekend_only" | "off" } だけ。
 -- 新しい形：{ "night": { "start": "HH:MM", "end": "HH:MM" } | null, "off_days": ["mon".."sun"], "holidays": boolean }。

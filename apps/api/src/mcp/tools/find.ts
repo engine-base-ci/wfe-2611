@@ -50,7 +50,7 @@ export const tools: readonly McpTool[] = [
     name: "search",
     title: "Kaname を探す",
     description:
-      "チケット・決定・自分の会話・ナレッジを、呼んだ人が見られる物だけから探します（kinds で種類を絞り、limit で件数を決めます）。",
+      "チケット・決定・自分の会話・ナレッジを、呼んだ人が見られる物だけから探します（kinds で種類を絞り、limit で件数を決めます）。チケットの snippet は 1 行目が番号と段の名前です。本文だけで当たった時は、snippet の 2 行目に一致した所の前後の抜き書きが入ります。チケットは 番号 → 題名 → 本文の一致の順に並び、意味が近い物もその後ろに出ます（本人の PC がつながっている時だけ）。どちらで探したかは答えの meta.mode で分かります。lexical の時は、言葉の一致だけで探した結果です（意味の近さでは探せていません。言い換えた言葉でも探してください）。hybrid の時は意味の近いチケットも入っています。",
     readOnly: true,
     destructive: false,
     group: "view",

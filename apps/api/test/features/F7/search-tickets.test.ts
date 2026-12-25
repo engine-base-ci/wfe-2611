@@ -43,12 +43,12 @@ afterAll(async () => {
 });
 
 describe("K-468 探す口：チケットの探し方と答えの形", () => {
-  it("K468-API-001 0 件：200・body は { data: [] } だけ（meta も総数も無い）・Cache-Control に private と no-store", async () => {
+  it("K468-API-001 0 件：200・body は { data: [], meta: { mode: lexical } } だけ（総数も続きも無い。meta は言葉だけで探した印の mode だけ・K-1614）・Cache-Control に private と no-store", async () => {
     const w = await world();
     await make(w, { title: "別の題名" });
     const r = await search(f(), w.me, qs("見つからない言葉"));
     expect(r.status).toBe(200);
-    expect(await r.json()).toEqual({ data: [] });
+    expect(await r.json()).toEqual({ data: [], meta: { mode: "lexical" } });
     const cache = r.headers.get("cache-control") ?? "";
     expect(cache).toContain("private");
     expect(cache).toContain("no-store");

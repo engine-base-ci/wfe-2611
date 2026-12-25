@@ -6,6 +6,7 @@ import { searchConversations } from "./conversations.js";
 import { searchDecisions } from "./decisions.js";
 import { searchKnowledge } from "./knowledge.js";
 import { searchTickets } from "./tickets.js";
+import type { QueryVector } from "./vector.js";
 
 /** 種類の順（答えの並びもこの順：チケット → 決定 → 会話 → ナレッジ） */
 export const KINDS = ["ticket", "decision", "conversation", "knowledge"] as const;
@@ -28,6 +29,8 @@ export interface SearchInput {
   number: string;
   /** 種類ごとの上限（1〜5） */
   limit: number;
+  /** 検索語のベクトル（形と使用中のモデルを確かめた物・K-1614）。無い・null は言葉の一致だけで探す。使うのはチケットの探し方だけ */
+  vector?: QueryVector | null;
 }
 /** 種類ごとの探し方。行の守りの中の接続（withTenant）で読む。種類の中の並びと上位 limit 件は探し方が決める */
 export type Searcher = (cl: pg.PoolClient, input: SearchInput) => Promise<SearchHit[]>;
