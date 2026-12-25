@@ -10,12 +10,14 @@ from __future__ import annotations
 import json
 import pathlib
 import re
+import sys
 import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent.parent
 PARENT = ROOT / "11_tickets" / "K-213.md"
 TICKETS = ROOT / "11_tickets"
-INDEX = TICKETS / "tickets.json"
+sys.path.insert(0, str(ROOT / "scripts" / "tickets"))
+import build_index  # noqa: E402  チケットの一覧は md から読む（K-1650）
 LOG = ROOT / "01_hearing" / "決定ログ_進行中.md"
 
 ALL = ([f"S{i}" for i in range(1, 10)] + [f"T{i}" for i in range(1, 12)] + [f"C{i}" for i in range(1, 14)]
@@ -75,7 +77,7 @@ class ParentTest(unittest.TestCase):
     def test_K213_DP_003_children_table_in_index(self) -> None:
         """K213-DP-003 子とやる順の表に出るチケット（K-233〜K-237 の範囲も開く）が、全部 tickets.json に在る。
         ただし形の欄が「全欄・試験つき」のチケット（最初の波）は自分の md と試験を自分で運ぶので、まだ本線に無くてよい"""
-        ids = {t["id"] for t in json.loads(INDEX.read_text(encoding="utf-8"))["tickets"]}
+        ids = {t["id"] for t in build_index.load()}
         named: set[str] = set()
         wave: set[str] = set()
         for r in table_rows(section(PARENT.read_text(encoding="utf-8"), "子とやる順")):

@@ -23,6 +23,7 @@ import datetime as _dt
 import json
 import os
 import re
+import subprocess
 import sys
 from pathlib import Path
 from typing import Any
@@ -881,6 +882,10 @@ def build_arg_parser() -> argparse.ArgumentParser:
 def main(argv: list[str] | None = None) -> int:
     args = build_arg_parser().parse_args(argv)
     project_root = Path(args.project_root).resolve()
+    rows_py = project_root / "scripts" / "tickets" / "ticket_rows.py"
+    if rows_py.is_file():   # チケットの一覧は版に入れない（K-1650）。印を見る前に今の md から作る
+        subprocess.run([sys.executable, "-c", "import sys; sys.path.insert(0, sys.argv[1]); import ticket_rows; ticket_rows.ensure()",
+                        str(rows_py.parent)], check=True)
     payload = run_validation(project_root, args.tier)
 
     overall = payload["overall"]
