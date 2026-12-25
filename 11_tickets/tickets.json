@@ -79604,6 +79604,7 @@
    "changes": [
     "apps/web/lib/auth/login-href.ts",
     "apps/web/lib/auth/session.tsx",
+    "apps/web/lib/auth/signed-in-layout.tsx",
     "apps/web/lib/auth/index.ts",
     "apps/web/lib/api/query.tsx",
     "\"apps/web/app/(work)/settings/layout.tsx\"",

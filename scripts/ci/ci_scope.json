@@ -9509,6 +9509,7 @@
     "apps/web/app/(outside)/mfa-setup/**",
     "apps/web/app/(outside)/oauth/**",
     "apps/web/lib/auth/session.tsx",
+    "apps/web/lib/auth/signed-in-layout.tsx",
     "apps/web/lib/auth/login-href.ts"
    ],
    "tests": [
