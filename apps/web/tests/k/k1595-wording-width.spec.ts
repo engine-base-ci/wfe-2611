@@ -117,7 +117,11 @@ for (const w of NARROW) {
     await expect(band(page)).toBeVisible();
     for (const name of ["マイルストーン", "AI に任せている"]) {
       const box = field(page, name);
-      const label = band(page).locator('.k-kselect[data-size="bar"]').filter({ has: box }).locator(".k-label");
+      // has の中は外側の欄から探すので、帯（region）を起点にした box は渡さない（渡すと 1 つも当たらない）
+      const label = band(page)
+        .locator('.k-kselect[data-size="bar"]')
+        .filter({ has: page.getByRole("combobox", { name, exact: true }) })
+        .locator(".k-label");
       await expect(label, name).toHaveText(name);
       const s = await shape(label);
       expect(s.lines, `項目名「${name}」が 1 行`).toBe(1);
