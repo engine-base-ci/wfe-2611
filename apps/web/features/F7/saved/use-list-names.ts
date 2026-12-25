@@ -8,6 +8,7 @@ import { useCallback, useState } from "react";
 import { fieldsOfKinds, type CustomFieldDef } from "@/features/F4/ticket-list/custom-fields";
 import { call } from "@/lib/api/call";
 import { LIST_KINDS_KEY, LIST_STAGES_KEY } from "@/lib/api/master-keys";
+import { LIST_MEMBER_NAMES_KEY, MEMBER_NAMES_FRESH_MS } from "@/lib/api/member-names";
 
 export interface NameItem {
   id: string;
@@ -28,7 +29,7 @@ export interface StageItem extends ColorItem {
 }
 
 const ONCE = { retry: false, staleTime: Infinity, refetchOnWindowFocus: false, refetchOnReconnect: false } as const;
-export const MEMBERS_KEY = ["list-names", "members"] as const;
+export const MEMBERS_KEY = LIST_MEMBER_NAMES_KEY;
 export const KINDS_KEY = LIST_KINDS_KEY;
 export const STAGES_KEY = LIST_STAGES_KEY;
 
@@ -78,7 +79,13 @@ export async function readStages(): Promise<StageItem[]> {
 
 /** 人と種別の名前。読めないあいだ・読めなかったときは空（選びは「すべて」だけ）。enabled を省くと読む（K-479 の保存の小窓の呼び方） */
 export function useListNames(enabled = true): { people: readonly NameItem[]; kinds: readonly ColorItem[] } {
-  const people = useQuery({ queryKey: MEMBERS_KEY, queryFn: readMembers, enabled, ...ONCE });
+  const people = useQuery({
+    queryKey: MEMBERS_KEY,
+    queryFn: readMembers,
+    enabled,
+    ...ONCE,
+    staleTime: MEMBER_NAMES_FRESH_MS,
+  });
   const kinds = useQuery({ queryKey: KINDS_KEY, queryFn: readKinds, enabled, ...ONCE });
   return { people: people.data ?? [], kinds: kinds.data ?? [] };
 }

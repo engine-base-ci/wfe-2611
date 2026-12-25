@@ -8,6 +8,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useRef, useState } from "react";
 import { call, type CallErr } from "@/lib/api/call";
+import { rereadMemberNames } from "@/lib/api/member-names";
 import { SCREEN } from "./use-members";
 import type { MemberGroup, MemberRow } from "./views";
 
@@ -118,10 +119,11 @@ export function useGuestGroupEdit() {
   const remove = useCallback(
     async (id: string): Promise<EditResult> => {
       const r = await call("deleteGuestGroup", { params: { id }, screenId: SCREEN });
+      if (r.ok) void rereadMemberNames(qc); // 中のゲストも会社から抜ける
       if (r.ok || r.status === 404) await reload();
       return r.ok ? { ok: true } : { ok: false, error: r };
     },
-    [reload],
+    [qc, reload],
   );
   return { rename, remove };
 }
@@ -158,6 +160,7 @@ export function useGuestAct(onResult: (r: GuestActResult) => void) {
     try {
       const r = await call(ACT_OP[t.act], { params: { id: t.id }, body: {} as never, screenId: SCREEN });
       if (r.ok || r.kind !== "step_up") needStepUp.current = false;
+      if (r.ok) void rereadMemberNames(qc);
       if (r.ok || r.status === 404 || RELOAD_CODES.includes(r.code))
         await qc.invalidateQueries({ queryKey: GUEST_GROUPS_KEY });
       if (r.ok) return onResult({ ok: true });
