@@ -40,7 +40,11 @@ export function createCreateMyWorkspace(d: CreateMyWorkspaceDeps) {
       const who = await loginOf(d.auth, a);
       if (!who) return unauthenticated;
       const v = await withTenant(d.appPool, a.ctx, async (cl) => {
-        const r = await cl.query<{ v: Answer }>("select app.me_create_workspace($1, $2, $3) as v", [name, who.userId, who.sid]);
+        const r = await cl.query<{ v: Answer }>("select app.me_create_workspace($1, $2, $3) as v", [
+          name,
+          who.userId,
+          who.sid,
+        ]);
         return r.rows[0]!.v;
       });
       if ("error" in v) return v.error === "invalid" ? invalid : unauthenticated;

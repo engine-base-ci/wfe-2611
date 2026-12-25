@@ -73,7 +73,9 @@ describe("K-1916 一覧から招待を受ける（acceptMyInvitation）", () => 
       [w.other.tenantId, await loginOf(w.member)],
     );
     expect(tm.n).toBe(1);
-    const inv = await h.one<{ a: string | null }>("select accepted_member_id as a from invitations where id = $1", [id]);
+    const inv = await h.one<{ a: string | null }>("select accepted_member_id as a from invitations where id = $1", [
+      id,
+    ]);
     expect(inv.a).toBe(now.m);
   });
 
@@ -118,7 +120,9 @@ describe("K-1916 一覧から招待を受ける（acceptMyInvitation）", () => 
     const r = await accept(w.member, id, cur.auth);
     expect(r.status).toBe(409);
     expect((await h.json(r)).code).toBe("E-INV-007");
-    const inv = await h.one<{ a: string | null }>("select accepted_member_id as a from invitations where id = $1", [id]);
+    const inv = await h.one<{ a: string | null }>("select accepted_member_id as a from invitations where id = $1", [
+      id,
+    ]);
     expect(inv.a).toBeNull();
   });
 
