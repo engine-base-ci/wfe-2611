@@ -398,3 +398,19 @@
 .k-uh-peek-host {
   display: block;
 }
+/* 外枠が画面の高さに固定される幅（components/k/shell.css「画面の固定」）では、帯の残りの高さを外枠に渡す（下がはみ出さない・K-1880） */
+@media (min-width: 768px) and (min-height: 480px) {
+  .k-uh-peek-host {
+    display: flex;
+    flex-direction: column;
+    height: var(--k-c-kn-pane-height);
+  }
+  .k-uh-peek-host > .k-uh-peek-bar {
+    flex: none;
+  }
+  .k-uh-peek-host > :not(.k-uh-peek-bar, .k-uh-peek-frame) {
+    flex: 1 1 0;
+    height: auto;
+    min-height: 0;
+  }
+}

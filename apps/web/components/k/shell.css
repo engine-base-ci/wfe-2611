@@ -698,6 +698,10 @@ button.k-ws-switch {
   .k-work {
     min-height: 0;
   }
+  /* 左のバーは外枠の高さに合わせる（外枠の上に帯があると、画面の高さより低い） */
+  .k-nav {
+    height: auto;
+  }
   .k-main {
     /* 中の sr-only（position: absolute）が箱の外へ出て、頁全体を伸ばさないように */
     position: relative;
