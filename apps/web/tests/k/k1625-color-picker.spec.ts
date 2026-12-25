@@ -166,7 +166,9 @@ for (const theme of THEMES) {
     await page.getByRole("button", { name: "先方の返事待ちを直す", exact: true }).click();
     const g = colors(row(page, "先方の返事待ち").locator(".k-f9s-stage-edit"));
     const radio = (k: ColorKey) => g.getByRole("radio", { name: COLOR_NAMES[k], exact: true });
-    const cell = (k: ColorKey) => g.locator("label").filter({ has: radio(k) });
+    // has の中は label から探すので、外側（g）を起点にした radio は渡さない（渡すと 1 つも当たらない）
+    const cell = (k: ColorKey) =>
+      g.locator("label").filter({ has: page.getByRole("radio", { name: COLOR_NAMES[k], exact: true }) });
     await expect(radio("amber")).toBeChecked();
     await radio("amber").focus();
     const from = COLOR_KEYS.indexOf("amber");
