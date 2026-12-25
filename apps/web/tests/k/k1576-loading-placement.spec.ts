@@ -5,6 +5,7 @@
 //     ・共通の部品（.k-page-loading-body）が 1 つ以上出ている。まっさらでない。積み石（入口の箱の形）を外枠の中で使わない。部品を通さない棒の箱が無い
 //     ・置かれた所の幅いっぱい（包みと親の内側の幅の差が 1px 以内）
 //     ・上との間が ABOVE の中・左右の間が SIDE 以上（上の帯・見出し・枠線・画面の端にくっつかない）
+//     ・枠が二重でない（K-1630：棒の箱が枠線を持つ形を、枠線のある箱の中に置かない。/ai/done の箱の中の箱を止める）
 //   道を足したら ROUTES に足す（足し忘れは K1576-UI-900 が app の page.tsx と突き合わせて赤にする）。
 //   ログインと外枠は本物（社内）・前からの差し替え ops-mock（運営）。固定の待ちは使わない。行 ID は 11_tickets/K-1576.md の表と 1 対 1。
 import { appendFileSync, readdirSync, statSync } from "node:fs";
@@ -12,7 +13,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, test, type Page } from "@playwright/test";
 import { API, loginAs, setupDone, signupViaApi } from "../_lib/api";
-import { LOADING_BODY, measureLoading, type LoadingMeasure } from "./loading-kit";
+import { LOADING_BODY, measureFrames, measureLoading, type LoadingFrames, type LoadingMeasure } from "./loading-kit";
 import { local, mockOps, shellOf, signInOps, uid } from "./ops-mock";
 
 const ID = "0193c5a0-0000-7000-8000-00000000aaaa";
@@ -106,8 +107,8 @@ const record = (row: Record<string, unknown>) => {
 };
 
 /** 測った値が決まりの中かを見る（REPORT があるときは書き出すだけ） */
-function check(where: string, width: number, m: LoadingMeasure): void {
-  record({ where, width, ...m });
+function check(where: string, width: number, { m, frames }: Settled): void {
+  record({ where, width, ...m, frames });
   if (REPORT) return;
   expect(m.main, `${where}：外枠の本文（#k-main）が無い（いまの道 ${m.url}）`).toBe(true);
   expect(m.blank, `${where}：本文がまっさら`).toBe(false);
@@ -122,10 +123,22 @@ function check(where: string, width: number, m: LoadingMeasure): void {
     expect(b.left, `${at}：左との間 ${b.left}px が狭い`).toBeGreaterThanOrEqual(sideMin(width));
     expect(b.right, `${at}：右との間 ${b.right}px が狭い`).toBeGreaterThanOrEqual(sideMin(width));
   }
+  expect(frames.length, `${where}：枠を読んだ部品の数`).toBe(m.bodies.length);
+  for (const [i, f] of frames.entries())
+    expect(
+      f.framed && f.holders.length > 0,
+      `${where} の ${i + 1} つ目：枠が二重（棒の箱が枠線を持ち、置く側 ${f.holders.join("・")} も枠線を持つ）`,
+    ).toBe(false);
+}
+
+/** 測った値（置かれ方と、枠の重なり） */
+interface Settled {
+  m: LoadingMeasure;
+  frames: LoadingFrames[];
 }
 
 /** 読み込み中の部品が出て、位置が動かなくなるまで待ってから測る */
-async function settle(page: Page): Promise<LoadingMeasure> {
+async function settle(page: Page): Promise<Settled> {
   // REPORT（手元で値を書き出すとき）は、部品が出ない頁も測って書き出す
   const shown = expect(page.locator(LOADING_BODY).first()).toBeVisible(REPORT ? { timeout: 4000 } : undefined);
   await (REPORT ? shown.catch(() => undefined) : shown);
@@ -140,7 +153,7 @@ async function settle(page: Page): Promise<LoadingMeasure> {
       return prev === last;
     })
     .toBe(true);
-  return m;
+  return { m, frames: await measureFrames(page) };
 }
 
 /** 頁のデータの口を止める（答えない）。data：外枠・役・ログインの口は通す。all：GET を全部止める */

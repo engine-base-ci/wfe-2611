@@ -79252,8 +79252,8 @@
    ],
    "sections": {
     "目的": "読み込み中の表示を、全部の頁で 1 つの部品（LoadingBody）と 1 つの置き方にそろえる。\n出どころ：外枠の中の頁の読み込み中（D-144.9）。決める人の指摘（2026-12-24 11:04）。\n\n### 起きていたこと（決める人 2026-12-24 11:04）\n\n「各タブに行った時に、読み込みのデザインがそれぞれで違う。ギリギリまで開いていたり、小さくなっていたり、上とくっついていたり。同じ部品を使っているなら、ずれるのはおかしい」\n\n### 測った事実（main 113c363＋#238 の上・本番の組み立て・実 Chrome・幅 1440・口の答えを止めたまま開く）\n\n部品は同じ（共通の `Loading`＝`LoadingBody`・`.k-page-loading-body`）。ずれていたのは置く側。\n\n| 類                       | 頁                                                                                                                                                                                                                                  | 測った値（本文 #k-main に対して）            | コードの原因                                                                      |\n| ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------- | --------------------------------------------------------------------------------- |\n| 上と端にくっつく         | /inquiry・/inquiry/:id・/notices・/notices/:id・/settings/template-updates・/workspace/ticket-settings（役を待つ間）                                                                                                                | 左 0・右 0・上 0・幅 1224（本文いっぱい）    | 頁の枠（`PageBody`）を描く前に `<Loading />` を外枠の本文へ直に返している         |\n| 小さい                   | /tickets（自分に関わるもの）                                                                                                                                                                                                        | 幅 258（ほかは 1176）                        | 横に並べる枠（`.k-list-body`＝flex）の中で、中身の幅に縮む                        |\n| 形が違う・左上にくっつく | /requests・/requests/:id                                                                                                                                                                                                            | 積み石（`BrandLoading`）・左 0・上 0・幅 560 | 外枠の中の頁なのに入口の箱の形を使い、枠なしで返している（K-1401 の表の分け違い） |\n| 上にくっつく             | /ai/done                                                                                                                                                                                                                            | 上との間 0（道具の帯のすぐ下）・箱の中に箱   | 余白の無い箱（`.k-room-flush`）の中に箱の形を置いている                           |\n| まっさら                 | /settings/credentials（設定の段を待つ間）・運営の 12 頁（/ops/billing・/ops/billing/template・/ops/skills・operations・plans・plans/history・plans/new・plans/proposals/:id・templates・/ops/support・/ops/team・/ops/tenants/:id） | 本文に何も無い                               | 門（`RequireSetup`）と運営の頁が、待つ間 `null` を返す                            |\n| 形が違う                 | 役を待つ間の `RequireRole`                                                                                                                                                                                                          | 字「確かめています」だけ                     | 前の画面の形のまま                                                                |\n\nそろっていた頁（上 12〜16・左右 24〜28・幅いっぱい）：/tickets?view=all・/approvals・/ai・/knowledge・/members・/audit・/billing・/notifications・/settings/company・/workspace/ai・/account・/account/ai・/mfa-setup・/setup/bridge・/ops・/ops/skills/plans/mcp。",
-    "実施事項": "直し（根：部品 1 つ・置き方 1 つ）。\n\n- 部品は `LoadingBody` の 1 つ（`Loading` はその別名のまま）。`components/k/skeleton.css`：包みは置かれた所の幅いっぱい（`width: stretch`）・`min-width: 0`。横に並べる枠の中でも縮まない。\n- 置き方は 1 つ：`LoadingBody` は頁の枠の中の、データが入る所にだけ置く。頁の枠をまだ描けない間（役・設定の段・最初の答え）は `PageLoading`（頁の枠＋見出し＋`LoadingBody`）を返す。題名が分からない頁は見出しの字の所を棒にする。\n- 余白の無い箱の中に置くときだけ `LoadingBody inset`（頁と同じ余白を自分で持つ）。/ai/done は箱 3 つのまま（K-1406 の決め answer=d467f54b07d4・案 B）inset を付ける。箱でなくなる幅（767 以下）は上の間だけ。\n- 上の表の頁を全部この置き方に直す。運営の頁は `isPending … return null` を `PageLoading` に替える（ログインへ移す間の `null` はそのまま）。\n- `RequireRole`・`RequireSetup` の待ちは `PageLoading`。\n- 届いた依頼は外枠の中の頁なので棒にする（`apps/web/test/k1401-skeleton-shape.test.ts` の積み石の表から外す＝14 → 13 ファイル）。\n- 変えない物：ログイン前の入口の箱・ゲストの場所・探す箱・鈴の箱の積み石（K-1401 の決め）・チケットの詳細の専用の棒（K-1482）・頁の枠ごとの間（一覧 12・自分の設定の頁 14・ほか 16）。",
-    "テスト仕様": "| ID            | 種類 | 見ること                                                                                                                                                                                                                                        |\n| ------------- | ---- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |\n| K1576-LIB-001 | 単体 | LoadingBody：inset で data-inset・無ければ付かない                                                                                                                                                                                              |\n| K1576-LIB-002 | 単体 | PageLoading：題名なしは h1 の字の所が棒・data-k-page-loading・label が読み上げの字。題名ありは h1 がその字                                                                                                                                      |\n| K1576-LIB-003 | 単体 | CSS：包みは width: stretch（前の書き方 2 つも）・min-width 0・data-inset のときだけ余白（トークン）                                                                                                                                             |\n| K1576-LIB-004 | 単体 | 運営の頁の *-screen.tsx に、答えを待つ間を何も描かずに返す所が無い（外枠の口を待つ所は除く）                                                                                                                                                    |\n| K1576-UI-1    | 統合 | 社内の外枠の頁 29 道 × 止め方 2（data・all）× 幅 2（1440・375）：共通の部品が 1 つ以上・まっさらでない・積み石なし・部品を通さない棒の箱なし・置かれた所の幅いっぱい（差 1px 以内）・上との間 12〜24・左右の間 16 以上（幅 768 未満は 12 以上） |\n| K1576-UI-2    | 統合 | 運営の頁 18 道 × 幅 2：同じ決まり                                                                                                                                                                                                               |\n| K1576-UI-900  | 統合 | app の (work)・(app)・(ops) の page.tsx が、測る道の表か測らない訳の表に全部載っている（頁を足して測り忘れたら赤）                                                                                                                              |",
+    "実施事項": "直し（根：部品 1 つ・置き方 1 つ）。\n\n- 部品は `LoadingBody` の 1 つ（`Loading` はその別名のまま）。`components/k/skeleton.css`：包みは置かれた所の幅いっぱい（`width: stretch`）・`min-width: 0`。横に並べる枠の中でも縮まない。\n- 置き方は 1 つ：`LoadingBody` は頁の枠の中の、データが入る所にだけ置く。頁の枠をまだ描けない間（役・設定の段・最初の答え）は `PageLoading`（頁の枠＋見出し＋`LoadingBody`）を返す。題名が分からない頁は見出しの字の所を棒にする。\n- 余白の無い箱の中に置くときだけ `LoadingBody inset`（頁と同じ余白を自分で持つ）。/ai/done は箱 3 つのまま（K-1406 の決め answer=d467f54b07d4・案 B）inset を付ける。箱でなくなる幅（767 以下）は上の間だけ。\n  - 2026-12-24 決める人の決め（K-1630 の続き）で替えた：/ai/done の箱（`.k-room-card.k-room-flush`）は枠線を持つので、置く所は `place=\"box\"`（余白は同じ・棒の箱の数 3 はそのまま・棒の箱の枠線と地は描かない＝枠の中に枠を作らない）。`inset` を呼ぶ所は無くなった（置く所は `place` で言う・K1630-LIB-005）。頁の全部の道の測り（K1576-UI-1・UI-2）に枠の重なり（`measureFrames`）を足した。\n- 上の表の頁を全部この置き方に直す。運営の頁は `isPending … return null` を `PageLoading` に替える（ログインへ移す間の `null` はそのまま）。\n- `RequireRole`・`RequireSetup` の待ちは `PageLoading`。\n- 届いた依頼は外枠の中の頁なので棒にする（`apps/web/test/k1401-skeleton-shape.test.ts` の積み石の表から外す＝14 → 13 ファイル）。\n- 変えない物：ログイン前の入口の箱・ゲストの場所・探す箱・鈴の箱の積み石（K-1401 の決め）・チケットの詳細の専用の棒（K-1482）・頁の枠ごとの間（一覧 12・自分の設定の頁 14・ほか 16）。",
+    "テスト仕様": "| ID            | 種類 | 見ること                                                                                                                                                                                                                                        |\n| ------------- | ---- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |\n| K1576-LIB-001 | 単体 | LoadingBody：inset で data-inset・無ければ付かない                                                                                                                                                                                              |\n| K1576-LIB-002 | 単体 | PageLoading：題名なしは h1 の字の所が棒・data-k-page-loading・label が読み上げの字。題名ありは h1 がその字                                                                                                                                      |\n| K1576-LIB-003 | 単体 | CSS：包みは width: stretch（前の書き方 2 つも）・min-width 0・data-inset のときだけ余白（トークン）                                                                                                                                             |\n| K1576-LIB-004 | 単体 | 運営の頁の *-screen.tsx に、答えを待つ間を何も描かずに返す所が無い（外枠の口を待つ所は除く）                                                                                                                                                    |\n| K1576-UI-1    | 統合 | 社内の外枠の頁 29 道 × 止め方 2（data・all）× 幅 2（1440・375）：共通の部品が 1 つ以上・まっさらでない・積み石なし・部品を通さない棒の箱なし・置かれた所の幅いっぱい（差 1px 以内）・上との間 12〜24・左右の間 16 以上（幅 768 未満は 12 以上）・枠が二重でない（棒の箱が枠線を持つ形を枠線のある箱の中に置かない・K-1630 で足した） |\n| K1576-UI-2    | 統合 | 運営の頁 18 道 × 幅 2：同じ決まり（枠が二重でない も同じ） |\n| K1576-UI-900  | 統合 | app の (work)・(app)・(ops) の page.tsx が、測る道の表か測らない訳の表に全部載っている（頁を足して測り忘れたら赤）                                                                                                                              |",
     "正のモック": "canvas: [全部の組]（読み込み中の表示は全部の頁に効く）。見た目の値（色・字・棒の形）は変えない。変えるのは置き方（幅・余白・上の間）だけで、その正は K1576-UI-1・UI-2 の測りの決まり。",
     "はじめの設定の門（K-1341 の決めを替える）": "- 決める人の決め（2026-12-24「そろえる」）：/settings/credentials で、はじめの設定の門（RequireSetup）が段を読む間と、設定を終えていない人を今の段へ戻している最中も、本文を空にせず `PageLoading` を出す。\n- K-1341 の「RequireSetup は変えない・本文の中が空」（K1341-UI-004）はこの決めで替わる。K1341-UI-004 は「本文は共通の読み込み中の形だけ」を見る。外枠が出ている所は同じ。\n- 戻している最中の `return null` は、読み込み中 → 空 → 次の頁、の一瞬の空白を作っていた（K957-UI-013 が CI で赤になった原因）。",
     "ついでに直った物": "- `scripts/ci/raw_length_ledger.json`：`lib/auth/role.tsx` の `text-[13.5px]`（役待ちの字）が無くなったので台帳から 1 行消す。\n- `apps/mcp-ui/lib/cards.generated.ts`：`skeleton.css` を写している生成物を作り直す。",
@@ -79294,6 +79294,40 @@
     "完了の条件": "- 手元で 型・単体（足した試験）・lint が緑、`integration.sh` の割り方を 20 組ぶん流して、全部のファイルがちょうど 1 回ずつ出る\n- PR の上で `ci` の回が緑。全体の時間を分ける前（27 分 38 秒）と並べて PR に書く"
    },
    "file": "11_tickets/K-1577.md"
+  },
+  {
+   "id": "K-1579",
+   "title": "【F4】チケットの詳細の見た目：窓の地の境目・書く欄の白い帯・やり取りをチャットの形に・期限を横 1 行に",
+   "milestone": "v1.0.7",
+   "area": "F4",
+   "assignee": "実装",
+   "fix_kind": "修正",
+   "decisions": [
+    "D-128.222"
+   ],
+   "affects": [
+    "@kaname/web"
+   ],
+   "canvas": [
+    "全部の組"
+   ],
+   "tests": [
+    "apps/web/tests/k/k1579-ticket-detail-look.spec.ts"
+   ],
+   "changes": [
+    "apps/web/features/F4/ticket-peek/ticket-peek.css",
+    "apps/web/features/F4/doc/notion/notion.css",
+    "apps/web/features/F6/thread/thread.css",
+    "apps/web/features/F6/thread/views.tsx"
+   ],
+   "sections": {
+    "目的": "チケットの詳細（右の窓・中央の窓・詳細の頁）の見た目を直す：窓の地の境目・書く欄の白い帯・やり取りをチャットの形に・期限を横 1 行に。\n出どころ：チケットの詳細の見た目（D-128.222）。決める人の指摘（2026-12-24 13:27〜13:32 の通話）。\n\n### 起きていたこと（決める人 2026-12-24 13:27〜13:32 の通話）\n\nチケットの詳細の出し方は 3 つ：① 右の窓（一覧でチケットを押す）／② 中央の窓（「中央で開く」）／③ 詳細の頁（「このチケットに移動する」）。\n\n4. ①②：一番下までスクロールすると、グレーと白の境目が見える。「子チケット・つながり」のカードが境目にくっつく。\n5. ①②：「書き込む」の所だけ白い帯になっている。\n6. やり取り・更新の記録をチャットのような見た目にしたい（置き場は今のまま）。\n7. ①②③：期限が過ぎたチケットで、炎・期限の日にち・「N 日過ぎ」が縦に 3 段に並ぶ。\n\n### 測った事実（main 54b69a3 の上・実 Chrome・本物の口と DB・幅 1440）\n\n| 番 | 測った値 | コードの原因 |\n| --- | --- | --- |\n| 4 | 窓 `.k-peek` の地は白（`--k-card`）・中の詳細 `section.k-root` の地は頁の色（`--k-page`）。中身の下（`.k-peek-body` の下の余白と、カードの下の余白）に窓の白が出る | `ticket-peek.css` の窓の地が、中に入れる詳細の地と違う色。カードの下の余白（margin）は詳細の箱の外に出るので、灰の地がカードの縁で終わる |\n| 5 | `.k-talk-composer` の地が白（`--k-card`） | `thread.css` の書く欄は、右のパネル（白）の下に置く前提で白い地を持つ。窓では灰の地の中に置かれる |\n| 6 | 書き込みは左に顔・右に字の 1 列。更新の記録は同じ列の小さな字 | `thread.css`（キャンバス TdTalk の形） |\n| 7 | 炎 y=372・日付 y=399・「3 日過ぎ」y=427（3 段） | 属性の値 `.k-prop-value` は並べ方を持たない箱。中の日付の欄（`.k-field.k-datefield`）が箱なので、前後の炎と「N 日過ぎ」が上下に分かれる（`notion.css`） |",
+    "実施事項": "直し。\n\n- 4：窓の地を中の詳細と同じ色（`--k-page`）にする。頭の帯（「中央で開く」・×）は外枠の上の帯と同じ白のまま。カードの下は窓の下の余白（同じ地）が続く。\n- 5：窓の中の書く欄は地を持たない（周りと同じ）。打つ箱（入力欄）は白のまま。\n- 6：書き込みの本文を吹き出しにする。ほかの人＝左・白い箱に細い縁／自分（直せる書き込み）＝右・色の付いた箱。更新の記録＝中央の小さな 1 行。口・データ・置き場（③ は右のパネル、①② は本文の下）は変えない。\n- 7：期限の行の値を横 1 行（炎 → 日付 → 「N 日過ぎ」）に並べる。幅が足りないときだけ折り返す。①②③ は同じ行の部品なので 1 か所で直る。",
+    "テスト仕様": "| ID | 種類 | 見ること |\n| --- | --- | --- |\n| K1579-UI-001 | 統合 | 本物の口で期限切れ（3 日）・子 1・書き込み 2 のチケットを作り、①②③ で：炎・日付・「3 日過ぎ」が同じ高さで左から順／①②：下までスクロールして窓の地＝詳細の地・書く欄の地なし・カードの下に余白 16 以上／自分の書き込みは顔が右・色つきの吹き出し・更新の記録は左端に寄らない |\n| K1579-UI-002 | 統合 | やり取りの下絵（/dev/mock/f6/talk-list・本番と同じ部品）幅 1440・375：ほかの人は顔が左で縁つき・自分は顔が右で別の色・横にはみ出さない |",
+    "前提と制約": "PM が決めたこと（決める人の決定ではない）。\n\n- 6 のチャットの形（左右の分け方・色・更新の記録を中央に）は PM の案。写真で決める人に見せる。\n- 4 で頭の帯を白のまま残した。\n- 「自分の書き込み」は、口の答えの「直せる」（can_edit）で見分ける（口は変えない）。",
+    "完了の条件": "- 上の「テスト仕様」の試験（K1579-UI-001・K1579-UI-002）が緑\n- PR の上で `ci` が緑"
+   },
+   "file": "11_tickets/K-1579.md"
   },
   {
    "id": "K-1580",
@@ -79449,6 +79483,208 @@
    "file": "11_tickets/K-1590.md"
   },
   {
+   "id": "K-1591",
+   "title": "【CI】今まで CI に入っていなかった試験を全部流し、赤を全部出す（画面の 39 ファイル・道具の 200 本）",
+   "milestone": "v1.0.7",
+   "area": "CI",
+   "assignee": "実装",
+   "fix_kind": "改修",
+   "decisions": [
+    "D-133.10",
+    "D-133.8"
+   ],
+   "affects": [
+    "@kaname/web"
+   ],
+   "tests": [
+    "apps/web/test/k1590-ci-two-stage.test.ts"
+   ],
+   "changes": [
+    ".github/workflows/ci.yml",
+    ".github/ci/new-ci/integration.sh",
+    ".github/ci/new-ci/extra-tools.sh",
+    "scripts/ci/ci_select/specs.mjs"
+   ],
+   "sections": {
+    "目的": "試験は全部 CI で流す（決める人 2026-12-24「ほとんどじゃなく全部」「全てを出した上で全ての赤で直せ」）。\n今の CI（K-1574）に入っていない試験を全部足し、最初の赤で止めずに最後まで流して赤を全部出す。赤は原因ごとにまとめて直し、全部緑になってから必須の `ci` に入れる。",
+    "今 CI に入っていない試験": "| 物 | 数 |\n|---|---|\n| `apps/web/tests/screens`（Playwright） | 33 ファイル（うち qa-b の 2 本は統合の組に入っている） |\n| `apps/web/tests` 直下（layout・reachability・shared・shell・shell-ops・ui・views） | 7 ファイル |\n| `apps/web/tests/fidelity`（キャンバスとの見た目の突き合わせ） | 1 ファイル |\n| `scripts/ci`・`.github/ci` の python の unittest（`*_test.py`・`test_*.py`） | 191 本 |\n| `scripts/ci` の node の試験（`*.test.mjs`） | 9 本 |\n\n`apps/e2e`（STG の通し試験 14 本）は STG が相手なので `staging-e2e.yml` のまま。",
+    "実施事項": "- `ci.yml` に job を 2 つ足す（どちらも `fail-fast: false`）\n  - `extra-playwright`（6 組）：`integration` と同じ steps（同じ台）で、`integration.sh` に `TARGETS` を渡して置き場を替える\n  - `extra-tools`（3 組）：`.github/ci/new-ci/extra-tools.sh`。python は `python3 <file>`、node は `node <file>` で 1 本ずつ流し、赤でも最後まで流して最後に赤を並べる\n  - 2 組とも 2 段目（`needs: [stage1]`・`if: !cancelled() && needs.stage1.result == 'success'`）で流し、必須の `ci` の `needs` に入れる（`R_EXTRA_PW`・`R_EXTRA_TOOLS` が success でなければ `ci` は 1）。`K1590-CI-001`・`003`・`006` を 5 つの組に合わせる\n- `integration.sh`：`TARGETS`（空白区切りの置き場）が渡されたら、決まった並びの代わりにそれを流す\n- `scripts/ci/ci_select/specs.mjs`：`integration.sh` に `playwright test` の行が 2 つになるので、字の並びを持つ行を読む",
+    "テスト仕様": "単体 `apps/web/test/k1590-ci-two-stage.test.ts`（K-1590 の試験を 5 つの組に合わせる）：\n- K1590-CI-001：`extra-playwright`・`extra-tools` も 1 段目の関門 `stage1` だけを待ち、success の時だけ流れる\n- K1590-CI-003：必須の `ci` が 2 組も待ち、飛ばされない\n- K1590-CI-006：2 組のどちらかが failure・skipped・cancelled・空なら `ci` は 1 で終わる（run の中身を bash で実際に流す）\n\n足した試験そのもの（画面 6 組・道具 3 組）は CI の回で全部流して確かめる。",
+    "完了の条件": "- PR の回で 2 つの job が最後まで流れ、赤の一覧（ファイル・試験の名前・訳）を原因ごとにまとめて出す\n- 赤を直し切って全部緑になったら、2 つの job を `ci` の `needs` に入れる（別のコミット）\n- 試験を通すために試験を緩めたり外したりしない。製品と決定のどちらに合わせるか迷う物は一覧にして決める人に聞く"
+   },
+   "file": "11_tickets/K-1591.md"
+  },
+  {
+   "id": "K-1598",
+   "title": "【試験】試験の土台は無い hooks のファイルを黙って読み飛ばさない（throw する）",
+   "milestone": "v1.0.7",
+   "area": "試験",
+   "assignee": "実装",
+   "fix_kind": "修正",
+   "decisions": [
+    "D-133.10",
+    "D-133.8"
+   ],
+   "affects": [
+    "@kaname/api"
+   ],
+   "tests": [
+    "apps/api/test/features/F10/k1598-harness-hooks-missing.test.ts"
+   ],
+   "changes": [
+    "apps/api/test/features/F10/me.harness.ts",
+    "apps/api/test/features/F10/admin.harness.ts",
+    "apps/api/test/features/F8/distribute.harness.ts",
+    "apps/api/test/features/F10/k1598-harness-hooks-missing.test.ts"
+   ],
+   "sections": {
+    "目的": "本線への PR を止める検査の単体（D-133.8・2 段の CI は D-133.10）が、原因の見えない赤で止まるのを無くす。\n\n試験の土台 `setupMe`（`apps/api/test/features/F10/me.harness.ts`）は、渡された hooks のファイルが無いと黙って読み飛ばす。\nPR #245 では K-1593 の試験が無い名前を渡し、口が 501 のまま 11 本が `Cannot read properties of undefined (reading 'quiet_hours')` で落ちた（原因が文に出ない）。\n\n### このチケットから外した物（K-1632 が本線で直した）\n\n初めは「`tenants` の truncate が、migration が運営の会社に置いた行（操作 `browser`・プラン `team`）を消したまま戻さない」も同じチケットで直していた\n（`packages/db/src/seeds.ts` の `KEEP_OPS` に `operations` を足す・`packages/db/test/rls.test.ts` が truncate の前後で写して戻す・単体 K1598-DB-001・002）。\n同じ穴を K-1632（PR #259）が先に本線で直したので、こちらからは落とした。二重にしない。\n\n| こちらに在った物 | K-1632 の物 |\n|---|---|\n| `KEEP_OPS` に `operations` を足す | 同じ行を足している（`packages/db/src/seeds.ts`） |\n| `rls.test.ts` が `keepOpsDefaults`／`restoreOpsDefaults` で挟む | 会社を消す道を 1 つの関数 `resetTenantsKeepingOps` にし、`rls.test.ts` と種がそれを通る。直に消す文は K1632-ORD-003 が止める |\n| K1598-DB-001（種の後も `browser`・`team` の行が同じ） | K1632-ORD-004（種を 2 回流しても運営の行が同じ） |\n| K1598-DB-002（`rls.test.ts` の形で消して入れ直す） | K1632-ORD-005（`rls.test.ts` と同じ消し方の後も運営の行が同じ） |",
+    "原因": "`apps/api/test/features/F10/me.harness.ts` の `h.ready` は `if (!existsSync(file)) return;`、`extraHooks` も `if (existsSync(p))` のときだけ読む。\n無い名前を渡すと hooks が 1 つも登録されず、口は 501 のまま。試験は答えの体を読む所で `undefined` を踏んで落ち、名前の誤りが文に出ない。\n同じ読み方：`apps/api/test/features/F10/admin.harness.ts`（`HOOKS_FILE` と足す 4 つ）・`apps/api/test/features/F8/distribute.harness.ts`（`HOOK_FILES`）。",
+    "実施事項": "- `me.harness.ts`：`hooksPath(name)` を足し、無ければ `[me.harness] hooks のファイルが無い：apps/api/src/hooks/<名前>（setupMe に渡した名前を確かめる）` で throw。\n  `setupMe` の頭（`beforeAll` を足す前）で 1 つ目の引数と `extraHooks` の全部を確かめる。`h.ready` の `existsSync` の読み飛ばしは外す。\n- `admin.harness.ts`・`distribute.harness.ts`：`h.ready` の読み飛ばしを、ファイルの道を出して throw する形に替える（名前は土台の中の定数）。\n- 今ある呼び出しの名前は全部実在する（`setupMe(` は 9 か所・渡している名前は 16 種類。`admin.harness.ts` の 5 つ・`distribute.harness.ts` の 2 つも実在）。\n\n### 変えない物\n\n- 試験の期待・`vitest.config.ts`・`.github/workflows/ci.yml`・`packages/db`（種と `rls.test.ts` は K-1632 の形のまま）。流し直し・順番の固定はしない。\n- 試験ファイルの中に直に書いた同じ読み方（`F10/workspace-logo`・`audit-search`・`audit-list`・`workspace-permissions`・`workspace-deletion`・`workspace-settings`・`invite-create`・`F11/guest-groups`・`F12/seat-limit` の各 `.test.ts`）は、道が定数で全部実在する。試験ファイルなのでこのチケットでは触らない。",
+    "テスト仕様": "単体 `apps/api/test/features/F10/k1598-harness-hooks-missing.test.ts`（DB は使わない）：\n\n| ID | 種類 | 見ること |\n|---|---|---|\n| K1598-UT-001 | 単体 | `setupMe` の 1 つ目の引数が無い名前：throw・文に `apps/api/src/hooks/<名前>` |\n| K1598-UT-002 | 単体 | 1 つ目は在る名前・`extraHooks` に無い名前が 1 つ：throw・文に無い方の名前 |",
+    "完了の条件": "- 手元で 型・eslint・prettier・`trace_gate.py`・`build_index.py --check`・`ci_spec_scripts.mjs` が緑（vitest と DB の試験は手元で流さない）\n- PR の上の回で `ci` が緑\n- 本線へは持ち主の確認の後に合わせる"
+   },
+   "file": "11_tickets/K-1598.md"
+  },
+  {
+   "id": "K-1599",
+   "title": "【F9】ページを足した直後、木の親フォルダが開かず新しいページが木に見えない事がある（読み直す前の木で 1 回だけ試して空振りする）",
+   "milestone": "v1.0.7",
+   "area": "F9",
+   "assignee": "実装",
+   "fix_kind": "修正",
+   "decisions": [
+    "D-152.3",
+    "D-152.14"
+   ],
+   "affects": [],
+   "mock": [
+    "kn-added"
+   ],
+   "tests": [
+    "apps/web/test/k1599-knowledge-tree-seed.test.ts",
+    "apps/web/tests/k/k1599-knowledge-tree-seed.spec.ts"
+   ],
+   "changes": [
+    "apps/web/features/F9/knowledge/shape.ts",
+    "apps/web/features/F9/knowledge/knowledge-page.tsx",
+    "\"apps/web/app/(dev)/dev/mock/f9/mocks.tsx\"",
+    "\"apps/web/app/(dev)/dev/mock/f9/render-tree-ops.tsx\"",
+    "apps/web/tests/k/f9-mock-kit.ts",
+    "apps/web/tests/k/k670-f9-parts-1.spec.ts"
+   ],
+   "sections": {
+    "目的": "ナレッジの木の「＋」でフォルダの中にページを足した直後、移った先の画面で親のフォルダが開かず、足したばかりのページが木に見えない事があるのを無くす。\n出どころ：個人から見える 1 つの木に物が貯まっていく（D-152.3）・物はナレッジのページ 1 つで棚とフォルダに置く（D-152.14）。K-684 の「木に新しいページが出る」（K684-UI-003）。\n見つけた所：CI の `quick-integration` で K684-UI-003 がときどき赤（PR #245・#252。どちらも F9 を変えていない）。試験の揺れではなく、製品の競合。\n\n### 起きていたこと\n\n1. `features/F9/knowledge/use-tree-ops.ts` の `submitAdd` は、`createKnowledgePage` が通ると `ctx.reload({ tree: true })`（木の読み直しを始めるだけ・待たない）の直後に `ctx.go(\"/knowledge/<新しい id>\")` で移る。\n2. `/knowledge/[id]` は Next の App Router の動的な区切りなので、id が替わると `KnowledgeBody` は作り直される（`next/dist/client/components/layout-router.js`：区切りの state の鍵は `id|<値>|d`・鍵が替わると木ごと作り直して state を捨てる）。\n   開いているフォルダの集合（`openFolders`）と「開き終えた印」（`seededFor`）は空から始まる。\n3. 木の答えは TanStack Query の覚え（`TREE_KEY`・`ApiProvider` は根に在るので作り直しをまたいで残る）から、すぐ渡る。\n   読み直しの答えが移りより後に届く回は、ここで渡るのは **読み直す前の木**（新しいページをまだ含まない）。\n4. `knowledge-page.tsx` の「初めから開くフォルダ」の effect は、木が在れば `seededFor` に今のページの id を書いてから `openPathOf` を呼ぶ。\n   `openPathOf` は「棚の直下に在る」と「木に無い」のどちらも空の並びで返すので、空振りしたのに「開き終えた」印が付く。\n5. 読み直した木（新しいページを含む）が届いても、effect は印を見て帰る。親のフォルダは閉じたまま＝閉じたフォルダの子は描かれないので、新しいページは木に出ない。\n\n読み直しの答えが移りより先に届いた回は、作り直された `KnowledgeBody` が初めから新しい木を受け取り、親が開く（緑の回）。どちらが先かは網と描きの速さで決まる。",
+    "実施事項": "- `features/F9/knowledge/shape.ts`\n  - `findOpenPath(answer, pageId)` を足す：木に在れば親フォルダの id の並び（棚の直下のページは空の並び）・**木に無ければ null**。\n  - `openPathOf` は `findOpenPath` を呼ぶ形にする（答えは前のまま：無いページ・id 無しは空の並び。K682-UN-002 の期待は変えない）。\n  - `seedOpenFolders(seededFor, answer, pageId)` を足す（純粋な関数・「初めから開くフォルダ」の 1 歩）。答えは `{ seededFor, open }`。\n    木がまだ無い・同じページで開き終えている → 何もしない。ページを開いていない → 空の印だけ付ける。\n    **ページが木にまだ無い → 印を付けない（次に届いた木でもう一度試す）。** ページが木に在る → 親を開いて印を付ける（棚の直下でも印は付ける）。\n- `features/F9/knowledge/knowledge-page.tsx`：「初めから開くフォルダ」の effect を `seedOpenFolders` に替える（木が届くたび・ページを替えるたびに 1 歩。開いた物を足すだけで、人が閉じた物は戻さない）。\n- 見た目は変えない。正のモック：`/dev/mock/f9/kn-added`（`mocks.tsx` に状態を 1 つ足し、`render-tree-ops.tsx` で描く）。中身は直した場面そのもの：\n  /knowledge/<新しい id> に居て（書いている画面）、親のフォルダ「経理」が開き、木に新しいページが「下書き」の印で出ている。前からの部品（`KnowledgeFrame`・`PageEdit`・見本の木）だけで描く（PM の決め 2026-12-25・K-1580 と同じやり方）。\n- 変えない物：`submitAdd` の順（読み直しを始めてすぐ移る・K684-UI-003 の「移る」は待たせない）。口の回数（木の読み直しは 1 回）。前からの試験の期待。\n\n### ほかの道で同じ競合が起きないか\n\n- 写して自分用にする（`use-copy.ts`）：木の読み直しを待ってから移るので起きなかった。直しの後は順に依らない。\n- 戻る・進む・木の行を押す・直に開く：移った先のページは覚えた木に在るので、初めの 1 歩で開く。ほかの人が足したばかりのページを直に開いた（覚えた木に無い）ときも、次に木が届いた時に開く。\n- 消す：`/knowledge` へ移る（ページ無し）ので開く物は無い。\n- 見られない・消えたページ（ずっと木に無い）：印は付かないが、開く物も無い（木が届くたびに探すだけ）。\n\n### 同じ形を探した結果\n\n「印を見て帰る → 印を付ける」の effect を `apps/web` の features・app・components・lib から機械で全部出して読んだ。データが届く前に印を付けて二度と試さない物は、この 1 件だけ。\n近い形で正しかった物：`knowledge-page.tsx` の `?edit=1`（ページの答えか失敗が出るまで印を付けない）・`F10/member/detail-dialogs.tsx` の `?do=`（自分かどうかは描くときに見る）・\n`F1/security/security-screen.tsx` の `?add=passkey`（答えが出るまで待つ）・`F3/connect-pc/use-connect-pc.ts` の `autoTried`（一覧が出るまで待つ）。",
+    "テスト仕様": "| ID | 種類 | 見ること |\n|---|---|---|\n| K1599-UN-001 | 単体 | findOpenPath：木に在るページは親フォルダを棚の直下から全部（会社・グループ・自分の棚） |\n| K1599-UN-002 | 単体 | findOpenPath：棚の直下のページは空の並び・木に無いページ（フォルダの id も）は null |\n| K1599-UN-003 | 単体 | openPathOf は前のまま：直下・無いページ・id 無しは空の並び |\n| K1599-UN-004 | 単体 | seedOpenFolders：木がまだ無い → 何も開かず・印も付けない |\n| K1599-UN-005 | 単体 | 木に在るページ → 親を開いて、そのページの印を付ける |\n| K1599-UN-006 | 単体 | 足した直後：古い木（新しいページが無い）では印を付けず、次に届いた新しい木でもう一度試して親を開く |\n| K1599-UN-007 | 単体 | 開き終えたページ：その後に木が届き直しても開き直さない（人が閉じた物を戻さない） |\n| K1599-UN-008 | 単体 | 棚の直下のページ：開く物は無いが印は付ける |\n| K1599-UN-009 | 単体 | ページを開いていない：空の印を付ける・そこからページを開けばそのページで試す |\n| K1599-UN-010 | 単体 | ずっと木に無いページ：何度木が届いても何も開かず・印も付けない |\n| K1599-UN-011 | 単体 | 別のページの印が残っている：いまのページが木に無ければ前の印のまま・在れば親を開いて印を替える |\n| K1599-UN-012 | 単体 | 渡した木を書き替えない |\n| K1599-UI-001 | 統合 | ページを足す：木の読み直しの答えを止めて、新しいページへ移った後（古い木で描かれた後）に届かせても、親のフォルダが開いて新しいページが木に見える・小窓は閉じる |",
+    "書き替えた既存の試験": "正のモックの状態を 1 つ足すと、f9 の状態の数と並びが変わるため（PM の決め 2026-12-25・K-1580 が k941-f9 の数を書き替えたのと同じやり方）。数と並びに 1 つ足すだけで、ほかの期待は変えない。\n\n- apps/web/tests/k/f9-mock-kit.ts（持ち主 K-670・道具）：`OWNER` に `\"kn-added\": \"K-1599\"` を 1 行足した（32 → 33 状態）。頭の注釈の数も 33 に。`DRAWN_BY`（描く葉ごとの並び）は変えていない。\n- apps/web/tests/k/k670-f9-parts-1.spec.ts・K670-MK-001：題の「32 件（…＋ K-720 が足した 2）」を「33 件（…＋ K-720 が足した 2 ＋ K-1599 が足した 1）」に替えた（期待の式は `OWNER` を読むので式は変えていない）。\n- apps/web/tests/k/k670-f9-parts-1.spec.ts・K670-UI-001：題の「32 件」を「33 件」に、索引の行の数 `toHaveCount(32)` を `toHaveCount(33)` に替えた。\n- K684-UI-003（apps/web/tests/k/k684-knowledge-tree-ops.spec.ts）と K682-UN-002（apps/web/test/k682-knowledge-shape.test.ts）は 1 字も変えない（待ちを延ばさない・流し直さない）。",
+    "完了の条件": "- 手元で 型・lint・書式 が緑\n- PR の上で `ci` が緑（K1599-UN-001〜012・K1599-UI-001・前からの K684-UI-003・K682 の試験）"
+   },
+   "file": "11_tickets/K-1599.md"
+  },
+  {
+   "id": "K-1607",
+   "title": "【共通】未ログインで設定の画面を開いたら、ログインへ案内し、入った後は元の画面へ戻す（1 つの部品・1 つの置き方）",
+   "milestone": "v1.0.7",
+   "area": "共通",
+   "assignee": "実装",
+   "fix_kind": "修正",
+   "decisions": [
+    "D-051.2"
+   ],
+   "affects": [
+    "@kaname/web"
+   ],
+   "canvas": [
+    "全部の組"
+   ],
+   "tests": [
+    "apps/web/tests/k/k1607-settings-login-next.spec.ts"
+   ],
+   "changes": [
+    "apps/web/lib/auth/login-href.ts",
+    "apps/web/lib/auth/session.tsx",
+    "apps/web/lib/auth/signed-in-layout.tsx",
+    "apps/web/lib/auth/index.ts",
+    "apps/web/lib/api/query.tsx",
+    "\"apps/web/app/(work)/settings/layout.tsx\"",
+    "\"apps/web/app/(work)/workspace/layout.tsx\"",
+    "\"apps/web/app/(work)/account/layout.tsx\"",
+    "\"apps/web/app/(app)/settings/layout.tsx\"",
+    "\"apps/web/app/(app)/settings/credentials/page.tsx\"",
+    "\"apps/web/app/(outside)/mfa-setup/layout.tsx\"",
+    "\"apps/web/app/(outside)/oauth/layout.tsx\"",
+    "apps/web/features/F3/credentials/credentials-screen.tsx",
+    "apps/web/features/F1/security/common.ts",
+    "apps/web/features/F1/security/security-screen.tsx",
+    "apps/web/features/oauth-consent/use-consent.ts",
+    "scripts/ci/ci_scope.d/K-1607.json"
+   ],
+   "sections": {
+    "目的": "未ログインで設定の画面を開いたら、ログインへ案内し、入った後は元の画面へ戻す（1 つの部品・1 つの置き方）。\n\n### 起きていたこと\n\n設定の画面に「入っていない時」の決まりが無く、頁ごとにたまたま起きる動きで案内していた（コードを読んで確かめた。この Mac では流していない）。\n\n| 道                          | 前の動き（入っていないで開く）                                                                                  | next の中身            |\n| --------------------------- | --------------------------------------------------------------------------------------------------------------- | ---------------------- |\n| /settings/company           | 頁の口・外枠の口 getShell が 401 → ApiProvider が /login?next=… へ（決まりでなく、口がたまたま 401 を返すから） | 道＋問い               |\n| /settings/template-updates  | 同上（listKindTemplateUpdates・getShell の 401）                                                                | 道＋問い               |\n| /settings/credentials       | RequireSession が /login?next=… へ                                                                              | 道だけ（問いを落とす） |\n| /workspace/ticket-settings  | 役が空（[]）なので「この画面を見る権限がありません」を出す → 外枠の getShell の 401 で後から /login へ          | 道＋問い               |\n| /workspace/ai               | 同上（Denied を出してから getShell の 401）                                                                     | 道＋問い               |\n| /account・/account/ai       | getMe・getShell・口の 401 → ApiProvider                                                                         | 道＋問い               |\n| /mfa-setup                  | 頁が手元の印の有無を見て自分で /login?next=… へ                                                                 | 道＋問い               |\n| /oauth/consent?request=<印> | getOAuthConsent・getMe の 401 → ApiProvider（印の形が違うと口を呼ばず、ログインへ案内しない）                   | 道＋問い               |\n\n入った後（d）はどの道もログインの画面の afterLogin（同じ出どころの中の道だけ・K-259）で next へ戻る。2 段階の確かめの間も next は LoginForm が持つ。",
+    "実施事項": "直し（根：決まり 1 つ・部品 1 つ・置き方 1 つ）。\n\n- 決まり：ログインへ案内する道は `loginHref(今の道と問い)`（apps/web/lib/auth/login-href.ts）の 1 つ。RequireSession・ApiProvider の 401・設定の画面が自分で移す所（預けたログイン情報・ログインと安全・許可の画面）を全部これで作る。RequireSession も問いを持つ（前は道だけ）。\n- 部品：`RequireSession`。`wait=\"page\"` を足した：セッションを読む間は中身をそのまま描く（頁が自分の読み込み中の形を出す・K-1576 の形を変えない）。入っていないと分かったら中身を描かずに移す（「見る権限がありません」を出さない）。既定（hold）の動きは変えない。\n- `wait=\"page\"` が「入っていない」と決める時（読み直しで足した・2026-12-24）：セッションの口が答えられなかった時（落ちた・網が切れた・404。401 は除く）は決めずに中身を描く（置き場を足す前と同じ動き・口を作り物にした前からの試験 k318・k319・k338・k339・k1515・k1601 はセッションの口に 404・403 を返す）。載った時にもう「入っていない」を持っていた時（ログインの画面へ移した後に入って戻ると、セッションの見え方は読み直すまで前の答えのまま）は、読み直してから決める。hold は変えない。\n- 置き方：設定の画面の置き場ごとの layout.tsx（(work)/settings・(work)/workspace・(work)/account・(app)/settings・(outside)/mfa-setup・(outside)/oauth）に `<RequireSession wait=\"page\">` を 1 つ。預けたログイン情報の頁の中の RequireSession は外した（置き場の layout が受け持つ）。\n- next の確かめはログインの画面の afterLogin（K-259）のまま。外の URL へは移らない（K-259 の試験が持つ）。\n- 変えない物：ログインのちらつき（保留）・運営の側（/ops）・RequireSetup と RequireSession（hold）の待ちの形・新しい page.tsx。\n\n### CI の赤 2 つの直し（2026-12-24・PR #249 の 1 段目）\n\n- K1607-UI-003（/settings/credentials だけログインへ移らない）：実装の穴。この道だけ置き場の上に段の門 RequireSetup（(app)/layout.tsx）があり、段の門はセッションを読む間 中身を外す。`wait=\"page\"` は「載った時にもう入っていないを持っていたら読み直す」を部品の中の状態で持っていたので、読み直し（Better Auth は答えが無い時の読み直しを読み込み中に戻す）→ 段の門が中身を外す → 載り直す → また読み直し、の輪になり、いつまでも移らなかった。直し：読み直すのは「手元に印（kaname.token）があり、その印でまだ読み直しを始めていない時」だけにし、始めた印を部品の外（lib/auth/session.tsx の rereadFor）に持つ。印が無い人は読み直さずにすぐ移す（Bearer だけ・D-051.2）。載り直しても同じ答えを読み直さない。hold の動きと、ほかの置き場（上に中身を外す入れ物が無い）の動きは変えない。\n- K1607-UI-021（入った後も /login?next=%2Faccount のまま）：試験の前提の誤り。はじめの設定を終えていない人も、ログインの画面は afterLogin(next) の道へ送り、/account（(work)）は段の門の外なので、決まりは試験の期待どおり（実装は変えない）。赤の原因は口の上限：パスワードで入る口 signInWithPassword は IP ごと 1 分 10 回（契約の rateLimit・key ip・直近 60 秒で数える）。このファイルは 1 つの IP から続けて入り、021 が直近 60 秒の 11 回目で 429 になりログインの画面に留まった（003 が通るようになると 020 も 11 回目に当たる）。直し：試験ごとに別の届く元にする（tests/\\_lib/newcomer.ts の ownIp・頭 x-forwarded-for を足すだけで答えは作らない・K-855 の試験と同じ道具）。期待は変えていない。上限そのものは口の単体の試験が持つ。",
+    "テスト仕様": "試験（apps/web/tests/k/k1607-settings-login-next.spec.ts・実 Chrome・本物の口と DB）。\n\n| ID                | 見ること                                                                                                                                                                                                                                                                                                                                                   |\n| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |\n| K1607-UI-001〜010 | 道の表の 10 本（/settings/company・/settings/template-updates・/settings/credentials・/workspace/ticket-settings・同 ?tab=fields・/workspace/ai・/account・/account/ai・/mfa-setup・/oauth/consent?request=<印>）：未ログインで開くと /login?next=<元の道と問い>・その間に「見る権限がありません」を出さない・メールとパスワードで入ると元の道と問いに戻る |\n| K1607-UI-020      | 2 段階の確かめを挟む：6 けたの段でも next を持ち、入ると元の道と問いに戻る                                                                                                                                                                                                                                                                                 |\n| K1607-UI-021      | はじめの設定を終えていない人：/account に戻る（段の門の外）                                                                                                                                                                                                                                                                                                |\n| K1607-UI-900      | 置き場は全部 layout.tsx を持つ・置き場の page.tsx は道の表に全部載る・表にあって頁の無い道も無い（今後 1 つでもずれたら赤）                                                                                                                                                                                                                                |",
+    "完了の条件": "- 上の「テスト仕様」の試験（K1607-UI-001〜010・K1607-UI-020・K1607-UI-021・K1607-UI-900）が緑\n- PR の上で `ci` が緑"
+   },
+   "file": "11_tickets/K-1607.md"
+  },
+  {
+   "id": "K-1630",
+   "title": "【共通】箱・窓の中に置く読み込み中の表示を、部品の置き方 1 つにそろえる（右の窓・中央の窓・カレンダー・ガント・やったこと・作る面・やり取りの欄・自前の待ち）",
+   "milestone": "v1.0.7",
+   "area": "共通",
+   "assignee": "実装",
+   "fix_kind": "修正",
+   "decisions": [
+    "D-144.9"
+   ],
+   "affects": [
+    "@kaname/web",
+    "@kaname/mcp-ui"
+   ],
+   "canvas": [
+    "全部の組"
+   ],
+   "tests": [
+    "apps/web/test/k1630-loading-places.test.ts",
+    "apps/web/tests/k/k1630-loading-boxes.spec.ts",
+    "apps/web/tests/k/k1630-loading-more.spec.ts",
+    "apps/web/tests/k/k1576-loading-placement.spec.ts",
+    "apps/web/tests/k/loading-kit.ts"
+   ],
+   "changes": [
+    "apps/web/components/k/skeleton.tsx",
+    "apps/web/components/k/skeleton.css",
+    "apps/web/components/k/skeleton-place.css",
+    "apps/web/components/k/index.ts",
+    "apps/web/components/k/states.tsx",
+    "apps/web/features/F4/ticket-peek/peek-host.tsx",
+    "apps/web/features/F4/create-ticket/ticket-detail.tsx",
+    "apps/web/features/F4/create-ticket/create-ticket.tsx",
+    "apps/web/features/F4/create-ticket/tickets-page.tsx",
+    "apps/web/features/F4/links/links-block.tsx",
+    "apps/web/features/F5/room/done.tsx",
+    "apps/web/features/F6/thread/panel.tsx",
+    "apps/web/features/F7/calendar/calendar-view.tsx",
+    "apps/web/features/F7/gantt/gantt-view.tsx",
+    "apps/web/features/F7/gantt/gantt-chart.tsx",
+    "apps/web/features/F7/gantt/gantt.css",
+    "apps/web/features/F9/knowledge/dialogs.tsx",
+    "apps/web/features/F11/share/views.tsx",
+    "11_tickets/K-1576.md",
+    "\"apps/web/app/(dev)/dev/mock/v104-pages/mocks.tsx\"",
+    "apps/mcp-ui/lib/cards.generated.ts"
+   ],
+   "sections": {
+    "目的": "箱・窓の中に置く読み込み中の表示を、部品の置き方 1 つにそろえる（右の窓・中央の窓・カレンダー・ガント・やったこと・作る面・やり取りの欄・自前の待ち）。\n出どころ：外枠の中の頁の読み込み中（D-144.9）。決める人の指摘（2026-12-24 17:14）。\n\n### 起きていたこと（決める人 2026-12-24 17:14）\n\n「チケットを開いた時に、右のパネルの読み込みが、パネルの左とぴったりくっついている」「中央にする場合も読み込みがおかしい」\n「カレンダーとかガントの読み込みは、枠の中にもう一個枠があって、ぴったりくっついている。なんで治ってないの？」\n\nK-1576 は頁の道（外枠の本文 #k-main の中）だけを測っていた。窓（body の下に出る）と、見え方のタブ（/tickets?view=calendar・gantt）は測る道の表に無かった。\n\n### 確かめた事実（main 1e71b74b45 のコード）\n\n| 類                           | 所                                                                                                                         | 置く側                                                                                                | 部品                                             | 原因                                                             |\n| ---------------------------- | -------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- | ------------------------------------------------ | ---------------------------------------------------------------- |\n| 左右の端にくっつく           | 右の窓・中央の窓（番号を引く間 `ticket-peek/peek-host.tsx`・詳細を読む間 `create-ticket/ticket-detail.tsx` の layout side） | `.k-peek-body`（余白は上 4・下 48・左右 0。左右の余白は中の詳細が自分で持つ）                         | `Loading`（lines・余白なし）                     | 余白の無い面に、余白を持たない形で置いている（inset の付け忘れ） |\n| 枠が二重・内側の枠がくっつく | カレンダー `F7/calendar/calendar-view.tsx`・ガント `F7/gantt/gantt-view.tsx`                                               | 月の箱 `.k-f7-calendar-card`・ガントの箱 `.k-f7-gantt-card`（枠線 1px・角丸・余白 0・道具の帯の下） | `LoadingBody shape=\"table\"`（棒の箱が枠線を持つ） | 枠線のある余白の無い箱の中に、枠線のある棒の箱を余白なしで置いている |\n\n洗い出し（`<Loading`・`<LoadingBody`・`<PageLoading` を出す所）は、はじめ 61 ファイル 79 か所（続きの後は 66 ファイル 84 か所）。全部の表は `apps/web/test/k1630-loading-places.test.ts` の PLACES。",
+    "実施事項": "### 直し（根：置き方は部品が持つ）\n\n- `LoadingBody`（と別名の `Loading`）に `place` を足す。呼ぶ側は「どこに置くか」だけを言い、枠と余白の組み合わせを自前で作らない。\n  - `page`（既定）：頁の枠の中・余白のある箱の中。今までと同じ（K-1576 の形は変えない）。\n  - `panel`：余白の無い面（窓・引き出し・帯のすぐ下）。頁と同じ余白を自分で持つ（前からの `inset` と同じ。`inset` は残す）。\n  - `box`：枠線のある余白の無い箱の中。余白を自分で持ち、棒の箱の枠線・地・余白を描かない（箱の中に箱を作らない）。棒の箱の要素と行の数は変えない。\n  - `detail`（続きで足した）：チケットの詳細が入る窓の中。上下は `panel` と同じ・左右と幅は読み終えた詳細の列（`.k-nticket`）と同じ式。\n  - `flow`（足しで足した）：左右の余白を置く側が持つ流れの箱の中（やり取りの流れ `.k-talk-thread`・帯のすぐ下）。上下は `panel` と同じ・左右の余白は足さない。\n- 右の窓・中央の窓の 2 か所は `place=\"detail\"`（はじめは `panel`。続きで、読み終えた詳細の左右の位置に合わせた）、カレンダー・ガントは `place=\"box\"`。画面ごとの CSS は足さない。\n- `place=\"detail\"` の左右と幅の決まり（広い幅・幅 767 以下）は部品の `components/k/skeleton-place.css` に置く（`skeleton.tsx` が読む）。`skeleton.css` は px を 1 つも書かない決まり（K1401-SK-008）なので、幅で替える決まり（@media）をそこへ足さない。使われなくなった `.k-f7-gantt-loading`（gantt.css）は消す。やり取りの欄は流れの箱 `.k-talk-thread` の中に置く（読む間も書く欄を下に留める）。\n- 下絵 `/dev/mock/v104-pages` の v104-pages-calendar・v104-pages-gantt も同じ `place=\"box\"`（本番と同じ部品の同じ置き方）。\n- 新しい色・寸法の値は作らない（余白は K-1576 の data-inset の決まりをそのまま使う）。\n- `apps/mcp-ui/lib/cards.generated.ts` は `skeleton.css` を写している生成物なので作り直す（続きで `place=\"detail\"` の決まりを足したので、もう一度作り直しが要る）。\n\n### 続き（決める人 2026-12-24「ほかのパネルやタブも全部洗い出して直し、同じ崩れは CI で止まるようにする」「徹底して・完璧に」）\n\n洗い出しは 66 ファイル 84 か所（表 PLACES）。部品を通さない自前の待ちは表 OWN（残す所と訳）。\n\n| 類 | 所 | 確かめた事実 | 直し |\n| --- | --- | --- | --- |\n| 枠が二重 | /ai/done `F5/room/done.tsx` | 枠線のある箱 `.k-room-card.k-room-flush` の中に、枠線のある棒の箱 3 つ（K-1576 は inset で間だけ空けた） | `place=\"box\"`（棒の箱の数 3 はそのまま・K-1576 の「箱 3 つのまま inset」を替える） |\n| 左右の位置がずれる | 右の窓・中央の窓（番号を引く間・詳細を読む間） | 読み終えた詳細の列 `.k-nticket` は左右「溝＋md」（広い幅 76px・767 以下は左 32px・右 20px）・幅の上限つきで中央。読み込み中は左右 24px | 新しい置く所 `place=\"detail\"`：左右と幅を `.k-nticket` と同じ式で部品が持つ（トークンだけ） |\n| 上と端にくっつく | 作る面で下書きを読む間 `F4/create-ticket/create-ticket.tsx` | 置く側 `.k-create-wrap` は余白 0（余白を持つ form は読む間隠れている）。棒が帯のすぐ下・左右の端に付く | `place=\"panel\"` |\n| 上と端にくっつく | 作る頁のログインを確かめる間 `F4/create-ticket/tickets-page.tsx` | 外枠の本文へ `<Loading />` を直に返していた（1 描きの間） | 選ぶ物を読む間と同じ枠（帯＋余白のある本文）の中に置く |\n| 字だけ・空の印 | やり取りの欄 `F6/thread/panel.tsx`（字「読み込んでいます」）・子チケット・つながりのカード `F4/links/links-block.tsx`（空）・見せる相手の小窓 `F11/share/views.tsx`（空）・共有の小窓 `F9/knowledge/dialogs.tsx`（字）・ガントの表の部品を遅く読む間 `F7/gantt/gantt-chart.tsx`（字） | 共通の部品を通していない | 共通の部品に替える（やり取りの欄は `place=\"panel\"`（下の足しで `place=\"flow\"` に替えた）・ガントは `place=\"box\"`・ほかは余白のある箱の中なので既定） |\n\n残す自前の待ち（表 OWN・訳つき）：詳細の専用の棒（K-1482）・本文の欄の箱（K-567・K-1451）・前の答えを薄く出す形（K-1398）・積み石（K-1401）・ゲストの場所の字・1 行の欄の中の空の印（親の欄）・実行の記録の 1 行（読めないときと同じ値なので、分けてから替える）・前の画面の部品。\n\n### 足し（決める人 2026-12-24：やり取りの欄の読み込み中の左端が、読み終えた中身の左端とそろっていない）\n\n確かめた事実（CSS）：\n\n- 読み込み中は流れの箱 `.k-talk-thread`（`features/F6/thread/thread.css`：`padding: 0 var(--k-s-md) var(--k-s-sm)`＝左右 16）の中に `place=\"panel\"` で置いていた。`panel` は余白の無い面のための置き方で、左右 `--k-s-lg`（24）を自分で持つ（`skeleton.css` の `[data-inset]`）。置く側の 16 と部品の 24 が重なり、棒の左端は 40。\n- 読み終えたやり取り（日付の区切り・書き込み・変更の 1 行）は同じ流れの箱の内側（16）から並ぶ。差は 24。\n- 頁のパネル（`PagePanel`）と窓の区画（`TalkSection`・`.k-nactivity` の中）は同じ `TalkThread` を呼ぶので、置く側の箱も余白も同じ。両方で同じずれ。幅で替える決まり（1023 以下）は `.k-talk-thread` の overflow だけで、余白は替えない。\n\n原因：置く側の形（左右の余白を自分で持つ箱・上の余白 0）に合う置き方が部品に無く、余白の無い面のための `panel` を当てていた。\n\n直し：部品に置く所 `flow` を足す（`skeleton.css` に `[data-inset][data-place=\"flow\"] { padding-inline: 0; }` の 1 つ。上下は data-inset の決まりのまま・生の長さなし・幅で替える決まりなし）。`features/F6/thread/panel.tsx` は `place=\"flow\"`。画面の側の CSS（thread.css）は変えていない。`apps/mcp-ui/lib/cards.generated.ts` は `skeleton.css` を写しているので、もう一度作り直しが要る。",
+    "テスト仕様": "| ID            | 種類 | 見ること |\n| ------------- | ---- | -------- |\n| K1630-LIB-001 | 単体 | LoadingBody：place 無し・page は印なし。panel・box・detail・flow は data-inset と data-place（その名前）。inset だけでも data-inset（K-1576 のまま）。box でも棒の箱と行の数は同じ（table は箱 1・行 7、list は箱 3） |\n| K1630-LIB-002 | 単体 | Loading（別名）：place を LoadingBody へ渡す |\n| K1630-LIB-003 | 単体 | CSS：data-place=\"box\" の中の棒の箱は border 0・padding 0・地なし。上下の余白の決まりは data-inset の 1 つだけ。place ごとの決まりは box の 1 つ・flow の 1 つ（左右の余白 0 だけ。どちらも skeleton.css）と detail の 2 つ（広い幅・767 以下。skeleton-place.css）だけで、detail は左右と幅だけ（生の長さなし）。skeleton.css は幅で替える決まりを持たない（K1401-SK-008 の「px なし」のまま） |\n| K1630-LIB-004 | 単体 | 置き場の突き合わせ：`<Loading`・`<LoadingBody`・`<PageLoading` を出すファイルと数が、表 PLACES と同じ（66 ファイル 84 か所。載っていない所・数が増えた所は赤） |\n| K1630-LIB-005 | 単体 | 表で panel・box・detail・flow と書いた所は、その数だけ `place=\"…\"` を書いている。page の所は place を書いていない。前の書き方 inset を呼ぶ所は無い |\n| K1630-LIB-006 | 単体 | 窓の中（data-place=\"detail\"）の左右と幅は、読み終えた詳細の列（notion.css の .k-nticket）と同じ式（広い幅・767 以下。溝の中身を開いて比べる。決まりは skeleton-place.css） |\n| K1630-LIB-008 | 単体 | 流れの箱の中（data-place=\"flow\"）：置く側 `.k-talk-thread`（thread.css）は上の余白 0・左右の余白をトークンで自分で持ち、幅で替える決まりで余白を替えない。部品は左右の余白を足さない（padding-inline 0）。読み込み中は流れの箱のすぐ中に `place=\"flow\"` で置く |\n| K1630-LIB-007 | 単体 | 部品を通さない自前の待ち（書いてある aria-busy・字だけの「読み込んでいます」「読み込み中」）は、訳を書いた表 OWN の所だけ（表に無い所・数が違う所は赤） |\n| K1630-UI-001  | 統合 | 右の窓・中央の窓（番号を引く間）× 幅 1440・375：窓の中に共通の部品が 1 つ・置かれた所の幅いっぱい・上との間 12〜24・左右の間 16 以上（幅 768 未満は 12 以上）・枠が二重でない |\n| K1630-UI-002  | 統合 | 右の窓・中央の窓（詳細を読む間）× 幅 1440・375：同じ決まり |\n| K1630-UI-003  | 統合 | カレンダー（/tickets?view=calendar）× 幅 1440・375：同じ決まり（左右と上は月の箱の内側から測る）・枠が二重でない（棒の箱と置く側の箱の両方が枠線を持たない） |\n| K1630-UI-004  | 統合 | ガント（/tickets?view=gantt）幅 1440：同じ決まり（幅 767 以下はガントを出さない頁なので読み込み中が無い） |\n| K1630-UI-005  | 統合 | 概要（/tickets?view=overview）で概要の口を待つ間 × 幅 1440・375：同じ決まり |\n| K1630-UI-006  | 統合 | 作る面で下書きを読む間（/tickets?new=1&draft=…）× 幅 1440・375：同じ決まり（帯のすぐ下・部品は 1 つ） |\n| K1630-UI-007  | 統合 | 下書きの小窓で一覧を読み直す間（読めなかった後の［もう一度］）× 幅 1440・375：同じ決まり（測る囲いは小窓） |\n| K1630-UI-008  | 統合 | 続けて裁くの面（並びを読む間／1 件の中身を読む間）× 幅 1440・375：同じ決まり（測る囲いは全画面の層） |\n| K1630-UI-009  | 統合 | 詳細の右のパネル「AI と話す」で会話を読む間 × 幅 1440・375：同じ決まり。上との間だけはパネルの決まった間 8 以上（上の 1 行と中身の間はどれも 8・読み終えた会話も同じ所から始まる） |\n| K1630-UI-010  | 統合 | やり取りの欄でやり取りの口を待つ間 × 幅 1440・375：共通の部品（字だけの形ではない）・同じ決まり。足し：読み込み中の棒の左右の端が、読み終えた後のやり取り（流れの箱 `.k-talk-thread` の内側）の左右の端と同じ（差 1px 以内・頁のパネルの中） |\n| K1630-UI-011  | 統合 | 右の窓・中央の窓 ×（番号を引く間・詳細を読む間）× 幅 1440・375：読み込み中の棒の左右の端が、読み終えた詳細の列（article.k-nticket の中身）の左右の端と同じ（差 1px 以内） |\n| K1630-UI-012  | 統合 | やったこと（/ai/done）でやったことの口を待つ間 × 幅 1440・375：同じ決まり・棒の箱 3・枠が二重でない |\n| K1630-UI-013  | 統合 | 右の窓・中央の窓の本文の下のやり取りの区画でやり取りの口を待つ間 × 幅 1440・375：共通の部品が 1 つ・読み込み中の棒の左右の端が、読み終えた後の中身（流れの箱 `.k-talk-thread` の内側。答えは 0 件）の左右の端と同じ（差 1px 以内） |\n| K1576-UI-1・UI-2 | 統合 | 頁の全部の道（社内 29 道・運営 18 道）に「枠が二重でない」を足した（k1576-loading-placement.spec.ts） |\n\n実画面で測っていない所：ガントの表の部品を遅く読む間（読む物が JS のかけらで、止める口が無い。単体の表 PLACES と K1630-LIB-005 で place を見る）・子チケット・つながりのカード・見せる相手の小窓・共有の小窓（単体の表だけ）。窓の中のやり取りの欄は、左右の端だけを K1630-UI-013 が測る（上との間・幅いっぱいは頁のパネルの中の K1630-UI-010 だけ）。",
+    "正のモック": "canvas: [全部の組]。棒の形・色は変えない。変えるのは置き方（余白・棒の箱の枠・窓の中の左右）だけで、その正は K1630-UI-001〜012 の測りの決まり（K-1576 と同じ値。窓の左右は読み終えた詳細の列）。",
+    "完了の条件": "- 上の「テスト仕様」の試験（K1630-LIB-001〜008・K1630-UI-001〜013・K1576-UI-1・UI-2）が緑\n- PR の上で `ci` が緑"
+   },
+   "file": "11_tickets/K-1630.md"
+  },
+  {
    "id": "K-1632",
    "title": "【CI】単体の試験が「同じ DB で流す順番」に頼っている穴を 3 つ直す（運営のプラン・操作が消えたまま／関わる試験を 1 つの DB で全部流す）",
    "milestone": "v1.0.7",
@@ -79485,6 +79721,45 @@
     "完了の条件": "- PR の上の回で 1 段目 → 関門 → 2 段目 → `ci` が緑\n- 前からある試験の期待（expect の中身）を変えていない（変えた準備は PR に一覧で書く）\n- 本線へは持ち主の確認の後に合わせる"
    },
    "file": "11_tickets/K-1632.md"
+  },
+  {
+   "id": "K-1640",
+   "title": "【共通】空の表示の置き方を 1 つにそろえる・選んだタブを選ばれた形で出す（ナレッジ・届いた依頼・ガント）",
+   "milestone": "v1.0.7",
+   "area": "共通",
+   "assignee": "実装",
+   "fix_kind": "修正",
+   "decisions": [
+    "D-128.221"
+   ],
+   "affects": [
+    "@kaname/web",
+    "@kaname/mcp-ui"
+   ],
+   "canvas": [
+    "全部の組"
+   ],
+   "tests": [
+    "apps/web/tests/k/k1640-empty-place-and-switch.spec.ts"
+   ],
+   "changes": [
+    "apps/web/components/k/k.css",
+    "apps/web/features/F9/knowledge/knowledge.css",
+    "apps/web/features/F9/settings/settings.css",
+    "apps/web/features/F7/gantt/gantt-view.tsx",
+    "apps/web/features/F7/overview/overview.css",
+    "apps/web/features/F11/requests/requests-page.tsx",
+    "apps/web/features/F11/requests/list-state.tsx",
+    "apps/mcp-ui/lib/cards.generated.ts"
+   ],
+   "sections": {
+    "目的": "空の表示の置き方を 1 つにそろえ、選んだタブ・切り替えを選ばれた形で出す（ナレッジ・届いた依頼・ガント）。\n出どころ：空の表示の置き方と選んだタブの形（D-128.221）。決める人の指摘（2026-12-24 13:27〜13:32 の通話）。\n\n### 起きていたこと（決める人 2026-12-24 13:27〜13:32 の通話）\n\n1. ナレッジのサイドバーの「ページ｜管理」が 2 つとも同じ色で、切り替わって見えない。\n2. 届いた依頼の「届いた依頼はまだありません」の枠が端にくっつく。\n3. ガントのタブの「ガントに出すチケットがありません」の枠が左寄りで小さい。\n\n### 測った事実（main 54b69a3 の上・実 Chrome・口は網の手前で差し替え）\n\n| 頁 | 測った値（外枠の本文 #k-main に対して） | コードの原因 |\n| --- | --- | --- |\n| /knowledge の「ページ｜管理」 | 2 つとも地が透明・字の色と太さが同じ | `knowledge.css` は `button[aria-pressed=\"true\"]` を見るが、部品（`tree.tsx` の ViewSwitch）は `role=\"tab\"` に `aria-selected` を付ける。選ばれた形の規則がどちらにも当たらない |\n| /requests（0 件） | 左 0・右 0（幅 1440・1024 とも） | `requests-page.tsx` が頁の枠（`PageBody`）を描かずに `<Empty>` を外枠の本文へ直に返す。一覧を読めない・見られないとき（`ErrorState`・`NoAccess`）も同じ |\n| /tickets?view=gantt（0 件） | 幅 1440：左 72・幅 420（右 732）／幅 1024：左 72・幅 420 | `gantt-view.tsx` が一覧の枠（`.k-list-body`＝flex）の中に、もう 1 つ `.k-list-body` を入れて `<ViewEmpty>` を置く。余白が二重になり、横並びの枠の中で中身の幅に縮む |\n| /tickets?view=calendar（0 件） | 左 48・右 48（上の絞り込みの帯は左 24・右 24） | `.k-f7-overview-empty` が一覧の枠と同じ余白（`--k-c-list-body-pad`）をもう一度持つ。帯より内側にずれる |\n\n同じ形を機械で洗った結果（CSS が見る `aria-*`／`data-*` と、部品が付ける印の食い違い）：\n\n- 共通のタブ（`components/k/tabs.tsx`）：`k.css` は `.k-tab[data-selected]` を見るが、Base UI の Tabs はその印を付けない（付くのは `aria-selected`）。選んだタブが選ばれた形にならない。使う頁：自分の設定の知らせ・運営のテナント・預けたログイン情報・つながりを足す小窓・チケットの設定。チケットの設定だけ `settings.css` がその頁の中で同じ値を当てて補っていた。",
+    "実施事項": "直し（根）。\n\n- ナレッジ：`knowledge.css` の規則を、部品が付ける印 `button[aria-selected=\"true\"]` に直す。\n- 共通のタブ：`k.css` の規則を `.k-tab[aria-selected=\"true\"]` に直し、`settings.css` の補い（同じ値）を消す。`k.css` は Claude の中のカード（`apps/mcp-ui`）の生成物にも入るので、`cards.generated.ts` の同じ規則（5 枚）も合わせる（合わせないと K1519-CI-001 が「古い」で赤）。\n- 空の置き方は 1 つ：空の箱は、頁の枠（`PageBody`）か一覧の枠（`.k-list-body > .k-list-main`）の中に 1 回だけ置き、置く側は左右の余白を足さない。\n  - ガント：二重の `.k-list-body` を外す（カレンダーと同じ置き方）。\n  - カレンダー・ガント：`.k-f7-overview-empty` を一覧の枠（`.k-list-main`）の中に置くときだけ、左右の余白を足さない（`padding-inline: 0`・上の絞り込みの帯と左右がそろう）。上下の余白と、枠の外にじかに置く下絵（/dev/mock/f7/f7-view-empty）の見た目は変えない（余白を丸ごと外すと下絵の側も変わり、K481-UI-019 幅 375 の高さの見比べが 159／181 で赤になる）。\n  - 届いた依頼：空と、一覧を読めない・見られないときの箱を、頁の枠と見出し「届いた依頼」の中に置く（`list-state.tsx`）。",
+    "テスト仕様": "| ID | 種類 | 見ること |\n| --- | --- | --- |\n| K1640-UI-001 | 統合 | 幅 1440・1024：届いた依頼の空は、カレンダーの空と同じ左右の余白で幅いっぱい・見出し「届いた依頼」の下 |\n| K1640-UI-002 | 統合 | 幅 1440・1024 × カレンダー・ガント：空の箱は上の絞り込みの帯と左右・幅が同じ |\n| K1640-UI-003 | 統合 | ナレッジの「ページ｜管理」：いまの面だけ地の色・字の色・太さが変わり、面を替えると入れ替わる |\n| K1640-UI-004 | 統合 | 届いた依頼の一覧が 500 のとき、失敗の箱は端にくっつかず見出しの下 |\n| K1640-UI-005 | 統合 | 共通のタブ：選んだタブだけ字の色・下の線・太さが変わる |",
+    "前提と制約": "PM が決めたこと（決める人の決定ではない）。\n\n- カレンダーの空（左右 48）も同じ類（余白の二重）として、上の帯と同じ左右 24 にそろえた。\n- 届いた依頼の空・失敗に見出し「届いた依頼」を出した（K-1576 の読み込み中の形と同じ見出し）。",
+    "完了の条件": "- 上の「テスト仕様」の試験（K1640-UI-001〜005）が緑\n- PR の上で `ci` が緑"
+   },
+   "file": "11_tickets/K-1640.md"
   }
  ]
 }

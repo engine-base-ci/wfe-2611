@@ -14,7 +14,7 @@ export const MOCK_DIR = join(WEB, "app/(dev)/dev/mock/f9");
 export const MOCKS_SRC = join(MOCK_DIR, "mocks.tsx");
 export const WIDTHS = [375, 768, 1440] as const;
 
-/** 状態と持ち主の葉（32 状態＝下絵 v2 の 25 ＋ K-684 が足した 5 ＋ K-720 が足した 2）。持ち主は画面の葉。描く（運ぶ）葉は DRAWN_BY */
+/** 状態と持ち主の葉（33 状態＝下絵 v2 の 25 ＋ K-684 が足した 5 ＋ K-720 が足した 2 ＋ K-1599 が足した 1）。持ち主は画面の葉。描く（運ぶ）葉は DRAWN_BY */
 export const OWNER: Readonly<Record<string, string>> = {
   "kn-tree": "K-682",
   "kn-empty": "K-682",
@@ -27,6 +27,7 @@ export const OWNER: Readonly<Record<string, string>> = {
   "kn-move": "K-684",
   "kn-delete": "K-684",
   "kn-versions": "K-684",
+  "kn-added": "K-1599",
   "kn-write": "K-683",
   "kn-must": "K-691",
   "kn-must-full": "K-691",

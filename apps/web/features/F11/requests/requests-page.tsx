@@ -12,6 +12,7 @@ import { ShellFrame } from "@/features/F4/create-ticket/shell-host";
 import { AskDialog, CreateTicketDialog, DeclineDialog, type CreateValues } from "./dialogs";
 import { useCreateChoices } from "./use-create-choices";
 import { RequestList, type ReqRow } from "./list";
+import { ListState } from "./list-state";
 import { BackToRequests, RequestDetail, type Phase, type RequestData, type ThreadLine } from "./views";
 import { useRequestActs, type ActKind, type CreateFailure, type CreateInput, type Failure } from "./use-request-acts";
 import {
@@ -185,7 +186,9 @@ export function RequestsPage({ id }: { id?: string }) {
     if (!list.data) return <PageLoading title={TITLE} shape="list" label={LOADING} />;
     if (items.length === 0 && !id)
       return (
-        <Empty title="届いた依頼はまだありません">ゲストが「ゲストの場所」から依頼を出すと、ここに届きます。</Empty>
+        <ListState>
+          <Empty title="届いた依頼はまだありません">ゲストが「ゲストの場所」から依頼を出すと、ここに届きます。</Empty>
+        </ListState>
       );
     return (
       <div className="k-root k-f11q-wrap" data-mobile={id ? "detail" : "list"}>
@@ -351,9 +354,11 @@ export function RequestsPage({ id }: { id?: string }) {
     );
   }
 
+  // 一覧を読めない・見られない（401 は入口へ移る間の読み込み中）ときも、状態の箱は頁の枠の中に置く（K-1640）
+  const listFailed = list.isError && listErr?.status !== 401;
   return (
     <ShellFrame screen="requests" crumbs={CRUMBS}>
-      {main}
+      {listFailed ? <ListState>{main}</ListState> : main}
     </ShellFrame>
   );
 }

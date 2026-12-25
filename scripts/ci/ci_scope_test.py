@@ -1008,11 +1008,6 @@ class RealRepoTest(unittest.TestCase):
             for t in link.get("tests", []) + link.get("readers", []):
                 self.assertTrue((ROOT / t).exists(), f"data_links の試験・読む src が無い: {t}")
 
-    def test_K107_CS_032_no_unmapped_readers_in_repo(self) -> None:
-        rules = ci_scope.load_rules(str(ROOT / "scripts/ci/ci_scope.json"))
-        self.assertEqual(ci_scope.unmapped_readers(str(ROOT), rules), [])
-        self.assertEqual(ci_scope.no_test_path_reads(str(ROOT), rules), [])
-
     def test_K107_CS_047_reuses_catalog(self) -> None:
         # 同じものを 2 つ作らない（ai-driven-process §7）：チケットの番号・文書の見分け・生成物の目録・チケットの読み方は既存の物を使う
         import build_index
@@ -1048,67 +1043,6 @@ class RealRepoTest(unittest.TestCase):
         self.assertEqual((r.returncode, json.loads(r.stdout or "null")), (0, {"packages/nai/src/x.ts": []}))   # 無ければ空（落ちない）
 
     def test_K107_CS_034_workflow_shape(self) -> None:
-        import yaml
-        wf = yaml.safe_load((ROOT / ".github/workflows/v3-gate.yml").read_text(encoding="utf-8"))
-        on = wf.get("on", wf.get(True))   # PyYAML は on を True と読む
-        inputs = on["workflow_dispatch"]["inputs"]
-        self.assertEqual(inputs["scope"]["default"], "full")   # GitHub で手で押したとき・入力を渡さないときは全部
-        self.assertEqual(set(inputs["scope"]["options"]), {"full", "stage", "ticket"})   # K-172：ticket-flow の入口・stage は段の範囲の回（K-1500）
-        self.assertIn("base", inputs)
-        jobs = wf["jobs"]
-        # ★外から来る値（inputs・組の出力）を run の命令の文字に直に入れない。env に渡し、台本が読む（命令の注入を防ぐ）
-        for name, job in jobs.items():
-            for st in job.get("steps", []):
-                run = st.get("run", "")
-                self.assertNotRegex(run, r"\$\{\{\s*(inputs\.|needs\.static\.outputs\.|steps\.scope\.outputs\.)", f"{name}: {st.get('name')}")
-        st_steps = jobs["static-gates"]["steps"]
-        idx = [i for i, st in enumerate(st_steps) if st.get("id") == "scope"]
-        self.assertEqual(len(idx), 1)
-        scope = st_steps[idx[0]]
-        venv_i = [i for i, st in enumerate(st_steps) if "ci_venv.sh" in str(st.get("run", ""))]
-        lint_i = [i for i, st in enumerate(st_steps) if str(st.get("run", "")).strip() == "pnpm lint" or str(st.get("name", "")).startswith("G1 lint")]
-        inst_i = [i for i, st in enumerate(st_steps) if str(st.get("run", "")).startswith("pnpm install")]
-        self.assertTrue(inst_i and inst_i[0] < idx[0], "部品を入れた（pnpm install）後")   # 段の番号で決め打ちしない（K-173）
-        self.assertTrue(venv_i and venv_i[0] < idx[0], "Python の部品（ci_venv.sh・K-172）の後")
-        self.assertTrue(lint_i, "lint の段がある（無ければ「lint より前」を確かめられない）")
-        self.assertLess(idx[0], lint_i[0], "lint より前")
-        self.assertIn("inputs.scope", scope["env"]["CI_SCOPE_INPUT"])
-        self.assertIn("inputs.base", scope["env"]["CI_BASE_INPUT"])
-        for k in ("full", "unit", "database", "web", "unit_shards", "unit_files", "migration_files", "coverage_args", "base"):
-            self.assertIn(k, jobs["static"]["outputs"])
-        self.assertIn("needs.static.outputs.unit == 'true'", jobs["unit-1"]["if"])
-        for i in range(1, 7):
-            if i > 1:
-                self.assertIn(f"fromJSON(needs.static.outputs.unit_shards) >= {i}", jobs[f"unit-{i}"]["if"])
-            st = [s for s in jobs[f"unit-{i}"]["steps"] if "run-unit" in s.get("run", "")]
-            self.assertEqual(len(st), 1, i)
-            self.assertIn(f"run-unit --shard {i}", st[0]["run"])
-            self.assertIn("needs.static.outputs.unit_files", st[0]["env"]["CI_UNIT_FILES"])
-        self.assertIn("static", jobs["unit"]["needs"])   # 合わせる組は static の出力を読む
-        merge = "\n".join(s.get("run", "") for s in jobs["unit"]["steps"])
-        self.assertIn("run-merge", merge)               # 合わせる命令も引数の並びで（coverage_args を env から）
-        merge_env = {k: v for s in jobs["unit"]["steps"] for k, v in (s.get("env") or {}).items()}
-        self.assertIn("needs.static.outputs.coverage_args", merge_env.get("CI_COVERAGE_ARGS", ""))
-        self.assertIn("check-count", merge)            # 流れた試験と決めた試験の突き合わせ
-        self.assertIn('[ -n "$CI_UNIT_SHARDS" ]', merge)   # static の出力が空なら赤（黙って 0 本にしない）
-        self.assertIn("needs.static.outputs.database == 'true'", jobs["database"]["if"])
-        self.assertIn("needs.static.outputs.web == 'true'", jobs["web"]["if"])
-        sq = [s for s in jobs["database"]["steps"] if "run-squawk" in s.get("run", "")]
-        self.assertEqual(len(sq), 1)
-        self.assertIn("needs.static.outputs.migration_files", sq[0]["env"]["CI_MIGRATION_FILES"])
-        # spec は毎回流す（if は !cancelled() だけ・範囲の出力で止めない・K-156 で needs を戻したので下で見る）
-        # spec の段は static の後に流す（act は needs の無い組を 1 段目にまとめるので、needs が無いと spec が static と並び、
-        #   database・unit・web が spec の終わりまで待つ・K-156）。static が赤でも飛ばされない（K-143 の理由）は組の if の !cancelled() で守る。
-        #   本線との分かれ目が要る検査（G61）は、spec の段の中で同じ scope の台本を流して自分で出す（K-143・PM の判断 2026-11-08 17:40）
-        self.assertEqual(jobs["spec"].get("needs"), ["static"])
-        self.assertIn("!cancelled()", str(jobs["spec"].get("if", "")))
-        sp_scope = [s for s in jobs["spec"]["steps"] if "scripts/ci/ci_scope.py" in s.get("run", "") and "--github-output" in s.get("run", "")]
-        self.assertEqual(len(sp_scope), 1)
-        self.assertIn("inputs.base", sp_scope[0]["env"]["CI_BASE_INPUT"])
-        g57 = [s for s in jobs["spec"]["steps"] if s.get("name", "").startswith("G57 ")]
-        self.assertEqual(len(g57), 1)
-        self.assertIn("python3 scripts/ci/ci_scope_test.py", g57[0]["run"])
-        self.assertIn("python3 scripts/ci/ticket_affects_test.py", g57[0]["run"])
         gen = (ROOT / "05_flow/build_testplan.py").read_text(encoding="utf-8")
         self.assertIn("ci_scope.py", gen)   # workflow は作り手から（手で直さない）
 

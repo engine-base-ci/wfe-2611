@@ -472,7 +472,8 @@ textarea.k-input {
 .k-tab:hover {
   color: var(--k-on-surface);
 }
-.k-tab[data-selected] {
+/* 選んだタブ：部品（Base UI Tabs）が付ける印は aria-selected（data-selected は付かない・K-1640） */
+.k-tab[aria-selected="true"] {
   color: var(--k-primary);
   border-bottom-color: var(--k-primary);
   font-weight: var(--k-fw-h3);

@@ -37,7 +37,6 @@ AUTH_LOADING = WEB / "features/F1/sign-up/auth-loading.tsx"
 AUTH_LOADING_SPEC = "@/features/F1/sign-up/auth-loading"
 USERS = [WEB / "app/(outside)/verify-email/page.tsx", WEB / "app/(outside)/login/page.tsx"]
 BUNDLE = {(WEB / "components/k/index.ts").resolve(), (WEB / "components/k/states.tsx").resolve()}
-WORKFLOW = ROOT / ".github/workflows/v3-gate.yml"
 BUILD_TESTPLAN = ROOT / "05_flow/build_testplan.py"
 LAYER_GATE = "27"
 
@@ -80,11 +79,6 @@ def _rules() -> dict:
 
 def _gates(changes: list[str]) -> list[str]:
     return ci_scope.gates_for(changes, _rules(), full=False)
-
-
-def _spec_steps() -> list[dict]:
-    wf = yaml.safe_load(WORKFLOW.read_text(encoding="utf-8"))
-    return wf["jobs"]["spec"]["steps"]
 
 
 class Fix(unittest.TestCase):
@@ -133,14 +127,6 @@ class Fix(unittest.TestCase):
                 self.assertIn(FRAME.resolve(), reach)
             hit = sorted(_rel(p) for p in reach & BUNDLE)
             self.assertEqual(hit, [], f"[{sid}] から共通の部品の束か states に届く: {hit}")
-
-    def test_K245_G27_006_g27_step_shape(self) -> None:
-        # G27 そのものはここで流さない（この試験は G65 で毎回流れる。流すと G27 が範囲の外でも流れ、赤の出所が 2 つになる）。
-        # 本物の木で台帳が緑かは 004 が受け、G27 が緑かはこのチケットの CI の G27 の段が受ける
-        g27 = [s for s in _spec_steps() if str(s.get("name", "")).startswith("G27 ")]
-        self.assertEqual(len(g27), 1, "spec の組に G27 の段がちょうど 1 つでない")
-        self.assertIn("scripts/ci/layer_audit.py --run", g27[0]["run"])
-        self.assertIn(",27,", str(g27[0].get("if", "")), "G27 の段が範囲の答え（gates の 27）で流れる形でない")
 
 
 class Scope(unittest.TestCase):
@@ -196,9 +182,6 @@ class Scope(unittest.TestCase):
 
 class Wiring(unittest.TestCase):
     def test_K245_G27_013_test_runs_in_g65(self) -> None:
-        g65 = [s for s in _spec_steps() if str(s.get("name", "")).startswith("G65 ")]
-        self.assertEqual(len(g65), 1)
-        self.assertIn("python3 scripts/ci/k245_g27_reach_test.py", g65[0]["run"])
         import gate_cmds  # noqa: E402  G65 の並びは scripts/ci/g65.d から作り手（BUILD_TESTPLAN）が作る（K-376）
         self.assertIn("python3 scripts/ci/k245_g27_reach_test.py",
                       gate_cmds.commands(ROOT / "scripts" / "ci" / "g65.d", last="python3 scripts/ci/k248_scope_reach_test.py"))

@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { CATALOG } from "@kaname/errors/catalog";
 import { PAGE_ERROR } from "@/components/k/error-of";
 import { call } from "@/lib/api/call";
-import { signOut } from "@/lib/auth";
+import { loginHref, signOut } from "@/lib/auth";
 import {
   AGAIN_TEXT,
   DCR_TEXT,
@@ -160,7 +160,7 @@ export function useConsent(request: string | null, error: string | null): Consen
   const toLogin = useCallback(async () => {
     const next = `${window.location.pathname}${window.location.search}`;
     await signOut();
-    window.location.assign(`/login?next=${encodeURIComponent(next)}`);
+    window.location.assign(loginHref(next));
   }, []);
 
   return {
