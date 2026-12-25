@@ -101,7 +101,6 @@ const inert = (id: string, name: string) =>
     await expect(page.getByRole("dialog")).toHaveCount(0);
   });
 inert("KSC-01-013", "会社を切り替える（準備中）");
-inert("KSC-01-014", "グループの★（準備中）");
 
 // ---- 外枠（上の帯） ----
 row(R["KSC-02-001"], async (page) => {

@@ -152,8 +152,12 @@ export function TicketsPage({ openNew }: { openNew: boolean }) {
   const seedTitle = params.get("title") ?? undefined;
   const seedParentId = seedParent(params.getAll("parent"));
   const seed = useMemo<CreateSeed>(
-    () => ({ ...(seedTitle ? { title: seedTitle } : {}), ...(seedParentId ? { parent: seedParentId } : {}) }),
-    [seedTitle, seedParentId],
+    () => ({
+      ...(seedTitle ? { title: seedTitle } : {}),
+      ...(seedParentId ? { parent: seedParentId } : {}),
+      ...(scope ? { scope } : {}),
+    }),
+    [seedTitle, seedParentId, scope],
   );
   // 外枠は根に残り、同じ /tickets の頁は移っても作り直されない（K-1341）。作る面の開き閉じを道の ?new に従わせる：
   //   外から ?new が付いた・外れた（左のメニューの［チケット］・戻る・進む）ときだけ open を合わせる（描きの中で前の値と比べる）。

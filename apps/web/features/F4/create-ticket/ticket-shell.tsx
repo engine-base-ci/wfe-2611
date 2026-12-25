@@ -20,6 +20,7 @@ import { useQuery, type QueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { useSyncExternalStore, type ReactNode } from "react";
 import { Shell, Toaster, requestLeave, type Crumb, type Group } from "@/components/k";
+import { createHrefOf } from "@/components/k/group-menu-items";
 import { ServiceBands, ServiceGate } from "@/features/F12/help/service-bands";
 import * as F7 from "@/features/F7/shell-slots";
 import { MeMenuBox, OrgMenuBox } from "@/features/F10/account/me-menu";
@@ -222,6 +223,8 @@ function toGroup(g: ShellGroup, i: number): Group {
     href: to ?? `/tickets?scope=${encodeURIComponent(g.id)}`,
     tone: TONES[i % TONES.length]!,
     pending: to === null,
+    menu: true,
+    ...(g.writable ? { createHref: createHrefOf(g.id) } : {}),
     ...(g.open_count > 0 ? { count: g.open_count } : {}),
   };
 }

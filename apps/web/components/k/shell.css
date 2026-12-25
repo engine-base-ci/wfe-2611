@@ -60,9 +60,8 @@
 .k-ws-mark {
   font-weight: var(--k-fw-h1);
 }
-/* 会社の切り替え ▾ と グループの ★（まだ使えない：正本の button-disabled の薄さ・押しても何もしない） */
-.k-ws-switch,
-.k-nav-star {
+/* 会社の切り替え ▾（まだ使えない：正本の button-disabled の薄さ・押しても何もしない） */
+.k-ws-switch {
   opacity: var(--k-c-button-disabled-opacity);
   cursor: not-allowed;
 }
@@ -79,12 +78,47 @@ button.k-ws-switch {
 .k-ws-mark[role="button"] {
   cursor: pointer;
 }
-.k-nav-star {
-  /* 押せる的は 24px（全体の決まり）のまま、見出しの高さはキャンバスどおり（字の行より伸びた分を上下で吸収） */
+/* グループの行の「…」（K-1914）：行に乗せた・中に焦点がある・開いている間だけ見せ、その間は件数を隠す */
+.k-nav-grow {
+  position: relative;
+}
+.k-nav-more {
+  position: absolute;
+  top: 50%;
+  right: 4px;
+  transform: translateY(-50%);
   display: inline-grid;
   place-items: center;
-  margin-left: auto;
-  margin-block: -3px;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--k-r-md);
+  background: transparent;
+  color: var(--k-on-surface-variant);
+  cursor: pointer;
+  opacity: 0;
+}
+.k-nav-grow:hover .k-nav-more,
+.k-nav-more:focus-visible,
+.k-nav-more[data-popup-open] {
+  opacity: 1;
+}
+.k-nav-more:hover,
+.k-nav-more[data-popup-open] {
+  background: var(--k-outline-variant);
+}
+.k-nav-grow:hover .k-nav-count,
+.k-nav-grow:focus-within .k-nav-count {
+  visibility: hidden;
+}
+.k-shell[data-railed] .k-nav .k-nav-more {
+  display: none;
+}
+@media (max-width: 1023px) {
+  .k-nav .k-nav-more {
+    display: none;
+  }
 }
 .k-ws-mark {
   width: 24px;

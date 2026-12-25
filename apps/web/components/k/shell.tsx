@@ -26,6 +26,7 @@ import { BUILT_ROUTES } from "@/lib/built-routes";
 import type { RoleId } from "@/lib/nav";
 import type { Theme } from "@/lib/theme";
 import { KanameSymbol } from "./brand";
+import { GroupMenu } from "./group-menu";
 import { EMPTY_NAV, navFor, type NavItem } from "./nav-model";
 import { routeOf } from "./route-of";
 import { ThemeSwitch } from "./theme";
@@ -134,6 +135,10 @@ export interface Group {
   href: string;
   /** 押しても行き先がまだ効かない（絞り込みができるまでグレーで押せない・D-145.18） */
   pending?: boolean;
+  /** 行の「…」を出す（K-1914）。渡さない外枠には出さない */
+  menu?: boolean;
+  /** このグループにチケットを作る道（書けるグループだけ・K-1914） */
+  createHref?: string;
   tone: "indigo" | "teal" | "amber" | "coral" | "sage" | "plum" | "lavender" | "teal-light";
 }
 export interface ShellProps {
@@ -519,12 +524,7 @@ export function Shell(p: ShellProps) {
       ) : null}
       {p.groups?.length ? (
         <>
-          <div className="k-nav-label k-nav-sec">
-            グループ
-            <Inert className="k-nav-star" label="グループの★（準備中）">
-              ★
-            </Inert>
-          </div>
+          <div className="k-nav-label k-nav-sec">グループ</div>
           {p.groups.map((g) => {
             const body = (
               <>
@@ -535,7 +535,7 @@ export function Shell(p: ShellProps) {
                 {g.count !== undefined ? <span className="k-nav-label k-nav-count">{g.count}</span> : null}
               </>
             );
-            return g.pending ? (
+            const line = g.pending ? (
               <span
                 key={g.href}
                 className="k-nav-item"
@@ -551,6 +551,14 @@ export function Shell(p: ShellProps) {
               <Link key={g.href} className="k-nav-item" data-group={g.name} href={routeOf(g.href)} title={g.name}>
                 {body}
               </Link>
+            );
+            return g.menu ? (
+              <div key={g.href} className="k-nav-grow">
+                {line}
+                <GroupMenu name={g.name} group={{ href: g.href, pending: g.pending, createHref: g.createHref }} />
+              </div>
+            ) : (
+              line
             );
           })}
         </>

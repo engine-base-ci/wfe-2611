@@ -13,6 +13,7 @@
 //   頭の［下書き N］（K-1472・drafts-button）：一覧は最初は先読みの答え（choices.drafts）、作り直したとき（tickets-page が drafts を渡さない）は読み直す。
 //   ［開く］は K-1471 の requestLeave を通して /tickets?new=1&draft=<id> へ。下書きの id は K-1470 の draftId（作る口・閉じると同じ 1 つの ref）を描くたびに読んで currentId に渡し、いま開いている下書きを消したらその同じ id を newDraftId() に替える（欄はそのまま・消した下書きを生き返らせない・別の state は持たない）
 //   書きかけ（開いたときから欄を変えた・AI と話した）のまま離れるときは確かめる（K-1471・D-128.181・useLeaveGuard）。作れた後・閉じた後は外してから移る
+import { seedScopeOf } from "@/components/k/group-menu-items";
 import "./create-ticket.css";
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -107,6 +108,8 @@ export interface Choices {
 export interface CreateSeed {
   title?: string;
   parent?: string;
+  /** グループの行の「…」から開いた（K-1914）。書けるグループに無い id は無視する */
+  scope?: string;
 }
 /** 誤りの欄にキーボードの場所を移す順（画面の上から：題名 → 属性の並びの行の順・K-1460） */
 const FOCUS_ORDER = ["title", "assignee_member_id", "priority_reason", "kind_id", "due_on", "start_on", "scope_id"];
@@ -204,7 +207,7 @@ export function CreateTicket({ choices, seed, onCreated, onClose, onExpired }: C
       const merged: DraftBody = {
         ...BASE,
         kind_id: task?.id ?? null,
-        scope_id: choices.scopes[0]?.id ?? null,
+        scope_id: seedScopeOf(choices.scopes, seed?.scope),
         ...(got ?? {}),
       };
       const seedTitle = seed?.title?.normalize("NFKC").trim();
@@ -217,7 +220,7 @@ export function CreateTicket({ choices, seed, onCreated, onClose, onExpired }: C
       setD(next);
       setBase(next);
     },
-    [choices.kinds, choices.scopes, seed?.title, seed?.parent],
+    [choices.kinds, choices.scopes, seed?.title, seed?.parent, seed?.scope],
   );
   /** 下書きを読んだ答えで開く。ok はその id で、ほかは新しい id で（見つからなければ知らせつきの空・読めなければ欄を出さない） */
   const settle = useCallback(
