@@ -1,12 +1,12 @@
 "use client";
 // 一覧の読みの失敗のうち、待つ秒のある物（送りすぎ・429）と、前の行を残したままの知らせ（K-1594）。
 //   送りすぎ：正本 E-LIM-005 の文に待つ秒を入れて出し、その秒が過ぎるまで「もう一度」を押せない（押しても口を呼ばない）。
-//   前の行を残した読み直し・その行だけの読み直しの失敗：一覧をエラーに替えず、表の上に 1 行で知らせる（role=alert）
+//   窓から消した・元に戻した後の読み直しの失敗：一覧をエラーに替えず、表の上に 1 行で知らせる（role=alert）
 import { useEffect, useState } from "react";
 import { Button, ErrorState } from "@/components/k";
 import { errorText } from "@/components/k/error-of";
 import { waitText } from "@/features/F1/sign-up/wait-text";
-import type { ReloadError } from "./use-ticket-list";
+import type { ReadError } from "./use-ticket-list";
 
 /** 待つ秒が過ぎたか（waitSec が null なら最初から押せる）。失敗が替わるたびに数え直す */
 function useWaited(waitSec: number | null, stamp: unknown): boolean {
@@ -27,7 +27,8 @@ interface RetryProps {
   variant?: "primary" | "outlined";
 }
 
-function RetryButton({ waitSec, stamp, onRetry, variant = "outlined" }: RetryProps) {
+/** 「もう一度」。待つ秒があれば、その間は押せない（木の続きの失敗の行も使う） */
+export function RetryButton({ waitSec, stamp, onRetry, variant = "outlined" }: RetryProps) {
   const ready = useWaited(waitSec, stamp);
   return (
     <Button variant={variant} disabled={!ready} onClick={onRetry}>
@@ -50,7 +51,7 @@ export function ListError({ code, waitSec, onRetry }: { code: string; waitSec?: 
 }
 
 /** 前の行を残したままの知らせ（読み直しの失敗）。待つ秒があれば、その間「もう一度」は押せない */
-export function ReloadNote({ error, onRetry }: { error: ReloadError; onRetry: () => void }) {
+export function ReloadNote({ error, onRetry }: { error: ReadError; onRetry: () => void }) {
   return (
     <div className="k-list-more k-list-tree-fail" role="alert" data-code={error.code}>
       <span>{error.waitSec !== null ? waitText(error.waitSec) : errorText(error.code).title}</span>
