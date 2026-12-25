@@ -32,12 +32,11 @@ async function expectHead(page: Page, at: string, name = WS_NAME, mark = "E"): P
   await expect(head(page).locator(".k-inv-sub")).toContainText("ワークスペースの管理 ・ あなたは管理者");
   await expect
     .poll(
-      () =>
-        page.evaluate(() => {
-          const bar = document.querySelector(".k-bar")?.getBoundingClientRect().bottom;
-          const top = document.querySelector(".k-inv-ws")?.getBoundingClientRect().top;
-          return bar === undefined || top === undefined ? null : Math.round(top - bar);
-        }),
+      async () => {
+        const bar = await page.locator(".k-bar").boundingBox();
+        const box = await head(page).boundingBox();
+        return bar === null || box === null ? null : Math.round(box.y - (bar.y + bar.height));
+      },
       { message: `${at}：会社の帯の上の端が、上の帯のすぐ下` },
     )
     .toBe(0);
@@ -67,9 +66,7 @@ test("K1690-UI-006 頁を下げたまま次のタブへ：メンバー → チ�
   await expectHead(page, TABS[0].path);
   for (const i of [1, 2, 3, 2, 4, 3, 0]) {
     // 会社の帯の高さの分だけ下げる（帯が上の帯の裏に隠れ、第 2 ナビは見えたまま＝押す時に Playwright が頁を動かさない）
-    await page.evaluate(() => {
-      window.scrollTo(0, document.querySelector(".k-inv-ws")!.getBoundingClientRect().height);
-    });
+    await head(page).evaluate((el) => window.scrollTo(0, el.getBoundingClientRect().height));
     await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
     await tab(page, i).click();
     const to = TABS[i]!.path;
