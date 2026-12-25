@@ -81019,11 +81019,12 @@
     "apps/web/components/ai/composer.tsx",
     "apps/web/test/k1660-calls-in-contract.test.ts",
     "07_qa/test-specs/screens/onboard-draft.md",
-    "07_qa/test-specs/screens/onboard-interview.md"
+    "07_qa/test-specs/screens/onboard-interview.md",
+    "07_qa/test-plan/result-ledger.json"
    ],
    "sections": {
     "目的": "`/api/v1/tasks` は D-128.112 で第 1 フェーズの契約から外れた。画面には呼び出しが 2 つ残っていた。\n- 返事の下の「タスクにする」（`api.create(\"tasks\")`）：`endpointOf` が undefined を返して投げるので、押すと必ず「タスクにできませんでした」になる\n- 入力欄の `@` の候補（`api.list(\"tasks\")`）：毎回失敗し、タスクは 1 件も候補に出ない\n\n決める人の答え（2026-12-24）：ボタンを消し、相手の無くなる試験 2 本（SCR-ONBOARD-INTERVIEW-071・SCR-ONBOARD-DRAFT-052）も消す。試験は K-1591 で消した。",
-    "実施事項": "- `conversation.tsx`：ボタンと `toTask` を消す。コピー・書き出す・手元に落とすは変えない\n- `composer.tsx`：`@` の候補からタスクの問い合わせを消し、案内の文を「人・AI社員を指す」にする。人・AI社員の候補は変えない\n- 試験の仕様の 2 行（071・052）を、置き換え先なしの BLOCKED にする\n- 同じ種類を入れないための単体を足す：画面が `api.<操作>(\"<表>\")` で呼ぶ組が全部 `ENDPOINTS` に在ること",
+    "実施事項": "- `conversation.tsx`：ボタンと `toTask` を消す。コピー・書き出す・手元に落とすは変えない\n- `composer.tsx`：`@` の候補からタスクの問い合わせを消し、案内の文を「人・AI社員を指す」にする。人・AI社員の候補は変えない\n- 試験の仕様の 2 行（071・052）を、置き換え先なしの BLOCKED にし、古い PASS の台帳（07_qa/test-plan/result-ledger.json）から同じ 2 行を消す\n- 同じ種類を入れないための単体を足す：画面が `api.<操作>(\"<表>\")` で呼ぶ組が全部 `ENDPOINTS` に在ること",
     "正のモック": "canvas: [全部の組]。直す部品（components/ai の会話と入力欄）は、画面の枠 `components/shell/app-shell.tsx` の右のパネルと、はじめの設定（/onboard/*）が共有する共通の部品で、この部品だけの組・モックの状態は無い。変えるのは、ボタン 1 つと案内の文の「タスク・」を消すことだけ。残るボタンの並び・余白・色は変えない。",
     "テスト仕様": "単体 `apps/web/test/k1660-calls-in-contract.test.ts`：\n- K1660-UT-001：契約に無い表と操作の組を画面が呼んでいない（直す前のコードでは tasks の create・list の 2 件が出る）\n- K1660-UT-002：拾い方が生きている（在る呼び出し `members` の一覧を拾う）\n- K1660-UT-003：返事の操作に「タスクにする」が無く、コピー・書き出す・手元に落とすは残る",
     "完了の条件": "- CI の型・単体・画面の試験（qa-c-onboard の書き出す・直して送り直す）が緑"
