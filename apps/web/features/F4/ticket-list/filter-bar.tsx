@@ -1,7 +1,8 @@
 "use client";
 // 検索条件の帯（v1.0.4・K-1446・D-128.195・要望 R8）。一覧・カレンダー・ガントの 3 つの見え方で同じ帯を使う（同じ条件で探せる）。
 //   状態の札は会社の状態のマスタの並びと色（色のタグ ColorTag・K-1623）。押した札はチェックと紺の輪。「すべて」「完了以外」は色なし。
-//     マスタを読む前と読めないときは「すべて」「完了以外」だけ
+//     マスタを読む前は、初めの状態 7 つと同じ大きさの空の札で場所を取る（後から札が現れて帯が動かない）。読めないときは「すべて」「完了以外」と
+//     「状態を読めませんでした・もう一度読む」。URL に状態の指定があれば押せない形の「指定あり」（種別・担当者と同じ見せ方）
 //   種別・優先度・担当者は複数選べる選ぶ欄（components/k の KSelect・色の札と人の丸）。担当者は名前で探せ、右に「自分だけ」
 //   マイルストーンは 1 つ（マイルストーンのマスタの並び・先頭の「すべて」で外す・K-1495・D-128.212。マスタが 0 件か読めない間は押せない形）・分類は準備中で押せない形・AI に任せている は どちらも／任せている／任せていない
 //   会社の追加項目（選ぶ型）は 1 つにつき選ぶ欄 1 つ（custom-field-filters.tsx・K-1596）。追加項目の無い会社では何も出さない
@@ -9,7 +10,7 @@
 //   head（一覧の頭の行）と groups（一覧の親子の札）は一覧だけが渡す差し込み口。カレンダー・ガントは渡さない
 import type { ReactNode } from "react";
 import { Check, UserRound } from "lucide-react";
-import { ColorTag, KSelect, SearchField, colorOf, type ColorTagDir, type KOption } from "@/components/k";
+import { Button, ColorTag, KSelect, SearchField, colorOf, type ColorTagDir, type KOption } from "@/components/k";
 import { useLiveQuery } from "@/components/k/use-live-query";
 import { CustomFieldFilters } from "./custom-field-filters";
 import type { CfValue, CustomFieldDef } from "./custom-fields";
@@ -43,6 +44,12 @@ export interface FilterChoices {
   people: readonly { id: string; name: string }[];
   /** 会社の状態のマスタ（答えの並び・色の鍵つき）。読む前・読めないときは空 */
   stages: readonly { id: string; name: string; color_key?: string | null }[];
+  /** 状態のマスタの読み（無ければ読めた形）。loading は場所を取る空の札・error は読めなかった知らせ */
+  stagesState?: "loading" | "ok" | "error";
+  /** 状態の指定（URL の stage_id）がある。名前を読めないとき「指定あり」と出す */
+  stageChosen?: boolean;
+  /** 状態のマスタの「もう一度読む」 */
+  onStagesRetry?: () => void;
   kinds: readonly { id: string; name: string; color_key?: string | null }[];
   priorities: readonly FilterPriority[];
   /** 優先度のマスタを読めなかった（選ぶ欄を押せない形にする・選んだ key は URL に残す） */
@@ -90,6 +97,36 @@ export interface FilterBarProps {
   head?: ReactNode;
   /** 状態の札の行の後ろに並べる札の行（一覧の親子） */
   groups?: ReactNode;
+}
+
+/** 初めの状態 7 つ（未着手・作業中・保留・確認中・承認待ち・実行中・完了）の字の数 */
+const WAIT_CHARS = [3, 3, 2, 3, 4, 3, 2] as const;
+/** 全角の空白（1 字の幅が札の字と同じ） */
+const WIDE_SPACE = "\u3000";
+
+/** 状態のマスタを読む間の空の札（読めた後の札と同じ大きさ・押せない・読み上げない） */
+function StageWait() {
+  return (
+    <span className="k-filter-stage-waits" aria-busy="true">
+      {WAIT_CHARS.map((n, i) => (
+        <span key={i} className="k-filter-stage-wait" aria-hidden="true">
+          <span className="k-filter-stage-wait-tag">{WIDE_SPACE.repeat(n)}</span>
+        </span>
+      ))}
+    </span>
+  );
+}
+
+/** 状態のマスタを読めなかった知らせと「もう一度読む」 */
+function StageFailed({ onRetry }: { onRetry: (() => void) | undefined }) {
+  return (
+    <span className="k-filter-stage-failed" role="status">
+      状態を読めませんでした
+      <Button variant="outlined" size="sm" onClick={onRetry}>
+        もう一度読む
+      </Button>
+    </span>
+  );
 }
 
 export function FilterBar({ value, choices, onChange, open = null, where, head, groups }: FilterBarProps) {
@@ -145,6 +182,12 @@ export function FilterBar({ value, choices, onChange, open = null, where, head, 
       <div className="k-filter-stages" role="group" aria-label="状態">
         <span className="k-list-search-label">状態</span>
         {plainStage(STAGE_ALL)}
+        {choices.stagesState === "loading" ? <StageWait /> : null}
+        {choices.stagesState === "error" && choices.stageChosen ? (
+          <button type="button" className="k-filter-stage" data-plain="true" aria-pressed="true" disabled>
+            {CHOSEN}
+          </button>
+        ) : null}
         {choices.stages.map((s) => (
           <button
             key={s.id}
@@ -158,6 +201,7 @@ export function FilterBar({ value, choices, onChange, open = null, where, head, 
           </button>
         ))}
         {plainStage(STAGE_NOT_DONE)}
+        {choices.stagesState === "error" ? <StageFailed onRetry={choices.onStagesRetry} /> : null}
       </div>
       {groups}
       <div className="k-filter-fields">
