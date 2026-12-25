@@ -124,9 +124,17 @@ export const MOCKS: readonly MockEntry[] = [
     id: "op-peek-list",
     no: "8-7b",
     screen: "ops-tenant",
-    label: "中を見ている間：［開く（見るだけ）］で開く一覧の小窓（口はこれから・形の確かめ）",
+    label: "中を見ている間：［開く（見るだけ）］で開く一覧の小窓（行の［開く］で 1 件へ）",
     ticket: "K-1932",
     leaf: "K-1932",
+  },
+  {
+    id: "op-peek-item",
+    no: "8-7c",
+    screen: "ops-tenant",
+    label: "中を見ている間：一覧から開いた 1 件の小窓（本文まで・見るだけ）",
+    ticket: "K-1934",
+    leaf: "K-1934",
   },
   {
     id: "op-stop",

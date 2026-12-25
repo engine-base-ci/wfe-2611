@@ -4,7 +4,7 @@
 import { Fingerprint } from "lucide-react";
 import type { ChangeEvent, FormEvent } from "react";
 import { Band, Button, Callout, Dialog, Select, TextArea, TextField } from "@/components/k";
-import { Bullets, Card, Note, RadioChoice } from "./ops-parts";
+import { Bullets, Note, RadioChoice } from "./ops-parts";
 import { STOP_REASONS } from "./ops-sample";
 
 const noop = () => undefined;
@@ -123,60 +123,6 @@ export function PeekDialog({
         </div>
         <Callout tone="info">開く前に本人確認を取り直します（パスキー）</Callout>
         <DialogError error={error} />
-      </div>
-    </Dialog>
-  );
-}
-
-/** 中を見ている間に開く、見るだけの一覧の 1 行（題と添え字） */
-export interface PeekListRow {
-  id: string;
-  title: string;
-  sub: string;
-}
-const PEEK_LIST_SAMPLE: readonly PeekListRow[] = [
-  { id: "t1", title: "MN-41 請求書の送付先を変えて送る", sub: "承認待ち ・ 湊 さくら ・ 11/02" },
-  { id: "t2", title: "MN-40 10 月分の経費をまとめる", sub: "作業中 ・ 湊 航 ・ 11/01" },
-  { id: "t3", title: "MN-38 取引先の一覧を直す", sub: "未着手 ・ 南 恵 ・ 10/30" },
-  { id: "t4", title: "MN-35 月次の報告を出す", sub: "完了 ・ 湊 さくら ・ 10/28" },
-];
-
-/** 中を見ている間の［開く（見るだけ）］の小窓（DEV-18・K-1932 の下絵）：その会社のチケット・承認待ち・実行の記録を読むだけで並べる。
- *  読む口がまだ無い（契約を足す・決める人の承認 2026-12-26）。形を決める人が見てから口を作り、この部品をそのまま本体に使う */
-export function PeekListDialog({
-  onClose = noop,
-  title = "チケット（見るだけ）",
-  target = "合同会社ミナト企画",
-  rows = PEEK_LIST_SAMPLE,
-}: {
-  onClose?: () => void;
-  title?: string;
-  target?: string;
-  rows?: readonly PeekListRow[];
-} = {}) {
-  return (
-    <Dialog
-      open
-      onOpenChange={(o) => !o && onClose()}
-      size="connect"
-      title={title}
-      target={target}
-      actions={<Button onClick={onClose}>閉じる</Button>}
-    >
-      <div className="k-op-form">
-        <ul className="k-op-reasons">
-          {rows.map((r) => (
-            <li key={r.id}>
-              <span className="k-op-reason-text">
-                <b>{r.title}</b>
-                <span>{r.sub}</span>
-              </span>
-            </li>
-          ))}
-        </ul>
-        <Note>
-          見るだけです。本文・会話の中身は出しません。開いた事は運営の記録と顧客のワークスペースの記録に残ります
-        </Note>
       </div>
     </Dialog>
   );
@@ -307,32 +253,6 @@ export function PeekBand({
         </Button>
       }
     />
-  );
-}
-
-/** 中を見ている間に見られる物（見るだけ。開く行は押せない形） */
-export function PeekPanel() {
-  const rows = [
-    ["チケット", "4 件（承認待ちの 1 件を含む）"],
-    ["承認待ち", "「請求書の送付先を変えて送る」湊さんの分身が待っている"],
-    ["分身の実行の記録", "湊さんの分身 ・ 11/02 09:12 の実行が止まった"],
-  ] as const;
-  return (
-    <Card title="いま見られる物（見るだけ）" aside="預けたログイン情報の値は運営にも見えない">
-      <ul className="k-op-reasons">
-        {rows.map(([k, v]) => (
-          <li key={k}>
-            <span className="k-op-reason-text">
-              <b>{k}</b>
-              <span>{v}</span>
-            </span>
-            <Button size="sm" variant="outlined" aria-disabled="true" tabIndex={-1} title="まだ使えません">
-              開く（見るだけ）
-            </Button>
-          </li>
-        ))}
-      </ul>
-    </Card>
   );
 }
 

@@ -4,15 +4,8 @@ import type { ReactNode } from "react";
 import type { Crumb } from "@/components/k";
 import { NoAccess } from "@/components/k";
 import { OpsShell, type OpsNavItem, type OpsScreen } from "@/features/F12/ops/ops-shell";
-import {
-  PeekBand,
-  PeekPanel,
-  NoticeDialog,
-  PeekDialog,
-  PeekListDialog,
-  PlanChangeDialog,
-  StopDialog,
-} from "@/features/F12/ops/tenant-dialogs";
+import { PeekBand, NoticeDialog, PeekDialog, PlanChangeDialog, StopDialog } from "@/features/F12/ops/tenant-dialogs";
+import { PeekItemDialog, PeekListDialog, PeekPanel } from "@/features/F12/ops/peek-views";
 import { TenantFrame, type TenantTab } from "@/features/F12/ops/tenant-frame";
 import { BillingTab, InquiriesTab, LogTab, MembersTab, StatusTab } from "@/features/F12/ops/tenant-tabs";
 import {
@@ -194,14 +187,21 @@ export function MockView({ id }: { id: string; theme: Theme }): ReactNode {
     case "op-peek-list":
       return (
         <Tenant tab="status" banner={<PeekBand />} below={<PeekListDialog />}>
-          <PeekPanel />
+          <PeekPanel onOpen={noop} />
+          <StatusTab />
+        </Tenant>
+      );
+    case "op-peek-item":
+      return (
+        <Tenant tab="status" banner={<PeekBand />} below={<PeekItemDialog />}>
+          <PeekPanel onOpen={noop} />
           <StatusTab />
         </Tenant>
       );
     case "op-peek-open":
       return (
         <Tenant tab="status" banner={<PeekBand />}>
-          <PeekPanel />
+          <PeekPanel onOpen={noop} />
           <StatusTab />
         </Tenant>
       );

@@ -322,6 +322,14 @@
   font-size: var(--k-text-body-sm);
   color: var(--k-on-surface-variant);
 }
+/* 中を見ている間に開いた 1 件の本文（K-1934）。改行をそのまま出し、長い字は折り返す */
+.k-op-peek-body {
+  margin: 0;
+  font-size: var(--k-text-body);
+  line-height: var(--k-lh-body);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
 
 /* ---- プランと使った量 ---- */
 .k-op-price {

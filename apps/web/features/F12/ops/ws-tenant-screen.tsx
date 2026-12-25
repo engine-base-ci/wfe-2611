@@ -5,6 +5,7 @@
 //   1 社が読めない：404 は見つからない（E-PAGE-001）・ほかは E-PAGE-007 と「もう一度」。タブの口だけが落ちたらタブの中だけ。
 //   K-972：頭のボタン（中を見る・お知らせを送る・⋯ › 止める／再開する）・見ている間の帯・止めている帯・小窓をつなぐ（ws-dialogs.tsx）。
 //   小窓が受けた答え（止める・再開する）は今の 1 社に重ねて置く（タブの読む欄を消さない）
+//   K-1934：中を見ている間の箱の［開く（見るだけ）］は、見るだけの一覧と 1 件の小窓を開く（ws-peek.tsx）
 import type { Route } from "next";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useState, type ReactNode } from "react";
@@ -12,7 +13,6 @@ import { useQueryClient } from "@tanstack/react-query";
 import { CATALOG } from "@kaname/errors/catalog";
 import { ErrorState, NoAccess, PageLoading, LoadingBody } from "@/components/k";
 import { PAGE_ERROR } from "@/components/k/error-of";
-import { PeekPanel } from "./tenant-dialogs";
 import { TenantFrame } from "./tenant-frame";
 import { BillingTab, InquiriesTab, LogTab, MembersTab, StatusTab, type ResendState } from "./tenant-tabs";
 import {
@@ -45,6 +45,7 @@ import {
   type WsTab,
 } from "./ws-tenant-shape";
 import { ShellBanner, useWsDialogs, type WsAnswer } from "./ws-dialogs";
+import { WsPeek } from "./ws-peek";
 
 /** 1 社の答え：K-971 の読む欄と K-972 の小窓・帯が読む欄（peek など）の両方 */
 type WsData = WsDetail & WsAnswer;
@@ -173,7 +174,7 @@ function WsTenantBody(props: {
         notice={dlg.notice}
         resuming={dlg.resuming}
       >
-        {dlg.peeking ? <PeekPanel /> : null}
+        {dlg.peeking ? <WsPeek id={id} name={ws.name} /> : null}
         {body()}
       </TenantFrame>
       {dlg.dialogs}
