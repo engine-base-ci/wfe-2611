@@ -1,6 +1,6 @@
 "use client";
 // 配るもの › 操作（/ops/skills/operations・K-994）。listOperations を 1 回読み → 部品 OperationsPage に 1 枚ずつの値と中の行き先を渡す。
-//   読むだけ：［操作を上げる］は押せない形。［版を見る］はその 1 枚の版の小窓を開く（版は 1 つだけ・K-1931）。403 は「この権限では見えない」・読めないは「もう一度」・401 は運営のログインへ
+//   読むだけ：［操作を上げる］は出さない（D-192.20・K-1933）。［版を見る］はその 1 枚の版の小窓を開く（版は 1 つだけ・K-1931）。403 は「この権限では見えない」・読めないは「もう一度」・401 は運営のログインへ
 import { useState } from "react";
 import { PlansFallback, plansHrefs, useRelogin } from "./plans-screen";
 import { operationCard, type OpsOperation } from "./templates-shape";

@@ -111,11 +111,6 @@ export function TemplatesPage({
         id="oq-templates-title"
         title="ひな形"
         sub="新しく入るワークスペースが最初に使う既定の形。各ワークスペースは後から自由に変えられる"
-        actions={
-          <Button icon={<Plus size={14} />} aria-disabled="true" tabIndex={-1} title="まだ使えません">
-            ひな形を足す
-          </Button>
-        }
       />
       <div className="k-op-body">
         {status ? (
@@ -305,11 +300,6 @@ export function OperationsPage({
         id="oq-operations-title"
         title="操作"
         sub="全社向け。顧客には欄と説明だけが見え、中の作りは見えない"
-        actions={
-          <Button icon={<Plus size={14} />} aria-disabled="true" tabIndex={-1} title="まだ使えません">
-            操作を上げる
-          </Button>
-        }
       />
       <div className="k-op-body">
         <SkillsNav on="ops" {...(nav ? { hrefs: nav } : {})} />
@@ -330,7 +320,7 @@ export function OperationsPage({
             </div>
           </Card>
         ))}
-        <Note>いまは読むだけです。操作を上げる・版を出す・直すは、後のフェーズで使えるようになります</Note>
+        <Note>操作は Kaname の開発で足します。ここでは今ある操作と、その版を見られます</Note>
       </div>
     </PageBody>
   );
