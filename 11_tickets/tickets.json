@@ -79136,6 +79136,359 @@
     "申し送り": "- apps/api/test/features/F4/me-workspace.test.ts の K253-API-002 を切る段で替えて carry: に載せた（PM が設計図の touches に足した）\n- 外枠の口 getShell（read.ts）を K-1573 に足した（PM の決め・D-192.8 と同じ類・直し手 fx1573）。apps/api/test/features/F7/shell.test.ts の K465-API-002 を切る段で替えて carry: に載せた"
    },
    "file": "11_tickets/K-1573.md"
+  },
+  {
+   "id": "K-1910",
+   "title": "【画面】いまの場所（パンくず）の親「自分の設定」「ワークスペースの管理」を押せるようにし、それぞれの最初の画面（プロフィール・メンバー）へ移す",
+   "milestone": "v1.0.7",
+   "area": "画面",
+   "assignee": "実装",
+   "fix_kind": "改修",
+   "decisions": [
+    "D-145.9"
+   ],
+   "affects": [
+    "@kaname/web"
+   ],
+   "tests": [
+    "apps/web/test/k1910-crumb-parents.test.ts",
+    "apps/web/tests/k/k220-bridge-shell.spec.ts",
+    "apps/web/tests/k/k420-members-invite.spec.ts",
+    "apps/web/tests/k/k599-f7-slots.spec.ts"
+   ],
+   "changes": [
+    "apps/web/app/(dev)/dev/mock/f1/mocks.tsx",
+    "apps/web/app/(dev)/dev/mock/f10/frame.tsx",
+    "apps/web/app/(dev)/dev/mock/f10/render-members.tsx",
+    "apps/web/app/(dev)/dev/mock/f10/render-v105-ai.tsx",
+    "apps/web/app/(dev)/dev/mock/f10/render-ws.tsx",
+    "apps/web/app/(dev)/dev/mock/f11/render-cu-mb.tsx",
+    "apps/web/app/(dev)/dev/mock/f3-pc/mocks.tsx",
+    "apps/web/app/(dev)/dev/mock/f3/mocks.tsx",
+    "apps/web/app/(dev)/dev/mock/f8/mocks.tsx",
+    "apps/web/app/(dev)/dev/mock/f9/ws-frame.tsx",
+    "apps/web/app/(dev)/dev/mock/v104-fold/mocks.tsx",
+    "apps/web/app/(dev)/dev/mock/v104-loading/mocks.tsx",
+    "apps/web/app/(dev)/dev/mock/v104-pages/mocks.tsx",
+    "apps/web/components/k/shell.css",
+    "apps/web/components/k/shell.tsx",
+    "apps/web/features/F1/security/security-screen.tsx",
+    "apps/web/features/F10/account/me-shell.tsx",
+    "apps/web/features/F10/ai/ws-ai-screen.tsx",
+    "apps/web/features/F10/invite/members-page.tsx",
+    "apps/web/features/F10/member/member-page.tsx",
+    "apps/web/features/F10/ws/audit-screen.tsx",
+    "apps/web/features/F10/ws/settings-screen.tsx",
+    "apps/web/features/F12/billing/billing-screen.tsx",
+    "apps/web/features/F12/ops2/template-update-screen.tsx",
+    "apps/web/features/F3/connect-pc/pc-frame.tsx",
+    "apps/web/features/F3/credentials/credentials-screen.tsx",
+    "apps/web/features/F9/settings/settings-page.tsx",
+    "apps/web/components/k/crumb-parents.ts",
+    "apps/web/test/k1910-crumb-parents.test.ts",
+    "apps/web/tests/k/k220-bridge-shell.spec.ts",
+    "apps/web/tests/k/k420-members-invite.spec.ts",
+    "apps/web/tests/k/k599-f7-slots.spec.ts"
+   ],
+   "sections": {
+    "目的": "決める人が 2026-12-26 の通話で、グレー表示（薄くて押せない）・準備中の物を 1 件ずつ決めている。その 1 つ目。\n決め：パンくずの親「自分の設定」「ワークスペースの管理」は押せるようにして、それぞれの最初の画面（プロフィール・メンバー）へ飛ばす。",
+    "完了の条件": "- パンくずの親（最後の 1 つより前）が、行き先のある物は押せるリンクになる。\n- 行き先の無い親は今までどおりの字のまま。",
+    "今どうなっているか（コードで確かめた事）": "- 上の帯のいまの場所（`apps/web/components/k/shell.tsx`）は、`disabled` の付いた親を、薄くて押せないリンク（aria-disabled・title「…（準備中）」）で描く。\n- 呼ぶ側が `{ label: \"自分の設定\", disabled: true }`／`{ label: \"ワークスペースの管理\", disabled: true }` を固定で渡している。\n  - 自分の設定：4 か所（me-shell・pc-frame・credentials-screen・security-screen）\n  - ワークスペースの管理：7 か所（member-page・members-page ×2・ws-ai-screen・audit-screen・ws/settings-screen・F9 settings-page）\n  - 行き先を持たない字だけの親：2 か所（F12 の billing-screen・template-update-screen）\n  - 下絵（/dev/mock）：12 か所\n- 行き先の画面（/account・/members）は、どちらももう作ってある（`lib/built-routes.ts`）。押せない理由は残っていない。",
+    "実施事項": "- 親の定義を 1 か所（`apps/web/components/k/crumb-parents.ts` の ME_CRUMB・WS_CRUMB）にまとめ、上の全部の所をこれに替える。\n- 外枠の Crumb の型から `disabled` を外し、押せない形の描き分けと、その見た目の決まり（shell.css）を消す。\n  押せない親をもう一度足すと、型の検査で止まる（同じ形を作らせない）。\n- 下絵（/dev/mock）も同じ定義を使う（本物と下絵をそろえる）。",
+    "テスト仕様": "| ID | 観点 | 条件 | 期待結果 |\n| --- | --- | --- | --- |\n| K1910-UT-001 | 入力 | ME_CRUMB | 字「自分の設定」・行き先 /account |\n| K1910-UT-002 | 入力 | WS_CRUMB | 字「ワークスペースの管理」・行き先 /members |\n| K1910-UT-003 | 対象の状態 | 2 つの行き先 | どちらも作ってある画面（BUILT_ROUTES に在る） |\n| K220-UI-002（書き替え） | 画面 | /setup/bridge のいまの場所 | 「自分の設定」は href /account・aria-disabled なし・薄くない・title に準備中が無い。押すと /account へ移る |\n| K420-UI-002（足す） | 画面 | /members のいまの場所 | 「ワークスペースの管理」は href /members・aria-disabled なし |\n| K599-SL-004（数を直す） | 字 | shell.tsx の「準備中」の数 | 8 個まで（いまの場所の分が無くなった） |"
+   },
+   "file": "11_tickets/K-1910.md"
+  },
+  {
+   "id": "K-1911",
+   "title": "【画面】自分のメニュー：「分身の部屋」「困ったとき・お知らせ」を画面につなぎ、画面の無い「自分の使った量」「キーボードの操作」は作るまで出さない",
+   "milestone": "v1.0.7",
+   "area": "画面",
+   "assignee": "実装",
+   "fix_kind": "改修",
+   "decisions": [
+    "D-145.9"
+   ],
+   "affects": [
+    "@kaname/web"
+   ],
+   "tests": [
+    "apps/web/tests/k/k844-me-menu.spec.ts"
+   ],
+   "changes": [
+    "apps/web/features/F10/account/menu.tsx",
+    "apps/web/features/F12/help/views.tsx",
+    "apps/web/tests/k/k844-me-menu.spec.ts"
+   ],
+   "sections": {
+    "目的": "決める人が 2026-12-26 の通話で、グレー表示・準備中の物を 1 件ずつ決めている。その 2 つ目。\n決め：行き先の画面がもうある物はつなぐ。まだ無い物は、作るまでメニューから消す。",
+    "完了の条件": "- 自分のメニューの 2 項目が行き先につながり、押すと開く。\n- 行き先の無い 2 項目がメニューから消えている。",
+    "今どうなっているか（コードで確かめた事）": "右上の自分のメニュー（`apps/web/features/F10/account/menu.tsx` の MeMenuPanel）の 4 項目が、行き先を渡されず、押せない形（aria-disabled・title「まだ使えません」）で出ている。\n\n| 項目 | 行き先の画面 | 決め |\n| --- | --- | --- |\n| 分身の部屋 | ある（/ai・K-755） | つなぐ |\n| 困ったとき・お知らせ | ある（/notices・K-956。/help はログイン前の別の画面） | つなぐ |\n| 自分の使った量 | 数を返す口が無い（「PC と使った量」の箱も数を出していない・D-145.9） | 作るまで出さない |\n| キーボードの操作 | 「?」で出る一覧そのものがコードに無い | 作るまで出さない |\n\n同じ形：困ったとき・お知らせの画面の「使い方」に「キーボードの操作は『?』で出る」とあるが、その一覧は無い（`apps/web/features/F12/help/views.tsx`）。",
+    "実施事項": "- 「分身の部屋」に /ai、「困ったとき・お知らせ」に /notices を渡す。\n- 「自分の使った量」「キーボードの操作」の行を消す。\n- 「使い方」の文から、無い一覧を言う 1 文を消す。",
+    "テスト仕様": "| ID | 観点 | 条件 | 期待結果 |\n| --- | --- | --- | --- |\n| K844-UI-005（書き替え） | 画面 | 自分のメニューを開く | 項目は 分身の部屋・自分の設定・困ったとき・お知らせ・ログアウト の順。押せない項目は 0。分身の部屋は /ai・自分の設定は /account・困ったとき・お知らせは /notices へのリンク。「自分の使った量」「キーボードの操作」の字が無い。「準備中」の字が無い |"
+   },
+   "file": "11_tickets/K-1911.md"
+  },
+  {
+   "id": "K-1912",
+   "title": "【画面】AI の答えの中の、行き先がまだ無い画面へのリンクは、押せない普通の文字で出す（カードと「準備中」の字を出さない）",
+   "milestone": "v1.0.7",
+   "area": "画面",
+   "assignee": "実装",
+   "fix_kind": "改修",
+   "decisions": [
+    "D-104.5"
+   ],
+   "affects": [
+    "@kaname/web"
+   ],
+   "tests": [
+    "apps/web/test/k1912-kaname-link-view.test.ts"
+   ],
+   "changes": [
+    "apps/web/components/ai/markdown.tsx",
+    "apps/web/components/ai/kaname-link-view.ts",
+    "apps/web/test/k1912-kaname-link-view.test.ts"
+   ],
+   "sections": {
+    "目的": "決める人が 2026-12-26 の通話で、グレー表示・準備中の物を 1 件ずつ決めている。その 5 つ目。\n決め：行き先の無い画面（36 個・画面の定義では 35 個が v2）は、今は作らず v2 で作る。それまで、AI の答えの中のそういう画面へのリンクは、押せない普通の文字で出す。",
+    "完了の条件": "- AI の答えの中の、まだ無い画面へのリンクが普通の字で出る（押せない薄い字にならない）。\n- 在る画面へのリンクは今までどおり押せる。",
+    "今どうなっているか（コードで確かめた事）": "`apps/web/components/ai/markdown.tsx` は、答えの中の `kaname://<種類>/<id>` を画面の道に直す（目標・タスク・人・AI社員・承認待ち・記憶）。行き先が作った道の一覧（`lib/built-routes.ts`）に無い時は、\n\n- 文の中のリンク：押せない文字。指を置くと「<種類>の画面は準備中です」\n- 段落にリンクが 1 つだけの時：押せないカード。中に「<種類>の画面は準備中です」",
+    "実施事項": "- 出し方の決め（押せるリンクか、普通の文字か）を `apps/web/components/ai/kaname-link-view.ts` の 1 つの関数にまとめる。\n- 行き先がまだ無い時は、文の中でも段落に 1 つだけの時でも、普通の文字だけを出す（カードにしない・title を付けない・「準備中」の字を出さない）。\n- 画面が作られて作った道の一覧に入れば、何も変えなくても押せるリンク（カード）に戻る。",
+    "テスト仕様": "| ID | 観点 | 条件 | 期待結果 |\n| --- | --- | --- | --- |\n| K1912-UT-001 | 対象の状態 | 行き先がもうある（/tickets/:id） | 押せるリンク |\n| K1912-UT-002 | 対象の状態 | 行き先がまだ無い（/tasks・/ai/memory?id=…） | 普通の文字 |\n| K1912-UT-003 | 対象の状態 | 作った道の一覧を差し替える | 一覧に入った道はリンク・外れた道は文字 |"
+   },
+   "file": "11_tickets/K-1912.md"
+  },
+  {
+   "id": "K-1913",
+   "title": "【画面】「カード払いは後のフェーズ」の表示を、カード払いを作るまで画面から消す（プランを変える小窓・請求書の画面・運営の 1 社の請求・運営の請求）",
+   "milestone": "v1.0.7",
+   "area": "画面",
+   "assignee": "実装",
+   "fix_kind": "改修",
+   "decisions": [
+    "D-145.9"
+   ],
+   "affects": [
+    "@kaname/web"
+   ],
+   "tests": [
+    "apps/web/tests/k/k962-plan-change.spec.ts"
+   ],
+   "changes": [
+    "apps/web/features/F12/billing/views.tsx",
+    "apps/web/features/F12/ops/tenant-tabs.tsx",
+    "apps/web/features/F12/ops/ops.css",
+    "apps/web/features/F12/ops2/views-bills.tsx",
+    "apps/web/tests/k/k962-plan-change.spec.ts"
+   ],
+   "sections": {
+    "目的": "決める人が 2026-12-26 の通話で、グレー表示・準備中の物を 1 件ずつ決めている。その 7 つ目のうち、今すぐ直せる分。\n決め：運営の画面の押せないボタンは全部作る。「カード払いは後のフェーズ」の表示だけは、作るまで消す。",
+    "完了の条件": "- 「カード払いは後のフェーズ」の字が 4 か所とも出ない。",
+    "今どうなっているか（コードで確かめた事）": "「カード払いは後のフェーズ」が 4 か所に出ている。うち 2 か所は薄くて押せない札（aria-disabled・title「まだ使えません」）。\n\n| 所 | 形 |\n| --- | --- |\n| プランを変える小窓（features/F12/billing/views.tsx） | 押せない札 |\n| 運営の 1 社の画面の請求の「払い方」（features/F12/ops/tenant-tabs.tsx） | 押せない札 |\n| 請求書の画面の注（features/F12/billing/views.tsx） | 文の中の字 |\n| 運営の請求の注（features/F12/ops2/views-bills.tsx） | 文の中の字 |",
+    "実施事項": "- 4 か所から「カード払い」の字を消す（ほかの字と並びは変えない）。使わなくなった見た目の決まり（.k-op-pill-off）を消す。\n- 7 つ目の残り（運営の押せないボタンを作る）は、口の追加が要る物があるので別のチケットで進める。",
+    "テスト仕様": "| ID | 観点 | 条件 | 期待結果 |\n| --- | --- | --- | --- |\n| K962-UI-015（書き替え） | 画面 | プランを変える小窓を開く | 「請求書」は /billing へのリンク。小窓に「カード払い」の字が無い |"
+   },
+   "file": "11_tickets/K-1913.md"
+  },
+  {
+   "id": "K-1914",
+   "title": "【画面】左のメニューのグループの見出しの押せない ★ をやめ、グループの行ごとの「…」から「概要を開く・このグループにチケットを作る・リンクを写す」ができる",
+   "milestone": "v1.0.7",
+   "area": "画面",
+   "assignee": "実装",
+   "fix_kind": "改修",
+   "decisions": [
+    "D-145.9"
+   ],
+   "affects": [
+    "@kaname/web"
+   ],
+   "tests": [
+    "apps/web/test/k1914-group-menu.test.ts",
+    "apps/web/tests/k/showcase.spec.ts"
+   ],
+   "changes": [
+    "apps/web/components/k/group-menu-items.ts",
+    "apps/web/components/k/group-menu.tsx",
+    "apps/web/components/k/shell.tsx",
+    "apps/web/components/k/shell.css",
+    "apps/web/features/F4/create-ticket/ticket-shell.tsx",
+    "apps/web/features/F4/create-ticket/tickets-page.tsx",
+    "apps/web/features/F4/create-ticket/create-ticket.tsx",
+    "apps/web/test/k1914-group-menu.test.ts",
+    "apps/web/tests/k/showcase.spec.ts",
+    "apps/web/tests/k/k599-f7-slots.spec.ts",
+    "07_qa/test-specs/k/showcase.md"
+   ],
+   "sections": {
+    "目的": "決める人が 2026-12-26 の通話で、グレー表示・準備中の物を 1 件ずつ決めている。その 4 つ目。\n決め：★ をやめ、「…」を押すとお気に入りなどができる形にする。置く所はグループの行ごと。中身は「お気に入りに入れる・概要を開く・このグループにチケットを作る・リンクを写す」。",
+    "完了の条件": "- グループの見出しの ★ が無い。\n- グループの行ごとに「…」が出て、概要を開く・このグループにチケットを作る・リンクを写す が動く。",
+    "今どうなっているか（コードで確かめた事）": "- components/k/shell.tsx の「グループ」の見出しに、押せない ★（aria-disabled・title「グループの★（準備中）」）が 1 つある。\n- グループのお気に入りを覚える DB の列と口は無い。",
+    "実施事項": "- 見出しの ★ を消す。\n- グループの行の右に「…」（aria-label「<グループ名>のメニュー」）を置き、押すと 3 項目のメニューが開く。\n  - 概要を開く：グループの行と同じ行き先へのリンク。行き先がまだ効かないグループ（pending）には出さない。\n  - このグループにチケットを作る：/tickets?new=1&scope=<グループの id>。書けないグループには出さない。作る面はそのグループを選んだ形で開く（書けるグループに無い id は無視して今までどおり最初のグループ）。\n  - リンクを写す：行き先の絶対 URL をクリップボードに写し、「リンクを写しました」と知らせる。写せなかったら「リンクを写せませんでした」と知らせる。\n- メニューの中身を渡さない外枠（見本の画面など）には「…」を出さない。畳んだメニュー（56px）でも出さない。\n- 「お気に入りに入れる」は DB と口の追加が要る。決める人の承認が出てから別のチケットで足す（この葉では作らない）。",
+    "テスト仕様": "| ID | 観点 | 条件 | 期待結果 |\n| --- | --- | --- | --- |\n| K1914-UT-001 | 単体 | 行き先が効く・書けるグループ | 概要を開く・このグループにチケットを作る・リンクを写す の 3 つがこの順 |\n| K1914-UT-002 | 単体 | 行き先がまだ効かないグループ | 概要を開く が無い |\n| K1914-UT-003 | 単体 | 書けないグループ（作る道が無い） | このグループにチケットを作る が無い |\n| K1914-UT-004 | 単体 | 作る道 | /tickets?new=1&scope=<id>（id は URL の形に直す） |\n| K1914-UT-005 | 単体 | 作る面の最初のグループ | 道の scope が書けるグループにあればそれ、無ければ・無指定なら最初のグループ、書けるグループが 0 なら null |\n| KSC-01-014（消す） | 画面 | 見本の画面 | ★ の行を仕様と試験から消す（操作要素の漏れ KSC-00-001 が緑のまま） |"
+   },
+   "file": "11_tickets/K-1914.md"
+  },
+  {
+   "id": "K-1915",
+   "title": "【画面】運営の上の帯の 探す・鈴・自分のメニュー を使えるようにする（探す＝ワークスペースを字で絞る・鈴＝問い合わせの一覧へ・自分のメニュー＝名前と見た目とログアウト）",
+   "milestone": "v1.0.7",
+   "area": "画面",
+   "assignee": "実装",
+   "fix_kind": "改修",
+   "decisions": [
+    "D-145.9",
+    "D-192.1"
+   ],
+   "affects": [
+    "@kaname/web"
+   ],
+   "tests": [
+    "apps/web/test/k1915-ops-bar.test.ts",
+    "apps/web/tests/k/k1563-ops-nav.spec.ts"
+   ],
+   "changes": [
+    "apps/web/components/k/ops-shell.tsx",
+    "apps/web/features/F12/ops/ops-frame.tsx",
+    "apps/web/features/F12/ops/ops-nav-shape.ts",
+    "apps/web/test/k1915-ops-bar.test.ts",
+    "apps/web/tests/k/k1563-ops-nav.spec.ts"
+   ],
+   "sections": {
+    "目的": "決める人が 2026-12-26 の通話で、グレー表示・準備中の物を 1 件ずつ決めている。その 6 つ目。\n決め：運営の上の帯の 3 つ（探す・鈴・自分のメニュー）を作る。",
+    "完了の条件": "- 運営の上の帯の 探す・鈴・自分のメニューが、渡された時は押せて動く。\n- 渡されない外枠では今までどおり押せない形のまま。",
+    "今どうなっているか（コードで確かめた事）": "components/k/ops-shell.tsx の上の帯の 探す欄・鈴・自分のメニュー は、いつも押せない形（disabled・aria-disabled・title「まだ使えません」）で固定。\n運営の画面にはログアウトの入口が無い。",
+    "実施事項": "口は今ある物だけを使う。契約・migration は変えない。\n\n- 探す：字を打って Enter で、ワークスペースの一覧を字で絞った道（/ops?q=<字>）へ移る。空なら /ops。使える形にしたので「⌘K」の印は出さない（そのキーは作っていない）。\n- 鈴：問い合わせを見られる人（できること inquiry）には、問い合わせの一覧（/ops/support）へのリンク。数は外枠の口（getOpsShell）の担当のいない問い合わせの数。見られない人には今までどおり押せない形。\n- 自分のメニュー：押すと 名前・見た目の切り替え・ログアウト が出る。ログアウトは手元の印と残した運営の印を消して /ops/login へ。\n- 呼ぶ側が何も渡さない外枠（下絵・読み中）は今までどおり押せない形。",
+    "テスト仕様": "| ID | 観点 | 条件 | 期待結果 |\n| --- | --- | --- | --- |\n| K1915-UT-001 | 単体 | 探す欄の行き先 | 字があれば /ops?q=<字>、空なら /ops |\n| K1915-UT-002 | 単体 | 鈴の行き先 | 問い合わせを見られる人は /ops/support、見られない・分からないなら無い |\n| K1915-UI-001 | 画面 | できること 6 つの人 | 探す欄に打って Enter で /ops?q=… へ。鈴は /ops/support へのリンク |\n| K1563-UI-019（書き替え） | 画面 | できること 0 の人 | 自分のメニューが開き「ログアウト」が出る・探す欄は打てる・鈴は押せない形 |"
+   },
+   "file": "11_tickets/K-1915.md"
+  },
+  {
+   "id": "K-1916",
+   "title": "【API・画面】自分のメニューの「届いた招待」の一覧から「参加する」で招待を受ける（口 acceptMyInvitation を契約に足す）",
+   "milestone": "v1.0.7",
+   "area": "API・DB・画面",
+   "assignee": "実装",
+   "fix_kind": "改修",
+   "decisions": [
+    "D-192.11",
+    "D-125.150",
+    "D-154.81"
+   ],
+   "affects": [
+    "@kaname/api",
+    "@kaname/db",
+    "@kaname/web",
+    "@kaname/contracts"
+   ],
+   "tests": [
+    "apps/api/test/k1916-me-workspaces.test.ts",
+    "apps/web/test/k1916-workspace-dialogs.test.ts"
+   ],
+   "changes": [
+    "05_flow/screen_api.d/K-1916.py",
+    "08_api/openapi.yaml",
+    "packages/db/migrations/20261226000100_me_accept_invitation.sql",
+    "apps/api/src/features/F10/me/accept-invitation.ts",
+    "apps/api/src/hooks/me-workspaces.ts",
+    "apps/web/features/F10/account/menu.tsx",
+    "apps/web/features/F10/account/me-menu.tsx",
+    "apps/web/features/F10/account/workspace-dialogs.tsx",
+    "apps/web/features/F10/account/workspace-dialogs-shape.ts",
+    "apps/web/features/F4/create-ticket/ticket-shell.tsx"
+   ],
+   "sections": {
+    "目的": "決める人の決め D-192.11（2026-12-26・answer=b543761ee967）：ログイン中の人は、一覧の「参加する」で、合言葉なしで招待を受けられる。受けられるのは、確認済みのメールと招待の宛先が同じ時だけ。",
+    "完了の条件": "- 自分のメニューの「届いた招待」を押すと小窓が開き、「参加する」で招かれたワークスペースに入って開き直す。\n- 自分宛てでない・取り消し・使用済みは 404、期限切れは 410、もう入っているは 409。",
+    "今どうなっているか（コードで確かめた事）": "- 自分のメニューの「届いた招待」は押せない形（apps/web/features/F10/account/menu.tsx の OrgPanel・inert）。\n- 一覧を読む口 listMyInvitations（K-851・DB の関数 app.me_invitations）はある。答えは id・workspace_name・inviter_name・expires_at。\n- 受ける口 acceptInvitation は合言葉（token）が要る。中の DB の関数 app.join_invitation(p_token_hash, p_auth_user_id, p_auth_session_id) は、宛先と本人のメールの一致・もう入っている・期限・取り消しを確かめ、所属を作り、今の端末の sessions の行を招かれた会社へ付け替える（20261119070749_join_invitation.sql）。",
+    "実施事項": "- 契約：05_flow/screen_api.d/K-1916.py に口を足し、scripts/tickets/regen_all.py で生成物を作り直す（K-851.py と同じ書き方）。\n  - `POST /api/v1/me/invitations/:id/accept`・operationId `acceptMyInvitation`・行為 A03・表 invitations・画面 tickets・権限 self・体なし（strict）・成功 200 `{ tenant_id, joined: true }`。\n  - 断り：無い・自分宛てでない・取り消し済み・使用済みは同じ 404 NOT_FOUND（在るかを漏らさない）。期限切れは 410・E-INV-003（今の acceptInvitation の文に合わせる）。もう入っている は 409。\n- DB：migration で関数 `app.me_accept_invitation(p_invitation_id uuid, p_auth_user_id text, p_auth_session_id text) returns jsonb` を足す（security definer）。id から招待の token_hash を引き、app.join_invitation を呼ぶ（確かめと所属の作り方は 1 か所のまま）。表・列は足さない。\n- API：hooks/me-accept-invitation.ts と features/F10/me/accept-invitation.ts（switch.ts と同じ形：auth.api.getSession でログインの印を引く → withTenant → 関数）。\n- 画面：「届いた招待」を押すと小窓が開き、招待ごとに ワークスペース名・招いた人・期限 と「参加する」。押すと口を呼び、成功したら招かれたワークスペースで開き直す（switchWorkspace の後と同じ動き）。0 件なら「届いている招待はありません」。下絵は本体の部品で /dev/mock に置く。",
+    "テスト仕様": "| ID | 観点 | 条件 | 期待結果 |\n| --- | --- | --- | --- |\n| K1916-API-001 | 正常 | 自分宛ての待っている招待の id | 200・所属ができ・今の端末の会社が招かれた会社になる・招待は使用済み |\n| K1916-API-002 | 守り | ほかの人宛ての招待の id | 404・何も変わらない |\n| K1916-API-003 | 守り | 取り消した・使った招待 | 404 |\n| K1916-API-004 | 守り | 期限切れ | 410 |\n| K1916-API-005 | 守り | もう入っている会社の招待 | 409 |\n| K1916-API-006 | 入口 | ログインなし・体に知らない欄 | 401・422 |\n| K1916-UI-001 | 画面 | 招待 2 件 | 小窓に 2 行・「参加する」で口が 1 回・開き直す |\n| K1916-UI-002 | 画面 | 0 件 | 「届いている招待はありません」 |\n| K1916-UI-003 | 画面 | 口が 404・410 | 小窓の中に口の文・行はそのまま |",
+    "まだ書いていない試験（2026-12-26 時点）": "上の表のうち、DB を通す API の試験（…-API-…）と Playwright の試験（…-UI-…）はまだ書いていない。書いてあるのは DB を使わない単体の試験だけ（frontmatter の tests）。契約の生成物（08_api・packages/contracts・hooks/all.generated.ts・migrations.generated.ts ほか）も、手元で作り直しを流せない決まり（R-250）のため、まだ作っていない。"
+   },
+   "file": "11_tickets/K-1916.md"
+  },
+  {
+   "id": "K-1917",
+   "title": "【API・画面】自分のメニューの「＋ 新しいワークスペース」から、名前だけで新しいワークスペースを作る（口 createMyWorkspace を契約に足す）",
+   "milestone": "v1.0.7",
+   "area": "API・DB・画面",
+   "assignee": "実装",
+   "fix_kind": "改修",
+   "decisions": [
+    "D-192.12",
+    "D-125.150"
+   ],
+   "affects": [
+    "@kaname/api",
+    "@kaname/db",
+    "@kaname/web",
+    "@kaname/contracts"
+   ],
+   "tests": [
+    "apps/api/test/k1916-me-workspaces.test.ts",
+    "apps/web/test/k1916-workspace-dialogs.test.ts"
+   ],
+   "changes": [
+    "05_flow/screen_api.d/K-1916.py",
+    "08_api/openapi.yaml",
+    "packages/db/migrations/20261226000200_me_create_workspace.sql",
+    "apps/api/src/features/F10/me/create-workspace.ts",
+    "apps/api/src/hooks/me-workspaces.ts",
+    "apps/web/features/F10/account/menu.tsx",
+    "apps/web/features/F10/account/workspace-dialogs.tsx"
+   ],
+   "sections": {
+    "目的": "決める人の決め D-192.12（2026-12-26・answer=b543761ee967）：名前を入れるだけで新しいワークスペースを作れる。作った人が管理者、プランは無料から、作ったらそのワークスペースへ切り替わる。数の上限は付けない。",
+    "完了の条件": "- 「＋ 新しいワークスペースを作る」を押すと小窓が開き、名前を入れて「作る」で新しいワークスペースができ、そこに切り替わる。\n- 作った人が管理者。元のワークスペースの所属はそのまま。",
+    "今どうなっているか（コードで確かめた事）": "- 「＋ 新しいワークスペースを作る」は押せない形（menu.tsx の OrgPanel・inert）。\n- 登録の時は app.create_company(p_auth_user_id, p_company, p_display_name) が tenants・根の scopes「会社」・members（役 owner）・permissions（全部の対象の view・edit）・tenant_memberships（admin・active）・clones・安全の記録 company_created を作る（20261122100000_owner_is_admin.sql）。\n- この関数は「この利用者は既に会社に属している」と断る。members.auth_user_id は一意なので、2 つ目の会社の人は members.auth_user_id を空にし、tenant_memberships.auth_user_id で本人に結ぶ（app.join_invitation と同じ）。",
+    "実施事項": "- 契約：`POST /api/v1/me/workspaces`・operationId `createMyWorkspace`・行為 A01・表 tenants・画面 tickets・権限 self・体 `{ name }`（必須・前後の空白を除いて 1〜120 字）・成功 201 `{ tenant_id }`。\n- DB：migration で関数 `app.me_create_workspace(p_name text, p_auth_user_id text, p_auth_session_id text) returns jsonb` を足す（security definer・1 取引）。app.create_company と同じ行を作る（members.auth_user_id は空・名前は今の人の display_name）。今の端末の sessions の行を新しい会社へ付け替える（app.join_invitation の ⑥ と同じ）。表・列は足さない。\n- プラン：無料の扱いは登録の時と同じ（create_company は subscriptions を作らない。同じにする）。\n- API：hooks と features（switch.ts と同じ形）。同じ人の連打は入口の上限（10 回／分／人）で止める。\n- 画面：押すと小窓（名前の欄 1 つ・「作る」）。成功したら新しいワークスペースで開き直す。下絵は本体の部品で /dev/mock に置く。",
+    "テスト仕様": "| ID | 観点 | 条件 | 期待結果 |\n| --- | --- | --- | --- |\n| K1917-API-001 | 正常 | 名前を送る | 201・tenants と根のグループと人（管理者）と所属と分身ができる・今の端末の会社が新しい会社になる |\n| K1917-API-002 | 正常 | 2 回作る | 2 つとも出来る（上限なし）・元の会社の所属はそのまま |\n| K1917-API-003 | 入力 | 空・空白だけ・121 字・知らない欄 | 422 |\n| K1917-API-004 | 入口 | ログインなし | 401 |\n| K1917-API-005 | 守り | 新しい会社のデータは元の会社から見えない（RLS） | 元の会社のセッションで読めない |\n| K1917-UI-001 | 画面 | 名前を入れて「作る」 | 口が 1 回・新しいワークスペースで開き直す |\n| K1917-UI-002 | 画面 | 空のまま | 「作る」が押せない |\n| K1917-UI-003 | 画面 | 口が 422・503 | 欄の下に口の文・書いた字は残る |",
+    "まだ書いていない試験（2026-12-26 時点）": "上の表のうち、DB を通す API の試験（…-API-…）と Playwright の試験（…-UI-…）はまだ書いていない。書いてあるのは DB を使わない単体の試験だけ（frontmatter の tests）。契約の生成物（08_api・packages/contracts・hooks/all.generated.ts・migrations.generated.ts ほか）も、手元で作り直しを流せない決まり（R-250）のため、まだ作っていない。"
+   },
+   "file": "11_tickets/K-1917.md"
+  },
+  {
+   "id": "K-1918",
+   "title": "【API・DB・画面】グループの行の「…」に「お気に入りに入れる／外す」を足し、お気に入りを左のメニューの上に並べる（表 app.scope_favorites と口を足す）",
+   "milestone": "v1.0.7",
+   "area": "API・DB・画面",
+   "assignee": "実装",
+   "fix_kind": "改修",
+   "decisions": [
+    "D-192.13"
+   ],
+   "affects": [
+    "@kaname/api",
+    "@kaname/db",
+    "@kaname/web",
+    "@kaname/contracts"
+   ],
+   "tests": [
+    "apps/web/test/k1914-group-menu.test.ts"
+   ],
+   "changes": [
+    "05_flow/screen_api.d/K-1916.py",
+    "08_api/openapi.yaml",
+    "03_architecture/ER図.md",
+    "packages/db/migrations/20261226000300_scope_favorites.sql",
+    "apps/api/src/features/F7/shell/read.ts",
+    "apps/api/src/features/F7/shell/favorite.ts",
+    "apps/api/src/hooks/me-workspaces.ts",
+    "apps/web/components/k/group-menu-items.ts",
+    "apps/web/components/k/group-menu.tsx",
+    "apps/web/components/k/shell.tsx",
+    "apps/web/features/F4/create-ticket/ticket-shell.tsx"
+   ],
+   "sections": {
+    "目的": "決める人の決め D-192.13（2026-12-26・answer=b543761ee967）：お気に入りは自分だけの印。入れたグループは左のメニューのグループの並びの上に集まる。K-1914 の「…」に項目を足す。",
+    "完了の条件": "- グループの「…」の先頭に「お気に入りに入れる／外す」が出て、押すと口を呼ぶ。\n- 入れたグループは左のメニューの上に集まり、印が付く。ほかの人には見えない。",
+    "今どうなっているか（コードで確かめた事）": "- グループの並びは getShell（apps/api/src/features/F7/shell/read.ts）が scopes を created_at, id の順で返す。\n- 人ごとのグループの印を置く表は無い。",
+    "実施事項": "- DB：表 `app.scope_favorites`（tenant_id・member_id・scope_id・created_at・updated_at、主キー (member_id, scope_id)、scopes と members を消したら一緒に消える）。アプリの役は直に触れない表（前例 app.ticket_thread_seen）。読み書きは security definer の関数 `app.scope_favorite_set`・`app.scope_favorite_ids` だけで、どちらも本人の行だけを見る。ER 図に 1 行足す。\n- 契約：`PUT /api/v1/scopes/:id/favorite`（setScopeFavorite・200 `{ favorite: true }`）と `DELETE /api/v1/scopes/:id/favorite`（unsetScopeFavorite・200 `{ favorite: false }`）。行為 A58・表 scopes・画面 tickets・権限 read（そのグループを見られる人・自分の印だけ）。見えないグループは 404。もう入っている・もう外れている は同じ 200（何度押しても同じ）。\n- getShell：groups の各行に `favorite: boolean` を足し、並びを「お気に入りが先・その中は今までの順」にする。\n- 画面：「…」の先頭に「お気に入りに入れる」／「お気に入りから外す」。押したら口を呼び、外枠を読み直す。失敗は知らせ。お気に入りの行には小さな印（Lucide の Star・塗り）を名前の横に出す。",
+    "テスト仕様": "| ID | 観点 | 条件 | 期待結果 |\n| --- | --- | --- | --- |\n| K1918-API-001 | 正常 | 入れる → getShell | そのグループが favorite: true で先頭 |\n| K1918-API-002 | 正常 | 外す → getShell | favorite: false・元の順 |\n| K1918-API-003 | 冪等 | 2 回入れる・2 回外す | どちらも 200・行は 1 つ／0 |\n| K1918-API-004 | 守り | 見えないグループ・他社のグループ | 404 |\n| K1918-API-005 | 守り | ほかの人のお気に入り | 自分の getShell に出ない（関数が本人の行だけ読む） |\n| K1914-UT-006 | 単体 | お気に入りでないグループ | 「…」の先頭が「お気に入りに入れる」 |\n| K1914-UT-007 | 単体 | お気に入りのグループ | 先頭が「お気に入りから外す」 |\n| K1918-UI-001 | 画面 | 「お気に入りに入れる」を押す | 口が 1 回・読み直した並びで先頭・印が付く |",
+    "まだ書いていない試験（2026-12-26 時点）": "上の表のうち、DB を通す API の試験（…-API-…）と Playwright の試験（…-UI-…）はまだ書いていない。書いてあるのは DB を使わない単体の試験だけ（frontmatter の tests）。契約の生成物（08_api・packages/contracts・hooks/all.generated.ts・migrations.generated.ts ほか）も、手元で作り直しを流せない決まり（R-250）のため、まだ作っていない。"
+   },
+   "file": "11_tickets/K-1918.md"
   }
  ]
 }
