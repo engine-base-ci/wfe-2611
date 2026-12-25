@@ -4,12 +4,15 @@
 //   設定で色を変えた後の答え＝状態のマスタ（listTicketStages）と、一覧・詳細の参照の color_key を同じ色に替えて読み直す（設定の画面で色を選んで送る所は K-708 の試験が見る）。
 //   色は画面の data-color と、正本のトークン（--k-pal-<鍵>-soft・-ink・-solid）から計算した値で比べる。固定の待ちは使わない
 import { expect, test, type Browser, type Locator, type Page } from "@playwright/test";
+import { expectArrived } from "../_lib/arrive";
+import { expectDisabled } from "../_lib/hydrated";
 import { kList } from "../_lib/kselect";
-import { band, field, stageChip } from "./band-kit";
-import { TASK, mockMine } from "./f7-list-mock";
-import { item, open, rowsOf } from "./list-mock";
+import { band, field, stageChip, stages } from "./band-kit";
+import { STAGE_DOING, TASK, mockMine } from "./f7-list-mock";
+import { gate, item, open, rowsOf, views } from "./list-mock";
 import { mockNotion, openNotion, propValue, props } from "./notion-detail-mock";
 import { mockPriorities } from "./priorities-mock";
+import { mockSettings } from "./settings-mock";
 
 type Scheme = "light" | "dark";
 interface Master {
@@ -222,5 +225,150 @@ test("K1623-E2E-003 キーボードと読み上げ：どのタグも名前の字
   await expect(kList(page)).toBeVisible();
   for (const name of ["高", "中", "低"])
     await expect(kList(page).getByRole("option", { name, exact: true })).toHaveCount(1);
+  await page.close();
+});
+
+// ---------------------------------------------------------------- 設定で変えて画面の中の移動で戻る・読めないとき・読む間
+/** 状態のマスタの口を、now() が status を返す間はその断りで答える（返さなければ前の差し替えに任せる）。読んだ数を数える */
+async function failStages(page: Page, now: () => number | null): Promise<{ reads: number }> {
+  const seen = { reads: 0 };
+  await page.route(/\/api\/v1\/ticket_stages(\?|$)/, (route) => {
+    seen.reads += 1;
+    const status = now();
+    if (status === null) return route.fallback();
+    return route.fulfill({
+      status,
+      contentType: "application/json",
+      body: JSON.stringify({ error: "unavailable", code: "E-PAGE-003" }),
+    });
+  });
+  return seen;
+}
+const menu = (page: Page): Locator => page.getByRole("navigation", { name: "メニュー", exact: true });
+/** 左のメニューの「チケット」→ タブ「一覧」（どちらも画面の中のリンク） */
+async function goList(page: Page): Promise<void> {
+  await menu(page).getByRole("link", { name: "チケット", exact: true }).click();
+  await expectArrived(page, (u) => u.pathname === "/tickets");
+  await views(page).getByRole("link", { name: "一覧", exact: true }).click();
+  await expectArrived(page, (u) => u.searchParams.get("view") === "all");
+}
+
+test("K1623-E2E-004 設定で「作業中」の名前と色を変え、ページを開き直さずにリンクで一覧へ戻る：帯の札は新しい名前と色（前の名前の札は無い）・状態の口は戻った時に 1 回だけ。続けて開いた作る面の状態の欄も新しい名前と色で、状態の口は増えない", async ({
+  page,
+}) => {
+  await mockMine(page);
+  await mockPriorities(page);
+  const mk = await mockSettings(page);
+  const edit = page.getByRole("button", { name: "作業中を直す", exact: true });
+  await open(page, "/workspace/ticket-settings?tab=stages");
+  await expect(edit).toBeVisible();
+  // 開き直していない印：頁を読み直すと消える
+  await page.evaluate(() => document.documentElement.setAttribute("data-k1623", "same"));
+  await goList(page);
+  await expectTag(page, tag(stageChip(page, "作業中"), "作業中"), "indigo", "変える前の帯の札");
+
+  await page.evaluate(() => window.history.go(-2));
+  await expectArrived(page, (u) => u.pathname === "/workspace/ticket-settings");
+  await edit.click();
+  await page.getByRole("textbox", { name: "名前", exact: true }).fill("進行中");
+  await page.getByRole("radio", { name: "珊瑚", exact: true }).check();
+  await page.getByRole("button", { name: "保存する", exact: true }).click();
+  await expect(page.locator(".k-toast")).toContainText("状態「進行中」を保存しました");
+  await expect(page.getByRole("button", { name: "進行中を直す", exact: true })).toBeVisible();
+  const before = mk.count("stages");
+
+  await goList(page);
+  await expectTag(page, tag(stageChip(page, "進行中"), "進行中"), "coral", "変えた後の帯の札");
+  await expect(stageChip(page, "作業中")).toHaveCount(0);
+  await expect.poll(() => mk.count("stages")).toBe(before + 1);
+
+  await menu(page).getByRole("button", { name: "チケットを作る", exact: true }).click();
+  const stage = page.locator("#k-create-form").getByRole("combobox", { name: "状態", exact: true });
+  await expect(stage).toBeEnabled();
+  await stage.click();
+  await expect(kList(page)).toBeVisible();
+  await expectTag(page, tag(kList(page), "進行中"), "coral", "作る面の選ぶ欄の行");
+  await expect(kList(page).getByRole("option", { name: "作業中", exact: true })).toHaveCount(0);
+  await expect.poll(() => mk.count("stages")).toBe(before + 1);
+  await expect(page.locator("html")).toHaveAttribute("data-k1623", "same");
+});
+
+for (const status of [503, 429] as const) {
+  test(`K1623-E2E-005 状態のマスタが読めない（${status}）：帯に「状態を読めませんでした」と「もう一度読む」・URL の stage_id は押せない「指定あり」で見え、口へもそのまま送る。「もう一度読む」で札が出て、選んでいた状態が押した形になる`, async ({
+    page,
+  }) => {
+    let down = true;
+    const m = await mockMine(page);
+    await mockPriorities(page);
+    const seen = await failStages(page, () => (down ? status : null));
+    await open(page, `/tickets?view=all&stage_id=${STAGE_DOING}`);
+    await expect(rowsOf(page)).toHaveCount(3);
+    await expect(stages(page)).toContainText("状態を読めませんでした");
+    await expect(stages(page).getByRole("button")).toHaveText(["すべて", "指定あり", "完了以外", "もう一度読む"]);
+    const chosen = stages(page).getByRole("button", { name: "指定あり", exact: true });
+    await expectDisabled(chosen);
+    await expect(chosen).toHaveAttribute("aria-pressed", "true");
+    await expect.poll(() => m.listCalls.at(-1)?.get("stage_id")).toBe(STAGE_DOING);
+    const reads = seen.reads;
+    down = false;
+    await stages(page).getByRole("button", { name: "もう一度読む", exact: true }).click();
+    await expect(stageChip(page, "作業中")).toHaveAttribute("aria-pressed", "true");
+    await expect(stages(page)).not.toContainText("状態を読めませんでした");
+    await expect(chosen).toHaveCount(0);
+    await expect.poll(() => seen.reads).toBe(reads + 1);
+  });
+}
+
+for (const width of [1440, 375] as const) {
+  test(`K1623-E2E-006 状態のマスタを読む間（幅 ${width}）：帯は空の札で場所を取り（押せる札は「すべて」「完了以外」だけ）、答えが来て 7 つの札が出ても「完了以外」の高さ方向の所と帯の高さが動かない`, async ({
+    page,
+  }) => {
+    const wait = gate();
+    await mockMine(page);
+    await mockPriorities(page);
+    await page.route(/\/api\/v1\/ticket_stages(\?|$)/, async (route) => {
+      await wait.wait;
+      await route.fallback();
+    });
+    await open(page, "/tickets?view=all", width);
+    await expect(rowsOf(page)).toHaveCount(3);
+    // 種別・担当者の名前は読めている（帯のほかの所は決まった形）
+    await expect(field(page, "種別")).toBeEnabled();
+    await expect(field(page, "担当者")).toBeEnabled();
+    await expect(stages(page).locator(".k-filter-stage-wait")).toHaveCount(7);
+    await expect(stages(page).getByRole("button")).toHaveText(["すべて", "完了以外"]);
+    const at = async () => {
+      const chip = (await stageChip(page, "完了以外").boundingBox())!;
+      const box = (await band(page).boundingBox())!;
+      return { chip: chip.y - box.y, height: box.height };
+    };
+    const before = await at();
+    wait.open();
+    await expect(stages(page).getByRole("button")).toHaveCount(9);
+    await expect(stages(page).locator(".k-filter-stage-wait")).toHaveCount(0);
+    const after = await at();
+    expect(Math.abs(after.chip - before.chip), "「完了以外」の所").toBeLessThanOrEqual(1);
+    expect(Math.abs(after.height - before.height), "帯の高さ").toBeLessThanOrEqual(1);
+  });
+}
+
+test("K1623-E2E-007 詳細の状態の欄：マスタが読めなかった（503）ときはほかの行が灰のまま。欄を閉じて開き直すと読み直し、マスタの色になる", async ({
+  browser,
+}) => {
+  const page = await openDetail(browser, "light", () => "indigo");
+  let down = true;
+  const seen = await failStages(page, () => (down ? 503 : null));
+  const box = props(page).getByRole("combobox", { name: "状態", exact: true });
+  await box.click();
+  await expect(kList(page)).toBeVisible();
+  await expect.poll(() => seen.reads).toBeGreaterThan(0);
+  await expectTag(page, tag(kList(page), "完了"), "gray", "読めないときの完了の行");
+  await page.keyboard.press("Escape");
+  await expect(kList(page)).toBeHidden();
+  down = false;
+  await box.click();
+  await expect(kList(page)).toBeVisible();
+  await expectTag(page, tag(kList(page), "完了"), "green", "開き直した後の完了の行");
+  await expectTag(page, tag(kList(page), "未着手"), "teal-light", "開き直した後の未着手の行");
   await page.close();
 });
