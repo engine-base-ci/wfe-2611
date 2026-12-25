@@ -1,7 +1,7 @@
 // K-1675「チケットの木の一覧を、API が木の並びで少しずつ返す」の純粋な関数の試験（DB なし）。
 // テストの名前の頭の行 ID（K1675-UN-…）は 11_tickets/K-1675.md の表の行に 1 対 1 で結ぶ。
 //
-// 見ること：features/F4/ticket-list/tree.ts の木（buildTree）が、画面の木（apps/web の treeOf・K-1594）と同じ並び・段・子の数・件数になる。
+// 見ること：features/F4/ticket-list/tree.ts の木（buildTree）が、前の画面の木（screen-tree.ts の treeOf・K-1594）と同じ並び・段・子の数・件数になる。
 //   続きの鍵（encodeTreeCursor・decodeTreeCursor・pageOf）で、どこで切っても抜けも重なりも無い。途中で動いた時の決まり。
 import { describe, expect, it } from "vitest";
 import {
@@ -12,7 +12,7 @@ import {
   type Bone,
   type Tree,
 } from "../../../src/features/F4/ticket-list/tree.js";
-import { treeOf } from "../../../../web/features/F4/ticket-list/list-tree.js";
+import { treeOf } from "./screen-tree.js";
 
 type WebItem = Parameters<typeof treeOf>[0][number];
 

@@ -1,192 +1,140 @@
-// チケットの一覧の親子の木（K-1594・下絵 tickets-list-tree）。どれも純関数（口を呼ばない・時計を読まない）。
-//   行：一覧の口の答え（items・絞り込みに合う行・答えの順）と、ids で読んだ親（ctxParents・絞り込みの外の親）。
-//   親：行の parent_ticket_id が答えか ids の行に在ればその下。どこにも無い親（見えない親）はたどらず、子を一番上の段に出す。
-//     ids の行のうち、答えの行の祖先でない物は出さない（当たった子の無い親だけを残さない）。答えと ids の両方に在る行は答えの行（薄くしない）。
-//   並び：同じ親の子どうし・一番上の段どうしを、口の並び（答えの順）で並べる。親の位置は「その親と、出ている子孫の中で一番先に来る行」の位置。
-//     絞り込みの外の親は自分の位置を持たず、子孫の位置だけで置く（口の並びが 4 種のどれでも同じ決まり）。
+// チケットの一覧の親子の木（K-1594・K-1675・下絵 tickets-list-tree）。どれも純関数（口を呼ばない・時計を読まない）。
+//   行の順・段・親・子の数・絞り込みの外の親かは、口（listTickets の tree=true）の答えの tree の欄をそのまま使う（画面で並べ直さない・K-1675）。
+//     子の数（kids）は、まだ届いていない子も含む数。親がまだ手元に無い行も落とさず、答えの段のまま出す。
+//     tree の欄の無い行（画面が先に新しくなり、口がまだ前の物のとき）は、一番上の段の行として出す。
+//   重なり：続きを読む間に動いた行は 2 回来ることがある。同じ id は 1 行にし、後から来た値を後から来た所に置く（mergeRows）。
 //   段：depth は木の上の段（一番上が 0）。字下げは 2 段で止め（INDENT_MAX）、それより深い行は 2 段の位置に置いて「n 段目」と書く。
-//   輪になった親（A の親が B・B の親が A）は、輪の中で一番先に来る行の親を切って一番上の段に出す。
-//   開け閉め：閉じた親の子孫は描かない（visibleRows）。閉じた印（closed）は親の id の組
-//   上限で切れた先の親（絞り込みが無いのに答えに無い親＝2,000 件より後ろに在る行）は薄くせず普通の行（treeOf の plain）
-import { DEPTH_MAX, GANTT_CAP } from "@/features/F7/gantt/gantt-period";
+//   開け閉め（Fold）：基本（全部開く／全部閉じる）と、そこから 1 つずつ替えた親。「すべて閉じる」の後に届いた親も閉じたまま。
+//     閉じた親の子孫は描かない（visibleRows）。手元に無い親は閉じたことにしない（開けるつまみが無い）
 import type { ListItem } from "./use-ticket-list";
 
-/** 木にするときに読む上限（ガントと同じ 2,000 件・これより多ければ止めて、帯で絞るように一言） */
-export const LIST_CAP = GANTT_CAP;
-/** 木にするときの 1 回の件数（口の上限） */
+/** 続けて読むとき・読み直すときの 1 回の件数（口の上限） */
 export const TREE_PAGE_SIZE = 100;
 /** 字下げを止める段（0 はじまり・親 0 → 子 1 → 孫 2） */
 export const INDENT_MAX = 2;
 /** 絞り込みの外の親の札の字と、指を置いたときの一言 */
 export const LIST_CTX_LABEL = "絞り込みの外";
 export const LIST_CTX_HINT = "絞り込みの外の親。条件に合う子があるので出しています";
-/** 上限で止めたときの一言（ガントと同じ字） */
-export const LIST_CAP_NOTE = `多いため最初の ${LIST_CAP.toLocaleString("ja-JP")} 件だけ出しています。帯で絞ってください`;
 
-/** 木の 1 行（並べた順） */
+/** 木の 1 行（口の答えの順） */
 export interface TreeRow {
   row: ListItem;
   id: string;
   /** 木の上の段（一番上が 0） */
   depth: number;
-  /** 木の上の親の id（一番上の段は null） */
+  /** 木の上の親の id（一番上の段は null。まだ手元に無いこともある） */
   parentId: string | null;
-  /** すぐ下の子の id（並べた順） */
-  kids: readonly string[];
-  /** 絞り込みの外の親（ids で読んだ行） */
+  /** すぐ下の子の数（まだ届いていない子も含む） */
+  kids: number;
+  /** 手元に在る最初の子の id（無ければ null・つまみの aria-controls が指す） */
+  firstKid: string | null;
+  /** 絞り込みの外の親 */
   ctx: boolean;
 }
 
 export interface ListTree {
   /** 全部開いたときの行（親 → 子 → 孫の順） */
   rows: readonly TreeRow[];
-  /** 絞り込みに合う行の数（絞り込みの外の親は数えない） */
+  /** 手元の行のうち、絞り込みに合う数（絞り込みの外の親は数えない） */
   hits: number;
-  /** 絞り込みの外の親の数 */
-  ctx: number;
   /** 子のある行の id（開け閉めできる行） */
   parents: readonly string[];
 }
 
-const parentIdOf = (r: ListItem | undefined): string => r?.parent_ticket_id ?? "";
-
-/** 行の組（答えの行・ids で読んだ親・答えの順の位置） */
-interface Pool {
-  /** 答えの行（同じ id は先の行だけ） */
-  own: Map<string, ListItem>;
-  /** 答えの順（位置） */
-  rank: Map<string, number>;
-  rowOf: (id: string) => ListItem | undefined;
+/** 口の答えの件数（meta.tree）。まだ返していない分も数えた数 */
+export interface TreeTotals {
+  /** 絞り込みに合う全部の数。答えに無ければ null */
+  total: number | null;
+  /** 絞り込みの外の親の数 */
+  contextTotal: number;
 }
 
-function poolOf(items: readonly ListItem[], ctxParents: readonly ListItem[]): Pool {
-  const own = new Map<string, ListItem>();
-  const rank = new Map<string, number>();
-  items.forEach((r, i) => {
-    if (own.has(r.id)) return;
-    own.set(r.id, r);
-    rank.set(r.id, i);
-  });
-  const ctxAll = new Map<string, ListItem>();
-  for (const r of ctxParents) if (!own.has(r.id) && !ctxAll.has(r.id)) ctxAll.set(r.id, r);
-  return { own, rank, rowOf: (id) => own.get(id) ?? ctxAll.get(id) };
+const countOf = (v: unknown): number | null => (typeof v === "number" && Number.isInteger(v) && v >= 0 ? v : null);
+
+/** 答えの meta から件数を読む */
+export function totalsOf(meta: Readonly<Record<string, unknown>>): TreeTotals {
+  const t = meta["tree"];
+  if (typeof t !== "object" || t === null) return { total: null, contextTotal: 0 };
+  const rec = t as Record<string, unknown>;
+  return { total: countOf(rec["total"]), contextTotal: countOf(rec["context_total"]) ?? 0 };
 }
 
-/** 出す行の id（答えの順）：答えの行と、その祖先のうち ids で読めた行（答えの行から DEPTH_MAX 段まで・輪は止める） */
-function shownOf({ own, rank, rowOf }: Pool): string[] {
-  const shown = new Set<string>(own.keys());
-  for (const id of own.keys()) {
-    const seen = new Set<string>([id]);
-    let p = parentIdOf(own.get(id));
-    for (let n = 1; p && n < DEPTH_MAX && !seen.has(p) && rowOf(p); n++) {
-      seen.add(p);
-      shown.add(p);
-      p = parentIdOf(rowOf(p));
-    }
+/** 手元の行に続きの行を足す。同じ id は 1 行にし、後から来た値を後から来た所に置く */
+export function mergeRows(have: readonly ListItem[], more: readonly ListItem[]): ListItem[] {
+  const out = new Map<string, ListItem>();
+  for (const r of [...have, ...more]) {
+    out.delete(r.id);
+    out.set(r.id, r);
   }
-  return [...shown].sort((a, b) => (rank.get(a) ?? Infinity) - (rank.get(b) ?? Infinity) || (a < b ? -1 : 1));
+  return [...out.values()];
 }
 
-/** 木の上の親（出す行の中に在るときだけ）。輪は、輪の中で一番先に来る行の親を切る */
-function parentsOf(order: readonly string[], rowOf: Pool["rowOf"]): Map<string, string> {
-  const shown = new Set(order);
-  const parent = new Map<string, string>();
-  for (const id of order) {
-    const p = parentIdOf(rowOf(id));
-    if (p && p !== id && shown.has(p)) parent.set(id, p);
+/** 口の答えの行（木の並び）から、描く行の組を作る。並べ直さない */
+export function treeFrom(items: readonly ListItem[]): ListTree {
+  const firstKid = new Map<string, string>();
+  for (const r of items) {
+    const p = r.tree?.parent_id;
+    if (p && !firstKid.has(p)) firstKid.set(p, r.id);
   }
-  for (const id of order) {
-    const seen = new Set<string>([id]);
-    for (let p = parent.get(id); p; p = parent.get(p)) {
-      if (p === id) {
-        parent.delete(id);
-        break;
-      }
-      if (seen.has(p)) break;
-      seen.add(p);
-    }
-  }
-  return parent;
-}
-
-/** 一番上の段の行と、親ごとのすぐ下の子（どちらも答えの順） */
-function kidsOf(order: readonly string[], parent: ReadonlyMap<string, string>) {
-  const kids = new Map<string, string[]>();
-  const roots: string[] = [];
-  for (const id of order) {
-    const p = parent.get(id);
-    if (!p) roots.push(id);
-    else if (kids.has(p)) kids.get(p)!.push(id);
-    else kids.set(p, [id]);
-  }
-  return { kids, roots };
-}
-
-/** 並べる決まり：その行と出ている子孫の中で一番先に来る行の位置（絞り込みの外の親は自分の位置を持たない）。同じなら id */
-function orderOf(rank: ReadonlyMap<string, number>, kids: ReadonlyMap<string, readonly string[]>) {
-  const best = new Map<string, number>();
-  const bestOf = (id: string): number => {
-    const known = best.get(id);
-    if (known !== undefined) return known;
-    let v = rank.get(id) ?? Infinity;
-    for (const k of kids.get(id) ?? []) v = Math.min(v, bestOf(k));
-    best.set(id, v);
-    return v;
+  const rows = items.map((row): TreeRow => ({
+    row,
+    id: row.id,
+    depth: row.tree?.depth ?? 0,
+    parentId: row.tree?.parent_id ?? null,
+    kids: row.tree?.child_count ?? 0,
+    firstKid: firstKid.get(row.id) ?? null,
+    ctx: row.tree?.context === true,
+  }));
+  return {
+    rows,
+    hits: rows.filter((r) => !r.ctx).length,
+    parents: rows.filter((r) => r.kids > 0).map((r) => r.id),
   };
-  return (a: string, b: string): number => bestOf(a) - bestOf(b) || (a < b ? -1 : 1);
 }
 
-/** 行の木。items は一覧の口の答え（答えの順）、ctxParents は ids で読んだ親。
- *  plain：ids で読んだ親を普通の行として出す（薄くしない・選べる）。絞り込みが無く上限で切れた先の親に使う。件数（hits）は答えの行のまま */
-export function treeOf(items: readonly ListItem[], ctxParents: readonly ListItem[] = [], plain = false): ListTree {
-  const pool = poolOf(items, ctxParents);
-  const order = shownOf(pool);
-  const parent = parentsOf(order, pool.rowOf);
-  const { kids, roots } = kidsOf(order, parent);
-  const byBest = orderOf(pool.rank, kids);
-  const rows: TreeRow[] = [];
-  const parents: string[] = [];
-  const walk = (id: string, depth: number) => {
-    const children = [...(kids.get(id) ?? [])].sort(byBest);
-    if (children.length > 0) parents.push(id);
-    const ctx = !plain && !pool.own.has(id);
-    rows.push({ row: pool.rowOf(id)!, id, depth, parentId: parent.get(id) ?? null, kids: children, ctx });
-    for (const k of children) walk(k, depth + 1);
-  };
-  for (const id of [...roots].sort(byBest)) walk(id, 0);
-  return { rows, hits: pool.own.size, ctx: rows.filter((r) => r.ctx).length, parents };
+/** 開け閉めの形：base は全部の親の基本・flipped は基本と逆にした親 */
+export interface Fold {
+  base: "open" | "closed";
+  flipped: ReadonlySet<string>;
 }
+export const ALL_OPEN: Fold = { base: "open", flipped: new Set() };
+export const ALL_CLOSED: Fold = { base: "closed", flipped: new Set() };
 
-/** 一覧の口の答えの親のうち、手元に無い物（ids で読む親の id・重なりなし） */
-export function missingParentIds(rows: readonly ListItem[], have: ReadonlySet<string>): string[] {
-  const out = new Set<string>();
-  for (const r of rows) {
-    const p = parentIdOf(r);
-    if (p && !have.has(p)) out.add(p);
-  }
-  return [...out];
+export const isOpenIn = (fold: Fold, id: string): boolean => (fold.base === "open") !== fold.flipped.has(id);
+/** 親を開く・閉じる（もうその形なら同じ組を返す） */
+export function foldWith(fold: Fold, ids: readonly string[], open: boolean): Fold {
+  const change = ids.filter((id) => isOpenIn(fold, id) !== open);
+  if (change.length === 0) return fold;
+  const flipped = new Set(fold.flipped);
+  for (const id of change) if (!flipped.delete(id)) flipped.add(id);
+  return { ...fold, flipped };
 }
+/** 手元の行のうち、閉じている親の id */
+export const closedIn = (tree: ListTree, fold: Fold): ReadonlySet<string> =>
+  new Set(tree.parents.filter((id) => !isOpenIn(fold, id)));
 
-/** 描く行：閉じた親（closed）の子孫を外す */
+/** 描く行：閉じた親（closed）の子孫を外す。行の順に頼らず、手元に在る祖先をたどって決める */
 export function visibleRows(tree: ListTree, closed: ReadonlySet<string>): TreeRow[] {
-  const hidden = new Set<string>();
-  const out: TreeRow[] = [];
-  for (const r of tree.rows) {
-    if (r.parentId !== null && (hidden.has(r.parentId) || closed.has(r.parentId))) {
-      hidden.add(r.id);
-      continue;
-    }
-    out.push(r);
+  if (closed.size === 0) return [...tree.rows];
+  const byId = new Map(tree.rows.map((r) => [r.id, r]));
+  return tree.rows.filter((r) => !upFrom(byId, r).some((id) => closed.has(id)));
+}
+
+/** 手元に在る祖先の id（近い順）。輪は止める */
+function upFrom(byId: ReadonlyMap<string, TreeRow>, row: TreeRow | undefined): string[] {
+  const out: string[] = [];
+  let p = row?.parentId ?? null;
+  while (p !== null && p !== row?.id && byId.has(p) && !out.includes(p)) {
+    out.push(p);
+    p = byId.get(p)?.parentId ?? null;
   }
   return out;
 }
 
-/** その行の祖先の id（近い順）。行が木に無ければ空 */
+/** その行の、手元に在る祖先の id（近い順）。行が木に無ければ空 */
 export function ancestorsOf(tree: ListTree, id: string): string[] {
   const byId = new Map(tree.rows.map((r) => [r.id, r]));
-  const out: string[] = [];
-  for (let p = byId.get(id)?.parentId ?? null; p !== null; p = byId.get(p)?.parentId ?? null) out.push(p);
-  return out;
+  return upFrom(byId, byId.get(id));
 }
 
 /** 字下げの段（INDENT_MAX で止める） */
@@ -199,11 +147,13 @@ export const levelLabelOf = (depth: number): string => (depth >= 1 && depth <= I
 export const toggleLabelOf = (number: string, kids: number, open: boolean): string =>
   `${number} の子 ${kids} 件を${open ? "閉じる" : "開く"}`;
 
-/** 表の上の件数の字。main は条件に合う数、extra は絞り込みの外の親の数（無ければ空・スマホでは出さない） */
-export function countTextOf(tree: ListTree, capped: boolean): { main: string; extra: string } {
-  const n = tree.hits.toLocaleString("ja-JP");
-  return {
-    main: capped ? `${n} 件まで（続きは出していません）` : `${n} 件`,
-    extra: tree.ctx > 0 ? `（ほかに絞り込みの外の親 ${tree.ctx.toLocaleString("ja-JP")} 件）` : "",
-  };
+const jaCount = (n: number): string => n.toLocaleString("ja-JP");
+
+/** 表の上の件数の字。main は続きがある間「2,000 件中 50 件を表示」、全部出したら「2,000 件」。extra は絞り込みの外の親の数（無ければ空・スマホでは出さない）。
+ *  hits は手元の行のうち絞り込みに合う数・more は続きがあるか。全部の数が答えに無いとき（tree の欄の無い答え）は手元の数だけを書く */
+export function countTextOf(hits: number, totals: TreeTotals, more: boolean): { main: string; extra: string } {
+  const { total, contextTotal } = totals;
+  const extra = contextTotal > 0 ? `（ほかに絞り込みの外の親 ${jaCount(contextTotal)} 件）` : "";
+  if (total === null) return { main: more ? `${jaCount(hits)} 件を表示` : `${jaCount(hits)} 件`, extra };
+  return { main: more ? `${jaCount(total)} 件中 ${jaCount(hits)} 件を表示` : `${jaCount(total)} 件`, extra };
 }

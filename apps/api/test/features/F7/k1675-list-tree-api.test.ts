@@ -6,9 +6,9 @@
 //     depth は木の段（一番上が 0）・parent_id は木の上の親（無ければ null）・child_count は出ている直の子の数・context は絞り込みの外の親か。
 //     total は絞り込みに合う全部の件数・context_total は絞り込みの外の親の件数（どちらもまだ返していない分も）。続きは cursor（ほかの一覧と同じ）
 //   付けない・tree=false・空の値は前と同じ答え（tree の鍵は行にも meta にも無い）
-// 正しい答えは、今の画面の読み方（全部を続けて読む → 答えに無い親を ids で読む → treeOf・K-1594）で同じ DB から作って比べる。
+// 正しい答えは、K-1594 の画面の読み方（全部を続けて読む → 答えに無い親を ids で読む → treeOf・K-1594）で同じ DB から作って比べる。
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { treeOf } from "../../../../web/features/F4/ticket-list/list-tree.js";
+import { treeOf } from "./screen-tree.js";
 import {
   addApproval,
   expectUnreadableCursor,
@@ -73,7 +73,7 @@ async function readTree(who: Person, q: string, limit: number) {
   }
   throw new Error("次の分が終わらない");
 }
-/** 今の画面の読み方で作った木：全部を続けて読み、答えに無い親を ids で 4 段まで読んで treeOf */
+/** K-1594 の画面の読み方で作った木：全部を続けて読み、答えに無い親を ids で 4 段まで読んで treeOf */
 async function screenTree(who: Person, q: string) {
   const items: Item[] = [];
   let cursor: string | null = null;

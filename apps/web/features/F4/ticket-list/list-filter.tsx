@@ -10,7 +10,7 @@
 //   表の上の道具：件数は総数を返さない口なので空。まとめて操作・CSV で取り込むは押せない。表示設定は一覧の共通の部品（list-columns.tsx）に
 //     1 行の高さ・並べ方（sort。既定の「更新が新しい順」と同じなら欄を付けない）を差し込む
 //   K-1594：表示設定の「まとめる」の「親子」「なし」を押せるようにする（状態・担当は押せないまま）。親子の木のときは、件数の所に
-//     「24 件（ほかに絞り込みの外の親 2 件）」（全部読むので数が出せる・補足はスマホの幅では出さない）と、「すべて閉じる／すべて開く」（親のある木だけ）
+//     「24 件（ほかに絞り込みの外の親 2 件）」（続きがある間は「2,000 件中 50 件を表示」・K-1675。補足はスマホの幅では出さない）と、「すべて閉じる／すべて開く」（親のある木だけ）
 import { ChevronsDownUp, ChevronsUpDown } from "lucide-react";
 import { useCallback, useState } from "react";
 import { ConditionBuilder, ViewSettings } from "@/features/F7/saved/views";

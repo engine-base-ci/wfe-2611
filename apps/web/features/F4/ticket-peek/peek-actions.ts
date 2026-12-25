@@ -10,7 +10,7 @@ export type PeekReload = (target?: { id: string }) => void;
 export interface PeekActions {
   /** 窓を閉じる（URL から open と peek だけを外す） */
   close(): void;
-  /** 今の見え方を読み直す（無い見え方もある）。消した・元に戻したチケットの id を渡すと、一覧の木はその行だけを読み直す（K-1594） */
+  /** 今の見え方を読み直す（無い見え方もある）。一覧の木は、手元にあった行数の分を読み直して差し替える（K-1675） */
   reload?: PeekReload;
 }
 

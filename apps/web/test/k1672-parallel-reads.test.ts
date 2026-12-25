@@ -1,23 +1,21 @@
 // K-1672「前の答えを使っていないのに待っている読みを同時に出す」の単体の試験（ブラウザなし）。
 //   行 ID（K1672-UN-…）は 11_tickets/K-1672.md の行の表と 1 対 1。
-//   一覧の親の読み（features/F4/ticket-list/list-read-all.ts）は口（lib/api/call）だけを、役の読み（lib/auth/role.tsx）は K-1566 の試験と同じ物だけを差し替える。
+//   絞り込みの外の親の読みは、一覧の側の作り（list-read-all.ts）が K-1675 で無くなったので、同じ決まりを持つガントの readParents（features/F7/gantt/gantt-read.ts）で見る。
+//   役の読み（lib/auth/role.tsx）は K-1566 の試験と同じ物だけを差し替える。
 //   実装に合わせて期待を変えない（D-128.125）
 import { createElement } from "react";
 import { renderToString } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-type Query = Record<string, string | number>;
 const st = vi.hoisted(() => ({
   session: undefined as unknown,
   me: { isPending: true, data: undefined } as { isPending: boolean; data: { role_id: string | null } | undefined },
   queried: [] as { enabled?: boolean }[],
-  answer: (async () => null) as (query: Record<string, string | number>) => Promise<unknown>,
   /** 区画（カレンダー・ガント）が読みに渡した物と、スマホの幅か */
   views: [] as { scopeId: string | null; enabled?: boolean }[],
   phone: false as boolean | null,
 }));
 
-vi.mock("@/lib/api/call", () => ({ call: (_op: string, a: { query: Query }) => st.answer(a.query) }));
 vi.mock("next/link", async () => {
   const { createElement: h } = await import("react");
   return { default: ({ children }: { children?: unknown }) => h("a", null, children as never) };
@@ -96,43 +94,33 @@ vi.mock("@/features/F7/gantt/move-impact-dialog", () => ({ MoveImpactDialog: () 
 vi.mock("@/features/F7/gantt/nodate-panel", () => ({ NoDatePanel: () => null }));
 vi.mock("@/features/F7/gantt/set-due-dialog", () => ({ SetDueDialog: () => null }));
 
-import { readAllTickets } from "@/features/F4/ticket-list/list-read-all";
 import { CalendarSlot } from "@/features/F7/calendar/calendar-slot";
+import { readParents, type ListFn } from "@/features/F7/gantt/gantt-read";
 import { GanttSlot } from "@/features/F7/gantt/gantt-slot";
 import { useMyRoleId, useMyRoles } from "@/lib/auth/role";
 
 const idOf = (i: number) => `0193c5a0-0000-7000-8000-${String(1000000000000 + i).slice(1)}`;
-const row = (id: string, parent: string | null = null) => ({ id, parent_ticket_id: parent });
+/** 期限のある行（ガントが親を頼むのは期限のある行の親だけ） */
+const row = (id: string, parent: string | null = null) => ({ id, parent_ticket_id: parent, due_on: "2026-12-25" });
 const PARENT = 5000;
 /** 親が 1 件ずつ違う n 件の行（親は答えに無い） */
 const children = (n: number) => Array.from({ length: n }, (_, i) => row(idOf(i), idOf(PARENT + i)));
-const ok = (data: unknown[]) => ({ ok: true, status: 200, data, meta: { next_cursor: null } });
-const LIMITED = {
-  ok: false,
-  status: 429,
-  kind: "rate_limited",
-  code: "RATE_LIMITED",
-  message: null,
-  fields: {},
-  retryAfterSec: 7,
-  body: {},
-};
+const pageOf = (rows: Record<string, unknown>[]) => ({ rows, cursor: null });
 /** 始めた分の後ろの処理が終わるまで回す */
 const settle = async () => {
   for (let i = 0; i < 50; i++) await Promise.resolve();
 };
 
-describe("一覧の親の読み（readAllTickets）", () => {
+describe("絞り込みの外の親の読み（ガントの readParents）", () => {
   it("K1672-UN-001 親 600 件（6 組）：同時に始めるのは 4 本まで・1 本終わるごとに次を始める・全部で 6 本。答えが逆の順に返っても、親は頼んだ順に並ぶ", async () => {
     const waiting: { ids: string[]; done: () => void }[] = [];
     let started = 0;
-    st.answer = (q) => {
-      if (q["ids"] === undefined) return Promise.resolve(ok(children(600)));
+    const list: ListFn = (q) => {
       const ids = String(q["ids"]).split(",");
       started += 1;
-      return new Promise((r) => waiting.push({ ids, done: () => r(ok(ids.map((id) => row(id)))) }));
+      return new Promise((r) => waiting.push({ ids, done: () => r(pageOf(ids.map((id) => row(id)))) }));
     };
-    const read = readAllTickets({ view: "all" });
+    const read = readParents(list, children(600), []);
     await settle();
     expect(started).toBe(4);
     expect(waiting.map((w) => w.ids.length)).toEqual([100, 100, 100, 100]);
@@ -144,41 +132,38 @@ describe("一覧の親の読み（readAllTickets）", () => {
       await settle();
     }
     expect(started).toBe(6);
-    const got = await read;
-    expect(got.ok).toBe(true);
-    if (got.ok) expect(got.parents.map((p) => p.id)).toEqual(Array.from({ length: 600 }, (_, i) => idOf(PARENT + i)));
+    expect((await read).map((p) => p["id"])).toEqual(Array.from({ length: 600 }, (_, i) => idOf(PARENT + i)));
   });
 
-  it("K1672-UN-002 途中の組が 429：残りの組を始めない・やり直さない。答えは失敗（429 と待つ秒）で、読んだ分は捨てる（partial）", async () => {
+  it("K1672-UN-002 途中の組が失敗（429）：残りの組を始めない・やり直さない。最初に失敗した口の失敗（待つ秒つき）をそのまま投げる", async () => {
     let started = 0;
-    st.answer = async (q) => {
-      if (q["ids"] === undefined) return ok(children(900));
+    const limited = Object.assign(new Error("送りすぎ"), { status: 429, retryAfterSec: 7 });
+    const list: ListFn = async (q) => {
       started += 1;
-      return started === 2
-        ? LIMITED
-        : ok(
-            String(q["ids"])
-              .split(",")
-              .map((id) => row(id)),
-          );
+      if (started === 2) throw limited;
+      return pageOf(
+        String(q["ids"])
+          .split(",")
+          .map((id) => row(id)),
+      );
     };
-    const got = await readAllTickets({ view: "all" });
-    expect(got).toMatchObject({ ok: false, aborted: false, partial: true, result: { status: 429, retryAfterSec: 7 } });
+    await expect(readParents(list, children(900), [])).rejects.toBe(limited);
+    await settle();
     expect(started).toBeLessThan(9);
   });
 
-  it("K1672-UN-003 読みの途中で止める（signal）：残りの組を始めず、止めた読み（aborted・失敗の答えなし）になる", async () => {
+  it("K1672-UN-003 読みの途中で止める（signal）：どの口にも同じ signal を渡し、止めた口が落ちたら残りの組を始めずに落ちる", async () => {
     const stop = new AbortController();
-    let started = 0;
-    st.answer = async (q) => {
-      if (q["ids"] === undefined) return ok(children(900));
-      started += 1;
+    const signals: (AbortSignal | undefined)[] = [];
+    const list: ListFn = async (_q, signal) => {
+      signals.push(signal);
       stop.abort();
       throw new DOMException("止めた", "AbortError");
     };
-    const got = await readAllTickets({ view: "all" }, stop.signal);
-    expect(got).toMatchObject({ ok: false, aborted: true, result: null });
-    expect(started).toBe(1);
+    await expect(readParents(list, children(900), [], stop.signal)).rejects.toMatchObject({ name: "AbortError" });
+    await settle();
+    expect(signals.length).toBeLessThanOrEqual(4);
+    expect(signals.every((s) => s === stop.signal)).toBe(true);
   });
 });
 
