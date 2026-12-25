@@ -373,13 +373,13 @@ test("K818-UI-015 二度押し：答えを待つ間に別の役割を選んで�
 });
 
 // ---------------------------------------------------------------- 行の「⋯」
-test("K818-UI-016 「⋯」：一時的に止める・ワークスペースから外す・詳細を見る の 3 つだけ（K-1700）。止まっている人は「一時的に止める」が「戻す」に替わる。自分の行は止める・外すが aria-disabled", async ({
+test("K818-UI-016 「⋯」：詳細を見る・一時的に止める・ワークスペースから外す の 3 つだけ（K-1700）で、この順（K-1900）。止まっている人は「一時的に止める」が「戻す」に替わる。自分の行は止める・外すが aria-disabled", async ({
   page,
 }) => {
   const mk = await openList(page);
   await moreBtn(page, "営業", "鈴木 一郎").click();
   await expect(page.getByRole("menuitem")).toHaveCount(3);
-  await expect(page.getByRole("menuitem")).toContainText(["一時的に止める", "ワークスペースから外す", "詳細を見る"]);
+  await expect(page.getByRole("menuitem")).toContainText(["詳細を見る", "一時的に止める", "ワークスペースから外す"]);
   await page.keyboard.press("Escape");
   await moreBtn(page, "営業", "高本 聖斗").click();
   await expect(page.getByRole("menuitem", { name: /一時的に止める/ })).toHaveAttribute("aria-disabled", "true");

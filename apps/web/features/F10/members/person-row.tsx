@@ -5,7 +5,7 @@
 //   招待中の行の「送り直す」「取り消す」は、関数を渡したときだけ押して動く（K-809・渡さない呼び方＝モックは今の見た目のまま）
 //   画面が口につながったあと（K-818）：押したときの関数（onRole・onMore）・名前のリンク（href）・止めている人（suspended）を任意の props で受ける。
 //   渡さない呼び方（モック）は今の見た目のまま
-//   K-1700：行の「⋯」は 止める（戻す）・外す・詳細を見る の 3 つ。人（印・名前・メール・状態・最後に使った日）を押すと 1 人の画面へ（名前のリンクの当たりを members.css で行に広げる）
+//   K-1700：行の「⋯」は 詳細を見る・止める（戻す）・外す の 3 つ（順は K-1900）。人（印・名前・メール・状態・最後に使った日）を押すと 1 人の画面へ（名前のリンクの当たりを members.css で行に広げる）
 import type { Route } from "next";
 import Link from "next/link";
 import { Lock } from "lucide-react";
@@ -128,6 +128,8 @@ function MoreCell({ r, open, onMore, suspended = false }: MoreProps) {
       </MenuTrigger>
       <MenuPopup align="end" className="k-f10m-menu">
         <div className="k-f10m-menu-title">{r.name}</div>
+        {/* 順は 詳細を見る・一時的に止める（戻す）・ワークスペースから外す（K-1900・決める人 2026-12-25） */}
+        <Item label="詳細を見る" onSelect={go("detail")} />
         {suspended ? (
           <Item label="戻す" sub="また入れるようになる・分身も動く" onSelect={go("resume")} />
         ) : (
@@ -145,7 +147,6 @@ function MoreCell({ r, open, onMore, suspended = false }: MoreProps) {
           disabled={Boolean(r.self)}
           onSelect={go("remove")}
         />
-        <Item label="詳細を見る" onSelect={go("detail")} />
       </MenuPopup>
     </Menu>
   );

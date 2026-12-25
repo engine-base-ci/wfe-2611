@@ -106,7 +106,7 @@ const doneShape = async (page: Page) => ({
 let owner: Awaited<ReturnType<typeof signupViaApi>>;
 test.beforeAll(async () => {
   owner = await signupViaApi(WS_NAME);
-  // 登録の口は始めの手順の段を進めない（段 0）。/settings/credentials は RequireSetup で /setup/bridge へ戻されるので、段を通し終えた人にする
+  // 登録の口は始めの手順の段を進めない（段 0）。段を通し終えた人にする（K-1900 から /settings/credentials は段の途中でも戻されないが、前のままの人で見る）
   await setupStep(owner.memberId, 6);
 });
 

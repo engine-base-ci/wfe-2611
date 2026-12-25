@@ -167,6 +167,18 @@
 .k-prop-value .k-kselect-trigger[data-popup-open] {
   background: var(--k-surface-variant);
 }
+/* まだ選んでいない欄（字は「選ぶ」）：縁と面を出し、押して選ぶ欄だと分かる形にする。選んだ後は前のまま枠なし（K-1900） */
+.k-prop-value .k-kselect-trigger:has(.k-kselect-placeholder) {
+  border-color: var(--k-line);
+  background: var(--k-c-input-bg);
+}
+.k-prop-value .k-kselect-trigger:has(.k-kselect-placeholder):hover,
+.k-prop-value .k-kselect-trigger:has(.k-kselect-placeholder)[data-popup-open] {
+  background: var(--k-surface-variant);
+}
+.k-prop-value .k-kselect-trigger:has(.k-kselect-placeholder) > svg:last-child {
+  opacity: 1;
+}
 .k-prop-value .k-kselect-trigger > svg:last-child {
   opacity: 0;
 }

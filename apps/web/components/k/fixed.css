@@ -25,6 +25,19 @@
     overflow: auto;
   }
 }
+/* ---- 流れる箱のいちばん下の余白（K-1900・決める人 2026-12-25「一番下がぴったりくっついている。すべてに余白を」） ----
+   頁全体が流れる形（.k-page・.k-me-page）は頁の余白が最後に付くが、中の箱だけが流れる形は、最後の行が箱の下の端にくっついていた。
+   流れる箱そのものの最後に余白を置く：k-fixed-scroll・一覧の左の列と右の列・第 2 ナビのある頁のタブの中身 */
+@media (min-width: 768px) and (min-height: 480px) {
+  .k-fixed-scroll,
+  .k-fixed > .k-fixed-scroll,
+  .k-list-body[data-panes] > .k-list-main,
+  .k-list-body[data-panes] .k-list-side,
+  .k-me-page > .k-inv-tabs + .k-inv-body,
+  .k-me-page > :has(> .k-tabs-list) > .k-tab-panel:not([hidden]) {
+    padding-bottom: var(--k-s-lg);
+  }
+}
 @media print {
   .k-fixed-scroll,
   .k-fixed > .k-fixed-scroll {

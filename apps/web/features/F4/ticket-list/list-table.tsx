@@ -337,8 +337,9 @@ export function ListTable({
             />
           </tbody>
         </table>
+        {/* 「もっと見る」は流れる行の最後に置く（箱の下に固定しない・K-1900） */}
+        <ListMore hasMore={hasMore} loading={loadingMore} error={moreError} onMore={onMore} />
       </div>
-      <ListMore hasMore={hasMore} loading={loadingMore} error={moreError} onMore={onMore} />
     </>
   );
 }

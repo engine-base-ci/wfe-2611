@@ -295,6 +295,21 @@ test("K1702-UI-010 頭の印：写真があれば写真・読めない写真な�
   await expect(rows(page).nth(1).locator(".k-inv-code")).toHaveText("EG");
 });
 
+test("K1900-UI-012 頭のいちばん上に「メンバーの一覧へ戻る」があり、押すと /members へ移る（名前より上）", async ({
+  page,
+}) => {
+  await openDetail(page, DUAL);
+  const back = page.getByRole("link", { name: "メンバーの一覧へ戻る", exact: true });
+  await expect(back).toBeVisible();
+  const [b, h] = [
+    (await back.boundingBox())!,
+    (await page.getByRole("heading", { level: 1, name: "鈴木 一郎", exact: true }).boundingBox())!,
+  ];
+  expect(b.y + b.height).toBeLessThanOrEqual(h.y + 1);
+  await back.click();
+  await page.waitForURL(/\/members$/);
+});
+
 test("K1702-UI-011 幅 320・375・768・1024・1440：長い名前の人・グループ、編集の欄を開いた形でも、横のはみ出し 0", async ({
   page,
 }) => {

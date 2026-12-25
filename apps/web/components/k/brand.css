@@ -36,6 +36,10 @@
   display: flex;
   margin: var(--k-s-xs) var(--k-s-sm) var(--k-s-sm);
 }
+/* 印と名前の間は、ロゴの部品の決まり（10）より詰める（左のメニューでは空きすぎに見えた・K-1900） */
+.k-nav-brand .k-brand-logo {
+  gap: var(--k-s-xs);
+}
 .k-shell[data-railed] .k-nav .k-nav-brand {
   justify-content: center;
   margin-inline: 0;
