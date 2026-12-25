@@ -2,6 +2,7 @@
 import { existsSync } from "node:fs";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { admin, api, bridgeRow, loginAs, realBridge, signupViaApi } from "../_lib/api";
+import { expectArrived } from "../_lib/arrive";
 import { testPc } from "../_lib/test-pc";
 
 // 偽の Bridge で演じるので、この PC の本物は止めておく（港と「入っている」判定がぶつかる）
@@ -60,7 +61,7 @@ test("USH-00-019 通していない人が自分の設定の「預けたログイ
   await loginAs(page, u.token);
   await page.goto("/settings/credentials"); // 段 4 の画面だが、自分の設定から開く普通の設定でもある
   await expect(page.getByRole("heading", { level: 1, name: "預けたログイン情報" })).toBeVisible({ timeout: 15_000 });
-  await expect(page).toHaveURL(/\/settings\/credentials$/);
+  await expectArrived(page, /\/settings\/credentials$/);
 });
 
 test("USH-00-019b 1 つも通していない人（段 0）が「預けたログイン情報」を開いても「PC と使った量」へ移らない（K-1900）", async ({
@@ -71,7 +72,7 @@ test("USH-00-019b 1 つも通していない人（段 0）が「預けたログ�
   await loginAs(page, u.token);
   await page.goto("/settings/credentials");
   await expect(page.getByRole("heading", { level: 1, name: "預けたログイン情報" })).toBeVisible({ timeout: 15_000 });
-  await expect(page).toHaveURL(/\/settings\/credentials$/);
+  await expectArrived(page, /\/settings\/credentials$/);
   await expect(page.getByRole("heading", { level: 1, name: "PC と使った量" })).toHaveCount(0);
 });
 

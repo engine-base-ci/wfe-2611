@@ -66,6 +66,8 @@ for (const path of [ALL, SCOPED]) {
     // K-1900：「もっと見る」は流れる行の箱（.k-list-scroll）の中・表の後ろ（箱の下に固定しない）
     await expect(page.locator(".k-list-scroll > .k-list-table + .k-list-more")).toHaveCount(1);
     await expect(page.locator(".k-list-panel > .k-list-more")).toHaveCount(0);
+    // K-1900：流れる行の箱の最後に余白（16px）がある（最後の行が箱の下の端にくっつかない）
+    await expect(page.locator(".k-list-panel > .k-list-scroll")).toHaveCSS("padding-bottom", "16px");
     const reading = page.locator(".k-list-more button");
     await expectDisabled(reading);
     await reading.click({ force: true });

@@ -26,16 +26,16 @@
   }
 }
 /* ---- 流れる箱のいちばん下の余白（K-1900・決める人 2026-12-25「一番下がぴったりくっついている。すべてに余白を」） ----
-   頁全体が流れる形（.k-page・.k-me-page）は頁の余白が最後に付くが、中の箱だけが流れる形は、最後の行が箱の下の端にくっついていた。
-   流れる箱そのものの最後に余白を置く：k-fixed-scroll・一覧の左の列と右の列・第 2 ナビのある頁のタブの中身 */
+   頁全体が流れる形（.k-page・.k-me-page・印なしの .k-list-body）は頁の余白が最後に付くが、中の箱だけが流れる形は、最後の行が箱の下の端にくっついていた。
+   行が流れる箱そのものの最後に余白を置く：表の行の箱（.k-list-scroll）・一覧の右の列・第 2 ナビのある頁のタブの中身。
+   高さいっぱいに広がる物を入れる箱（.k-list-main・ガントとカレンダーの本体・チケットの詳細・AI の部屋のやり取り）には足さない
+   （足すと中の物がその分だけ縮む・いちばん下が書く欄の画面は書く欄が浮く） */
 @media (min-width: 768px) and (min-height: 480px) {
-  .k-fixed-scroll,
-  .k-fixed > .k-fixed-scroll,
-  .k-list-body[data-panes] > .k-list-main,
+  .k-list-panel > .k-list-scroll,
   .k-list-body[data-panes] .k-list-side,
   .k-me-page > .k-inv-tabs + .k-inv-body,
   .k-me-page > :has(> .k-tabs-list) > .k-tab-panel:not([hidden]) {
-    padding-bottom: var(--k-s-lg);
+    padding-bottom: var(--k-s-md);
   }
 }
 @media print {

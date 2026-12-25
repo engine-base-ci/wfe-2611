@@ -114,9 +114,26 @@ async function showMore(p: Page) {
     await expect(more(p)).toBeVisible({ timeout: 1_000 });
   }).toPass();
 }
+/** 本体の縦の位置（送る箱が無ければ null） */
+const topOf = (p: Page) =>
+  p.evaluate(() => {
+    const y = [...document.querySelectorAll<HTMLElement>(".k-f7-gantt-body *")].find(
+      (e) => e.scrollHeight > e.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(e).overflowY),
+    );
+    return y ? y.scrollTop : null;
+  });
+/** 最後まで送って「もっと見る」を押し、送る前の位置へ戻る（上の行の棒は、見えている所だけ描かれるため） */
 async function clickMore(p: Page) {
+  const top = await topOf(p);
   await showMore(p);
   await more(p).click();
+  if (top === null) return;
+  await p.evaluate((v) => {
+    const y = [...document.querySelectorAll<HTMLElement>(".k-f7-gantt-body *")].find(
+      (e) => e.scrollHeight > e.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(e).overflowY),
+    );
+    if (y) y.scrollTop = v;
+  }, top);
 }
 const retry = (p: Page): Locator => p.getByRole("button", { name: "もう一度", exact: true });
 const failLine = (p: Page): Locator => p.locator('.k-list-more[role="alert"]');
@@ -217,9 +234,13 @@ test("K1678-UI-002 横の期間は最初の 50 行の時から全部の分（10/
   await scrollBody(page, { left: 10 * DAY, top: 300 });
   await expect.poll(async () => (await scrolls(page)).left).toBe(10 * DAY);
   await expect.poll(async () => (await scrolls(page)).top).toBe(300);
-  await clickMore(page);
+  // 「もっと見る」は最後まで送った時だけ出る（K-1900）。押した時の縦の位置（最後）のまま動かない
+  await showMore(page);
+  const end = (await scrolls(page)).top;
+  expect(end).toBeGreaterThan(300);
+  await more(page).click();
   await expect(count(page)).toContainText("120 件中 100 件を表示");
-  await expect.poll(() => scrolls(page)).toEqual({ left: 10 * DAY, width: first.width, top: 300 });
+  await expect.poll(() => scrolls(page)).toEqual({ left: 10 * DAY, width: first.width, top: end });
 });
 
 test("K1678-UI-003 読む間に前の日の行が足されて期間が左へ伸びた：横の幅は新しい期間になり、左の端に見えていた日（11/5）は保つ。もう出ている行がもう 1 回来ても 1 行だけ", async ({
