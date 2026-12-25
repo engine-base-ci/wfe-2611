@@ -583,6 +583,11 @@ button.k-list-tool:hover {
   align-items: center;
   gap: var(--k-c-list-who-gap);
 }
+/* 一覧の人の丸は少し大きく（md＋sm＝24・行の高さ 36 は変わらない・K-1675） */
+.k-list-who > .k-person-avatar {
+  width: calc(var(--k-s-md) + var(--k-s-sm));
+  height: calc(var(--k-s-md) + var(--k-s-sm));
+}
 .k-list-ai {
   gap: var(--k-c-list-ai-gap);
   font-weight: var(--k-c-list-ai-fw);

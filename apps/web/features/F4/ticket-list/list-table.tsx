@@ -1,5 +1,5 @@
 // チケットの表（K-251・キャンバス Main の表・一覧の共通の部品）。列は list-columns.tsx の 9 つのうち表示設定で選んだもの。
-//   番号と題名は /tickets/<id> へのリンク（next/link：画面の中で移り、外枠の口を読み直さない・K-235）。担当者は人の札（共通の部品 PersonTag・K-1675）、AI に任せていれば名前の横に「AI」の札（「〈名前〉のAI」とは書かない・D-128.26）。
+//   番号と題名は /tickets/<id> へのリンク（next/link：画面の中で移り、外枠の口を読み直さない・K-235）。担当者は人の丸（共通の部品 Avatar）と普通の字の名前（色つきの札は種別と状態だけ・K-1675）、AI に任せていれば名前の横に「AI」の札（「〈名前〉のAI」とは書かない・D-128.26）。
 //   グループ・予定・実績は一覧の口に値が無いので空（D-144.3）。期限切れの行は期限の横に炎の印（読み上げ「期限切れ」）。題名は字のまま出す（K251-UI-016）。
 //   自分に関わるものは期限で区切る（期限切れ・今日まで・今週・来週以降・件数は出さない）。読んだ行全部を区切り直し、中は口の並びのまま。
 //   下に「もっと見る」（次がある時だけ・押している間は押せない）。次の分が読めなかったら、読んだ行を残して「もう一度」
@@ -12,7 +12,7 @@ import { Bot, Flame } from "lucide-react";
 import type { Route } from "next";
 import Link from "next/link";
 import { Fragment, memo, type MouseEvent, type ReactNode } from "react";
-import { Button, Checkbox, PersonTag } from "@/components/k";
+import { Avatar, Button, Checkbox } from "@/components/k";
 import { errorText } from "@/components/k/error-of";
 import { kindTone, stageTone } from "@/components/k/tone";
 import * as F7 from "@/features/F7/list-slots";
@@ -67,7 +67,8 @@ function Assignee({ row }: { row: ListItem }) {
   const name = row.assignee?.display_name ?? "";
   return (
     <span className="k-list-who">
-      {name ? <PersonTag id={row.assignee?.id ?? name} name={name} /> : null}
+      {name ? <Avatar id={row.assignee?.id ?? name} name={name} /> : null}
+      {name}
       {row.delegated_to_clone ? (
         <span className="k-list-ai" role="img" aria-label="AI に任せている" title="AI に任せている">
           <Bot aria-hidden="true" />

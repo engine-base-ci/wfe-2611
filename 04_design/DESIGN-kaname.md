@@ -1283,8 +1283,8 @@ components:
     padding: "1px {spacing.sm}"
     typography: "{typography.label-md}"
     fontWeight: 500
-  list-tag-min:         # 種別・状態の札の幅の下限（min-width）
-    width: "44px"
+  list-tag-min:         # 種別・状態の札の幅の下限（min-width・4 字までの名前で幅がそろう・K-1675）
+    width: "64px"
   list-ai:              # 担当者の横の「AI」の札（線・角丸 full・左右 6・11px・間 2）
     textColor: "{colors.on-surface-variant}"
     border: "1px solid {colors.line}"
@@ -1298,8 +1298,8 @@ components:
     margin: "0 0 0 {spacing.sm}"
   list-tools:           # 並び・条件を保存・表示設定の並び（間 6）
     gap: "6px"
-  list-who:             # 担当者の頭文字の丸と名前の間（5）
-    gap: "5px"
+  list-who:             # 担当者の頭文字の丸（md＋sm＝24）と名前の間（8・K-1675）
+    gap: "{spacing.sm}"
   list-late:            # 期限の横の炎の印（左 3・縦は 1px 下げる）
     margin: "0 0 0 3px"
     verticalAlign: "-1px"
