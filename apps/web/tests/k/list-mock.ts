@@ -19,6 +19,7 @@ import {
   type FidelityPair,
 } from "../../../../scripts/ci/fidelity_compare.mjs";
 import { FIDELITY_STATES, routeCanvasFonts } from "../_lib/fidelity-states";
+import { asGantt } from "./gantt-mock";
 import { shellData } from "./shell-answer";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -217,7 +218,8 @@ export async function mockList(page: MockTarget, o: Partial<ListMock> = {}): Pro
       };
     } else if (p === "/api/v1/tickets" && req.method() === "GET") {
       m.listCalls.push(u.searchParams);
-      r = await m.list(u.searchParams, m.listCalls.length);
+      // ガントの口（gantt=true・K-1678）は、平らな行だけの答えを木と範囲の付いた形に替える
+      r = asGantt(u.searchParams, await m.list(u.searchParams, m.listCalls.length));
     } else if (/^\/api\/v1\/tickets\/[^/]+$/.test(p)) {
       const id = p.split("/").pop()!;
       const n = Number(id.slice(-12));

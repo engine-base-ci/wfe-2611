@@ -25,7 +25,6 @@ export interface CreateChoices {
   retryScopes: () => void;
 }
 
-
 async function readMembers(): Promise<Choice[]> {
   const r = await call("listMembers", { query: USABLE_MEMBERS_QUERY, screenId: SCREEN });
   if (!r.ok) throw new RequestCallError(r);

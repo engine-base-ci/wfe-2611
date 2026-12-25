@@ -1,21 +1,18 @@
 // v1.0.7 K-1592「ガントを絞り込みの全件・開始から期限までの期間で出し、外れた親を薄く残す」の画面の試験（実 Chrome・実装より先に積む）。
 //   下絵：.ticket-flow の外の下絵 gantt-range-parents（案 A：字を薄く＋点線の帯）。正のモック：/dev/mock/f7/f7-gantt-ctx（絞り込みの外の親）。
-//   口は一覧の listTickets だけ：棒は view=all・帯の欄・fields=start_on・limit=100（due_from は付けない）を next_cursor が無くなるまで・2,000 件で止める。
-//     帯が完了の欄を持たなければ、完了以外（done=false・sort=due_on）を先に読み、残りを完了（done=true・sort=due_on_desc）で埋める（下の bars と fills）。
-//   絞り込みの外の親は ids（uuid をコンマで）・fields=start_on で読む（帯の欄・言葉・scope_id は付けない）。期限なしは due=none（K-1582 のまま）。
-//   棒を動かした・日を入れた後の 1 行の読みは、帯の欄つきの ids（scope_id が付く・下の ones）。
+//   口は一覧の listTickets だけ：棒は gantt=true・view=all・帯の欄・fields=start_on・limit=50 を 1 回（due_from・sort は付けない・K-1678）。絞り込みの外の親も同じ答えに入る。
+//   残りは「もっと見る」を押したときだけ。棒を動かした・日を入れた後は limit=100 で手元の行数の分を読み直す。期限なしは due=none（K-1582 のまま）。
 //   網の手前で差し替える（f7-list-mock.ts の mockMine・k1582-gantt-nodate-btn.spec.ts と同じ形）。時計は 2026-11-02 月曜 10:00 日本時間に止める。
 //   固定の待ちは「来ないことを見る」所だけ（kit.ts の quietFor で少し待ってから数える）。ほかは出るまで待つ（expect・poll）。
 //   日の目盛りの 1 日は 32、週の 1 週は 72（正本の gantt-cell-day・gantt-cell-week）。
-//   レビューの直し 2 回目（UI-014〜019・MK-002）：読みを 2 つに分けて捨てる読みを無くす・見た帯の答えを 30 秒使い回す・1 行の読みが落ちても全件を読み直さない・
-//   帯に合わなくなった行を外す・週と月の目盛りでも切った端の点線と矢印が見える。
-//   レビューの直し（UI-010〜013 と UI-003・006・008 の足し）：読みの回数（開いたとき・棒を動かした後は 1 行だけ・要らなくなった読みは止める）・
-//   上限を超えたら完了以外を先に・切った端の矢印・暗い画面でも見える線の色・本体に焦点を置いて左右の矢印で送る。
+//   レビューの直し（UI-010〜019・MK-002 と UI-003・006・008 の足し）：読みの回数・要らなくなった読みは止める・見た帯の答えを 30 秒使い回す・
+//   読み直しが落ちても画面を失敗にしない・帯に合わなくなった行を外す・切った端の矢印（週と月の目盛りも）・線の色・左右の矢印のキーで送る。
 //   テストはチケットを作る人が書き、実装する人は変えない
 import { expect, test, type Locator, type Page, type Route } from "@playwright/test";
 import { kPickMany } from "../_lib/kselect";
 import { field, mineBtn, stageChip } from "./band-kit";
 import { ME, SALES, STAGE_DONE, SUZUKI, idOf, item, mockMine, ok, queryOf } from "./f7-list-mock";
+import { ganttReply } from "./gantt-mock";
 import { countWrites, quietFor } from "./kit";
 import { gate, open } from "./list-mock";
 import { expectPeek, peek } from "./peek-kit";
@@ -60,43 +57,29 @@ const ALL: Row[] = [
 ];
 
 interface G {
-  /** 棒の読み（帯に完了の欄が無ければ done=false・sort=due_on） */
+  /** 棒の読み（gantt=true。続き・動かした後の読み直しも入る） */
   bars: URLSearchParams[];
-  /** 残りを完了で埋める読み（done=true・sort=due_on_desc） */
-  fills: URLSearchParams[];
-  /** 絞り込みの外の親の読み（ids・scope_id なし） */
+  /** id で読む読み */
   ids: URLSearchParams[];
-  /** 棒を動かした・日を入れた後の 1 行の読み（ids・scope_id つき） */
-  ones: URLSearchParams[];
   none: URLSearchParams[];
-  /** 棒の口の答え（問い合わせから） */
+  /** 絞り込みに合う行（問い合わせから。木の形と外の親は gantt-mock が作る） */
   rows: (q: URLSearchParams) => Row[];
-  /** 棒の読みが何回目でも next_cursor を返す（上限を見る） */
-  endless: boolean;
-  /** 1 行の読みを落とす（null は落とさない） */
-  oneFail: { status: number; body: Record<string, unknown> } | null;
-  /** 棒の口の答えを 1 回の頁の件数で切る（0 は切らない）。続きの鍵は「何件目から」 */
-  pageSize: number;
+  /** 棒の口を落とす（null は落とさない） */
+  fail: { status: number; body: Record<string, unknown> } | null;
   /** 棒の口の答えを止めておく（問い合わせごと。返した約束が解けるまで答えない） */
   hold: (q: URLSearchParams) => Promise<void> | undefined;
   /** 今の行（PATCH で書き替わる） */
   all: Row[];
   patches: { id: string; body: Record<string, unknown> }[];
 }
-async function setup(
-  page: Page,
-  o: Partial<Pick<G, "rows" | "endless" | "pageSize" | "hold">> & { extra?: Row[] } = {},
-) {
+async function setup(page: Page, o: Partial<Pick<G, "rows" | "hold">> & { extra?: Row[] } = {}) {
   const g0: G = {
     bars: [],
-    fills: [],
     ids: [],
-    ones: [],
     none: [],
-    oneFail: null,
+    fail: null,
     all: [...ALL, ...(o.extra ?? [])],
     patches: [],
-    pageSize: o.pageSize ?? 0,
     hold: o.hold ?? (() => undefined),
     rows:
       o.rows ??
@@ -108,7 +91,6 @@ async function setup(
         if (q.get("done") === "true") out = out.filter((r) => r.stage.key === "done");
         return out;
       }),
-    endless: o.endless ?? false,
   };
   await mockMine(page, {
     reply: async (q) => {
@@ -121,30 +103,15 @@ async function setup(
       }
       if (q.get("ids") !== null) {
         const want = new Set((q.get("ids") ?? "").split(","));
-        // 1 行の読み（scope_id つき）は帯の欄で絞る・親の読み（scope_id なし）は絞らない
-        const one = q.get("scope_id") !== null;
-        (one ? g0.ones : g0.ids).push(q);
-        if (one && g0.oneFail) return g0.oneFail;
+        g0.ids.push(q);
         return ok(
-          (one ? g0.rows(q) : g0.all).filter((r) => want.has(r.id)),
+          g0.all.filter((r) => want.has(r.id)),
           { next_cursor: null },
         );
       }
-      const fill = q.get("sort") === "due_on_desc";
-      (fill ? g0.fills : g0.bars).push(q);
-      if (!fill) await g0.hold(q);
-      if (g0.endless && !fill) {
-        const n = g0.bars.length;
-        const page100 = Array.from({ length: 100 }, (_, k) =>
-          g(3000 + n * 100 + k, `たくさん ${n}-${k}`, "2026-11-03", "2026-11-06"),
-        );
-        return ok(page100, { next_cursor: `c-${n}` });
-      }
-      const rows = g0.rows(q);
-      if (g0.pageSize === 0) return ok(rows, { next_cursor: null });
-      const from = Number(q.get("cursor") ?? 0);
-      const to = from + g0.pageSize;
-      return ok(rows.slice(from, to), { next_cursor: to < rows.length ? String(to) : null });
+      g0.bars.push(q);
+      await g0.hold(q);
+      return g0.fail ?? ganttReply(q, g0.rows(q), g0.all);
     },
   });
   // 期限を動かす口（updateTicket）：送られた体を覚え、今の行を書き替える（k482-gantt.spec.ts と同じ形）
@@ -232,7 +199,7 @@ async function openGantt(page: Page, g0: G, path = PATH) {
   await expect(page.locator(".k-f7-gantt-frame[data-placed]")).toBeAttached();
 }
 
-test("K1592-UI-001 帯で絞っていない：棒の口は view=all・due_from なし・担当者の欄なし（fields=start_on・sort=due_on・limit=100）。全員分の棒（高本の EG-205・鈴木の EG-203）が出る。親は答えに在るので ids の口は 0 回・「絞り込みの外」の札も上限の一言も無い", async ({
+test("K1592-UI-001 帯で絞っていない：棒の口は view=all・due_from なし・担当者の欄なし（gantt=true・fields=start_on・limit=50）。全員分の棒（高本の EG-205・鈴木の EG-203）が出る。親は答えに在るので ids の口は 0 回・「絞り込みの外」の札も上限の一言も無い", async ({
   page,
 }) => {
   const g0 = await setup(page);
@@ -240,18 +207,17 @@ test("K1592-UI-001 帯で絞っていない：棒の口は view=all・due_from �
   await expect(bar(page, "EG-205")).toBeVisible();
   await expect(bar(page, "EG-203")).toBeVisible();
   const q = queryOf(g0.bars[0]!);
-  expect(q).toMatchObject({ view: "all", scope_id: SALES, fields: "start_on", sort: "due_on", limit: "100" });
-  for (const k of ["due_from", "due_to", "assignee_id", "assignee_ids", "ids"]) expect(q[k], k).toBeUndefined();
-  // 帯に完了の欄が無い：完了以外を 1 回・残りを完了（期限の新しい順）で 1 回（レビューの直し 2 回目）
-  expect(g0.bars.map((x) => x.get("done"))).toEqual(["false"]);
-  expect(g0.fills.map((x) => [x.get("done"), x.get("sort")])).toEqual([["true", "due_on_desc"]]);
+  expect(q).toMatchObject({ view: "all", scope_id: SALES, gantt: "true", fields: "start_on", limit: "50" });
+  for (const k of ["due_from", "due_to", "assignee_id", "assignee_ids", "ids", "sort", "done", "cursor"])
+    expect(q[k], k).toBeUndefined();
+  expect(g0.bars).toHaveLength(1);
   expect(g0.ids).toHaveLength(0);
   await expect(chips(page)).toHaveCount(0);
   await expect(page.locator(".k-f7-gantt-bar[data-ctx]")).toHaveCount(0);
   await expect(page.getByText(CAP_NOTE)).toHaveCount(0);
 });
 
-test("K1592-UI-002 帯で担当者［鈴木］を選ぶ：棒の口に assignee_ids＝鈴木（due_from なし）が付いて読み直し、答えの EG-203・EG-204 だけが棒（高本の EG-205 は出ない）。外れた親は ids の口 1 回（EG-202・EG-201・帯の欄なし）で読む", async ({
+test("K1592-UI-002 帯で担当者［鈴木］を選ぶ：棒の口に assignee_ids＝鈴木（due_from なし）が付いて読み直し、答えの EG-203・EG-204 だけが棒（高本の EG-205 は出ない）。外れた親（EG-202・EG-201）は同じ答えに入り「絞り込みの外」の札が付く（ids の口は 0 回）", async ({
   page,
 }) => {
   const g0 = await setup(page);
@@ -263,14 +229,13 @@ test("K1592-UI-002 帯で担当者［鈴木］を選ぶ：棒の口に assignee_
   await expect(bar(page, "EG-203")).toBeVisible();
   await expect(bar(page, "EG-204")).toBeVisible();
   await expect(bar(page, "EG-205")).toHaveCount(0);
-  await expect.poll(() => g0.ids.length).toBe(1);
-  const iq = queryOf(g0.ids[0]!);
-  expect(new Set(iq["ids"]!.split(","))).toEqual(new Set([idOf(202), idOf(201)]));
-  expect(iq).toMatchObject({ view: "all", fields: "start_on" });
-  for (const k of ["assignee_ids", "scope_id", "q", "done", "sort"]) expect(iq[k], k).toBeUndefined();
+  await expect(chips(page)).toHaveCount(2);
+  await expect(gridRow(page, "新料金プランの公開")).toContainText("絞り込みの外");
+  await expect(gridRow(page, "請求書の様式")).toContainText("絞り込みの外");
+  expect(g0.ids).toHaveLength(0);
 });
 
-test("K1592-UI-003 絞り込みの外の親：鈴木の答えが EG-203 だけなら、ids の口を 2 回（EG-202 → その親 EG-201）読み、子の上に 新料金プランの公開 → 請求書の様式 → EG-203 の段で出す（字下げも 1 段ずつ深い）。2 つの親は「絞り込みの外」の札・点線の棒（data-ctx）・指を置くと「絞り込みの外の親：EG-201 新料金プランの公開」と動かせない旨。凡例に「絞り込みの外の親」と「1 件（ほかに絞り込みの外の親 2 件）・2026/11/5〜2026/11/12」。薄い親は期間を広げない（はみ出た側を切る）。切った端は点線の帯の外に矢印（端の線は点線のまま・二重にしない）。点線と凡例の見本の線の色は --k-on-surface-variant", async ({
+test("K1592-UI-003 絞り込みの外の親：鈴木の答えが EG-203 だけなら、ids の口を読まず（棒の口 1 回の答えに外の親も入る）、子の上に 新料金プランの公開 → 請求書の様式 → EG-203 の段で出す（字下げも 1 段ずつ深い）。2 つの親は「絞り込みの外」の札・点線の棒（data-ctx）・指を置くと「絞り込みの外の親：EG-201 新料金プランの公開」と動かせない旨。凡例に「絞り込みの外の親」と「1 件（ほかに絞り込みの外の親 2 件）・2026/11/5〜2026/11/12」。薄い親は期間を広げない（はみ出た側を切る）。切った端は点線の帯の外に矢印（端の線は点線のまま・二重にしない）。点線と凡例の見本の線の色は --k-on-surface-variant", async ({
   page,
 }) => {
   const g0 = await setup(page, {
@@ -278,9 +243,7 @@ test("K1592-UI-003 絞り込みの外の親：鈴木の答えが EG-203 だけ�
   });
   await openGantt(page, g0, `${PATH}&assignee_ids=${SUZUKI}`);
   await expect(bar(page, "EG-203")).toBeVisible();
-  await expect.poll(() => g0.ids.length).toBe(2);
-  expect(queryOf(g0.ids[0]!)["ids"]).toBe(idOf(202));
-  expect(queryOf(g0.ids[1]!)["ids"]).toBe(idOf(201));
+  expect([g0.bars.length, g0.ids.length]).toEqual([1, 0]);
   const top = gridRow(page, "新料金プランの公開");
   const mid = gridRow(page, "請求書の様式");
   const leaf = gridRow(page, "EG-203");
@@ -364,13 +327,11 @@ test("K1592-UI-005 完了も出す：完了の EG-206（8/17〜8/20）は薄い�
   await scrollChart(page, 0);
   await expect(page.locator(".k-f7-gantt-body").getByText("2026年8月").first()).toBeVisible();
   await expect(bar(page, "EG-206").locator(".k-f7-gantt-bar")).toHaveAttribute("data-done", "true");
-  const [reads, fills] = [g0.bars.length, g0.fills.length];
+  const reads = g0.bars.length;
   await stageChip(page, "完了以外").click();
-  // 帯の読みが 1 回増える（最初の読みも done=false なので、数で見る）。帯が完了の欄を持つので完了の読みは増えない
   await expect.poll(() => g0.bars.length).toBe(reads + 1);
   expect(lastOf(g0.bars)["done"]).toBe("false");
   await expect(bar(page, "EG-206")).toHaveCount(0);
-  expect(g0.fills.length).toBe(fills);
   await scrollChart(page, 0);
   await expect(page.locator(".k-f7-gantt-body").getByText("2026年8月")).toHaveCount(0);
 });
@@ -390,7 +351,6 @@ test("K1592-UI-006 期間は一番早い開始（8/17）〜一番遅い期限（
   await scrollChart(page, -1);
   await expect(page.locator(".k-f7-gantt-body").getByText("2027年2月").first()).toBeVisible();
   const reads = g0.bars.length;
-  const fills = g0.fills.length;
   const none = g0.none.length;
   await tools(page).getByRole("button", { name: "今日", exact: true }).click();
   await expect.poll(async () => Math.abs((await chartScroll(page))!.left - 77 * DAY)).toBeLessThanOrEqual(2);
@@ -403,7 +363,6 @@ test("K1592-UI-006 期間は一番早い開始（8/17）〜一番遅い期限（
   // 来ないことを見る：押した後に少し待ってから数える（ids の口も増えない）
   await quietFor(page, 500);
   await expect.poll(() => g0.bars.length).toBe(reads);
-  await expect.poll(() => g0.fills.length).toBe(fills);
   await expect.poll(() => g0.none.length).toBe(none);
   expect(g0.ids.length).toBe(0);
 });
@@ -420,28 +379,17 @@ test("K1592-UI-007 道具に「前へ」「次へ」は無い（‹ › の字�
   await expect(tools(page).getByRole("combobox", { name: "まとめ方", exact: true })).toBeVisible();
 });
 
-test("K1592-UI-008 読む上限：完了以外（done=false）の口が何回でも next_cursor を返すとき、20 回（2,000 件）で止め、完了は読まない（捨てる読みが無い・口は 20 回）。凡例の上に「多いため最初の 2,000 件だけ出しています。帯で絞ってください」（role=status）。凡例の数は「2,000 件」（一言と同じ書き方）。その後は読まない", async ({
+test("K1592-UI-008 多いとき：絞り込みに合う行が 2,000 件でも、開いたときの棒の口は 1 回（50 行）だけで、右の数は「2,000 件中 50 件を表示」（桁区切り）。残りは表の下の「もっと見る」（押すまで読まない）。前の「多いため最初の 2,000 件だけ出しています」の一言は無い", async ({
   page,
 }) => {
-  const g0 = await setup(page, { endless: true });
-  await open(page, PATH, 1440);
-  await expect(page.getByRole("status").filter({ hasText: CAP_NOTE })).toBeVisible();
-  expect(g0.bars).toHaveLength(20);
-  expect(queryOf(g0.bars[19]!)["cursor"]).toBe("c-19");
-  for (const q of g0.bars)
-    expect(queryOf(q)).toMatchObject({
-      view: "all",
-      scope_id: SALES,
-      done: "false",
-      fields: "start_on",
-      sort: "due_on",
-      limit: "100",
-    });
-  await expect(legend(page)).toContainText("2,000 件");
-  await expect(legend(page)).not.toContainText("2000 件");
+  const many = Array.from({ length: 2000 }, (_, k) => g(3000 + k, `たくさん ${k}`, "2026-11-03", "2026-11-06"));
+  const g0 = await setup(page, { rows: () => many });
+  await openGantt(page, g0);
+  await expect(legend(page)).toContainText("2,000 件中 50 件を表示・2026/11/3〜2026/11/6");
+  await expect(page.getByRole("button", { name: "もっと見る", exact: true })).toBeEnabled();
+  await expect(page.getByText(CAP_NOTE)).toHaveCount(0);
   await quietFor(page, 500);
-  await expect.poll(() => g0.bars.length).toBe(20);
-  expect(g0.fills.length).toBe(0);
+  await expect.poll(() => g0.bars.map((q) => [q.get("limit"), q.get("cursor")])).toEqual([["50", null]]);
 });
 
 test("K1592-UI-009 目盛りを替えたら、左の端に見えていた日を保つ：日の目盛りで左の端を 10/5（期間の最初 8/10 から 56 日）にして［週］を押すと、週の目盛りでも左の端は 10/5 の週（8 週 × 72）", async ({
@@ -463,24 +411,28 @@ test("K1592-UI-009 目盛りを替えたら、左の端に見えていた日を�
   expect(s.width - s.client - s.left).toBeGreaterThan(WEEK);
 });
 
-test("K1592-UI-010 開いたときの読みの回数：完了以外の答えが 3 頁（100 件ずつ・250 件）・完了が 0 件なら、棒の口は 3 回（続きの鍵を順に渡す）と完了の口 1 回（done=true・sort=due_on_desc）だけ・期限なしの口は 1 回・親が答えに在るので ids の口は 0 回。その後は読まない", async ({
+test("K1592-UI-010 開いたときの読みの回数：答えが 250 件でも、棒の口は 1 回（limit=50・続きの鍵なし）・期限なしの口は 1 回・ids の口は 0 回だけ。その後は読まず、「もっと見る」を押すと続きの鍵で 1 回だけ増える", async ({
   page,
 }) => {
   const many = Array.from({ length: 250 }, (_, k) => g(1000 + k, `たくさん ${k}`, "2026-11-03", "2026-11-06"));
-  const g0 = await setup(page, { rows: (q) => (q.get("done") === "true" ? [] : many), pageSize: 100 });
+  const g0 = await setup(page, { rows: () => many });
   await openGantt(page, g0);
-  await expect(legend(page)).toContainText("250 件");
-  expect(g0.bars.map((q) => q.get("cursor"))).toEqual([null, "100", "200"]);
-  expect(g0.bars.every((q) => q.get("done") === "false" && q.get("sort") === "due_on")).toBe(true);
-  expect(g0.fills.map((q) => [q.get("done"), q.get("cursor")])).toEqual([["true", null]]);
+  await expect(legend(page)).toContainText("250 件中 50 件を表示");
+  const reads = () => g0.bars.map((q) => [q.get("limit"), q.get("cursor")]);
   await quietFor(page, 500);
-  await expect.poll(() => g0.bars.length).toBe(3);
-  await expect.poll(() => g0.fills.length).toBe(1);
+  await expect.poll(reads).toEqual([["50", null]]);
+  await page.getByRole("button", { name: "もっと見る", exact: true }).click();
+  await expect(legend(page)).toContainText("250 件中 100 件を表示");
+  await quietFor(page, 500);
+  await expect.poll(reads).toEqual([
+    ["50", null],
+    ["50", "g50"],
+  ]);
   await expect.poll(() => g0.none.length).toBe(1);
   expect(g0.ids.length).toBe(0);
 });
 
-test("K1592-UI-011 棒を動かした後は、その 1 行だけを読み直す：EG-205 を 3 日後ろへ動かして「11/13 にする」と、PATCH 1 回の後に一覧の口は 1 回だけ（view=all・scope_id・ids=EG-205 の id・fields=start_on・limit=1＝帯の欄つきの 1 行の読み）。棒の口・完了の口・期限なしの口・親の口は読み直さず、棒は右へ動き、凡例の件数と期間はそのまま", async ({
+test("K1592-UI-011 棒を動かした後は、手元の行数の分を 1 回で読み直す：EG-205 を 3 日後ろへ動かして「11/13 にする」と、PATCH 1 回の後に一覧の口は 1 回だけ（gantt=true・view=all・scope_id・fields=start_on・limit=100・続きの鍵なし）。期限なしの口・ids の口は読まず、棒は右へ動き、凡例の件数と期間はそのまま", async ({
   page,
 }) => {
   const g0 = await setup(page);
@@ -488,57 +440,54 @@ test("K1592-UI-011 棒を動かした後は、その 1 行だけを読み直す�
   const b = bar(page, "EG-205");
   await expect(b).toBeVisible();
   const x0 = (await b.boundingBox())!.x;
-  const [reads, fills, none] = [g0.bars.length, g0.fills.length, g0.none.length];
+  const [reads, none] = [g0.bars.length, g0.none.length];
   await dragBar(page, b, 3 * DAY);
   await moveDlg(page).getByRole("textbox", { name: "理由", exact: true }).fill("先方の都合で後ろへ");
   await moveDlg(page).getByRole("button", { name: "11/13 にする", exact: true }).click();
   await expect(moveDlg(page)).toHaveCount(0);
   await expect.poll(() => g0.patches.length).toBe(1);
   await expect.poll(() => g0.patches[0]?.id).toBe(idOf(205));
-  await expect.poll(() => g0.ones.length).toBe(1);
-  expect(queryOf(g0.ones[0]!)).toEqual({
+  await expect.poll(() => g0.bars.length).toBe(reads + 1);
+  expect(lastOf(g0.bars)).toEqual({
     view: "all",
     scope_id: SALES,
-    ids: idOf(205),
+    gantt: "true",
     fields: "start_on",
-    limit: "1",
+    limit: "100",
   });
   await expect.poll(async () => (await bar(page, "EG-205").boundingBox())!.x - x0).toBeGreaterThan(2 * DAY);
   await expect(legend(page)).toContainText("6 件・2026/8/17〜2027/1/29");
   await quietFor(page, 500);
-  await expect.poll(() => g0.bars.length).toBe(reads);
-  await expect.poll(() => g0.fills.length).toBe(fills);
+  await expect.poll(() => g0.bars.length).toBe(reads + 1);
   await expect.poll(() => g0.none.length).toBe(none);
-  await expect.poll(() => g0.ones.length).toBe(1);
   expect(g0.ids.length).toBe(0);
 });
 
-test("K1592-UI-012 要らなくなった読みは止める：最初の棒の口（帯の欄なしの読み）の答えを待っている間に帯の［完了以外］を押すと、待っていた読みは取り消され（網の上で止まる）、帯の読みの答えだけが棒になる（完了の EG-206 は出ない）。止めた読みの続き（完了の口）は呼ばれない", async ({
+test("K1592-UI-012 要らなくなった読みは止める：最初の棒の口（帯の欄なしの読み）の答えを待っている間に帯の［完了以外］を押すと、待っていた読みは取り消され（網の上で止まる）、帯の読みの答えだけが棒になる（完了の EG-206 は出ない）", async ({
   page,
 }) => {
   const first = gate();
   let held = 0;
-  // 1 回目の棒の読みだけ止める（帯を替えた後の読みも done=false なので、問い合わせでなく順番で見分ける）
+  // 1 回目の棒の読みだけ止める
   const g0 = await setup(page, { hold: () => (held++ === 0 ? first.wait : undefined) });
   const stopped: URL[] = [];
   page.on("requestfailed", (req) => {
     const u = new URL(req.url());
-    if (/\/api\/v1\/tickets$/.test(u.pathname) && u.searchParams.get("sort") === "due_on") stopped.push(u);
+    if (/\/api\/v1\/tickets$/.test(u.pathname) && u.searchParams.get("gantt") === "true") stopped.push(u);
   });
   await open(page, PATH, 1440);
   await expect.poll(() => g0.bars.length).toBe(1);
   await stageChip(page, "完了以外").click();
   await expect.poll(() => g0.bars.length).toBe(2);
   await expect.poll(() => stopped.length).toBe(1);
-  expect(stopped[0]!.searchParams.get("done")).toBe("false");
+  expect(stopped[0]!.searchParams.get("done")).toBeNull();
+  expect(lastOf(g0.bars)["done"]).toBe("false");
   await expect(bar(page, "EG-205")).toBeVisible();
   await expect(bar(page, "EG-206")).toHaveCount(0);
   first.open();
   await quietFor(page, 500);
   await expect(bar(page, "EG-206")).toHaveCount(0);
   await expect.poll(() => g0.bars.length).toBe(2);
-  // 止めた読みは続き（完了の口）へ進まない・帯の読み（完了の欄つき）は完了を読まない
-  expect(g0.fills).toHaveLength(0);
 });
 
 test("K1592-UI-013 キーで横に送る：道具の［まとめ方］の次の Tab で本体（名前「ガントの本体（左右の矢印で横に送る）」）に焦点が来て、輪が出る。→ で 1 日（32）右へ・← で左へ・End で右の端・Home で「今日」の位置（左の端 10/26）。↑・↓ では横に動かない。口は読み直さない", async ({
@@ -638,18 +587,17 @@ async function moveEg205(page: Page) {
   await expect(moveDlg(page)).toHaveCount(0);
 }
 
-test("K1592-UI-014 見た帯の答えは 30 秒使い回す：［自分だけ］を押して読み、外して元の帯へ戻っても棒の口・完了の口は増えない（手元の答えで鈴木の EG-203 が戻る）。もう一度［自分だけ］にしても増えない。時計を 31 秒進めてから帯を替えると、その帯を読み直す", async ({
+test("K1592-UI-014 見た帯の答えは 30 秒使い回す：［自分だけ］を押して読み、外して元の帯へ戻っても棒の口は増えない（手元の答えで鈴木の EG-203 が戻る）。もう一度［自分だけ］にしても増えない。時計を 31 秒進めてから帯を替えると、その帯を読み直す", async ({
   page,
 }) => {
   const g0 = await setup(page);
   await openGantt(page, g0);
   await expect(bar(page, "EG-203")).toBeVisible();
-  expect([g0.bars.length, g0.fills.length]).toEqual([1, 1]);
+  expect(g0.bars.length).toBe(1);
   await mineBtn(page).click();
   await expect.poll(() => g0.bars.length).toBe(2);
   expect(lastOf(g0.bars)["assignee_ids"]).toBe(ME);
   await expect(bar(page, "EG-203")).toHaveCount(0);
-  await expect.poll(() => g0.fills.length).toBe(2);
   // 元の帯へ戻る：30 秒のうちは手元の答え（口は増えない）
   await mineBtn(page).click();
   await expect(bar(page, "EG-203")).toBeVisible();
@@ -657,7 +605,7 @@ test("K1592-UI-014 見た帯の答えは 30 秒使い回す：［自分だけ］
   await expect(bar(page, "EG-203")).toHaveCount(0);
   await expect(bar(page, "EG-205")).toBeVisible();
   await quietFor(page, 500);
-  expect([g0.bars.length, g0.fills.length]).toEqual([2, 2]);
+  await expect.poll(() => g0.bars.length).toBe(2);
   // 31 秒後：帯を替えると、その帯（元の帯）を読み直す
   await page.clock.setFixedTime(new Date(Date.parse(NOW) + 31_000));
   await mineBtn(page).click();
@@ -666,7 +614,7 @@ test("K1592-UI-014 見た帯の答えは 30 秒使い回す：［自分だけ］
   await expect(bar(page, "EG-203")).toBeVisible();
 });
 
-test("K1592-UI-015 1 行の読み直しが落ちた（500）：棒を動かして PATCH が成功した後の 1 行の読みが 500 でも、全件は読み直さず、画面は失敗の表示にならない（棒は出たまま・「もう一度」は出ない）。知らせ「変更は保存しました。表示を新しくできなかったので、前の内容のままです」と［読み直す］が出て、押すと棒の口を 1 回読み直して棒が動く", async ({
+test("K1592-UI-015 動かした後の読み直しが落ちた（500）：棒を動かして PATCH が成功した後の読み直しが 500 でも、繰り返し読まず、画面は失敗の表示にならない（棒は動かした先に出たまま・「もう一度」は出ない）。知らせ「変更は保存しました。表示を新しくできなかったので、前の内容のままです」と［読み直す］が出て、押すと棒の口を 1 回読み直し、棒は動かした先のまま", async ({
   page,
 }) => {
   const g0 = await setup(page);
@@ -674,45 +622,45 @@ test("K1592-UI-015 1 行の読み直しが落ちた（500）：棒を動かし�
   const b = bar(page, "EG-205");
   await expect(b).toBeVisible();
   const x0 = (await b.boundingBox())!.x;
-  const [reads, fills] = [g0.bars.length, g0.fills.length];
-  g0.oneFail = { status: 500, body: { error: "error", code: "INTERNAL" } };
+  const reads = g0.bars.length;
+  g0.fail = { status: 500, body: { error: "error", code: "INTERNAL" } };
   await moveEg205(page);
   await expect.poll(() => g0.patches.length).toBe(1);
-  await expect.poll(() => g0.ones.length).toBe(1);
+  await expect.poll(() => g0.bars.length).toBe(reads + 1);
   await expect(page.getByRole("status").filter({ hasText: STALE_NOTE })).toBeVisible();
   const again = page.getByRole("button", { name: "読み直す", exact: true });
   await expect(again).toBeVisible();
-  // 画面は失敗の表示にならない・全件は読み直さない・棒は前の位置のまま
+  // 画面は失敗の表示にならない・繰り返し読まない・棒は書いた日付の所のまま（元の位置に戻らない）
   await quietFor(page, 500);
   await expect(page.getByRole("button", { name: "もう一度", exact: true })).toHaveCount(0);
-  await expect(b).toBeVisible();
-  expect([g0.bars.length, g0.fills.length, g0.ones.length]).toEqual([reads, fills, 1]);
-  g0.oneFail = null;
-  await again.click();
+  await expect.poll(async () => (await b.boundingBox())!.x - x0).toBeGreaterThan(2 * DAY);
   await expect.poll(() => g0.bars.length).toBe(reads + 1);
+  g0.fail = null;
+  await again.click();
+  await expect.poll(() => g0.bars.length).toBe(reads + 2);
   await expect.poll(async () => (await bar(page, "EG-205").boundingBox())!.x - x0).toBeGreaterThan(2 * DAY);
 });
 
-test("K1592-UI-016 1 行の読み直しが 429：retry_after_sec＝12 なら、同じ知らせに「送りすぎです。12秒たってから、もう一度お試しください」が付き、［読み直す］は出さない。全件は読み直さない（棒の口・完了の口は増えない）・棒は出たまま", async ({
+test("K1592-UI-016 動かした後の読み直しが 429：retry_after_sec＝12 なら、同じ知らせに「送りすぎです。12秒たってから、もう一度お試しください」が付き、［読み直す］は出さない。繰り返し読まない（棒の口は 1 回だけ）・棒は出たまま", async ({
   page,
 }) => {
   const g0 = await setup(page);
   await openGantt(page, g0);
   await expect(bar(page, "EG-205")).toBeVisible();
-  const [reads, fills] = [g0.bars.length, g0.fills.length];
-  g0.oneFail = { status: 429, body: { error: "rate_limited", code: "RATE_LIMITED", retry_after_sec: 12 } };
+  const reads = g0.bars.length;
+  g0.fail = { status: 429, body: { error: "rate_limited", code: "RATE_LIMITED", retry_after_sec: 12 } };
   await moveEg205(page);
-  await expect.poll(() => g0.ones.length).toBe(1);
+  await expect.poll(() => g0.bars.length).toBe(reads + 1);
   await expect(page.getByRole("status").filter({ hasText: STALE_NOTE })).toBeVisible();
   await expect(page.getByText("送りすぎです。12秒たってから、もう一度お試しください", { exact: true })).toBeVisible();
   await quietFor(page, 500);
   await expect(page.getByRole("button", { name: "読み直す", exact: true })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "もう一度", exact: true })).toHaveCount(0);
   await expect(bar(page, "EG-205")).toBeVisible();
-  expect([g0.bars.length, g0.fills.length, g0.ones.length]).toEqual([reads, fills, 1]);
+  await expect.poll(() => g0.bars.length).toBe(reads + 1);
 });
 
-test("K1592-UI-017 帯が［完了］のとき、期限なしの行に日を入れても完了でない棒は残らない：done=true の帯で「EG-150 に日を入れる」→ 11/12 に決めると、1 行の読みは帯の欄つき（done=true・ids）で、答えに無いので EG-150 の棒は出ない。全件は読み直さない", async ({
+test("K1592-UI-017 帯が［完了］のとき、期限なしの行に日を入れても完了でない棒は残らない：done=true の帯で「EG-150 に日を入れる」→ 11/12 に決めると、読み直しは帯の欄つき（done=true・gantt=true・limit=100）で、答えに無いので EG-150 の棒は残らない", async ({
   page,
 }) => {
   const g0 = await setup(page, { extra: [g(150, "来期の提案", null, null)] });
@@ -728,48 +676,43 @@ test("K1592-UI-017 帯が［完了］のとき、期限なしの行に日を入�
   await d.getByRole("button", { name: "11/12 にする", exact: true }).click();
   await expect(d).toHaveCount(0);
   await expect.poll(() => g0.patches.length).toBe(1);
-  await expect.poll(() => g0.ones.length).toBe(1);
-  expect(queryOf(g0.ones[0]!)).toEqual({
+  await expect.poll(() => g0.bars.length).toBe(reads + 1);
+  expect(lastOf(g0.bars)).toEqual({
     view: "all",
     scope_id: SALES,
     done: "true",
-    ids: idOf(150),
+    gantt: "true",
     fields: "start_on",
-    limit: "1",
+    limit: "100",
   });
   await quietFor(page, 500);
   await expect(bar(page, "EG-150")).toHaveCount(0);
   await expect(bar(page, "EG-206")).toBeVisible();
-  expect(g0.bars.length).toBe(reads);
-  expect(g0.fills.length).toBe(0);
+  await expect.poll(() => g0.bars.length).toBe(reads + 1);
 });
 
-test("K1592-UI-018 同じ行を続けて動かす：1 回目の 1 行の読みの答えを待っている間にもう一度動かすと、1 回目の読みは取り消され（網の上で止まる）、後から届いても棒は 2 回目の位置のまま（古い答えが新しい答えを上書きしない）", async ({
+test("K1592-UI-018 同じ行を続けて動かす：1 回目の読み直しの答えを待っている間にもう一度動かすと、1 回目の読みは取り消され（網の上で止まる）、後から届いても棒は 2 回目の位置のまま（古い答えが新しい答えを上書きしない）", async ({
   page,
 }) => {
-  const g0 = await setup(page);
   const first = gate();
+  let reads = 0;
+  // 2 回目の棒の読み（1 回目の読み直し）だけ、答えを止める
+  const g0 = await setup(page, { hold: () => (++reads === 2 ? first.wait : undefined) });
   const stopped: URL[] = [];
   page.on("requestfailed", (req) => {
     const u = new URL(req.url());
-    if (/\/api\/v1\/tickets$/.test(u.pathname) && u.searchParams.get("ids") === idOf(205)) stopped.push(u);
+    if (/\/api\/v1\/tickets$/.test(u.pathname) && u.searchParams.get("gantt") === "true") stopped.push(u);
   });
-  // 1 回目の 1 行の読みだけ、答えを止める
-  await page.route(
-    (u) => /\/api\/v1\/tickets$/.test(u.pathname) && u.searchParams.get("ids") === idOf(205),
-    async (route) => {
-      if (stopped.length === 0 && g0.patches.length === 1) await first.wait;
-      await route.fallback();
-    },
-  );
   await openGantt(page, g0);
   const b = bar(page, "EG-205");
   await expect(b).toBeVisible();
   const x0 = (await b.boundingBox())!.x;
   await moveEg205(page);
   await expect.poll(() => g0.patches.length).toBe(1);
-  // 2 回目：手元の行はまだ前の位置（期限 11/10）なので、6 日後ろへ動かして 11/16（月）にする
-  await dragBar(page, bar(page, "EG-205"), 6 * DAY);
+  await expect.poll(() => g0.bars.length).toBe(2);
+  // 2 回目：棒はもう 1 回目の先（期限 11/13）に見えているので、そこから 3 日後ろへ動かして 11/16（月）にする
+  await expect.poll(async () => (await bar(page, "EG-205").boundingBox())!.x - x0).toBeGreaterThan(2 * DAY);
+  await dragBar(page, bar(page, "EG-205"), 3 * DAY);
   await moveDlg(page).getByRole("textbox", { name: "理由", exact: true }).fill("さらに後ろへ");
   await moveDlg(page).getByRole("button", { name: "11/16 にする", exact: true }).click();
   await expect(moveDlg(page)).toHaveCount(0);

@@ -258,8 +258,8 @@
   flex: none;
   display: grid;
   place-items: center;
-  width: calc(var(--k-c-list-avatar-width) + var(--k-s-sm));
-  height: calc(var(--k-c-list-avatar-height) + var(--k-s-sm));
+  width: calc(var(--k-c-avatar-width) + var(--k-s-sm));
+  height: calc(var(--k-c-avatar-height) + var(--k-s-sm));
   border-radius: var(--k-r-full);
   background: var(--k-f7-tone);
   color: var(--k-on-primary);

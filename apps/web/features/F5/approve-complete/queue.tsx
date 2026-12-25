@@ -16,6 +16,7 @@ import { call, type CallErr } from "@/lib/api/call";
 import { messageOf } from "./message";
 import { ApproveConfirm } from "./approve-confirm";
 import { ReturnDialog } from "./return-dialog";
+import { queueKey, settleDecided } from "./settle";
 import { getToken } from "@/lib/api/client";
 import { ShellFrame } from "@/features/F4/create-ticket/shell-host";
 import { QueueCard } from "./queue-table";
@@ -47,7 +48,7 @@ interface QueuePage {
   counts: Record<string, number | undefined>;
 }
 
-export const queueKey = ["k63", "queue"] as const;
+export { queueKey };
 const LOAD_FAILED = "承認待ちを読み込めませんでした。もう一度お試しください";
 
 class QueueReadError extends Error {}
@@ -167,6 +168,7 @@ function QueueView({ rows, total, more, loadingMore, onMore }: QueueViewProps) {
     setNotice(null);
     try {
       const r = await call("approveApproval", { params: { id: row.id }, body: {}, screenId: "approvals" });
+      settleDecided(qc, "approvals", r); // 左のメニューの数を合わせる（K-1671）
       setConfirming(null);
       if (r.ok) setDone((d) => new Set([...d, row.id]));
       else if (r.status !== 401) setNotice(messageOf(r)); // 401 は入り直し（共通の扱い）

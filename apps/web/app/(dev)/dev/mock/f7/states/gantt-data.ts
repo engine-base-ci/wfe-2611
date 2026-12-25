@@ -16,7 +16,8 @@ export const GANTT_ROWS: GanttRow[] = painted([
   { id: "m2", title: "11月 締め", owner: "", stage: "", kind: "milestone", start: d(11, 30) },
   {
     id: "p1",
-    title: "【親】セイコー様 保守契約の更新",
+    number: "EG-124",
+    title: "EG-124 セイコー様 保守契約の更新",
     owner: "高本",
     stage: "作業中",
     kind: "parent",
@@ -69,7 +70,8 @@ export const GANTT_ROWS: GanttRow[] = painted([
   },
   {
     id: "p2",
-    title: "【親】11月 月次の締め",
+    number: "EG-144",
+    title: "EG-144 11月 月次の締め",
     owner: "高本",
     stage: "作業中",
     kind: "parent",

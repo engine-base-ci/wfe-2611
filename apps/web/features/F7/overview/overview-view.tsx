@@ -3,6 +3,7 @@
 //   口は getScopeOverview を 1 回だけ（一覧の口は呼ばない）。更新の種類の札は手元で絞る（口を呼び直さない）。書かない
 //   グループを選んでいないとき（K-1414・R7）：外枠の問い合わせ（SHELL_KEY・口を足さない）のグループを札で並べる。
 //     作れる役（外枠の答えの役が owner・admin）にだけ「グループを作る」（/members?add=group）。役が分からない・ops には出さない
+//   見えるグループかを確かめている間（waiting・K-1672）：口は始めるが、答えも失敗も出さず既定の読み込み中のまま（見えないグループの文は一覧の画面が外枠の答えで決める）
 import { useState } from "react";
 import { ErrorState, Loading } from "@/components/k";
 import { PAGE_ERROR, errorCodeOf } from "@/components/k/error-of";
@@ -50,15 +51,15 @@ function PickGroup() {
   );
 }
 
-export function OverviewView({ scopeId }: { scopeId: string | null }) {
+export function OverviewView({ scopeId, waiting = false }: { scopeId: string | null; waiting?: boolean }) {
   const { read, retry } = useScopeOverview(scopeId);
   const [filter, setFilter] = useState<FeedFilter>("all");
 
   if (read.state === "idle") return <PickGroup />;
-  if (read.state === "loading")
+  if (waiting || read.state === "loading")
     return (
       <div className="k-list-body">
-        <Loading shape="list" />
+        <Loading {...(waiting ? {} : { shape: "list" as const })} />
       </div>
     );
   if (read.state === "error")

@@ -41,7 +41,7 @@ const bar = (
 ): GanttRow => ({
   id: `t${n}`,
   number: `EG-${n}`,
-  title: o.kind === "parent" ? `【親】${title}` : `EG-${n} ${title}`,
+  title: `EG-${n} ${title}`,
   owner: "鈴木",
   stage: stage.name,
   color: colorOf(stage),

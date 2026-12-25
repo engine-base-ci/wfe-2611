@@ -15,6 +15,7 @@ import { DayRow } from "../features/F7/calendar/day-dialog";
 import { buildMonthCells } from "../features/F7/calendar/month";
 import { GanttBar } from "../features/F7/gantt/gantt-bar";
 import { toTasks } from "../features/F7/gantt/gantt-chart";
+import type { GanttItem } from "../features/F7/gantt/gantt-read";
 import { rowsOf } from "../features/F7/gantt/gantt-view";
 import type { ListItem } from "../features/F4/ticket-list/use-ticket-list";
 import { milestoneRowsOf, overviewOf, statusOf } from "../features/F7/overview/overview-data";
@@ -52,10 +53,22 @@ const row = (id: string, stage: StageRef | null, o: Record<string, unknown> = {}
 });
 const barHtml = (task: ITask | undefined): string => {
   expect(task, "棒が在る").toBeDefined();
-  return renderToString(createElement(GanttBar, { data: task! }));
+  return renderToString(createElement(GanttBar, { data: task! } as Parameters<typeof GanttBar>[0]));
 };
+/** 口の答えの形（木と範囲つき・K-1678）にそろえる */
+const items = (rows: Record<string, unknown>[]): GanttItem[] =>
+  rows.map((r) => {
+    const parent = (r["parent_ticket_id"] as string | null) ?? null;
+    const kids = rows.filter((x) => x["parent_ticket_id"] === r["id"]).length;
+    return {
+      ...r,
+      id: String(r["id"]),
+      tree: { depth: parent ? 1 : 0, parent_id: parent, child_count: kids, context: false },
+      span: { start: String(r["start_on"]), end: String(r["due_on"]) },
+    };
+  });
 const barOf = (rows: Record<string, unknown>[], id: string): string =>
-  barHtml(toTasks(rowsOf(rows)).find((t) => t["number"] === `EG-${id}`));
+  barHtml(toTasks(rowsOf(items(rows))).find((t) => t["number"] === `EG-${id}`));
 
 describe("K-1624 ガント", () => {
   it("K1624-UT-001 棒の色の鍵は状態の color_key（同じ名前・同じ key でも color_key の色・前の名前 danger は red）。無い・16 の外は gray", () => {
@@ -75,7 +88,7 @@ describe("K-1624 ガント", () => {
       ["no-such-color", "gray"],
     ] as const) {
       const rows = [row("1", stage(given))];
-      expect(rowsOf(rows)[0]!.color, String(given)).toBe(want);
+      expect(rowsOf(items(rows))[0]!.color, String(given)).toBe(want);
       expect(colorsOf(barOf(rows, "1")), String(given)).toEqual([want]);
     }
     // 状態の無い行も落ちない

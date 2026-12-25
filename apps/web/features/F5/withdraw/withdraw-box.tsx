@@ -13,6 +13,7 @@ import { Band, Button, Confirm } from "@/components/k";
 import { call } from "@/lib/api/call";
 import { me } from "@/lib/auth/ext";
 import { messageOf } from "@/features/F5/approve-complete/message";
+import { settleDecided } from "@/features/F5/approve-complete/settle";
 import { runsKey, type RunView } from "@/features/F5/delegate/use-run";
 import { timelineKey } from "@/features/F6/thread/use-timeline";
 import { clearNotice, pushNotice, pushTrail } from "@/features/F5/more/trail";
@@ -95,6 +96,7 @@ export function useWithdraw(ticketId: string, onChanged: () => Promise<void>) {
     setBusy(true);
     try {
       const r = await call("withdrawApproval", { params: { id: approvalId }, body: {}, screenId: SCREEN });
+      settleDecided(qc, SCREEN, r); // 左のメニューの数を合わせる（K-1671）
       setBusy(false);
       setOpen(false);
       if (r.ok) {

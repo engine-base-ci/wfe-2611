@@ -38,24 +38,34 @@ select m.id, m.display_name, m.role_id, t.id as tenant_id, nullif(btrim(t.name),
 // ② 自分に見えるグループと件数。グループの表の行の守り（scopes_tenant_read）は会社の全員に全グループを見せるので、見える範囲は
 //   visible_scopes（席の層の木・所属の木・view/edit の権限の木）で口の文が絞る。件数はそのグループとその下のグループの、完了でない・消していない・自分に見えるチケット
 //   （一覧でそのグループを選んだときの件数と同じ数え方・K-92）。writable は tickets の edit を持つか（listScopes の meta.writable と同じ判定）
+//   見える範囲（vis）は 1 回だけ引き、チケットはグループごとに 1 回だけ数えて（per_scope）、上のグループへ足し上げる（by_root）。
+//   行の守り（tickets・ticket_stages）は 1 行ごとに関数を呼ぶので、上のグループの数だけ同じチケットを読み直す形・チケットごとに段を引く形に戻さない（K-1673）
 const GROUPS_SQL = `
-with recursive tree(root_id, id) as (
+with recursive vis as materialized (select visible_scopes(app.user_id()) as ids),
+tree(root_id, id) as (
   select s.id, s.id from scopes s
-   where s.tenant_id = app.tenant_id() and s.deleted_at is null and s.id = any(visible_scopes(app.user_id()))
+   where s.tenant_id = app.tenant_id() and s.deleted_at is null and s.id = any((select ids from vis)::uuid[])
   union all
   select tr.root_id, c.id from tree tr join scopes c on c.parent_id = tr.id and c.tenant_id = app.tenant_id()
+),
+per_scope as materialized (
+  select t.scope_id, count(*)::int as n
+    from tickets t
+   where t.tenant_id = app.tenant_id() and t.deleted_at is null
+     and t.scope_id = any((select array_agg(distinct id) from tree)::uuid[])
+     and t.stage_id = any(array(select st.id from ticket_stages st where st.key is distinct from 'done'))
+     and app.ticket_draft_ok(t.draft_import_id, app.user_id())
+   group by t.scope_id
+),
+by_root as (
+  select tr.root_id, sum(o.n)::int as n from tree tr join per_scope o on o.scope_id = tr.id group by tr.root_id
 )
 select s.id, s.name, s.ticket_prefix, s.color as color_key,
        has_permission(app.user_id(), 'tickets', s.id, 'edit') as writable,
-       (select count(*)::int
-          from tree tr
-          join tickets t on t.scope_id = tr.id
-          join ticket_stages st on st.id = t.stage_id
-         where tr.root_id = s.id and t.tenant_id = app.tenant_id() and t.deleted_at is null
-           and st.key is distinct from 'done'
-           and app.ticket_draft_ok(t.draft_import_id, app.user_id())) as open_count
+       coalesce(r.n, 0) as open_count
   from scopes s
- where s.tenant_id = app.tenant_id() and s.deleted_at is null and s.id = any(visible_scopes(app.user_id()))
+  left join by_root r on r.root_id = s.id
+ where s.tenant_id = app.tenant_id() and s.deleted_at is null and s.id = any((select ids from vis)::uuid[])
  order by s.created_at, s.id`;
 
 interface HeadRow extends StateRow, MeRoleRow {

@@ -7,16 +7,23 @@
 //   全部の形の上に、一覧と同じ検索条件の帯（FilterBand・K-1446）を置く。帯の欄は URL（useUrlExtra）、言葉はこの見え方の状態（URL に載せない）。
 //   帯の欄と言葉は棒の読みと期限なしの読みの両方に付く（K-1448・D-128.195）
 //   マイルストーンの旗（K-1496）：マイルストーンのマスタ（帯と同じ鍵）のうち期間の中の物を、棒の前（上）に期日の順で出す。帯の絞りでは消さない・読めなければ旗 0
-//   期間（K-1592）：読んだ組の一番早い開始日〜一番遅い期限（gantt-period の periodOf・絞り込みの外の親とマイルストーンは広げない）。横に送って見る。
+//   行（K-1678）：最初は 50 行だけを読み、残りは表の下の「もっと見る」（一覧と同じ部品 ListMore）で続ける。順・段・外の親・棒の範囲は口の答え（tree・span）のまま。
+//     閉じた親（closed）は続きを読んでも・読み直しても閉じたまま。閉じた親の子ばかりで見える行が増えなければ、増えるまで続けて読む（一覧と同じ決まり）
+//   期間（K-1592・K-1678）：口の答えの period（まだ届いていない行も入れた、絞り込みに合う行の一番早い日〜一番遅い日）を gantt-period の periodOf に通す。
+//     絞り込みの外の親とマイルストーンは広げない。横に送って見る。続きを読んでも横の期間と位置は動かない。
 //     開いたとき・「今日」・帯を替えたときは今日を左から 1 目盛りの所へ（leftStartOf）。目盛りを替えたら左の端に見えていた日を保つ。「前へ」「次へ」は無い。
-//   絞り込みの外の親（K-1592）：答えに無い親を ids で読み、子の上に薄く出す（親→子→孫の段を保つ・押すと窓で開く・期間は動かせない）。
-//   2,000 件で止めたら（capped）、帯で絞るように一言（GANTT_CAP_NOTE）
+//   絞り込みの外の親（K-1592）：子の上に薄く出す（親→子→孫の段を保つ・押すと窓で開く・期間は動かせない）。
 //   読みの数（K-1592 のレビューの直し）：言葉は打つのをやめて LIVE_QUERY_WAIT_MS たった字で読む（打つたびには読まない）。
-//     棒を動かした・日を入れた後は、その 1 行だけを読み直す（data.patch）。期間と木は手元の行から作り直す
-import { useCallback, useMemo, useRef, useState, type ReactNode } from "react";
-import { Callout, ErrorState, LIVE_QUERY_WAIT_MS, LoadingBody, colorOf, type ColorRef } from "@/components/k";
+//     棒を動かした・日を入れた後は、書いた日付をすぐ写し、手元の行数の分を読み直して 1 回で差し替える（data.again）
+//   見えるグループかを確かめている間（waiting・K-1672）：棒・期限なしの口は始めるが、答えも失敗も出さず渡された形だけを描く。
+//     本体（GanttChart・GanttInner）はその後に初めて載るので、横送りの位置は見える大きさで測る
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { ErrorState, LIVE_QUERY_WAIT_MS, LoadingBody } from "@/components/k";
+import { colorOf, type ColorRef } from "@/components/k/color-of";
 import { BAND_KEYS } from "@/features/F4/ticket-list/band-params";
 import { FilterBand, useUrlExtra } from "@/features/F4/ticket-list/filter-band";
+import { ListMore } from "@/features/F4/ticket-list/list-more";
+import { countTextOf, visibleOf, type TreeTotals } from "@/features/F4/ticket-list/list-tree";
 import type { PeekTarget } from "@/features/F4/ticket-peek/use-peek";
 import { usePhone } from "@/lib/use-phone";
 import { call } from "@/lib/api/call";
@@ -30,15 +37,14 @@ import { HoldHint } from "./hold-hint";
 import { MoveImpactDialog } from "./move-impact-dialog";
 import { NoDatePanel, type NoDateRow } from "./nodate-panel";
 import { SetDueDialog } from "./set-due-dialog";
-import { GANTT_CAP, leftStartOf, periodOf, treeOf, type Range, type Row } from "./gantt-period";
-import { useGanttData } from "./use-gantt-data";
+import { leftStartOf, periodOf, type Range, type Row } from "./gantt-period";
+import type { GanttItem, NewDates } from "./gantt-read";
+import { useGanttData, useParentRow } from "./use-gantt-data";
 import { NO_FOLLOW, daysBetween, useMoveBars, type MoveRow } from "./use-move-bars";
 
 const FOLLOW_LABEL = "あとに続くものも動かす";
 const HOLD_FAILED = "読み込めませんでした";
 const WHERE = "ガント";
-/** 上限で止めたときの一言（下絵 gantt-range-parents の 4-2） */
-export const GANTT_CAP_NOTE = `多いため最初の ${GANTT_CAP.toLocaleString("ja-JP")} 件だけ出しています。帯で絞ってください`;
 
 const str = (v: unknown): string => (typeof v === "string" ? v : "");
 const nameOf = (v: unknown): string => (v && typeof v === "object" ? str((v as Row)["name"]) : "");
@@ -48,6 +54,10 @@ const colorIn = (v: unknown) => colorOf(v && typeof v === "object" ? (v as Color
 const ownerOf = (r: Row): string => {
   const a = r["assignee"];
   return a && typeof a === "object" ? str((a as Row)["display_name"]) : "";
+};
+const ownerIdOf = (r: Row): string => {
+  const a = r["assignee"];
+  return a && typeof a === "object" ? str((a as Row)["id"]) : "";
 };
 const localDate = (ymd: string): Date =>
   new Date(Number(ymd.slice(0, 4)), Number(ymd.slice(5, 7)) - 1, Number(ymd.slice(8, 10)));
@@ -66,28 +76,29 @@ function clipTo(from: string, to: string, range: Range) {
   return { start, end, clipStart, clipEnd };
 }
 
-/** 行 → 棒の値。親の下に子、子の下に孫（gantt-period の treeOf の並び）。子を持つ行は「【親】題名」の細い帯。
- *  ctxParents は絞り込みの外の親（ids で読んだ行・薄く出し、期間は動かせない）。期間の外へはみ出た絞り込みの外の親の棒は端で切る */
-export function rowsOf(items: readonly Row[], ctxParents: readonly Row[] = [], range?: Range): GanttRow[] {
-  return treeOf(items, ctxParents).map((n) => {
-    const r = n.row;
+/** 口の答えの行 → 棒の値。並べ直さず、棒の範囲も作り直さない（段は parentId で svar が作る）。件名の字は親も子も「番号 題名」（K-1678）。
+ *  子を持つ行（まだ届いていない子も含む）は親の帯。絞り込みの外の親（context）は薄く出し、期間の外へはみ出た分は端で切る */
+export function rowsOf(items: readonly GanttItem[], range?: Range): GanttRow[] {
+  return items.map((r) => {
+    const { parent_id: parentId, child_count: kids, context: ctx } = r.tree;
     const cut =
-      n.ctx && range ? clipTo(n.start, n.end, range) : { start: n.start, end: n.end, clipStart: false, clipEnd: false };
+      ctx && range ? clipTo(r.span.start, r.span.end, range) : { ...r.span, clipStart: false, clipEnd: false };
     const { start, end, clipStart, clipEnd } = cut;
     return {
-      id: n.id,
+      id: r.id,
       number: str(r["number"]),
-      title: n.parent ? `【親】${str(r["title"])}` : `${str(r["number"])} ${str(r["title"])}`,
+      title: `${str(r["number"])} ${str(r["title"])}`,
       owner: ownerOf(r),
+      ownerId: ownerIdOf(r),
       stage: nameOf(r["stage"]),
       color: colorIn(r["stage"]),
       done: keyOf(r["stage"]) === "done",
-      kind: n.parent ? "parent" : "task",
-      ...(n.parentId ? { parentId: n.parentId } : {}),
+      kind: kids > 0 ? "parent" : "task",
+      ...(parentId ? { parentId } : {}),
       start: localDate(start),
       end: localDate(end),
       late: r["overdue"] === true,
-      ...(n.ctx ? { ctx: true } : {}),
+      ...(ctx ? { ctx: true } : {}),
       ...(clipStart || clipEnd ? { clip: clipStart && clipEnd ? "both" : clipStart ? "start" : "end" } : {}),
     } satisfies GanttRow;
   });
@@ -129,9 +140,11 @@ export interface GanttViewProps {
   scopeId: string | null;
   /** チケットを窓で開く（一覧と同じ ① 右の窓・K-1412） */
   onOpen?: (t: PeekTarget) => void;
+  /** 見えるグループかを確かめている間だけ、本体の代わりに描く物（K-1672） */
+  waiting?: ReactNode;
 }
 
-export function GanttView({ scopeId, onOpen }: GanttViewProps) {
+export function GanttView({ scopeId, onOpen, waiting }: GanttViewProps) {
   const phone = usePhone();
   const today = jstToday(new Date());
   const [scale, setScale] = useState<GanttScale>("day");
@@ -150,13 +163,12 @@ export function GanttView({ scopeId, onOpen }: GanttViewProps) {
   const [setDue, setSetDue] = useState<NoDateRow | null>(null);
   const [hoverId, setHoverId] = useState<string | null>(null);
   const [holds, setHolds] = useState<ReadonlyMap<string, HoldInfo>>(new Map());
-  /** 日を入れた行（棒の口の答えに入るまで、その日の棒として出す）。帯か言葉を替えたら空にする（棒は新しい鍵の答えだけ） */
-  const [placed, setPlaced] = useState<ReadonlyMap<string, Row>>(new Map());
+  /** 閉じている親。続きを読んでも・読み直しても・帯を替えても閉じたまま */
+  const [closed, setClosed] = useState<ReadonlySet<string>>(new Set());
   const filterSig = JSON.stringify([Object.entries(extra).sort(([a], [b]) => a.localeCompare(b)), q]);
-  const [placedSig, setPlacedSig] = useState(filterSig);
-  if (placedSig !== filterSig) {
-    setPlacedSig(filterSig);
-    setPlaced(new Map());
+  const [anchorSig, setAnchorSig] = useState(filterSig);
+  if (anchorSig !== filterSig) {
+    setAnchorSig(filterSig);
     // 帯を替えたら今日の位置に戻す
     setAnchor((a) => ({ day: leftStartOf(scale, today), seq: a.seq + 1 }));
   }
@@ -164,23 +176,23 @@ export function GanttView({ scopeId, onOpen }: GanttViewProps) {
   const asked = useRef(new Set<string>());
   const everHad = useRef(false);
   const data = useGanttData({ scopeId, band: extra, q, enabled: phone === false });
-  const { patch } = data;
-  const moves = useMoveBars({ onMoved: useCallback((id: string) => void patch(id), [patch]) });
+  const { again, dropNone, loadMore, period } = data;
+  const moves = useMoveBars({ onMoved: useCallback((id: string, to?: NewDates) => again(id, to), [again]) });
   const milestones = useTicketMilestones("tickets");
   // 凡例は会社の状態のマスタの順（スマホはガントを出さないので読まない）
   const stageMaster = useStageLegend(phone === false);
 
-  const items = useMemo(() => {
-    const got = new Set(data.rows.map((r) => str(r["id"])));
-    return [...data.rows, ...[...placed.values()].filter((r) => !got.has(str(r["id"])))];
-  }, [data.rows, placed]);
-  const range = useMemo(() => periodOf(spansOf(items), today, scale), [items, today, scale]);
-  const byId = useMemo(
-    () => new Map(data.parents.concat(data.rows, [...placed.values()]).map((r) => [str(r["id"]), r])),
-    [data.parents, data.rows, placed],
+  const items = data.rows;
+  const range = useMemo(
+    () => periodOf(period ? [{ start: period.from, end: period.to }] : [], today, scale),
+    [period, today, scale],
   );
+  const chartRange = useMemo(() => ({ start: localDate(range.from), end: localDate(range.to) }), [range]);
+  const todayDate = useMemo(() => localDate(today), [today]);
+  const scrollTo = useMemo(() => ({ date: localDate(anchor.day), seq: anchor.seq }), [anchor]);
+  const byId = useMemo(() => new Map<string, Row>(items.map((r) => [r.id, r])), [items]);
   const flagSrc = milestones.data;
-  const bars = useMemo(() => rowsOf(items, data.parents, range), [items, data.parents, range]);
+  const bars = useMemo(() => rowsOf(items, range), [items, range]);
   const rows = useMemo(
     () => [...flagRowsOf((flagSrc ?? []) as readonly FlagSource[], range), ...bars],
     [flagSrc, range, bars],
@@ -240,22 +252,37 @@ export function GanttView({ scopeId, onOpen }: GanttViewProps) {
     [byId],
   );
 
+  const noneList = data.none.rows;
   const onSetDone = useCallback(
     (id: string, day: string | null) => {
-      const r = data.none.rows.find((x) => str(x["id"]) === id);
-      if (r && day) setPlaced((m) => new Map(m).set(id, { ...r, due_on: day, start_on: null }));
-      data.dropNone(id);
+      const row = noneList.find((x) => str(x["id"]) === id);
+      dropNone(id);
       setSetDue(null);
-      // 1 行の読みが済んだら、先に置いた行を外す（読めた行は手元の答えに入っている・帯に合わない行は出さない＝帯が完了のとき完了でない棒を残さない）。
-      //   読みが落ちた・止めたときは先に置いた行のまま（書くのは成功している）
-      void data.patch(id).then((outcome) => {
-        if (outcome === "failed" || outcome === "stale") return;
-        setPlaced((m) => new Map([...m].filter(([k]) => k !== id)));
-      });
+      // 決めた日の棒をすぐ出し、手元の行数の分を読み直す（帯に合わない行は、読み直した答えに無いので消える）
+      again(id, row && day ? { due: day, row } : undefined);
     },
-    [data],
+    [noneList, dropNone, again],
   );
+  // 日を入れる行の親（手元に無ければその 1 行だけを読む）
+  const dueTarget = setDue ? (byId.get(setDue.id) ?? noneList.find((x) => str(x["id"]) === setDue.id)) : undefined;
+  const dueParentId = str(dueTarget?.["parent_ticket_id"]) || null;
+  const dueParent = useParentRow(dueParentId, dueParentId ? byId.get(dueParentId) : undefined);
 
+  const onFold = useCallback((id: string, open: boolean) => {
+    setClosed((had) => {
+      if (had.has(id) !== open) return had;
+      return open ? new Set([...had].filter((x) => x !== id)) : new Set([...had, id]);
+    });
+  }, []);
+  /** 続きを読む間に開け閉めしても、今の開け閉めで見える行を数える */
+  const closedNow = useRef(closed);
+  useEffect(() => {
+    closedNow.current = closed;
+  }, [closed]);
+  const onMore = useCallback(() => loadMore((got) => visibleOf(got.map(linkOf), closedNow.current).length), [loadMore]);
+
+  // 待つ間は答えも失敗も出さない（幅が分かる前も空白にしない。hook を全部呼んだ後に返す＝答えの後も同じ部品のまま）
+  if (waiting) return waiting;
   if (phone === null) return null;
   // 目盛りを替えたら、左の端に見えていた日を保つ（替えた途端に別の時期へ飛ばない）
   const onScale = (s: GanttScale) => {
@@ -276,14 +303,15 @@ export function GanttView({ scopeId, onOpen }: GanttViewProps) {
   );
   const chartProps = {
     scale,
-    range: { start: localDate(range.from), end: localDate(range.to) },
-    scrollTo: { date: localDate(anchor.day), seq: anchor.seq },
+    range: chartRange,
+    fixed: true,
+    scrollTo,
     leftRef,
-    today: localDate(today),
+    today: todayDate,
     groupBy: "親子" as const,
     noDateCount: data.none.rows.length,
     noDateMore: data.none.more,
-    // 棒・左の表の行を押したら窓で開く。題名は読んだ行の題名（棒の字の「番号 題名」「【親】題名」でなく）
+    // 棒・左の表の行を押したら窓で開く。題名は読んだ行の題名（件名の字の「番号 題名」でなく）
     ...(onOpen
       ? { onOpen: (t: PeekTarget) => onOpen({ ...t, title: str(byId.get(t.id)?.["title"]) || t.title }) }
       : {}),
@@ -311,10 +339,7 @@ export function GanttView({ scopeId, onOpen }: GanttViewProps) {
   const hold = hoverId ? holds.get(hoverId) : undefined;
   const holdRow = hoverId ? byId.get(hoverId) : undefined;
   const dlg = moves.dialog;
-  const dueTarget = setDue
-    ? (byId.get(setDue.id) ?? data.none.rows.find((x) => str(x["id"]) === setDue.id))
-    : undefined;
-  const dueParent = dueTarget ? parentDue(dueTarget) : null;
+  const dueParentDue = str(dueParent?.["due_on"]);
   return wrap(
     <>
       <GanttChart
@@ -322,8 +347,18 @@ export function GanttView({ scopeId, onOpen }: GanttViewProps) {
         rows={rows}
         stages={stageMaster}
         readonly={false}
-        summary={summaryOf(bars)}
-        {...(data.capped ? { notice: <Callout tone="warn">{GANTT_CAP_NOTE}</Callout> } : {})}
+        summary={summaryOf(bars, data.totals, data.more.has, period)}
+        closed={closed}
+        onFold={onFold}
+        more={
+          <ListMore
+            hasMore={data.more.has}
+            loading={data.more.loading}
+            disabled={data.more.waiting}
+            error={data.more.error}
+            onMore={onMore}
+          />
+        }
         noDateOpen={trayOpen}
         tray={<NoDatePanel rows={data.none.rows.map(noDateOf)} more={data.none.more} onSetDue={setSetDue} />}
         {...(hold && holdRow
@@ -379,7 +414,7 @@ export function GanttView({ scopeId, onOpen }: GanttViewProps) {
       {setDue ? (
         <SetDueDialog
           ticket={setDue}
-          parent={dueParent && dueParent.due ? { number: dueParent.number, due: dueParent.due } : null}
+          parent={dueParent && dueParentDue ? { number: str(dueParent["number"]), due: dueParentDue } : null}
           onClose={() => setSetDue(null)}
           onDone={onSetDone}
         />
@@ -388,24 +423,17 @@ export function GanttView({ scopeId, onOpen }: GanttViewProps) {
   );
 }
 
-/** 期間を決める棒の日付（期限のある行だけ・開始が無ければ期限） */
-const spansOf = (items: readonly Row[]) =>
-  items
-    .filter((r) => str(r["due_on"]))
-    .map((r) => ({ start: str(r["start_on"]) || str(r["due_on"]), end: str(r["due_on"]) }));
+const linkOf = (r: GanttItem) => ({ id: r.id, parentId: r.tree.parent_id });
 const ymdOf = (d: Date): string =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-const jp = (d: Date): string => `${d.getFullYear()}/${d.getMonth() + 1}/${d.getDate()}`;
-/** 件数の字（3 桁ごとに区切る＝上限の一言の「2,000 件」と同じ書き方） */
-const count = (n: number): string => n.toLocaleString("ja-JP");
-/** 凡例の右の数と期間（「12 件（ほかに絞り込みの外の親 2 件）・2026/11/2〜2027/3/26」・薄い親は件数に入れない） */
-export function summaryOf(rows: readonly GanttRow[]): string {
-  const real = rows.filter((r) => r.kind !== "milestone" && !r.ctx);
-  if (real.length === 0) return "";
-  const ctx = rows.filter((r) => r.ctx).length;
-  const from = new Date(Math.min(...real.map((r) => r.start.getTime())));
-  const to = new Date(Math.max(...real.map((r) => (r.end ?? r.start).getTime())));
-  return `${count(real.length)} 件${ctx ? `（ほかに絞り込みの外の親 ${count(ctx)} 件）` : ""}・${jp(from)}〜${jp(to)}`;
+/** 2026-11-02 → 2026/11/2 */
+const jp = (ymd: string): string => ymd.split("-").map(Number).join("/");
+/** 凡例の右の数と期間。続きがある間「2,000 件中 50 件を表示・2026/11/2〜2027/3/26」、全部出したら「2,000 件・期間」（字は一覧の countTextOf と同じ）。
+ *  薄い親は件数に入れず「（ほかに絞り込みの外の親 2 件）」。期間は全部の分（period）。棒が 0 件なら空 */
+export function summaryOf(bars: readonly GanttRow[], totals: TreeTotals, more: boolean, period: Range | null): string {
+  if (!period) return "";
+  const { main, extra } = countTextOf(bars.filter((r) => !r.ctx).length, totals, more);
+  return `${main}${extra}・${jp(period.from)}〜${jp(period.to)}`;
 }
 
 const noDateOf = (r: Row): NoDateRow => ({ id: str(r["id"]), number: str(r["number"]), title: str(r["title"]) });
