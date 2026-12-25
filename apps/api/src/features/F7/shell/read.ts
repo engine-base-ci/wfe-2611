@@ -44,6 +44,7 @@ with recursive tree(root_id, id) as (
 )
 select s.id, s.name, s.ticket_prefix,
        has_permission(app.user_id(), 'tickets', s.id, 'edit') as writable,
+       (s.id = any(app.scope_favorite_ids())) as favorite,
        (select count(*)::int
           from tree tr
           join tickets t on t.scope_id = tr.id
@@ -53,7 +54,7 @@ select s.id, s.name, s.ticket_prefix,
            and app.ticket_draft_ok(t.draft_import_id, app.user_id())) as open_count
   from scopes s
  where s.tenant_id = app.tenant_id() and s.deleted_at is null and s.id = any(visible_scopes(app.user_id()))
- order by s.created_at, s.id`;
+ order by (s.id = any(app.scope_favorite_ids())) desc, s.created_at, s.id`;
 
 interface HeadRow extends StateRow, MeRoleRow {
   id: string;
@@ -72,6 +73,8 @@ interface GroupRow {
   name: string;
   ticket_prefix: string | null;
   writable: boolean;
+  /** 自分がお気に入りに入れたグループ（K-1918・並びの上に集める） */
+  favorite: boolean;
   open_count: number;
 }
 
@@ -99,6 +102,7 @@ export function createGetShell(appPool: pg.Pool): (a: HookArgs) => Promise<HookR
                 name: g.name,
                 ticket_prefix: g.ticket_prefix,
                 writable: g.writable,
+                favorite: g.favorite,
                 open_count: g.open_count,
               })),
               pc: { connected: head.pc_live, count: head.pc_count },
