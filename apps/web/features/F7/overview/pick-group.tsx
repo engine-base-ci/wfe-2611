@@ -39,7 +39,7 @@ function CreateLink({ href }: { href: string }) {
 export function OverviewPickGroup({ groups, hrefOf, createHref }: OverviewPickGroupProps) {
   if (groups.length === 0)
     return (
-      <div className="k-list-body k-pick-group-body">
+      <div className="k-list-body k-fixed-scroll k-pick-group-body">
         <Empty
           title="グループがまだありません"
           icon={<LayoutGrid size={24} />}
@@ -52,7 +52,7 @@ export function OverviewPickGroup({ groups, hrefOf, createHref }: OverviewPickGr
       </div>
     );
   return (
-    <div className="k-list-body k-pick-group-body">
+    <div className="k-list-body k-fixed-scroll k-pick-group-body">
       <Empty
         title="グループを選んでください"
         icon={<LayoutGrid size={24} />}

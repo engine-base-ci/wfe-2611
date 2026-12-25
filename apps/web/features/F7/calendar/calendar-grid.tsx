@@ -201,26 +201,28 @@ export function CalendarGrid({
           {off ? (
             content
           ) : (
-            <table className="k-f7-calendar-table" aria-label={monthLabel}>
-              <thead>
-                <tr>
-                  {WEEKDAYS.map((w, i) => (
-                    <th key={w} scope="col" data-dow={i}>
-                      {w}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {weeks.map((w) => (
-                  <tr key={w[0]?.key}>
-                    {w.map((c) => (
-                      <CalendarCell key={c.key} cell={c} {...cellActs} />
+            <div className="k-f7-calendar-scroll k-fixed-scroll">
+              <table className="k-f7-calendar-table" aria-label={monthLabel}>
+                <thead>
+                  <tr>
+                    {WEEKDAYS.map((w, i) => (
+                      <th key={w} scope="col" data-dow={i}>
+                        {w}
+                      </th>
                     ))}
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {weeks.map((w) => (
+                    <tr key={w[0]?.key}>
+                      {w.map((c) => (
+                        <CalendarCell key={c.key} cell={c} {...cellActs} />
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           )}
         </div>
       </section>

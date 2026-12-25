@@ -4,8 +4,8 @@
 /* ---------------------------------------------------------------- 骨組み */
 .k-f9-wrap {
   display: flex;
-  /* ナレッジの面の高さ（正本の部品 kn-pane）から上の帯を引いた高さ */
-  min-height: calc(var(--k-c-kn-pane-height) - var(--k-c-shell-bar-height));
+  /* 上の帯を引いた見える高さ */
+  min-height: var(--k-pane);
   min-width: 0;
 }
 .k-f9-main {
@@ -54,12 +54,12 @@
 /* ---------------------------------------------------------------- 左の木 */
 .k-f9-tree {
   position: sticky;
-  top: var(--k-c-shell-bar-height);
+  top: var(--k-stick);
   align-self: flex-start;
   flex: none;
   box-sizing: border-box;
   width: var(--k-c-create-aside-width);
-  height: calc(var(--k-c-kn-pane-height) - var(--k-c-shell-bar-height));
+  height: var(--k-pane);
   display: flex;
   flex-direction: column;
   gap: var(--k-s-sm);

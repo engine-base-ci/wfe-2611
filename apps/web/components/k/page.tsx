@@ -4,9 +4,18 @@
 import type { AnchorHTMLAttributes, ReactNode } from "react";
 
 /** 本文の箱（.k-root.k-page）。中に PageHeader と本文を並べる */
-export function PageBody({ labelledBy, children }: { labelledBy?: string; children: ReactNode }) {
+export function PageBody({
+  labelledBy,
+  fixed = false,
+  children,
+}: {
+  labelledBy?: string;
+  /** 頁の中に流れる箱を持つ（動かさない段と流れる箱を分ける・page.css の k-fixed・K-1880） */
+  fixed?: boolean;
+  children: ReactNode;
+}) {
   return (
-    <section className="k-root k-page" aria-labelledby={labelledBy}>
+    <section className={fixed ? "k-root k-page k-fixed" : "k-root k-page"} aria-labelledby={labelledBy}>
       {children}
     </section>
   );

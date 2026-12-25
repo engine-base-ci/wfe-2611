@@ -30,13 +30,15 @@ export function RoomFrame({ tab, mobileChat = false, children }: RoomFrameProps)
   }, [tab]);
   const data = me.isSuccess ? me.data : undefined;
   const name = roomName(data);
+  // 「話す」は会話だけが流れる（K-1880）
+  const fixed = tab === "talk";
   return (
     <ShellFrame
       screen={tab === "talk" ? "clone-chat" : "ai-activity"}
       crumbs={[{ label: name }, { label: TAB_LABEL[tab] }]}
       bridgeConnected={data ? data.pc.state === "live" : null}
     >
-      <PageBody labelledBy="room-title">
+      <PageBody labelledBy="room-title" fixed={fixed}>
         <RoomHead
           name={name}
           initial={data?.name.slice(0, 1) ?? ""}
@@ -47,7 +49,7 @@ export function RoomFrame({ tab, mobileChat = false, children }: RoomFrameProps)
           links={ROOM_LINKS}
           knowledgeHref={KNOWLEDGE_HREF}
         />
-        <div className="k-room-body">{children}</div>
+        <div className={fixed ? "k-room-body k-fixed" : "k-room-body"}>{children}</div>
       </PageBody>
     </ShellFrame>
   );

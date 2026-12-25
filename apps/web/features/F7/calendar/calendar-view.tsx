@@ -162,7 +162,7 @@ export function CalendarView({ scopeId, onOpen, waiting }: CalendarViewProps) {
   //   どの形も同じ木の形（包み＋小窓の置き場）で返す＝形が替わっても帯を作り直さない（打っている言葉の欄の焦点を失わない）
   const framed = (body: ReactNode, dialog: ReactNode = null) => (
     <>
-      <div className="k-list-body">
+      <div className="k-list-body k-fixed-scroll" data-panes="wide">
         <section className="k-list-main" aria-label="カレンダー">
           <FilterBand where="カレンダー" extra={band} onExtra={setBand} query={q} onQuery={setQ} />
           {body}

@@ -9,7 +9,7 @@
 .k-detail {
   display: flex;
   min-width: 0;
-  min-height: calc(100dvh - var(--k-c-shell-bar-height));
+  min-height: var(--k-pane);
 }
 .k-detail > .k-page {
   flex: 1 1 var(--k-c-detail-body-basis-width);
@@ -143,7 +143,7 @@
 /* ---- 本文の道具の帯（詳細だけの違い・部品の素の規則は k.css）。外枠の上の帯の下に貼り付く ---- */
 .k-detail-card .k-doc-tools {
   position: sticky;
-  top: var(--k-c-shell-bar-height);
+  top: var(--k-stick);
   z-index: 1;
   padding: var(--k-c-detail-doc-toolbar-pad);
   border-top: var(--k-c-detail-doc-toolbar-border-top);
@@ -212,22 +212,9 @@
   height: calc(var(--k-c-detail-title-text) * var(--k-c-detail-title-lh));
 }
 
-/* ---- 子チケット・つながりのカード（K-1454）：左の列（頁 .k-nsplit-main・窓 .k-root）の中で article.k-nticket の本文の列と
-   同じ幅・同じ左右の端にそろえる（.k-nticket の max-width から左右の余白を引いた幅で中央に。列の下は .k-nticket の下の余白と同じ） ---- */
-.k-detail > .k-root > .k-detail-links {
-  box-sizing: border-box;
-  width: calc(100% - (var(--k-ngutter) + var(--k-s-md)) * 2);
-  max-width: calc(var(--k-s-2xl) * 8 - var(--k-s-md) * 2);
-  margin: 0 auto var(--k-s-xl);
-}
-@media (max-width: 767px) {
-  /* 狭い幅は .k-nticket の左右の余白（左は溝＋xs・右は md＋xs）と同じ */
-  .k-detail > .k-root > .k-detail-links {
-    width: auto;
-    max-width: none;
-    margin-left: calc(var(--k-ngutter) + var(--k-s-xs));
-    margin-right: calc(var(--k-s-md) + var(--k-s-xs));
-  }
+/* ---- 子チケット・つながりのカード（K-1454・K-1880）：本文の列のいちばん下（列の幅と左右の端は .k-nticket が決める） ---- */
+.k-nticket > .k-detail-links {
+  margin-top: var(--k-s-md);
 }
 
 /* ---- 字のリンクの形（キャンバスでは 版と差分・子を足す・つながりを足す・目次・実行の記録をすべて見る は字のリンク） ---- */
@@ -265,11 +252,11 @@
 /* ---- 右の属性パネル ---- */
 .k-detail-panel {
   position: sticky;
-  top: var(--k-c-shell-bar-height);
+  top: var(--k-stick);
   align-self: flex-start;
   flex: none;
   width: var(--k-c-detail-panel-width);
-  height: calc(100dvh - var(--k-c-shell-bar-height));
+  height: var(--k-pane);
   display: flex;
   flex-direction: column;
   background: var(--k-card);
@@ -449,5 +436,90 @@
     align-items: center;
     gap: var(--k-s-xs);
     margin-left: 0;
+  }
+}
+
+/* ---- 上に残る段（detail-pin.tsx・K-1880・T-55）：番号の行と題名。地は頁の地で、列の左右の余白まで塗る（下を流れる本文が横に見えない） ---- */
+.k-detail .k-nticket {
+  position: relative;
+}
+.k-ndetail-mark {
+  position: absolute;
+  top: var(--k-s-lg);
+  width: calc(var(--k-s-xs) / 4);
+  height: calc(var(--k-s-xs) / 4);
+}
+.k-ndetail-pin {
+  position: sticky;
+  /* 列の上の余白のうち md は、残っている間は上に隠す（段を低くする） */
+  top: calc(var(--k-stick, 0px) - var(--k-s-md));
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  gap: var(--k-s-md);
+  margin: calc(var(--k-s-lg) * -1) calc((var(--k-ngutter) + var(--k-s-md)) * -1) calc(var(--k-s-xs) * -1);
+  padding: var(--k-s-lg) calc(var(--k-ngutter) + var(--k-s-md)) var(--k-s-xs);
+  background: var(--k-page);
+}
+/* 送っている間だけの 1 行：段の下に重ねる（段の高さを変えない＝本文が動かない） */
+.k-ndetail-facts {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--k-s-xs) var(--k-s-md);
+  padding: 0 calc(var(--k-ngutter) + var(--k-s-md)) var(--k-s-sm);
+  border-bottom: var(--k-c-detail-rule-border);
+  background: var(--k-page);
+  color: var(--k-on-surface-variant);
+  font-size: var(--k-text-body-sm);
+}
+.k-ndetail-facts b {
+  color: var(--k-on-surface);
+  font-weight: var(--k-fw-label-md);
+}
+.k-ndetail-facts b[data-late] {
+  color: var(--k-st-danger);
+}
+@media (max-width: 767px) {
+  .k-ndetail-pin {
+    display: contents;
+  }
+  .k-ndetail-facts {
+    display: none;
+  }
+  .k-ndetail-pin > .k-ntitle {
+    position: sticky;
+    top: var(--k-stick, 0px);
+    z-index: 5;
+    background: var(--k-page);
+  }
+}
+
+/* ---- 画面の固定（K-1880）：1024 以上は左の列と右のパネルが別々に流れる。768〜1023 は 1 列がまるごと流れる ---- */
+@media (min-width: 768px) and (max-width: 1023px) and (min-height: 480px) {
+  .k-detail.k-fixed > .k-nsplit-main {
+    flex: none;
+    overflow: visible;
+  }
+}
+@media (min-width: 1024px) and (min-height: 480px) {
+  .k-detail.k-fixed {
+    flex-direction: row;
+    min-height: 0;
+    overflow: hidden;
+  }
+  .k-detail.k-fixed > .k-nsplit-main {
+    /* 上に残る段に、焦点の当たった欄や行き先が隠れない */
+    scroll-padding-top: calc(var(--k-s-2xl) * 2);
+  }
+  .k-detail.k-fixed > .k-detail-panel {
+    position: relative;
+    align-self: stretch;
+    height: auto;
+    min-height: 0;
   }
 }

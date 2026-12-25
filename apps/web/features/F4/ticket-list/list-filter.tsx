@@ -3,8 +3,8 @@
 //   K-1446（D-128.195）：検索条件は一覧・カレンダー・ガントで同じ帯（filter-band.tsx・filter-bar.tsx）。状態は色の札・種別・優先度・担当者は複数・自分だけ。
 //     欄の名前は features/F7/saved/filter-params.ts（全部 AND）。言葉は帯の中で打ちながら絞る（URL に載せない）。
 //     言葉の欄は部品 useLiveQuery（K-1398・K-1400）：100 字まで・打ち終わってから LIVE_QUERY_WAIT_MS（300ms）で 1 回だけ・変換中は呼ばない・空と Enter はすぐ・前後の空白を落とす（filter-bar.tsx）。
-//   一覧だけ、帯の頭の行（検索条件・かんたん／詳しく・検索条件を保存・畳む）と親子の札を帯の差し込み口（head・groups）に入れる（answer=64c4dc682019 の案 A）。
-//   詳しく：条件を組む（features/F7/saved/condition-builder.tsx）。当てると帯の欄（COND_KEYS）を全部替える。畳む はまだなので押せない（aria-disabled・グレー）。
+//   一覧だけ、帯の頭の行（検索条件・かんたん／詳しく・検索条件を保存・畳む＝K-1880）と親子の札を帯の差し込み口（head・groups）に入れる（answer=64c4dc682019 の案 A）。
+//   詳しく：条件を組む（features/F7/saved/condition-builder.tsx）。当てると帯の欄（COND_KEYS）を全部替える。
 //     会社の追加項目（選ぶ型・K-1596）は帯に 1 つずつの選ぶ欄、「詳しく」の項目の選びにも出る（URL の欄 cf）。追加項目の無い会社では出ない。
 //   検索条件を保存：K-479 の SaveViewButton を帯の頭と、条件を組むの足（saveAction）の 2 か所に置く（グループの一覧 ?scope= でだけ押せる）。
 //   表の上の道具：件数は総数を返さない口なので空。まとめて操作・CSV で取り込むは押せない。表示設定は一覧の共通の部品（list-columns.tsx）に
@@ -12,7 +12,7 @@
 //   K-1594：表示設定の「まとめる」の「親子」「なし」を押せるようにする（状態・担当は押せないまま）。親子の木のときは、件数の所に
 //     「24 件（ほかに絞り込みの外の親 2 件）」（続きがある間は「2,000 件中 50 件を表示」・K-1675。補足はスマホの幅では出さない）と、「すべて閉じる／すべて開く」（親のある木だけ）
 import { ChevronsDownUp, ChevronsUpDown } from "lucide-react";
-import { useCallback, useState } from "react";
+import { useCallback, useState, type ReactNode } from "react";
 import { ConditionBuilder, ViewSettings } from "@/features/F7/saved/views";
 import { COND_KEYS, without, withParams } from "@/features/F7/saved/filter-params";
 import { SaveViewButton } from "@/features/F7/saved/save-view-dialog";
@@ -87,7 +87,18 @@ function ChipGroup({
 }
 
 /** 帯の頭の行（一覧だけ） */
-function SearchHead({ advanced, onAdvanced, q }: { advanced: boolean; onAdvanced: (v: boolean) => void; q: string }) {
+function SearchHead({
+  advanced,
+  onAdvanced,
+  q,
+  fold,
+}: {
+  advanced: boolean;
+  onAdvanced: (v: boolean) => void;
+  q: string;
+  /** 帯の「畳む」のボタン */
+  fold: ReactNode;
+}) {
   return (
     <div className="k-list-search-row">
       <b>検索条件</b>
@@ -111,9 +122,7 @@ function SearchHead({ advanced, onAdvanced, q }: { advanced: boolean; onAdvanced
       </span>
       <span className="k-list-search-acts">
         <SaveViewButton className="k-list-tool" q={q} />
-        <Off className="k-list-tool" label="畳む">
-          畳む ▴
-        </Off>
+        {fold}
       </span>
     </div>
   );
@@ -150,37 +159,37 @@ export function ListSearch({
   const stages = useStageNames(false);
   const family = FAMILY.find((f) => f.parent === (extra["parent"] ?? null))?.label ?? null;
   return (
-    <>
-      <FilterBand
-        where="一覧"
-        extra={extra}
-        {...(onExtra ? { onExtra } : {})}
-        {...(sampleStages ? { sampleStages } : {})}
-        query={query}
-        onQuery={sendQuery}
-        head={<SearchHead advanced={advanced} onAdvanced={setAdvanced} q={text} />}
-        groups={
-          <div className="k-list-search-chips">
-            <ChipGroup
-              label="親子"
-              chips={FAMILY.map((f) => f.label)}
-              current={family}
-              onPick={(c) => set(withParams(extra, { parent: FAMILY.find((f) => f.label === c)?.parent ?? null }))}
-            />
-          </div>
-        }
-      />
-      {advanced ? (
-        <ConditionBuilder
-          aiSample={AI_SAMPLE}
-          choices={{ people, kinds, stages: stages.stages, customFields }}
-          onNeedStages={stages.load}
-          onApply={(params) => set({ ...without(extra, COND_KEYS), ...params })}
-          onBack={() => setAdvanced(false)}
-          saveAction={<SaveViewButton className="k-btn k-f7-saved-cond-save" q={text} />}
-        />
-      ) : null}
-    </>
+    <FilterBand
+      where="一覧"
+      extra={extra}
+      {...(onExtra ? { onExtra } : {})}
+      {...(sampleStages ? { sampleStages } : {})}
+      query={query}
+      onQuery={sendQuery}
+      head={(fold) => <SearchHead advanced={advanced} onAdvanced={setAdvanced} q={text} fold={fold} />}
+      groups={
+        <div className="k-list-search-chips">
+          <ChipGroup
+            label="親子"
+            chips={FAMILY.map((f) => f.label)}
+            current={family}
+            onPick={(c) => set(withParams(extra, { parent: FAMILY.find((f) => f.label === c)?.parent ?? null }))}
+          />
+        </div>
+      }
+      below={
+        advanced ? (
+          <ConditionBuilder
+            aiSample={AI_SAMPLE}
+            choices={{ people, kinds, stages: stages.stages, customFields }}
+            onNeedStages={stages.load}
+            onApply={(params) => set({ ...without(extra, COND_KEYS), ...params })}
+            onBack={() => setAdvanced(false)}
+            saveAction={<SaveViewButton className="k-btn k-f7-saved-cond-save" q={text} />}
+          />
+        ) : null
+      }
+    />
   );
 }
 

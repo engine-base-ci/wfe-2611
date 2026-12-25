@@ -101,7 +101,7 @@ describe("口の読み", () => {
 
 describe("月の答えの組み立て", () => {
   it("K1679-UN-003「ほか N 件」は口の件数から出した行の数を引く：2 件と件数 5 なら 3・1 件と件数 1 なら 0。件数を渡さなければ今までどおり行の数から・前後の月の日には出さない", () => {
-    const it2: CalItem[] = [1, 2].map((n) => ({ number: `EG-${n}`, title: "t", kindTone: "teal" }));
+    const it2: CalItem[] = [1, 2].map((n) => ({ number: `EG-${n}`, title: "t", kindColor: "teal" }));
     const base = { year: 2026, month: 11, today: new Date(2026, 10, 2) };
     const cell = (o: Parameters<typeof buildMonthCells>[0], key: string) =>
       buildMonthCells(o).find((c) => c.key === key);

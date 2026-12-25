@@ -28,6 +28,7 @@ import type { Theme } from "@/lib/theme";
 import { KanameLogo } from "./brand";
 import type { ColorKey } from "./color-of";
 import { GroupMark } from "./color-tag";
+import { useMainScroll } from "./main-scroll";
 import { EMPTY_NAV, navFor, type NavItem } from "./nav-model";
 import { routeOf } from "./route-of";
 import { ThemeSwitch } from "./theme";
@@ -398,6 +399,8 @@ export function Shell(p: ShellProps) {
   // 外枠は道が替わっても残る（根の ShellHost・K-1341）。開いて移る物（狭い幅の引き出し・帯の探す欄）は、項目ごとでなく
   //   ここ 1 か所で、どの移り方でも道が替わったら閉じる（描きの中で合わせる）。左のバーの畳み・右のパネルは残すのが狙いなので触らない
   const path = usePathname();
+  const mainRef = useRef<HTMLElement>(null);
+  useMainScroll(mainRef, path);
   const [openedAt, setOpenedAt] = useState(path);
   if (openedAt !== path) {
     setOpenedAt(path);
@@ -701,7 +704,7 @@ export function Shell(p: ShellProps) {
           </div>
         </header>
         <div className="k-work">
-          <main id="k-main" className="k-main" tabIndex={-1}>
+          <main ref={mainRef} id="k-main" className="k-main" tabIndex={-1}>
             {p.children}
           </main>
           {p.panel ? (

@@ -17,6 +17,8 @@
 // K-1594・K-1675：一覧・グループの一覧は親子の木（表示設定の「まとめる＝親子」・既定）。口が返す木の並びを 50 行ずつ読み（続きは「もっと見る」）、
 //   親 → 子 → 孫の段で出し、題名の列のつまみで開け閉めする。「まとめる＝なし」は前の平らな一覧（50 件ずつ・「もっと見る」）。
 //   自分に関わるものは今のまま（期限の区切り・平ら）。スマホの幅（767 以下）の木は題名の列を選ぶ印のすぐ後に出す
+// K-1880（T-55）：見出し・タブ・検索の段（数の札）・表の上の道具・表の見出しは動かさず、表の行だけを流す（枠は components/k/shell.css の k-fixed、
+//   この画面の割り方は ticket-list-fixed.css）。data-panes＝中の箱だけが流れる本文（all＝768 以上・wide＝右の列が横に並ぶ 1024 以上）
 // K-1596：会社の追加項目。帯と「詳しく」の絞り込み（URL の cf）は FILTER_KEYS の欄として一覧の口にそのまま送る。
 //   追加項目の絞り込み（URL の cf・K-1596）は、マスタと照らしてから口に送る（use-cf-ready.ts・古い cf で一瞬 0 件を出さない）。
 //   追加項目の列（表示設定の組・cf_fields・列の覚え）は第 1 段では出さない・送らない・読まない。第 2 段（K-1594 の表の作り直しの後）で
@@ -66,6 +68,7 @@ import {
   type TicketList,
 } from "./use-ticket-list";
 import "./ticket-list.css";
+import "./ticket-list-fixed.css";
 
 const ONCE = { retry: false, staleTime: Infinity, refetchOnWindowFocus: false, refetchOnReconnect: false } as const;
 
@@ -249,14 +252,14 @@ function ListBody({
   );
   if (first)
     return (
-      <div className="k-list-body" data-first>
+      <div className="k-list-body k-fixed-scroll" data-first>
         <ListEmpty name={viewer.name} canCreate={viewer.canCreate} onCreate={onCreate} />
         <FirstSide setup={setup} />
       </div>
     );
   if (mine && list.state !== "ok")
     return (
-      <div className="k-list-body">
+      <div className="k-list-body k-fixed-scroll">
         {list.state === "loading" ? <Loading shape="table" /> : <ListFail list={list} onRetry={data.reload} />}
       </div>
     );
@@ -323,7 +326,7 @@ function ListBody({
       </div>
     );
   return (
-    <div className="k-list-body">
+    <div className="k-list-body k-fixed-scroll" data-panes={mine ? "wide" : "all"}>
       <section className="k-list-main" aria-labelledby="tickets-title">
         {mine ? (
           <F7.NumberCardsSlot extra={extra} onExtra={onExtra} counts={counts}>
@@ -385,7 +388,7 @@ export function TicketListPage({ view, scope = null, onCreate }: TicketListPageP
   const held = waiting
     ? {
         waiting: (
-          <div className="k-list-body">
+          <div className="k-list-body k-fixed-scroll">
             <Loading />
           </div>
         ),
@@ -419,14 +422,14 @@ export function TicketListPage({ view, scope = null, onCreate }: TicketListPageP
       : [{ label: "チケット", href: "/tickets" }, { label: VIEW_LABEL[listView] }];
   return (
     <ShellFrame screen="tickets" crumbs={crumbs} onCreate={onCreate}>
-      <div className="k-root k-list-page">
+      <div className="k-root k-list-page k-fixed">
         <ListHead view={listView} scope={group} extra={extra} />
         {!ready ? null : group.state === "bad" ? (
-          <div className="k-list-body">
+          <div className="k-list-body k-fixed-scroll">
             <ErrorState code={PAGE_ERROR.notFound} acts={["/tickets?view=all"]} />
           </div>
         ) : group.state === "error" ? (
-          <div className="k-list-body">
+          <div className="k-list-body k-fixed-scroll">
             <ErrorState code={group.code} acts={[group.retry]} />
           </div>
         ) : listView === "overview" ? (
@@ -438,7 +441,7 @@ export function TicketListPage({ view, scope = null, onCreate }: TicketListPageP
           <F7.GanttSlot scopeId={readScopeId} onOpen={peek.open} {...held} />
         ) : waiting ? (
           // 一覧はグループの答えを待つ間も言葉の欄と表の形の棒（R13）
-          <div className="k-list-body">
+          <div className="k-list-body k-fixed-scroll">
             <section className="k-list-main" aria-labelledby="tickets-title">
               <ListSearch onQuery={onQuery} extra={extra} onExtra={setExtra} />
               <Loading shape="table" />

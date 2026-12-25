@@ -23,14 +23,30 @@ type SeenCookie = {
   secure: boolean;
   sameSite: "Lax";
 };
-type SeenState = { cookies: SeenCookie[]; origins: never[] };
+type SeenOrigin = { origin: string; localStorage: { name: string; value: string }[] };
+type SeenState = { cookies: SeenCookie[]; origins: SeenOrigin[] };
+
+/** 検索の段（K-1880）を開いた人の覚え（features/F4/ticket-list/use-band-fold.ts と同じ名前と値）。製品は閉じた形から始まるが、
+ *  帯の中身を見る試験は「前に開いた人」として開く。閉じた形から始まることは tests/k/k1880-fixed-frame.spec.ts が見る */
+export const BAND_OPEN = { name: "kaname.ticket-list.band", value: "open" } as const;
+const LOCAL_BASE = "http://127.0.0.1:3123";
 
 const MARKS: readonly [string, string][] = [
   [WELCOME_COOKIE, WELCOME_SEEN],
   [WELCOME_SETUP_COOKIE, WELCOME_SETUP_DONE],
 ];
 
-/** 渡した住所の host ごとに「見た」の cookie を 2 つ置く保存状態。127.0.0.1 と localhost は両方置く（試験は両方の住所で開く） */
+/** 渡した住所（無ければ手元の next dev）と、同じ port の 127.0.0.1・localhost */
+function originsOf(urls: readonly (string | undefined)[]): string[] {
+  const given = urls.filter((u): u is string => Boolean(u));
+  const all = (given.length > 0 ? given : [LOCAL_BASE]).flatMap((u) => {
+    const { origin, port, protocol } = new URL(u);
+    return port ? [origin, `${protocol}//127.0.0.1:${port}`, `${protocol}//localhost:${port}`] : [origin];
+  });
+  return [...new Set(all)];
+}
+
+/** 渡した住所の host ごとに「見た」の cookie を 2 つ置く保存状態。検索の段を開いた覚えも置く。127.0.0.1 と localhost は両方置く（試験は両方の住所で開く） */
 export function welcomeSeenState(...urls: (string | undefined)[]): SeenState {
   const hosts = new Set<string>(["127.0.0.1", "localhost"]);
   for (const u of urls) if (u) hosts.add(new URL(u).hostname);
@@ -47,7 +63,7 @@ export function welcomeSeenState(...urls: (string | undefined)[]): SeenState {
         sameSite: "Lax" as const,
       })),
     ),
-    origins: [],
+    origins: originsOf(urls).map((origin) => ({ origin, localStorage: [{ ...BAND_OPEN }] })),
   };
 }
 
