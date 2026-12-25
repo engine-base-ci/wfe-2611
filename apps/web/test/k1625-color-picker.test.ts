@@ -96,13 +96,13 @@ describe("K-1625 色の選び", () => {
     position: 10,
     ticket_count: 8,
   });
-  it("K1625-UT-002 優先度：送る color_key は 16 の鍵だけ（danger・neutral を送らない）。前の名前で届いた行は今の鍵で選ばれて見え、触らなければ送らない", () => {
+  it("K1625-UT-002 優先度：送る color_key は 16 の鍵だけ（danger・neutral を送らない）。前の名前で届いた行は今の鍵で選ばれて見え、直すときは今の鍵を送る", () => {
     for (const [old, now] of Object.entries(LEGACY_COLOR_KEYS)) {
       const base = prio(old);
       const row = shapePriorities([base])[0]!;
       expect(row.tone, old).toBe(now);
       expect(priorityDraftOf(base).tone, old).toBe(now);
-      expect(priorityPatch(base, priorityDraftOf(base)), `${old} のまま`).toEqual({});
+      expect(priorityPatch(base, priorityDraftOf(base)), `${old} は今の鍵で送る`).toEqual({ color_key: now });
       const d = draw(createElement(PrioritiesPanel, { rows: [row], editing: row.id }));
       expect(
         d.radios.filter((r) => r.checked).map((r) => r.value),
@@ -149,6 +149,30 @@ describe("K-1625 色の選び", () => {
       expect(p).toEqual({ color_key: key });
       expect(shapePriorities([{ ...prioBase, color_key: key }])[0]!.tone).toBe(key);
     }
+    // 16 色のどれから、どれへ替えても送る（同じ色のときだけ送らない）。見えている色でなく、保存されている color_key と比べる
+    for (const from of COLOR_KEYS)
+      for (const to of COLOR_KEYS) {
+        const want = from === to ? {} : { color_key: to };
+        const why = `${from} → ${to}`;
+        const s = { ...stage, color_key: from };
+        expect(stagePatch(s, { ...stageDraftOf(s), tone: to }), `状態 ${why}`).toEqual(want);
+        const k = { ...kind, color_key: from };
+        expect(kindPatch(k, { ...kindDraftOf(k), tone: to }), `種別 ${why}`).toEqual(want);
+        const p = prio(from);
+        expect(priorityPatch(p, { ...priorityDraftOf(p), tone: to }), `優先度 ${why}`).toEqual(want);
+      }
+    // 保存されている値が 16 の外・無し・前の名前なら、見えている色をそのまま選んでも送る（見た目が同じだからと落とさない）
+    for (const saved of ["no-such-color", null, "neutral"]) {
+      expect(stagePatch({ ...stage, color_key: saved }, { name: stage.name, tone: "gray" })).toEqual({
+        color_key: "gray",
+      });
+      const k = { ...kind, color_key: saved };
+      expect(kindPatch(k, { ...kindDraftOf(k), tone: "gray" })).toEqual({ color_key: "gray" });
+    }
+    for (const saved of ["no-such-color", "neutral"])
+      expect(priorityPatch(prio(saved), { ...priorityDraftOf(prio(saved)), tone: "gray" })).toEqual({
+        color_key: "gray",
+      });
     // 16 の外・無しは、ほかの画面（colorOf）と同じ灰（藍に見せない）
     for (const bad of ["no-such-color", null]) {
       expect(shapeStages([{ ...stage, color_key: bad }])[0]!.tone).toBe(colorOf({ color_key: bad }));
