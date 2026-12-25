@@ -5,6 +5,7 @@ import { useQuery, useQueryClient, type UseQueryOptions } from "@tanstack/react-
 import { useCallback, useRef, useState } from "react";
 import { catalogMessage } from "@/features/F5/approve-complete/message";
 import { call } from "@/lib/api/call";
+import { DECISION_MEMBER_NAMES_KEY } from "@/lib/api/member-names";
 import { me } from "@/lib/auth/ext";
 import { timelineKey } from "../thread/use-timeline";
 import type { DecisionFormValues, PersonOption } from "./views";
@@ -111,7 +112,7 @@ export function useAddDecision(
   const who = useQuery({ queryKey: ["me"], queryFn: me, ...ONCE });
   // 同じ会社の今のメンバー（scope_id は付けない・作る画面と同じ読み方）。小窓を初めて開いたときに 1 回
   const members = useQuery({
-    queryKey: ["f6", "decision-members"],
+    queryKey: DECISION_MEMBER_NAMES_KEY,
     enabled: wantMembers,
     queryFn: async () => {
       const r = await call("listMembers", { query: { limit: 200 }, screenId: SCREEN });

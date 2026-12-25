@@ -22,6 +22,7 @@ import type { Ops } from "@kaname/contracts";
 import { Band, Callout, Confirm, Loading, LoadingBody, NoAccess, useNotify } from "@/components/k";
 import { PAGE_ERROR } from "@/components/k/error-of";
 import { call, type CallErr } from "@/lib/api/call";
+import { rereadMemberNames } from "@/lib/api/member-names";
 import { me } from "@/lib/auth/ext";
 import { RequireRole, useMyRoles } from "@/lib/auth/role";
 import { StepUp } from "@/features/F1/security/step-up";
@@ -396,6 +397,7 @@ function MembersScreen() {
         const failed = failedText(sent);
         notify(sentText(sent, req.body.emails.length), failed ? { description: failed } : {});
         void qc.invalidateQueries({ queryKey: req.guest ? GUEST_GROUPS_KEY : MEMBERS_KEY });
+        void rereadMemberNames(qc);
         return;
       }
       if (req.kind === "invite" && req.guest && r.code === "E-GST-001") {

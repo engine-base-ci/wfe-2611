@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from "react";
 import { PAGE_ERROR, errorText } from "@/components/k";
 import { MEMBERS_KEY, useMembers } from "@/features/F10/invite/use-members";
 import { call, type CallErr } from "@/lib/api/call";
+import { rereadMemberNames } from "@/lib/api/member-names";
 import type { Heir, RemoveTicket } from "./dialog-remove";
 
 const SCREEN = "member-detail";
@@ -194,6 +195,7 @@ export function useMemberRemove({
             : mode === "all"
               ? `担当のチケット ${n} 件は ${heirs.find((h) => h.id === heir)?.name ?? ""} さんに移りました`
               : `担当のチケット ${n} 件の引き継ぎ先を選んだ人に移りました`;
+        void rereadMemberNames(qc);
         await qc.invalidateQueries({ queryKey: MEMBERS_KEY });
         onRemoved(`${memberName} さんを外しました。${moved}。30 日のあいだは、同じメールで招き直すと戻せます`);
         return;

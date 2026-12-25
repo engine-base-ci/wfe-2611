@@ -4,6 +4,7 @@
 //   自分ではやり直さない（読めないときは小窓の「もう一度」で）
 import { useQuery } from "@tanstack/react-query";
 import { call } from "@/lib/api/call";
+import { REQUEST_MEMBER_NAMES_KEY } from "@/lib/api/member-names";
 import { ONCE, SCOPES_KEY, readScopes } from "@/features/F4/create-ticket/ticket-shell";
 import { RequestCallError, SCREEN } from "./use-requests";
 
@@ -22,8 +23,6 @@ export interface CreateChoices {
   retryMembers: () => void;
   retryScopes: () => void;
 }
-
-const MEMBERS_KEY = ["k930", "members"] as const;
 
 interface MemberRow {
   id: string;
@@ -47,7 +46,7 @@ const stateOf = (q: { isError: boolean; data: unknown }): ChoicesState =>
   q.isError ? "failed" : q.data === undefined ? "loading" : "ok";
 
 export function useCreateChoices(open: boolean): CreateChoices {
-  const members = useQuery({ queryKey: MEMBERS_KEY, queryFn: readMembers, enabled: open, ...ONCE });
+  const members = useQuery({ queryKey: REQUEST_MEMBER_NAMES_KEY, queryFn: readMembers, enabled: open, ...ONCE });
   const scopes = useQuery({ queryKey: SCOPES_KEY, queryFn: () => readScopes(SCREEN), enabled: open, ...ONCE });
   const writable = new Set(scopes.data?.writable ?? []);
   return {

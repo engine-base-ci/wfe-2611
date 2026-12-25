@@ -19,6 +19,7 @@ import {
 } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
+import { MENTION_MEMBER_NAMES_KEY } from "@/lib/api/member-names";
 import { MAX_SAY, useBridge, type Agent, type Att } from "@/lib/agent";
 import { agentConversationSet, type AgentContext, type Effort } from "@/lib/auth/ext";
 import { toast } from "sonner";
@@ -319,7 +320,7 @@ export function Composer({
   // @ で指す：人・AI社員（名前で探す）。目標と記憶は名前の口がまだ無いので出さない
   const mentionEnabled = mentionQ !== null;
   const members = useQuery({
-    queryKey: ["mention", "members"],
+    queryKey: MENTION_MEMBER_NAMES_KEY,
     queryFn: () => api.list<{ id: string; display_name?: string; kind_id?: string }>("members", { limit: 200 }),
     enabled: mentionEnabled,
     staleTime: 60_000,

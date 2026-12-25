@@ -7,6 +7,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useCallback, useState } from "react";
 import { fieldsOfKinds, type CustomFieldDef } from "@/features/F4/ticket-list/custom-fields";
 import { call } from "@/lib/api/call";
+import { LIST_MEMBER_NAMES_KEY } from "@/lib/api/member-names";
 
 export interface NameItem {
   id: string;
@@ -17,7 +18,7 @@ export interface StageItem extends NameItem {
 }
 
 const ONCE = { retry: false, staleTime: Infinity, refetchOnWindowFocus: false, refetchOnReconnect: false } as const;
-export const MEMBERS_KEY = ["list-names", "members"] as const;
+export const MEMBERS_KEY = LIST_MEMBER_NAMES_KEY;
 export const KINDS_KEY = ["list-names", "kinds"] as const;
 export const STAGES_KEY = ["list-names", "stages"] as const;
 
