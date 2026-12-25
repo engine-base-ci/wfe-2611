@@ -160,7 +160,7 @@ test("K844-UI-004 PC をつないでいない：「PC をまだつないでい�
   await expect(menu(page)).toContainText("つなぐと分身が動く");
 });
 
-test("K844-UI-005 項目の並び・押せない項目は aria-disabled と title「まだ使えません」・字に「準備中」が無い", async ({
+test("K844-UI-005 項目の並び：分身の部屋・自分の設定・困ったとき・お知らせ・ログアウト。どれも押せて（aria-disabled が無い）、分身の部屋は /ai・困ったとき・お知らせは /notices へのリンク。画面の無い「自分の使った量」「キーボードの操作」は出さない（K-1911・2026-12-26 決める人）・字に「準備中」が無い", async ({
   page,
 }) => {
   await start(page);
@@ -168,16 +168,19 @@ test("K844-UI-005 項目の並び・押せない項目は aria-disabled と titl
   await expect(menu(page).getByRole("menuitem")).toHaveText([
     /^分身の部屋/,
     /^自分の設定/,
-    /^自分の使った量/,
-    /^キーボードの操作/,
     /^困ったとき・お知らせ/,
     /^ログアウト/,
   ]);
-  for (const n of ["分身の部屋", "自分の使った量", "キーボードの操作", "困ったとき・お知らせ"]) {
-    await expect(item(page, n)).toHaveAttribute("aria-disabled", "true");
-    await expect(item(page, n)).toHaveAttribute("title", "まだ使えません");
+  for (const [n, href] of [
+    ["分身の部屋", "/ai"],
+    ["自分の設定", "/account"],
+    ["困ったとき・お知らせ", "/notices"],
+  ] as const) {
+    await expect(item(page, n)).not.toHaveAttribute("aria-disabled", "true");
+    await expect(item(page, n)).toHaveAttribute("href", href);
   }
-  await expect(item(page, "自分の設定")).not.toHaveAttribute("aria-disabled", "true");
+  await expect(menu(page).locator('[aria-disabled="true"]')).toHaveCount(0);
+  for (const gone of ["自分の使った量", "キーボードの操作"]) await expect(menu(page)).not.toContainText(gone);
   await expect(menu(page).getByRole("radio")).toHaveCount(3);
   expect(await menu(page).innerText()).not.toContain("準備中");
 });

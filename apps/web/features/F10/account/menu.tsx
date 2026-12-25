@@ -87,7 +87,8 @@ function Face({ face, id }: { face: MeFace; id?: string | undefined }) {
   );
 }
 
-/** 自分のメニュー：誰か・PC・分身の部屋・自分の設定・自分の使った量・見た目・キーボード・困ったとき・ログアウト */
+/** 自分のメニュー：誰か・PC・分身の部屋（/ai）・自分の設定・見た目・困ったとき（/notices）・ログアウト。
+ *  画面の無い項目（自分の使った量・キーボードの操作）は、作るまで出さない（K-1911・2026-12-26 決める人） */
 export function MeMenuPanel(p: MeMenuProps = {}) {
   const who = p.who ?? SAMPLE_WHO;
   const pc = p.pc ?? SAMPLE_PC;
@@ -107,13 +108,12 @@ export function MeMenuPanel(p: MeMenuProps = {}) {
         </span>
       </div>
       <div className="k-f10a-sep" />
-      <Item name="分身の部屋" hint={p.aiHint ?? "高本のAI"} />
+      <Item name="分身の部屋" hint={p.aiHint ?? "高本のAI"} href="/ai" />
       <Item
         name="自分の設定"
         hint="名前・ログイン・PC・預けたログイン情報・知らせ"
         href={p.settingsHref ?? "/account"}
       />
-      <Item name="自分の使った量" hint="使った量は、あとで見られるようになります" />
       <div className="k-f10a-sep" />
       <div className="k-f10a-pop-item">
         <b>見た目</b>
@@ -139,8 +139,7 @@ export function MeMenuPanel(p: MeMenuProps = {}) {
           )}
         </fieldset>
       </div>
-      <Item name="キーボードの操作" hint="? で一覧" />
-      <Item name="困ったとき・お知らせ" hint="いまの様子・連絡先" />
+      <Item name="困ったとき・お知らせ" hint="いまの様子・連絡先" href="/notices" />
       <div className="k-f10a-sep" />
       {p.onSignOut ? (
         <button type="button" className="k-f10a-pop-item k-f10a-pop-btn" role="menuitem" onClick={p.onSignOut}>

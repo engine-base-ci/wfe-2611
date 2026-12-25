@@ -218,7 +218,7 @@ export function HelpHome({
         </Section>
         <aside className="k-uh-tip" aria-label="使い方">
           <b>使い方</b>
-          <span>分からないことは、まず高本のAI に聞くと早い。キーボードの操作は「?」で出る</span>
+          <span>分からないことは、まず高本のAI に聞くと早い</span>
         </aside>
       </div>
     </PageBody>
