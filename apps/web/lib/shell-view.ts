@@ -15,14 +15,15 @@ export interface ShellViewGroup {
 }
 export interface ShellView {
   v: 1;
-  workspace: { id: string; name: string | null };
+  /** logo＝ロゴの画像がある会社（url は期限つきなので置かない）。答えを待つ間、印に字を出して画像に替わるちらつきを防ぐ（K-1690） */
+  workspace: { id: string; name: string | null; logo?: true };
   member: { id: string | null; name: string | null; role_id: string | null };
   groups: ShellViewGroup[];
 }
 
 /** 書く元（getShell の答えのうち、ここが読む所だけ） */
 export interface ShellViewSource {
-  workspace: { id?: string; name: string | null };
+  workspace: { id?: string; name: string | null; logo_url?: string };
   member: { id?: string; name: string | null; role_id: string | null };
   groups: { id: string; name: string; ticket_prefix: string | null }[];
 }
@@ -107,7 +108,7 @@ export function writeShellView(answer: ShellViewSource, asked: string | null, no
   if (!s) return;
   const view: ShellView = {
     v: VERSION,
-    workspace: { id, name: answer.workspace.name },
+    workspace: { id, name: answer.workspace.name, ...(answer.workspace.logo_url ? { logo: true as const } : {}) },
     member: { id: answer.member.id ?? null, name: answer.member.name, role_id: answer.member.role_id },
     groups: answer.groups.map((g) => ({ id: g.id, name: g.name, ticket_prefix: g.ticket_prefix })),
   };

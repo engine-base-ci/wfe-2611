@@ -14,6 +14,7 @@ import {
   Badge,
   Button,
   Callout,
+  CompanyMark,
   Dialog,
   KSelect,
   Menu,
@@ -41,11 +42,22 @@ const inert = { "aria-disabled": true, tabIndex: -1, title: "まだ使えませ�
 // ---------------------------------------------------------------- ワークスペースの管理の頭と第 2 ナビ
 /** ワークスペースの管理の頭（キャンバス WsPeople の上の帯：会社の印・名前・あなたの役割）。
  *  会社名がまだ分からない読み込み中は名前の所を棒。known＝false（役がまだ分からない）は「あなたは管理者」を付けない（K-1404・R13） */
-export function WsHead({ name, initial, known = true }: { name: string; initial: string; known?: boolean }) {
+export function WsHead({
+  name,
+  initial,
+  logoUrl,
+  known = true,
+}: {
+  name: string;
+  initial: string;
+  /** 会社のロゴの画像（あれば印は字でなく画像） */
+  logoUrl?: string | null;
+  known?: boolean;
+}) {
   return (
     <div className="k-inv-ws">
       <span className="k-inv-ws-mark" aria-hidden="true">
-        {initial}
+        <CompanyMark initial={initial} logoUrl={logoUrl} />
       </span>
       <div className="k-inv-ws-main">
         <p className="k-inv-ws-name">{name || <SkelBar w="short" />}</p>
@@ -109,7 +121,16 @@ export function WsSub({ members, active = "members", enabled = DEFAULT_ENABLED, 
           </MenuTrigger>
           <MenuPopup align="start" className="k-inv-sub-menu">
             {list.map((it) => (
-              <MenuItem key={it.key} className="k-select-item" disabled={!enabled.includes(it.key)}>
+              // 押したらその画面へ（K-1690：前は行き先を渡しておらず、スマホで押しても何も起きなかった）
+              <MenuItem
+                key={it.key}
+                disabled={!enabled.includes(it.key)}
+                {...(enabled.includes(it.key)
+                  ? {
+                      link: <Link href={routeOf(it.href)} aria-current={it.key === active ? "page" : undefined} />,
+                    }
+                  : {})}
+              >
                 {it.label}
               </MenuItem>
             ))}

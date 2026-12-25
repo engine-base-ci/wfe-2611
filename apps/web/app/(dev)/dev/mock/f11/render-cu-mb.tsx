@@ -229,7 +229,7 @@ function Members({
       crumbs={[{ label: "ワークスペースの管理", disabled: true }, { label: "メンバー" }]}
       {...(dialog ? { dialog } : {})}
     >
-      <WsHead name="株式会社ENGINE BASE" initial="E" />
+      <WsHead name="株式会社ENGINE BASE" initial="株" />
       <div className="k-me-wrap">
         <WsSub members={count(GROUPS) + count(GUESTS)} />
         {guest ? (

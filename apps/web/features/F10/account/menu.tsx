@@ -163,7 +163,7 @@ export interface OrgRow {
   now?: boolean;
 }
 const ORGS: readonly OrgRow[] = [
-  { mark: "E", name: "株式会社ENGINE BASE", role: "管理者", now: true },
+  { mark: "株", name: "株式会社ENGINE BASE", role: "管理者", now: true },
   { mark: "高", name: "高本 聖斗", role: "自分だけ" },
   { mark: "京", name: "京蟻システム株式会社", role: "メンバー" },
 ];

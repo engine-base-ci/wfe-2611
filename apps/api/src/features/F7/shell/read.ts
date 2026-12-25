@@ -6,13 +6,16 @@
 //   ログイン後の稼働状況と帯（K-957 の帯と画面いっぱいの形が読む）は getServiceStatusForMember と同じ app.member_service_status() を①に入れる
 //   （画面ごとの口の本数を増やさない・PM の決め 2026-11-28・文の数は 4 のまま）。
 //   承認待ちは app.approval_queue_count()・未読は K-461 の UNREAD_COUNT_SQL（一覧と数がずれない）・保存した条件は K-475 の readSavedViews（一覧と同じ文・同じ 13 個の鍵）をそのまま使う。
+//   会社のロゴの画像があるときだけ workspace.logo_url（期限つきの url・設定の口と同じ作り logoOf）を付ける（K-1690）。無ければ欄ごと出さない（画面は会社名の最初の 1 字）。
 //   本人の行が無い（今の会社のメンバーでない）ときは 403。ログに名前・題名を出さない
 import type pg from "pg";
 import { withTenant } from "@kaname/db/context";
 import { kanameError } from "@kaname/errors";
+import type { ObjectStore } from "@kaname/storage";
 import { effectiveRoleId, ME_ROLE_COLS, type MeRoleRow } from "../../../auth/ext.js";
 import type { HookArgs, HookReply } from "../../../contract/deps.js";
 import { setupLeft, STATE_COLS, type StateRow } from "../../F4/setup-tasks/hooks.js";
+import { logoOf } from "../../F10/workspace/settings.js";
 import { KNOWN_PARAMS, UNREAD_COUNT_SQL } from "../notifications/list.js";
 import { readSavedViews } from "../saved-views/list.js";
 
@@ -20,7 +23,7 @@ import { readSavedViews } from "../saved-views/list.js";
 //   member.role_id は /me と同じ effectiveRoleId（K-1573）：役割の 2 列（ME_ROLE_COLS）を同じ文で読む
 //   PC は app.bridge_devices（アカウント全体・外した PC は出ない）：state が live の物があれば connected・count は外していない台数（waiting も 1 台）
 const HEAD_SQL = `
-select m.id, m.display_name, m.role_id, t.id as tenant_id, nullif(btrim(t.name), '') as tenant_name,
+select m.id, m.display_name, m.role_id, t.id as tenant_id, nullif(btrim(t.name), '') as tenant_name, t.logo_ref,
        app.approval_queue_count() as approvals_waiting,
        (select count(*)::int from jsonb_array_elements(app.bridge_devices(m.id)) d) as pc_count,
        exists (select 1 from jsonb_array_elements(app.bridge_devices(m.id)) d where d->>'state' = 'live') as pc_live,
@@ -60,6 +63,7 @@ interface HeadRow extends StateRow, MeRoleRow {
   display_name: string;
   tenant_id: string;
   tenant_name: string | null;
+  logo_ref: string | null;
   approvals_waiting: number;
   pc_count: number;
   pc_live: boolean;
@@ -77,7 +81,13 @@ interface GroupRow {
 
 const FORBIDDEN: HookReply = { status: 403, body: { error: "forbidden", code: "FORBIDDEN" } };
 
-export function createGetShell(appPool: pg.Pool): (a: HookArgs) => Promise<HookReply> {
+/** ロゴの url を作る物（置き場と口の住所）。渡さなければロゴの欄を付けない */
+export interface ShellFiles {
+  objects: ObjectStore;
+  baseUrl: string | undefined;
+}
+
+export function createGetShell(appPool: pg.Pool, files?: ShellFiles): (a: HookArgs) => Promise<HookReply> {
   return async (a) => {
     try {
       return await withTenant(appPool, a.ctx, async (cl): Promise<HookReply> => {
@@ -86,12 +96,17 @@ export function createGetShell(appPool: pg.Pool): (a: HookArgs) => Promise<HookR
         const groups = (await cl.query<GroupRow>(GROUPS_SQL)).rows;
         const unread = (await cl.query<{ n: number }>(UNREAD_COUNT_SQL, [...KNOWN_PARAMS])).rows[0]?.n ?? 0;
         const savedViews = await readSavedViews(cl, null, null);
+        const logo = files && head.logo_ref ? await logoOf(files.objects, a.ctx, head.logo_ref, files.baseUrl) : null;
         return {
           status: 200,
           body: {
             data: {
               member: { id: head.id, name: head.display_name, role_id: effectiveRoleId(head) },
-              workspace: { id: head.tenant_id, name: head.tenant_name },
+              workspace: {
+                id: head.tenant_id,
+                name: head.tenant_name,
+                ...(logo?.kind === "image" ? { logo_url: logo.url } : {}),
+              },
               approvals_waiting: head.approvals_waiting,
               notifications_unread: unread,
               groups: groups.map((g) => ({

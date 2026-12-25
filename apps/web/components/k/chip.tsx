@@ -127,6 +127,19 @@ export function Face({ look, inPick = false }: { look: Look; inPick?: boolean })
   }
 }
 
+/**
+ * 文や行の中の人の名前（丸と、その人の色の名前・K-1690）。頭文字は字の中身に入れない（文がそのまま読める・写せる）。
+ * avatar=false：行の左にもう人の丸がある所（つないだ AI）で、名前の色だけを付ける
+ */
+export function PersonName({ id, name, avatar = true }: { id: string; name: string; avatar?: boolean }) {
+  return (
+    <span className="k-person-name" data-f7-tone={personTone(id)}>
+      {avatar ? <Avatar id={id} name={name} size="sm" inPick /> : null}
+      <span>{name}</span>
+    </span>
+  );
+}
+
 /** 人の札（選んだ人・外す「×」つき。地は人の色の淡い面） */
 export function PersonTag({ id, name, onRemove }: { id: string; name: string; onRemove?: () => void }) {
   return (
