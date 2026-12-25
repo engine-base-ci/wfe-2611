@@ -47,12 +47,12 @@ for (const width of [1440, 375]) {
     await openList(page, width);
     await clickAt(page, rowOf(page, "鈴木 一郎").getByRole("combobox"));
     await expect(page.getByRole("option")).toHaveCount(4);
-    await expect(page).toHaveURL(/\/members$/);
+    await expectArrived(page, /\/members$/);
     await page.keyboard.press("Escape");
     await expect(page.getByRole("option")).toHaveCount(0);
     await clickAt(page, rowOf(page, "鈴木 一郎").getByRole("button", { name: "鈴木 一郎のほかの操作", exact: true }));
     await expect(page.getByRole("menuitem")).toHaveCount(3);
-    await expect(page).toHaveURL(/\/members$/);
+    await expectArrived(page, /\/members$/);
   });
 }
 
