@@ -67,12 +67,16 @@ test("K1438-ST-002 概要の更新（F7 overview-data.ts）・お知らせ（F7 
     "features/F7/overview/overview-data.ts",
     "features/F7/notice/notice-text.ts",
     "components/k/shell.tsx",
-    "features/F4/ticket-list/list-table.tsx",
+    // 一覧は人の札の部品 PersonTag を使い、色はその部品（chip.tsx）が決める（K-1675）
+    "components/k/chip.tsx",
   ]) {
     const src = strip(readFileSync(join(WEB, f), "utf8"));
     expect(src, f).toMatch(/import\s*\{[^}]*\bpersonTone\b[^}]*\}\s*from\s*"(@\/components\/k\/tone|\.\/tone)"/);
     expect(src, f).toMatch(/personTone\(/);
   }
+  const list = strip(readFileSync(join(WEB, "features/F4/ticket-list/list-table.tsx"), "utf8"));
+  expect(list).toMatch(/import\s*\{[^}]*\bPersonTag\b[^}]*\}\s*from\s*"@\/components\/k"/);
+  expect(list).toMatch(/<PersonTag\s+id=/);
 });
 
 test("K1438-ST-003 本番の外枠（features/F4/create-ticket/ticket-shell.tsx）は口 getShell の member.id を Shell の member に渡す", () => {
@@ -96,7 +100,7 @@ test("K1438-UI-001 下絵 people-colors（幅 1440・375）：外枠の自分の
     expect(me.bg).toBe(me.want);
     expect(me.fg).toBe(me.white);
     if (w === 375) continue;
-    const avs = page.locator(".k-list-avatar");
+    const avs = page.locator(".k-list-who .k-person-avatar");
     expect(await avs.count()).toBeGreaterThanOrEqual(2);
     for (const l of await avs.all()) {
       const a = await look(l);
@@ -152,13 +156,18 @@ test("K1438-UI-002 本番の一覧 /tickets?view=all（幅 1440）：外枠の�
   const me = await look(page.locator(".k-bar .k-me .k-avatar").first());
   expect(me.tone).toBe(personTone(ME));
   expect(me.bg).toBe(me.want);
-  const row1 = await look(rowsOf(page).nth(0).locator(".k-list-avatar"));
+  const row1 = await look(rowsOf(page).nth(0).locator(".k-list-who .k-person-avatar"));
   expect([row1.tone, row1.text]).toEqual([personTone(ME), "高"]);
   expect(row1.bg).toBe(me.bg);
-  const row2 = await look(rowsOf(page).nth(1).locator(".k-list-avatar"));
+  // 担当は「丸＋名前」が 1 つの人の札（淡い面の色つき）に入る。字だけでは出さない（K-1675・T-69）
+  const tags = page.locator(".k-list-who .k-person-tag");
+  await expect(tags).toHaveCount(2);
+  await expect(tags.nth(1).locator(".k-face-text")).toHaveText("佐藤");
+  await expect(tags.nth(1)).toHaveAttribute("data-f7-tone", personTone(SATO));
+  const row2 = await look(rowsOf(page).nth(1).locator(".k-list-who .k-person-avatar"));
   expect([row2.tone, row2.text]).toEqual([personTone(SATO), "佐"]);
   expect(row2.bg).toBe(row2.want);
-  await expect(rowsOf(page).nth(2).locator(".k-list-avatar")).toHaveCount(0);
+  await expect(rowsOf(page).nth(2).locator(".k-list-who .k-person-avatar")).toHaveCount(0);
 });
 
 test("K1438-UI-003 外枠の member に id が無い（下絵・getShell が id を返さない）：自分の丸は data-f7-tone を持たず（人の色を当て推量しない）、頭文字「高」を出す", async ({

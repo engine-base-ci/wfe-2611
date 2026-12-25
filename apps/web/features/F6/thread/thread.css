@@ -103,8 +103,8 @@
   content: attr(data-glyph);
 }
 .k-talk-avatar[data-size="sm"] {
-  width: var(--k-c-list-avatar-width);
-  height: var(--k-c-list-avatar-height);
+  width: var(--k-c-avatar-width);
+  height: var(--k-c-avatar-height);
 }
 .k-talk-avatar[data-tone="indigo"] {
   background: var(--k-d-indigo);

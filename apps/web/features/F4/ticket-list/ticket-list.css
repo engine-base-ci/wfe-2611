@@ -583,18 +583,6 @@ button.k-list-tool:hover {
   align-items: center;
   gap: var(--k-c-list-who-gap);
 }
-.k-list-avatar {
-  display: grid;
-  place-items: center;
-  flex: none;
-  width: var(--k-c-list-avatar-width);
-  height: var(--k-c-list-avatar-height);
-  border-radius: var(--k-c-list-avatar-radius);
-  background: var(--k-c-list-avatar-bg);
-  color: var(--k-c-list-avatar-fg);
-  font-size: var(--k-c-list-avatar-text);
-  font-weight: var(--k-c-list-avatar-fw);
-}
 .k-list-ai {
   gap: var(--k-c-list-ai-gap);
   font-weight: var(--k-c-list-ai-fw);

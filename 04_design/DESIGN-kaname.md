@@ -1285,14 +1285,6 @@ components:
     fontWeight: 500
   list-tag-min:         # 種別・状態の札の幅の下限（min-width）
     width: "44px"
-  list-avatar:          # 担当者の頭文字の丸（20・10px）
-    backgroundColor: "{data.lavender}"
-    textColor: "{colors.on-primary}"
-    rounded: "{rounded.full}"
-    typography: "{typography.label-xs}"
-    width: "20px"
-    height: "20px"
-    fontWeight: 400
   list-ai:              # 担当者の横の「AI」の札（線・角丸 full・左右 6・11px・間 2）
     textColor: "{colors.on-surface-variant}"
     border: "1px solid {colors.line}"
