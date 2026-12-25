@@ -8,6 +8,7 @@
 //   1 つの id ＝ 1 つの状態。状態の並びは { id, screen, label, ticket, leaf } の順と引用符を崩さない（機械が読む）
 import type { ReactNode } from "react";
 import { LoadingBody, Shell, SkelBar, Toaster, type Crumb, type ShellProps } from "@/components/k";
+import { GroupMark } from "@/components/k/color-tag";
 import { MembersBody, WsHead, WsSub } from "@/features/F10/invite/views";
 import { GUEST_SUB, GUEST_TITLE, Tabs as MemberTabs } from "@/features/F10/invite/members-page";
 import { MembersPage as MembersMain } from "@/features/F10/members/views";
@@ -113,9 +114,9 @@ function ListHead({ scope = "group" }: { scope?: "group" | "pending" | "mine" })
     <header className="k-page-head k-list-head">
       <div className="k-list-head-row">
         {scope === "group" ? (
-          <span className="k-list-scope-mark" data-tone="teal" aria-hidden="true">
+          <GroupMark color="teal" className="k-list-scope-mark">
             EG
-          </span>
+          </GroupMark>
         ) : null}
         {scope === "pending" ? (
           <h1 id="tickets-title" aria-label="読み込んでいます">

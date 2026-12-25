@@ -3,7 +3,7 @@
 import { COLOR_KEYS, COLOR_NAMES } from "@kaname/contracts";
 import type { ReactNode } from "react";
 import { ColorFace, ColorTag, type ColorLook } from "@/components/k";
-import { K1626View, isK1626 } from "./k1626";
+import { K1626View } from "./k1626";
 import { isK1623, K1623View } from "./k1623";
 import { SettingsSample } from "./settings-samples";
 import { ViewsSample } from "./views-samples";
@@ -100,6 +100,8 @@ function Shapes() {
 /** カレンダー・概要・ガントの状態（views-samples.tsx・K-1624） */
 const VIEW_IDS = new Set(["v1061-colors-gantt", "v1061-colors-calendar", "v1061-colors-overview"]);
 
+/** マイルストーン・選択肢・グループの色（K-1626・動く部品なのでブラウザ側のファイル） */
+const MORE_IDS = new Set(["v1061-colors-pick-more", "v1061-colors-more"]);
 /** 設定の色の選びと一覧の状態（settings-samples.tsx・K-1625） */
 const SETTING_IDS = new Set(["v1061-colors-pick", "v1061-colors-settings"]);
 
@@ -107,7 +109,7 @@ export function MockView({ id }: { id: string }) {
   if (id === "v1061-colors-palette") return <Palette />;
   if (id === "v1061-colors-tag") return <Shapes />;
   if (isK1623(id)) return <K1623View id={id} />;
-  if (isK1626(id)) return <K1626View id={id} />;
+  if (MORE_IDS.has(id)) return <K1626View id={id} />;
   if (VIEW_IDS.has(id)) return <ViewsSample id={id} />;
   if (SETTING_IDS.has(id)) return <SettingsSample id={id} />;
   return <p>この状態はまだありません：{id}</p>;

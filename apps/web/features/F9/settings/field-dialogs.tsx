@@ -2,7 +2,6 @@
 // チケットの設定「項目」の小窓（K-720・下絵 v2 に無かった物を足した・字は仮）：追加項目を足す・項目を消す確かめ。
 //   見た目だけ（値は props・口は呼ばない）。押す関数は任意の props（無ければモックの形＝欄は読むだけ）。
 //   「消す」の注意の文は呼ぶ側が作って渡す（値の数で変わるので、この部品は文を持たない）
-import { Plus } from "lucide-react";
 import { useState } from "react";
 import {
   Button,
@@ -16,7 +15,7 @@ import {
   type ColorKey,
 } from "@/components/k";
 import type { FieldOption } from "./fields-shape";
-import { OptionColorButton, OptionColorPick } from "./options-editor";
+import { AddOptionButton, OptionTail } from "./options-editor";
 import type { FieldType, KindRow } from "./views";
 import "./settings.css";
 
@@ -106,36 +105,20 @@ export function FieldAddDialog(p: FieldAddProps) {
                     aria-invalid={p.errors?.options ? true : undefined}
                     {...(p.onOption ? { onChange: (e) => p.onOption?.(i, e.target.value) } : { readOnly: true })}
                   />
-                  <OptionColorButton
+                  <OptionTail
                     option={o}
                     index={i}
+                    pickName={`new_option_color_${i}`}
                     open={coloring === i}
-                    onToggle={() => setColoring(coloring === i ? null : i)}
+                    removeLabel={`選ぶ物 ${i + 1}を外す`}
+                    onOpen={(on) => setColoring(on ? i : null)}
+                    onColor={(color) => p.onOptionColor?.(i, color)}
+                    onRemove={() => p.onRemoveOption?.(i)}
                   />
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    aria-label={`選ぶ物 ${i + 1}を外す`}
-                    onClick={() => {
-                      setColoring(null);
-                      p.onRemoveOption?.(i);
-                    }}
-                  >
-                    外す
-                  </Button>
-                  {coloring === i ? (
-                    <OptionColorPick
-                      name={`new_option_color_${i}`}
-                      option={o}
-                      onChange={(color) => p.onOptionColor?.(i, color)}
-                    />
-                  ) : null}
                 </li>
               ))}
             </ul>
-            <Button variant="outlined" size="sm" icon={<Plus size={14} />} onClick={p.onAddOption ?? noop}>
-              選ぶ物を足す
-            </Button>
+            <AddOptionButton onClick={p.onAddOption ?? noop} />
             {p.errors?.options ? <p className="k-err">{p.errors.options}</p> : null}
           </fieldset>
         ) : null}

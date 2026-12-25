@@ -210,32 +210,7 @@ button.k-ws-switch {
   overflow: hidden;
   white-space: nowrap;
   border-radius: var(--k-r-sm);
-  color: var(--k-card);
   font-size: var(--k-text-label-xs);
-}
-.k-group-mark[data-tone="indigo"] {
-  background: var(--k-d-indigo);
-}
-.k-group-mark[data-tone="teal"] {
-  background: var(--k-d-teal);
-}
-.k-group-mark[data-tone="amber"] {
-  background: var(--k-d-amber);
-}
-.k-group-mark[data-tone="coral"] {
-  background: var(--k-d-coral);
-}
-.k-group-mark[data-tone="sage"] {
-  background: var(--k-d-sage);
-}
-.k-group-mark[data-tone="plum"] {
-  background: var(--k-d-plum);
-}
-.k-group-mark[data-tone="lavender"] {
-  background: var(--k-d-lavender);
-}
-.k-group-mark[data-tone="teal-light"] {
-  background: var(--k-d-teal-light);
 }
 .k-nav-count {
   margin-left: auto;

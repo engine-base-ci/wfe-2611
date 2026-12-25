@@ -1,6 +1,6 @@
 "use client";
 // チケットの設定「追加項目」の選ぶ物の欄（K-709 の views.tsx から分けた・K-1626 で色を足した）：直す欄の OptionsEditor と、
-//   足す小窓（field-dialogs.tsx）と分け合う色の部品 OptionColorButton・OptionColorPick。
+//   足す小窓（field-dialogs.tsx）と分け合う部品 OptionTail（色のボタン・外す・色の選び）・AddOptionButton。
 //   色は 1 つの選ぶ物ずつ 16 色から選ぶ（ColorPick）。ボタンの中のタグは今の色（選んでいなければ灰）。口は呼ばない
 import { ChevronDown, GripVertical, Plus } from "lucide-react";
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
@@ -58,6 +58,55 @@ export function OptionColorPick({
       onChange={onChange}
       lookOf={(color) => ({ kind: "option", name: shown, color })}
     />
+  );
+}
+
+/** 選ぶ物の行の後ろ：色のボタン・「外す」・（開いていれば）色の選び。色を開くのは 1 行だけなので、開け閉めは呼ぶ側が持つ */
+export function OptionTail({
+  option,
+  index,
+  pickName,
+  open,
+  removeLabel,
+  onOpen,
+  onColor,
+  onRemove,
+}: {
+  option: Pick<FieldOption, "name" | "color_key">;
+  index: number;
+  /** 色のラジオの名前（画面の中で一意） */
+  pickName: string;
+  open: boolean;
+  removeLabel: string;
+  onOpen: (open: boolean) => void;
+  onColor: (color: ColorKey) => void;
+  onRemove: () => void;
+}) {
+  return (
+    <>
+      <OptionColorButton option={option} index={index} open={open} onToggle={() => onOpen(!open)} />
+      <Button
+        variant="ghost"
+        size="sm"
+        aria-label={removeLabel}
+        onClick={() => {
+          onOpen(false);
+          onRemove();
+        }}
+      >
+        外す
+      </Button>
+      {open ? <OptionColorPick name={pickName} option={option} onChange={onColor} /> : null}
+    </>
+  );
+}
+
+/** 選ぶ物を 1 つ足すボタン */
+export function AddOptionButton({ onClick }: { onClick: () => void }) {
+  return (
+    <Button variant="outlined" size="sm" icon={<Plus size={14} />} onClick={onClick}>
+      選ぶ物を足す
+    </Button>
   );
 }
 
@@ -136,44 +185,25 @@ export function OptionsEditor({
               }}
               onChange={(e) => onChange(options.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)))}
             />
-            <OptionColorButton
+            <OptionTail
               option={o}
               index={i}
+              pickName={`option_color_${i}`}
               open={coloring === i}
-              onToggle={() => setColoring(coloring === i ? null : i)}
+              removeLabel={`${o.name}を外す`}
+              onOpen={(on) => setColoring(on ? i : null)}
+              onColor={(color_key) => onChange(setOptionColor(options, i, color_key))}
+              onRemove={() => onChange(removeOption(options, i))}
             />
-            <Button
-              variant="ghost"
-              size="sm"
-              aria-label={`${o.name}を外す`}
-              onClick={() => {
-                setColoring(null);
-                onChange(removeOption(options, i));
-              }}
-            >
-              外す
-            </Button>
-            {coloring === i ? (
-              <OptionColorPick
-                name={`option_color_${i}`}
-                option={o}
-                onChange={(color_key) => onChange(setOptionColor(options, i, color_key))}
-              />
-            ) : null}
           </li>
         ))}
       </ul>
-      <Button
-        variant="outlined"
-        size="sm"
-        icon={<Plus size={14} />}
+      <AddOptionButton
         onClick={() => {
           focusLast.current = true;
           onChange(addOption(options));
         }}
-      >
-        選ぶ物を足す
-      </Button>
+      />
       {error ? <span className="k-err">{error}</span> : null}
     </fieldset>
   );

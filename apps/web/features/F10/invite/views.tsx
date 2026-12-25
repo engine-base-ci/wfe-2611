@@ -24,6 +24,8 @@ import {
   SkelBar,
   type KOption,
 } from "@/components/k";
+import type { ColorKey } from "@/components/k/color-of";
+import { GroupMark } from "@/components/k/color-tag";
 import "@/components/k/me-sub.css";
 import { routeOf } from "@/components/k/route-of";
 import { personTone } from "@/components/k/tone";
@@ -176,7 +178,8 @@ export interface MemberGroup {
   id?: string;
   code: string;
   name: string;
-  tone: "teal" | "plum" | "amber" | "indigo";
+  /** 印の色の鍵（社内のグループは colorOf の答え） */
+  tone: ColorKey;
   rows: readonly MemberRow[];
   /** ゲストのグループの依頼が届く社内のグループの名前（作るときに決める・代表の答え answer=6fe309f41cc1。届け先が消えていれば無し） */
   inbox?: string;
@@ -346,9 +349,9 @@ export function MembersBody({
           return (
             <section key={gid} className="k-inv-group" aria-labelledby={`grp-${gid}`}>
               <div className="k-inv-group-head">
-                <span className="k-inv-code" data-tone={g.tone} aria-hidden="true">
+                <GroupMark color={g.tone} className="k-inv-code">
                   {g.code}
-                </span>
+                </GroupMark>
                 <h2 id={`grp-${gid}`} className="k-inv-group-name">
                   {g.name}
                 </h2>

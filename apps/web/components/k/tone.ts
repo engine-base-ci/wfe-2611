@@ -16,17 +16,7 @@ export type Tone =
   | "lavender"
   | "plum"
   | "coral"
-  | "sage"
-  // 選べる色 16 で足した 8 つの鍵（K-1620）。口の color_key をそのまま段に使う所（グループの印）のための寄せ。
-  //   段の値は正本の tones:。K-1626 がグループの印を色の鍵（colorOf）に替えたら消す
-  | "gray"
-  | "red"
-  | "orange"
-  | "green"
-  | "blue"
-  | "violet"
-  | "brown"
-  | "pink";
+  | "sage";
 
 /** 人の色（人の id から決まる・同じ人はどの画面でも同じ色）。6 色はデータの色（面に使わず丸と線だけ） */
 const PERSON_TONES: readonly Tone[] = ["teal", "indigo", "lavender", "amber", "coral", "sage"];

@@ -135,16 +135,6 @@ tones:
   plum: { tone: "{data.plum}", soft: "{colors.ai-container}", ink: "{colors.on-tertiary-container}" }
   coral: { tone: "{data.coral}", soft: "{state.danger-container}", ink: "{state.on-danger-container}" }
   sage: { tone: "{data.sage}", soft: "{state.success-container}", ink: "{state.on-success-container}" }
-  # 選べる色 16 で足した 8 つの鍵（K-1620）。まだタグ（ColorTag）に替えていない所が color_key をそのまま段に使っても色が出るよう、今その物が見えている組に寄せる。
-  # 残りの使い手はグループの印（saved-view-nav）だけ。K-1626 が替えたら、この 8 行と上の 8 つ（データの色の段）は消す
-  gray: { tone: "{colors.neutral-strong}", soft: "{colors.surface-variant}", ink: "{colors.on-surface-variant}" }
-  red: { tone: "{state.danger}", soft: "{state.danger-container}", ink: "{state.on-danger-container}" }
-  orange: { tone: "{state.warning}", soft: "{state.warning-container}", ink: "{state.on-warning-container}" }
-  green: { tone: "{state.success}", soft: "{state.success-container}", ink: "{state.on-success-container}" }
-  blue: { tone: "{state.progress}", soft: "{state.progress-container}", ink: "{state.on-progress-container}" }
-  violet: { tone: "{colors.tertiary}", soft: "{colors.tertiary-container}", ink: "{colors.on-tertiary-container}" }
-  brown: { tone: "{colors.on-surface-variant}", soft: "{colors.surface-variant}", ink: "{colors.on-surface-variant}" }
-  pink: { tone: "{data.plum}", soft: "{colors.ai-container}", ink: "{colors.on-tertiary-container}" }
 typography:
   # 書体は Noto Sans JP 1 つ（D-128.3）。密度は 1 行 36px・本文 13px（D-128.13）
   h1:
@@ -1973,16 +1963,8 @@ Material Design 3 の役割ベース命名を採用する。加えて Kaname 固
 | `plum` | `--k-d-plum` | `--k-ai-container` | `--k-on-tertiary-container` |
 | `coral` | `--k-d-coral` | `--k-st-danger-container` | `--k-st-on-danger-container` |
 | `sage` | `--k-d-sage` | `--k-st-success-container` | `--k-st-on-success-container` |
-| `gray` | `--k-neutral-strong` | `--k-surface-variant` | `--k-on-surface-variant` |
-| `red` | `--k-st-danger` | `--k-st-danger-container` | `--k-st-on-danger-container` |
-| `orange` | `--k-st-warning` | `--k-st-warning-container` | `--k-st-on-warning-container` |
-| `green` | `--k-st-success` | `--k-st-success-container` | `--k-st-on-success-container` |
-| `blue` | `--k-st-progress` | `--k-st-progress-container` | `--k-st-on-progress-container` |
-| `violet` | `--k-tertiary` | `--k-tertiary-container` | `--k-on-tertiary-container` |
-| `brown` | `--k-on-surface-variant` | `--k-surface-variant` | `--k-on-surface-variant` |
-| `pink` | `--k-d-plum` | `--k-ai-container` | `--k-on-tertiary-container` |
 
-下の 8 行（`gray`〜`pink`）は、選べる色 16 で足した鍵（K-1620）を、まだタグに替えていない所が段として使っても色が出るようにする寄せ。残りの使い手はグループの印だけで、K-1626 が替えたら消す。
+この段は、会社が選ばない色（人の丸・役割の札・期限の印・お知らせ）だけが使う。会社が選ぶ色（状態・種別・優先度・グループ・マイルストーン・選択肢）は段を使わず、下の「選べる色」の鍵を `ColorTag`・`GroupMark` に渡す（K-1626 で、選べる色のための寄せの 8 行を消した）。
 
 ### 選べる色（種別・状態・優先度・グループ・マイルストーン・追加項目の選択肢）
 

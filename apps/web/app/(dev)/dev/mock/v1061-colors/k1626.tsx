@@ -110,7 +110,6 @@ const VIEWS: Readonly<Record<string, () => ReactNode>> = {
   "v1061-colors-pick-more": Picks,
   "v1061-colors-more": Shown,
 };
-export const isK1626 = (id: string): boolean => Object.hasOwn(VIEWS, id);
 
 /** K-1626 の状態だけを描く */
 export function K1626View({ id }: { id: string }) {

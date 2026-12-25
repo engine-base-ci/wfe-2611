@@ -29,13 +29,23 @@ export const CALENDAR_KEY = ["f7-calendar"] as const;
 export const SEARCH_KEY = ["f7-search"] as const;
 const ROWS: readonly QueryKey[] = [GANTT_KEY, CALENDAR_KEY, SEARCH_KEY];
 
+// ---- グループの名前・頭字・色を覚えている読み（K-1626）。鍵の名前は使う所が SHELL_KEY・MEMBERS_KEY・TREE_KEY として出す
+/** 外枠（左のメニューの印・一覧の見出し・概要のグループの選び・保存した見方・作る面） */
+export const SHELL_ANSWER_KEY = ["k138-shell", "shell"] as const;
+/** メンバーの画面のグループの並び */
+export const WS_MEMBERS_KEY = ["k420", "members"] as const;
+/** ナレッジの木 */
+export const KNOWLEDGE_TREE_KEY = ["k682", "knowledge", "tree"] as const;
+
 /** 設定の画面が書くマスタ（設定の読みの鍵で指す） */
 export type MasterKey =
   | typeof SETTINGS_STAGES_KEY
   | typeof SETTINGS_KINDS_KEY
   | typeof SETTINGS_FIELDS_KEY
   | typeof PRIORITIES_KEY
-  | typeof MILESTONES_KEY;
+  | typeof MILESTONES_KEY
+  // グループ（足す・直す・並びを替える小窓はメンバーの画面にある）
+  | typeof WS_MEMBERS_KEY;
 
 /** 書いたマスタ → 同じマスタを覚えている、ほかの読み */
 const READERS: readonly { own: MasterKey; others: readonly QueryKey[] }[] = [
@@ -45,6 +55,7 @@ const READERS: readonly { own: MasterKey; others: readonly QueryKey[] }[] = [
   { own: SETTINGS_FIELDS_KEY, others: [LIST_KINDS_KEY, TICKET_KINDS_KEY] },
   { own: PRIORITIES_KEY, others: ROWS },
   { own: MILESTONES_KEY, others: [CREATE_MILESTONES_KEY, ...ROWS] },
+  { own: WS_MEMBERS_KEY, others: [SHELL_ANSWER_KEY, KNOWLEDGE_TREE_KEY, ...ROWS] },
 ];
 
 /** マスタを書いた後（開いている間に替わっていたと分かったときも）：そのマスタを覚えている読みを全部読み直す */

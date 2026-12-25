@@ -26,13 +26,15 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { isUuid } from "@kaname/contracts";
 import { Info } from "lucide-react";
 import { ErrorState, Loading, SkelBar } from "@/components/k";
+import { colorOf } from "@/components/k/color-of";
+import { GroupMark } from "@/components/k/color-tag";
 import { PAGE_ERROR, errorCodeOf } from "@/components/k/error-of";
 import * as F7 from "@/features/F7/list-slots";
 import { FILTER_KEYS } from "@/features/F7/saved/filter-params";
 import { getToken } from "@/lib/api/client";
 import { CALENDAR_KEY, GANTT_KEY } from "@/lib/api/master-keys";
 import { me } from "@/lib/auth/ext";
-import { SCOPES_KEY, readScopes, scopeTone, type ScopeRow } from "../create-ticket/ticket-shell";
+import { SCOPES_KEY, readScopes, type ScopeRow } from "../create-ticket/ticket-shell";
 import { ShellFrame } from "../create-ticket/shell-host";
 import { useUrlExtra } from "./filter-band";
 import { ListEmpty } from "./list-empty";
@@ -110,7 +112,7 @@ type ScopeState =
   | { state: "pending" }
   | { state: "bad" }
   | { state: "error"; code: string; retry: () => void }
-  | { state: "ok"; row: ScopeRow; tone: string };
+  | { state: "ok"; row: ScopeRow };
 
 /** グループの口の失敗を正本のエラーの 1 件に（readScopes は口の答えを result に付けて投げる） */
 const scopeErrorCode = (e: unknown): string => {
@@ -131,7 +133,7 @@ function useScope(scope: string | null, enabled: boolean): ScopeState {
   if (scopes.isError) return { state: "error", code: scopeErrorCode(scopes.error), retry: () => void scopes.refetch() };
   if (!scopes.isSuccess) return { state: "pending" };
   const row = scopes.data.rows.find((s) => s.id === scope);
-  return row ? { state: "ok", row, tone: scopeTone(scopes.data.rows, row.id) } : { state: "bad" };
+  return row ? { state: "ok", row } : { state: "bad" };
 }
 
 function ListHead({ view, scope, extra }: { view: ListView; scope: ScopeState; extra: ListExtra }) {
@@ -140,10 +142,10 @@ function ListHead({ view, scope, extra }: { view: ListView; scope: ScopeState; e
   return (
     <header className="k-page-head k-list-head">
       <div className="k-list-head-row">
-        {group && scope.state === "ok" ? (
-          <span className="k-list-scope-mark" data-tone={scope.tone} aria-hidden="true">
+        {group ? (
+          <GroupMark color={colorOf(group)} className="k-list-scope-mark">
             {code}
-          </span>
+          </GroupMark>
         ) : null}
         {scope.state === "pending" ? (
           // グループの答えを待つ間は名前の所を棒（「チケット」と出して後で「営業」に替えない・R13・K-1404）

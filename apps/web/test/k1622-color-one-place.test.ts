@@ -149,8 +149,8 @@ describe("K-1622 色の直書きを止める検査", () => {
       "pal-vars": 0,
       "color-table": 0,
       "tone-var": 0,
-      "tone-attr": 2,
-      "old-look": 1,
+      "tone-attr": 0,
+      "old-look": 0,
     };
     expect(cfg.rules.map((r) => r.id)).toEqual(Object.keys(ALLOWED));
     expect(Object.keys(PENDING_MAX)).toEqual(Object.keys(ALLOWED));
