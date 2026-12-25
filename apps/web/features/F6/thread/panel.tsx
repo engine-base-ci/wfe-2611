@@ -94,7 +94,7 @@ function TalkThread({
   useEffect(() => {
     if (active && ready) seen();
   }, [active, ready, seen]);
-  // 窓は時系列の箱に高さの上限がある（K-1690）。古い順では最初の 1 回だけ、いちばん下（新しい書き込み）を見せて開く
+  // 窓は時系列の箱に高さの上限がある（K-1720）。古い順では最初の 1 回だけ、いちばん下（新しい書き込み）を見せて開く
   const boxRef = useRef<HTMLDivElement>(null);
   const opened = useRef(false);
   const windowed = ticket.layout !== "page";

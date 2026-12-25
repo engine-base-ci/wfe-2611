@@ -1,4 +1,4 @@
-// K-1690「やり取りをチャットの形に・書く欄を 1 つの箱に・窓のやり取りは上限の高さの中だけスクロール」の画面の試験（実 Chrome）。
+// K-1720「やり取りをチャットの形に・書く欄を 1 つの箱に・窓のやり取りは上限の高さの中だけスクロール」の画面の試験（実 Chrome）。
 //   頁（右のパネル）は thread-mock、窓（右・中央）は f7-list-mock の一覧から開き、やり取りの口だけを差し替える。固定の待ちは使わない。
 //   SHOTS_DIR を渡した時だけ、その場所に画面の写真を置く（試験の合否には使わない）。
 import { expect, test, type Locator, type Page } from "@playwright/test";
@@ -53,7 +53,7 @@ async function openWindow(page: Page, place: "side" | "center", items: TimelineI
   await expect(peek(page).locator("article.k-talk-post")).toHaveCount(items.length);
 }
 
-test("K1690-UI-001 更新の記録の寄せ方：自分がした更新は右（顔が右端）・ほかの人の更新は左（顔が左端）。書き込みと同じ寄せ方", async ({
+test("K1720-UI-001 更新の記録の寄せ方：自分がした更新は右（顔が右端）・ほかの人の更新は左（顔が左端）。書き込みと同じ寄せ方", async ({
   page,
 }) => {
   await mockThread(page, {
@@ -82,7 +82,7 @@ test("K1690-UI-001 更新の記録の寄せ方：自分がした更新は右（�
   await shot(page, "page");
 });
 
-test("K1690-UI-002 書く欄：@ のボタンで打つ所に @ が入り、焦点が打つ所に移って呼べる人が出る。前の字とは空白で離れる", async ({
+test("K1720-UI-002 書く欄：@ のボタンで打つ所に @ が入り、焦点が打つ所に移って呼べる人が出る。前の字とは空白で離れる", async ({
   page,
 }) => {
   await mockThread(page);
@@ -100,7 +100,7 @@ test("K1690-UI-002 書く欄：@ のボタンで打つ所に @ が入り、焦�
   await expect(candidates).toBeVisible();
 });
 
-test("K1690-UI-003 書く欄：何も書いていない間は送れない。Enter は改行（送らない）。字が増えると箱が伸び、上限の先は打つ所の中だけがスクロールする", async ({
+test("K1720-UI-003 書く欄：何も書いていない間は送れない。Enter は改行（送らない）。字が増えると箱が伸び、上限の先は打つ所の中だけがスクロールする", async ({
   page,
 }) => {
   const t = await mockThread(page);
@@ -124,7 +124,7 @@ test("K1690-UI-003 書く欄：何も書いていない間は送れない。Ente
   await expect(send).toBeInViewport();
 });
 
-test("K1690-UI-004 詳細の頁（幅 1440）：やり取りが長くても、スクロールするのは時系列だけ。書く欄はパネルの下に見えたまま動かない", async ({
+test("K1720-UI-004 詳細の頁（幅 1440）：やり取りが長くても、スクロールするのは時系列だけ。書く欄はパネルの下に見えたまま動かない", async ({
   page,
 }) => {
   await mockThread(page, { items: MANY() });
@@ -141,7 +141,7 @@ test("K1690-UI-004 詳細の頁（幅 1440）：やり取りが長くても、�
 
 for (const place of ["side", "center"] as const)
   for (const width of [1440, 375] as const)
-    test(`K1690-UI-005 ${place === "side" ? "右の窓" : "中央の窓"}・幅 ${width}：やり取りの高さに上限があり、超えた分は時系列だけがスクロールして書く欄は枠の下に残る。新しい書き込みを見せて開く。枠と見出しの帯で始まりが分かる。横にはみ出さない`, async ({
+    test(`K1720-UI-005 ${place === "side" ? "右の窓" : "中央の窓"}・幅 ${width}：やり取りの高さに上限があり、超えた分は時系列だけがスクロールして書く欄は枠の下に残る。新しい書き込みを見せて開く。枠と見出しの帯で始まりが分かる。横にはみ出さない`, async ({
       page,
     }) => {
       const height = width === 375 ? 812 : 900;
@@ -172,7 +172,7 @@ for (const place of ["side", "center"] as const)
       await shot(page, `${place}-${width}`);
     });
 
-test("K1690-UI-006 窓のやり取りが短いとき：上限まで伸ばさず中身なりの高さで、スクロールしない", async ({ page }) => {
+test("K1720-UI-006 窓のやり取りが短いとき：上限まで伸ばさず中身なりの高さで、スクロールしない", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await openWindow(page, "side", [post(SUZU_W, "2025-11-01 10:20", "確かめました")]);
   expect((await scrollOf(peek(page).locator(".k-talk-thread"))).over).toBeLessThanOrEqual(0);

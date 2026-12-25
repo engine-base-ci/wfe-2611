@@ -231,7 +231,7 @@ const runOwner = (a: Actor): string => {
   return w ? callOf(w) : "";
 };
 
-/** 見ている人がした更新か（自分の AI がした更新は、自分の分に数えない・K-1690） */
+/** 見ている人がした更新か（自分の AI がした更新は、自分の分に数えない・K-1720） */
 const isMine = (a: Actor, me: string | null): boolean =>
   me !== null && actorKind(a) === "member" && whoOf(a)?.member_id === me;
 

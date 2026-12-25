@@ -154,7 +154,7 @@ export type ThreadItem =
   | { kind: "day"; label: string }
   | { kind: "post"; post: PostView }
   | { kind: "editing"; post: PostView; text: string }
-  /** own：見ている人がした更新（右に寄せる・K-1690） */
+  /** own：見ている人がした更新（右に寄せる・K-1720） */
   | { kind: "line"; who: Person; text: ReactNode; time: string; own?: boolean }
   | { kind: "run"; title: ReactNode; meta: string; result: string; onOpen?: () => void }
   /** 段 10 などが作った 1 行をそのまま描く（K-702） */
@@ -368,7 +368,7 @@ export function EditingPost({
   );
 }
 
-/** 変更だけの記録・消した跡の小さな 1 行。書き込みと同じ寄せ方（own＝見ている人がした更新は右・ほかは左・K-1690） */
+/** 変更だけの記録・消した跡の小さな 1 行。書き込みと同じ寄せ方（own＝見ている人がした更新は右・ほかは左・K-1720） */
 export function Line({ who, text, time, own }: { who: Person; text: ReactNode; time: string; own?: boolean }) {
   return (
     <div className="k-talk-line" data-own={own || undefined}>
@@ -654,7 +654,7 @@ export function HoldFields({
   );
 }
 
-/** 下の書く欄（チャットの入力の形・K-1690）：角の丸い 1 つの箱に、打つ所と道具の行（クリップ・@・状態 ▾・担当 ▾）と丸い送信ボタン。
+/** 下の書く欄（チャットの入力の形・K-1720）：角の丸い 1 つの箱に、打つ所と道具の行（クリップ・@・状態 ▾・担当 ▾）と丸い送信ボタン。
  *  クリップと担当 ▾ は押せない形。Enter は改行のまま（送るのはボタンだけ）。字が増えると箱が伸び、上限の先は打つ所の中だけがスクロールする */
 export function Composer({
   text = "",
