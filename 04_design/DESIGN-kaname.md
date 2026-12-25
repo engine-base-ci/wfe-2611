@@ -1471,8 +1471,8 @@ components:
     backgroundColor: "{state.warning-soft}"
     border: "1px solid {state.warning-line}"
   # 一覧（全部）・グループの一覧（K-252・キャンバス List）
-  list-scope-mark:      # グループの一覧の見出しの頭の札（26 角・角丸 md・11px・700・白い字。地はグループの色）
-    textColor: "{colors.on-primary}"
+  list-scope-mark:      # グループの一覧の見出しの頭の札（26 角・角丸 md・11px・700。地はグループの色の濃い面・字は暗い字〔K-1626〕）
+    textColor: "{colors.on-palette-solid}"
     rounded: "{rounded.md}"
     typography: "{typography.label-md}"
     fontWeight: 700

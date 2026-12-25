@@ -81399,7 +81399,9 @@
     "milestones-edit",
     "set-fields",
     "set-field-add",
-    "mem-groups"
+    "mem-groups",
+    "v1061-colors-pick-more",
+    "v1061-colors-more"
    ],
    "depends_on": [
     "K-1621",

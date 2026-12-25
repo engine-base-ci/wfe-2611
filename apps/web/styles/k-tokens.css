@@ -1188,7 +1188,7 @@
   --k-c-sec-summary-gap: 12px;
   --k-c-sec-summary-warn-bg: var(--k-st-warning-soft);
   --k-c-sec-summary-warn-border: 1px solid var(--k-st-warning-line);
-  --k-c-list-scope-mark-fg: var(--k-on-primary);
+  --k-c-list-scope-mark-fg: var(--k-on-palette-solid);
   --k-c-list-scope-mark-radius: var(--k-r-md);
   --k-c-list-scope-mark-text: var(--k-text-label-md);
   --k-c-list-scope-mark-fw: 700;
