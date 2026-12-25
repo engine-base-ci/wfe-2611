@@ -416,46 +416,10 @@
 .k-talk-mentions .k-talk-sub {
   display: block;
 }
-.k-talk-notify {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--k-s-xs);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  font-size: var(--k-text-body-sm);
-}
-.k-talk-notify-who {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--k-s-xs);
-  padding: 0 var(--k-s-xs) 0 0;
-  border-radius: var(--k-r-full);
-  background: var(--k-primary-soft);
-}
-.k-talk-notify-who button,
-.k-talk-notify-add {
-  padding: 0 var(--k-s-xs);
-  border: 0;
-  background: transparent;
-  color: var(--k-primary);
-  font: inherit;
-  cursor: pointer;
-}
 .k-talk-send {
   display: flex;
   align-items: center;
   gap: var(--k-s-sm);
-}
-/* 見出し「知らせる人」は折らずに 1 行。長い名前の札が並んだときは札の並びだけを折り返し、＋は並びの最後に付く（K-393） */
-.k-talk-send > .k-talk-sub {
-  flex: none;
-  white-space: nowrap;
-}
-.k-talk-send > .k-talk-notify {
-  flex: 1 1 auto;
-  min-width: 0;
 }
 .k-talk-send .k-btn {
   margin-left: auto;

@@ -2,7 +2,7 @@
 //   名前の頭の行 ID（K389-API-…）は 11_tickets/K-389.md の表と 1 対 1。土台・道具・決めた文は ./progress.harness.ts（K-387 が運んだ）。
 //   テストはチケットを作る人が書き、実装する人は変えない（D-128.125）。実装の前に流して赤を確かめない（D-128.143）。
 //   書き込みの口は K-385（受け持ち B）が作る。その hooks のファイルは apps/api/src/hooks/ticket-message-post.ts で、K-326 の register（make に材料を渡す）を持つ。
-//   書き込みの入力の名前（本文 body・知らせる人 notify_member_ids）は K-385 の契約に合わせる（違えば、この試験の 2 つの名前だけを K-385 の形に直して切る段に戻す）。
+//   書き込みの入力の名前（本文 body）は K-385 の契約に合わせる（違えば、この試験の名前だけを K-385 の形に直して切る段に戻す）。
 import { describe, expect, it } from "vitest";
 import type pg from "pg";
 import type { Hook } from "../../../src/contract/deps.js";
@@ -166,25 +166,19 @@ describe("K-389 書き込みと一緒に段を変える", () => {
     expect((await say(viewer, t.id, { body: "質問です" })).status).toBe(201);
   });
 
-  it("K389-API-008 担当者でない人が段を変えて書く：知らせる人が空なら担当者に段の知らせ 1 つ。知らせる人に担当者を入れても、担当者への知らせはこの要求で 1 つだけ（⑮7）", async () => {
+  it("K389-API-008 担当者でない人が段を変えて書く：担当者への知らせはこの要求で 1 つだけ＝書き込みの知らせ（ticket.message・K-1680 で担当者に自動で届く）。段の知らせは重ねない（⑮7）", async () => {
     const t = await ticket();
     const r = await say(writer, t.id, { body: "代わりに始めます", stage_id: await stageOf(T.tenantId, "doing") });
     expect(r.status, await r.clone().text()).toBe(201);
     const msgId = (await posts(t.id))[0]!.id;
-    const ns = await notices(t.id, STAGE_KIND);
+    const ns = await notices(t.id, "ticket.message");
     expect(ns.map((n) => n.member_id)).toEqual([boss.id]);
-    expect(ns[0]!.dedupe_key).toBe(`${STAGE_KIND}:${msgId}`);
-    const u = await ticket();
-    const r2 = await say(writer, u.id, {
-      body: "代わりに始めます",
-      stage_id: await stageOf(T.tenantId, "doing"),
-      notify_member_ids: [boss.id],
-    });
-    expect(r2.status, await r2.clone().text()).toBe(201);
+    expect(ns[0]!.dedupe_key).toBe(`ticket.message:${msgId}:${boss.id}`);
+    expect(await notices(t.id, STAGE_KIND)).toHaveLength(0);
     expect(
       await num("select count(*) as n from notifications where member_id = $1 and payload->>'ticket_id' = $2::text", [
         boss.id,
-        u.id,
+        t.id,
       ]),
     ).toBe(1);
   });

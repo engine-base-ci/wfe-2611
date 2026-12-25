@@ -60,7 +60,7 @@ export const tools: readonly McpTool[] = [
     name: "post_ticket_message",
     title: "やり取りに書く",
     description:
-      "チケットのやり取りに書き込みます。@ で人に知らせ、ほかの書き込みを引用できます。そのチケットが見える人なら閲覧のみの人も書けます。段は動かしません。",
+      "チケットのやり取りに書き込みます。担当者と承認する人には自動で知らせ、@ した人にも知らせます。ほかの書き込みを引用できます。そのチケットが見える人なら閲覧のみの人も書けます。段は動かしません。",
     operationIds: ["createTicketMessage"],
     readOnly: false,
     destructive: false,
@@ -76,11 +76,6 @@ export const tools: readonly McpTool[] = [
           description: "@ で知らせる人の id の並び（uuid）",
           items: { type: "string", description: "人の id（uuid）" },
         },
-        notify_member_ids: {
-          type: "array",
-          description: "受け箱に知らせる人の id の並び（uuid）",
-          items: { type: "string", description: "人の id（uuid）" },
-        },
         quote_of_id: { type: "string", description: "引用する書き込みの id（uuid）" },
       },
       required: ["ticket_id", "body"],
@@ -90,7 +85,7 @@ export const tools: readonly McpTool[] = [
       toResult(
         await api("createTicketMessage", {
           params: { id: idOf(input, "ticket_id") },
-          body: pick(input, ["body", "mention_member_ids", "notify_member_ids", "quote_of_id"]),
+          body: pick(input, ["body", "mention_member_ids", "quote_of_id"]),
         }),
         ctx.openLink("/"),
       ),

@@ -4,10 +4,11 @@
 //
 // 試験が決める口の形（契約は 05_flow/screen_api.py の PERMS と 05_flow/screen_api.d/K-385.py で直す）:
 //   createTicketMessage  POST /api/v1/tickets/:id/messages（そのチケットを読める人。閲覧のみの人も書ける・answer=eaa451436670 ⑧・60 回／分／人）
-//     体 { body: string（必須・上限なし・守りは送る量 1MB だけ・D-130.1）, mention_member_ids?: uuid[], notify_member_ids?: uuid[], quote_of_id?: uuid | null }（strict）
+//     体 { body: string（必須・上限なし・守りは送る量 1MB だけ・D-130.1）, mention_member_ids?: uuid[], quote_of_id?: uuid | null }（strict）
 //     201 { data: TimelineItem（K-383 と同じ形・kind post）}・Cache-Control: private, no-store
-//     @ と知らせる人：そのチケットを見られる、抜けていない・止められていない人だけ（ほかは 404・E-PAGE-001・欄も明細も付けない＝在るかを漏らさない・何も書かない。DB の中身で決まる断りは 422 にしない・控え帳 2026-11-21 01:15）。重なりは 1 つにし、知らせる人から自分を外す
-//     受け箱：(@ ∪ 知らせる人) − 自分 に 1 人 1 通（@ された人は ticket.mentioned、ほかは ticket.message）。本文は入れない。dedupe_key ticket.message:<書き込み>:<人>
+//     @：そのチケットを見られる、抜けていない・止められていない人だけ（ほかは 404・E-PAGE-001・欄も明細も付けない＝在るかを漏らさない・何も書かない。DB の中身で決まる断りは 422 にしない・控え帳 2026-11-21 01:15）。重なりは 1 つにする
+//     知らせる人は選べない（K-1680・2026-12-25 高本さん）：担当者と承認する人に自動で知らせる。見られない人は黙って外す。notify_member_ids を送ると 422（strict）
+//     受け箱：(@ ∪ 担当者 ∪ 承認する人) − 自分 に 1 人 1 通（@ された人は ticket.mentioned、ほかは ticket.message）。本文は入れない。dedupe_key ticket.message:<書き込み>:<人>
 //     引用：同じチケットの、消していない書き込み（kind post）だけ。元の頭の 2 行を quote_text に写す（元を消しても字は残る・⑮3）
 //     書き込みと受け箱の行は 1 つの取引（app.ticket_message_post）。途中で落ちたら何も残らない（503・E-PAGE-003）
 //     本文が無い・空・空白だけ（全角の空白も）は 422（形の誤り・契約の pattern \S と必須。欄 body に E-VAL-027 の文・新しい番号・errors.d/K-385.json）
@@ -46,12 +47,11 @@ const expectHidden = async (r: Response, why: string) => {
 };
 
 describe("K-385 書き込む：ふつう", () => {
-  it("K385-API-001 ふつう：本文と @ と知らせる人で書くと 201。答えは TimelineItem（kind post・自分の書き込みなので直す・消すができ、新しくない）。DB に 1 行、受け箱は自分以外に 1 人 1 通・貯めない", async () => {
-    const t = await h.ticket();
+  it("K385-API-001 ふつう：本文と @ で書くと 201。答えは TimelineItem（kind post・自分の書き込みなので直す・消すができ、新しくない）。DB に 1 行、受け箱は @ した人と担当者に 1 人 1 通・貯めない", async () => {
+    const t = await h.ticket({ assignee: h.manager });
     const r = await send(h.writer, t, {
       body: "見積もりを見てください",
       mention_member_ids: [h.boss.id],
-      notify_member_ids: [h.manager.id],
     });
     expect(r.status).toBe(201);
     const d = (await h.json(r)).data as Item;
@@ -101,12 +101,11 @@ describe("K-385 書き込む：ふつう", () => {
     expect(await msgs(t)).toBe(1);
   });
 
-  it("K385-API-003 同じ人が @ と知らせる人の両方に入っていても知らせは 1 通（ticket.mentioned）。@ の重なりは 1 つにし、並びは書いた順", async () => {
-    const t = await h.ticket();
+  it("K385-API-003 担当者を @ しても知らせは 1 通（ticket.mentioned）。@ の重なりは 1 つにし、並びは書いた順", async () => {
+    const t = await h.ticket({ assignee: h.boss });
     const r = await send(h.writer, t, {
       body: "@高本 @鈴木",
       mention_member_ids: [h.boss.id, h.viewer.id, h.boss.id],
-      notify_member_ids: [h.boss.id],
     });
     expect(r.status).toBe(201);
     const d = (await h.json(r)).data as Item;
@@ -116,17 +115,16 @@ describe("K-385 書き込む：ふつう", () => {
     expect(box).toHaveLength(2);
   });
 
-  it("K385-API-004 自分を @ しても・知らせる人に入れても、自分には知らせない。知らせる人の並びから自分を外して残す", async () => {
-    const t = await h.ticket();
+  it("K385-API-004 自分を @ しても・自分が担当者でも、自分には知らせない。残す知らせる人の並びにも自分は入らない", async () => {
+    const t = await h.ticket({ assignee: h.writer });
     const r = await send(h.writer, t, {
       body: "メモ",
       mention_member_ids: [h.writer.id],
-      notify_member_ids: [h.writer.id, h.boss.id],
     });
     expect(r.status).toBe(201);
     const d = (await h.json(r)).data as Item;
-    expect(d.message!.notified.map((x) => x.member_id)).toEqual([h.boss.id]);
-    expect((await inbox(t)).map((x) => x.member_id)).toEqual([h.boss.id]);
+    expect(d.message!.notified).toEqual([]);
+    expect(await inbox(t)).toHaveLength(0);
   });
 
   it("K385-API-005 受け箱の行：本文を入れない（チケットの id・番号・題名・書き込みの id・リンクだけ）。dedupe_key は ticket.message:<書き込み>:<人>", async () => {
@@ -167,17 +165,28 @@ describe("K-385 書き込む：選べない人・引用・入力", () => {
     expect(await inbox(t)).toHaveLength(0);
   });
 
-  it("K385-API-007 知らせる人に見られない人を入れると 404・E-PAGE-001（欄も明細も付けない）で何も残らない。グループの外の担当者・承認する人（関わっている人）は選べる", async () => {
+  it("K385-API-007 担当者には選ばなくても知らせる（ticket.message）。グループの外の担当者（関わっている人）にも届く。担当者が会社から抜けた・止められた・チケットを見られないときは黙って外し、書き込みは 201", async () => {
     const t = await h.ticket({ assignee: h.stranger });
-    const bad = await send(h.writer, t, { body: "知らせる", notify_member_ids: [h.outsider.id] });
-    await expectHidden(bad, "notify");
-    const ghost = await send(h.writer, t, { body: "知らせる", notify_member_ids: [randomUUID()] });
-    await expectHidden(ghost, "存在しない人");
-    await sameAnswer(ghost, bad, "知らせる人の存在しない人");
-    expect(await msgs(t)).toBe(0);
-    const ok = await send(h.writer, t, { body: "担当者に知らせる", notify_member_ids: [h.stranger.id] });
-    expect(ok.status).toBe(201);
-    expect((await inbox(t)).map((x) => x.member_id)).toEqual([h.stranger.id]);
+    expect((await send(h.writer, t, { body: "担当者に届く" })).status).toBe(201);
+    expect((await inbox(t)).map((x) => [x.member_id, x.event_kind_id])).toEqual([[h.stranger.id, "ticket.message"]]);
+    const left = await h.person("抜けた担当者");
+    const stopped = await h.person("止められた担当者");
+    const tl = await h.ticket({ assignee: left });
+    const ts = await h.ticket({ assignee: stopped });
+    await h.f.admin.query("update members set deleted_at = now() where id = $1", [left.id]);
+    await h.f.admin.query("update members set suspended_at = now(), suspended_by = $2 where id = $1", [
+      stopped.id,
+      h.boss.id,
+    ]);
+    for (const [x, why] of [
+      [tl, "抜けた担当者"],
+      [ts, "止められた担当者"],
+    ] as const) {
+      const r = await send(h.writer, x, { body: "書ける" });
+      expect(r.status, why).toBe(201);
+      expect(((await h.json(r)).data as Item).message!.notified, why).toEqual([]);
+      expect(await inbox(x), why).toHaveLength(0);
+    }
   });
 
   it("K385-API-008 引用：同じチケットの書き込みなら頭の 2 行を写す（元を後で消しても字は残る）。消した書き込み・別のチケットの書き込み・仕組みの行は 404・E-PAGE-001（欄も明細も付けない）", async () => {
@@ -230,7 +239,7 @@ describe("K-385 書き込む：選べない人・引用・入力", () => {
     expect(await msgs(t)).toBe(1);
   });
 
-  it("K385-API-011 入れさせない欄（書いた人・種類・☆・変更・知らない欄）は 422 で何も残らない", async () => {
+  it("K385-API-011 入れさせない欄（書いた人・種類・☆・変更・知らせる人・知らない欄）は 422 で何も残らない", async () => {
     const t = await h.ticket();
     for (const extra of [
       { author_member_id: h.boss.id },
@@ -238,6 +247,7 @@ describe("K-385 書き込む：選べない人・引用・入力", () => {
       { reactions: { star: [h.boss.id] } },
       { changes: [{ field: "stage" }] },
       { title: "x" },
+      { notify_member_ids: [h.boss.id] }, // 知らせる人は選べない（K-1680）
     ]) {
       const r = await send(h.writer, t, { body: "本文", ...extra });
       expect(r.status, JSON.stringify(extra)).toBe(422);

@@ -31,7 +31,7 @@ export type Channel = "bell" | "mail";
 /** 出来事の字と補足（下絵の字・この順に並べる。答えの順に依らない） */
 export const EVENT_ROWS: readonly { key: string; name: string; detail: string }[] = [
   { key: "approval_waiting", name: "承認を待っている", detail: "自分が承認する人のとき" },
-  { key: "mentioned", name: "@ で呼ばれた・やり取りで知らせる人にされた", detail: "" },
+  { key: "mentioned", name: "@ で呼ばれた・担当か承認するチケットに書き込みがあった", detail: "" },
   { key: "handed_over", name: "渡された・配られた", detail: "返事の期限つき" },
   { key: "clone_stopped", name: "分身が止まった・落ちて直せない", detail: "PC が切れた・ログイン情報が切れた など" },
   { key: "clone_finished", name: "分身が実行を終えた", detail: "やったことは分身の部屋でも見られる" },

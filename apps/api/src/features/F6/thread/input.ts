@@ -1,5 +1,6 @@
 // やり取りに書く口（K-385）の入力の整え。体の形（strict・uuid の形）は入口（op.ts と契約の schemas）が確かめる。
-//   ここは本文の空の判定と、人の並びの整え（重なりを落とす・知らせる人から自分を外す）。DB の関数（app.ticket_message_post）も同じ整えをする（2 層）
+//   ここは本文の空の判定と、@ の並びの整え（重なりを落とす）。DB の関数（app.ticket_message_post）も同じ整えをする（2 層）
+//   知らせる人は受けない：担当者と承認する人は DB の関数が決める（K-1680）
 //   本文は入口の normalize（NFKC と前後の空白を落とす）を通った後の字を、それ以上は落とさず・切らずに使う（D-130.4・字数の上限なし D-130.1）
 import type { Row } from "@kaname/db/repository";
 import { cleanString, wellFormed } from "../well-formed.js";
@@ -18,15 +19,9 @@ export function uniqueIds(ids: readonly string[] | undefined): string[] {
   return [...new Set(ids ?? [])];
 }
 
-/** 知らせる人の並びから自分を外す（@ は本文の札なので自分も残す・⑮7） */
-export function withoutMe(ids: readonly string[], me: string): string[] {
-  return ids.filter((id) => id !== me);
-}
-
 export interface PostPayload {
   body: string;
   mention_member_ids: string[];
-  notify_member_ids: string[];
   quote_of_id: string | null;
   // K-389：段の欄（送ったものだけ入る。DB の関数は鍵があるかで決める）
   stage_key?: string;
@@ -53,13 +48,12 @@ export function stageFieldsOf(input: Row): Partial<Pick<PostPayload, (typeof STA
 
 const idList = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []);
 
-/** 入口を通った入力から、DB の関数に渡す体を作る（自分を知らせる人から外し、重なりを落とす） */
-export function toPostPayload(input: Row, me: string): PostPayload {
+/** 入口を通った入力から、DB の関数に渡す体を作る（@ の重なりを落とす） */
+export function toPostPayload(input: Row): PostPayload {
   const quote = input["quote_of_id"];
   return {
     body: wellFormed(String(input["body"] ?? "")),
     mention_member_ids: uniqueIds(idList(input["mention_member_ids"])),
-    notify_member_ids: withoutMe(uniqueIds(idList(input["notify_member_ids"])), me),
     quote_of_id: typeof quote === "string" && quote !== "" ? quote : null,
     ...stageFieldsOf(input),
   };
