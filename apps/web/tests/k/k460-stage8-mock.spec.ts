@@ -400,19 +400,19 @@ test("K460-NT-001 お知らせに押せるボタン：components/k/notice.tsx �
 
 // ---- モックの置き場（実 Chrome） ----
 
-test("K460-UI-001 索引 /dev/mock/f7 に 44 のリンク（/dev/mock/f7/<状態>）。「この状態はありません」が無い", async ({
+test("K460-UI-001 索引 /dev/mock/f7 に 46 のリンク（/dev/mock/f7/<状態>）。「この状態はありません」が無い", async ({
   page,
 }) => {
   await guard(page);
   await page.setViewportSize({ width: 1440, height: 900 });
   expect((await page.goto("/dev/mock/f7"))?.status()).toBe(200);
   const links = page.locator('a[href^="/dev/mock/f7/"]');
-  await expect(links).toHaveCount(44);
+  await expect(links).toHaveCount(46);
   const hrefs = await links.evaluateAll((as) => as.map((a) => a.getAttribute("href")));
   expect([...hrefs].sort()).toEqual(ALL.map((id) => `/dev/mock/f7/${id}`).sort());
 });
 
-/** 44 の状態を前半 21・後半 23 に分けて開く（1 つの試験に 44 を詰めると、台が混んだときに上限の 240 秒に足りなくなる） */
+/** 46 の状態を前半 21・後半 25 に分けて開く（1 つの試験に 46 を詰めると、台が混んだときに上限の 240 秒に足りなくなる） */
 const FIRST = ALL.slice(0, 21);
 const SECOND = ALL.slice(21);
 
@@ -435,7 +435,7 @@ test("K460-UI-002 幅 375（前半 21 の状態）：200 で開き、「この�
   test.setTimeout(240_000);
   await statesAt(page, FIRST, 375);
 });
-test("K460-UI-009 幅 375（後半 23 の状態）：200 で開き、「この状態はありません」が無く、横のはみ出し 0", async ({
+test("K460-UI-009 幅 375（後半 25 の状態）：200 で開き、「この状態はありません」が無く、横のはみ出し 0", async ({
   page,
 }) => {
   test.setTimeout(240_000);
@@ -447,7 +447,7 @@ test("K460-UI-003 幅 768（前半 21 の状態）：200 で開き、「この�
   test.setTimeout(240_000);
   await statesAt(page, FIRST, 768);
 });
-test("K460-UI-010 幅 768（後半 23 の状態）：200 で開き、「この状態はありません」が無く、横のはみ出し 0", async ({
+test("K460-UI-010 幅 768（後半 25 の状態）：200 で開き、「この状態はありません」が無く、横のはみ出し 0", async ({
   page,
 }) => {
   test.setTimeout(240_000);
@@ -459,7 +459,7 @@ test("K460-UI-004 幅 1440（前半 21 の状態）：200 で開き、「この�
   test.setTimeout(240_000);
   await statesAt(page, FIRST, 1440);
 });
-test("K460-UI-011 幅 1440（後半 23 の状態）：200 で開き、「この状態はありません」が無く、横のはみ出し 0", async ({
+test("K460-UI-011 幅 1440（後半 25 の状態）：200 で開き、「この状態はありません」が無く、横のはみ出し 0", async ({
   page,
 }) => {
   test.setTimeout(240_000);
@@ -486,7 +486,7 @@ test("K460-UI-005 描き直し（前半 21 の状態）：pageerror と hydratio
   const errors = await errorsOf(page, FIRST);
   expect(errors, errors.join("\n")).toEqual([]);
 });
-test("K460-UI-012 描き直し（後半 23 の状態）：pageerror と hydration のお知らせが 0", async ({ page }) => {
+test("K460-UI-012 描き直し（後半 25 の状態）：pageerror と hydration のお知らせが 0", async ({ page }) => {
   test.setTimeout(240_000);
   const errors = await errorsOf(page, SECOND);
   expect(errors, errors.join("\n")).toEqual([]);
