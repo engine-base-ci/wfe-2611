@@ -149,7 +149,10 @@ _EXCLUDED_BY_REASON: dict[str, tuple[str, ...]] = {
         "revokeOtherSessions", "disableTwoFactor", "confirmTwoFactor", "startTwoFactor",
     ),
     "ワークスペースの出入り・切り替え（つなぎはワークスペースごと・入る抜けるは認証の側）": (
-        "leaveWorkspace", "switchWorkspace", "listMyInvitations",
+        "leaveWorkspace", "switchWorkspace", "listMyInvitations", "acceptMyInvitation", "createMyWorkspace",
+    ),
+    "外枠の自分だけの印（左のメニューのお気に入り）。Claude から変える用が無い（K-1918）": (
+        "setScopeFavorite", "unsetScopeFavorite",
     ),
     "画像の見た目（顔・会社の印）。Claude から変える用が薄い・画像を Claude の中で確かめられない": (
         "uploadAvatar", "uploadWorkspaceLogo",
