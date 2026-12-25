@@ -2939,7 +2939,10 @@
     "E-145 custom_field_kinds",
     "E-146 ticket_field_values",
     "E-115 handover_rules",
-    "E-091 invitations"
+    "E-091 invitations",
+    "E-058 permissions",
+    "E-006 clones",
+    "E-073 security_events"
    ],
    "related_apis": [
     "GET /api/tickets",
@@ -3039,7 +3042,11 @@
     "GET /api/tickets/:id/claude-run",
     "POST /api/tickets/:id/claude-run",
     "POST /api/action_runs/:id/progress",
-    "POST /api/action_runs/:id/result"
+    "POST /api/action_runs/:id/result",
+    "POST /api/me/invitations/:id/accept",
+    "POST /api/me/workspaces",
+    "PUT /api/scopes/:id/favorite",
+    "DELETE /api/scopes/:id/favorite"
    ],
    "access_roles": [
     "R1",
@@ -11184,6 +11191,30 @@
      "role": "action",
      "method": "POST",
      "path_draft": "/api/action_runs/:id/result"
+    },
+    {
+     "act": "A03",
+     "role": "action",
+     "method": "POST",
+     "path_draft": "/api/me/invitations/:id/accept"
+    },
+    {
+     "act": "A01",
+     "role": "action",
+     "method": "POST",
+     "path_draft": "/api/me/workspaces"
+    },
+    {
+     "act": "A58",
+     "role": "action",
+     "method": "PUT",
+     "path_draft": "/api/scopes/:id/favorite"
+    },
+    {
+     "act": "A58",
+     "role": "action",
+     "method": "DELETE",
+     "path_draft": "/api/scopes/:id/favorite"
     }
    ]
   },
@@ -11880,16 +11911,20 @@
     "today",
     "clone-thread",
     "clone-chat",
-    "import"
+    "import",
+    "tickets"
    ],
    "used_by_features": [
     "F-001",
     "F-004",
+    "F-005",
     "F-006",
     "F-010",
     "F-011",
     "F-013",
     "F-017",
+    "F-021",
+    "F-023",
     "F-024"
    ]
   },
@@ -12783,6 +12818,7 @@
     "ops-tenant",
     "ops-audit",
     "member-detail",
+    "tickets",
     "layers"
    ],
    "used_by_features": [
@@ -12790,15 +12826,19 @@
     "F-002",
     "F-003",
     "F-004",
+    "F-005",
     "F-006",
     "F-008",
     "F-010",
     "F-011",
     "F-012",
+    "F-013",
     "F-016",
     "F-017",
     "F-019",
-    "F-023"
+    "F-021",
+    "F-023",
+    "F-024"
    ]
   },
   {
@@ -13070,9 +13110,11 @@
     "ops-tenant",
     "ops-review",
     "ops-audit",
-    "member-detail"
+    "member-detail",
+    "tickets"
    ],
    "used_by_features": [
+    "F-001",
     "F-003",
     "F-004",
     "F-005",
@@ -13080,10 +13122,13 @@
     "F-007",
     "F-010",
     "F-012",
+    "F-013",
     "F-016",
     "F-017",
     "F-019",
-    "F-023"
+    "F-021",
+    "F-023",
+    "F-024"
    ]
   },
   {
@@ -14721,6 +14766,7 @@
     "E-055",
     "E-058",
     "E-061",
+    "E-073",
     "E-075",
     "E-080",
     "E-081",
@@ -14944,6 +14990,7 @@
     "E-001",
     "E-002",
     "E-004",
+    "E-006",
     "E-007",
     "E-011",
     "E-018",
@@ -14962,6 +15009,7 @@
     "E-050",
     "E-051",
     "E-052",
+    "E-058",
     "E-061",
     "E-073",
     "E-075",
@@ -15526,7 +15574,9 @@
     "E-051",
     "E-052",
     "E-055",
+    "E-058",
     "E-061",
+    "E-073",
     "E-075",
     "E-080",
     "E-091",
@@ -15885,6 +15935,7 @@
     "E-001",
     "E-002",
     "E-004",
+    "E-006",
     "E-037",
     "E-038",
     "E-039",
@@ -15894,7 +15945,9 @@
     "E-050",
     "E-051",
     "E-052",
+    "E-058",
     "E-061",
+    "E-073",
     "E-075",
     "E-080",
     "E-091",
@@ -15989,6 +16042,7 @@
     "E-001",
     "E-002",
     "E-004",
+    "E-006",
     "E-037",
     "E-038",
     "E-039",
@@ -16068,7 +16122,9 @@
     "E-050",
     "E-051",
     "E-052",
+    "E-058",
     "E-061",
+    "E-073",
     "E-075",
     "E-080",
     "E-091",

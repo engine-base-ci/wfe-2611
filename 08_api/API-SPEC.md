@@ -165,213 +165,217 @@
 | EP-150 | POST | `/api/v1/me/email-change` | 作成・実行（me）— 自分のアカウント・端末・テナント・使用量を整える | A74 | 1 | member | C2 | 401 403 409 422 429 502 413 429 403 403 503 |
 | EP-151 | POST | `/api/v1/me/email-change/verify` | 作成・実行（me）— 自分のアカウント・端末・テナント・使用量を整える | A74 | 1 | member | C2 | 401 403 409 422 413 429 403 403 503 |
 | EP-152 | GET | `/api/v1/me/invitations` | 取得（me）— 自分のアカウント・端末・テナント・使用量を整える | A74 | 1 | member |  | 401 403 422 429 403 403 503 |
-| EP-153 | GET | `/api/v1/me/notification-settings` | 取得（me）— 自分のアカウント・端末・テナント・使用量を整える | A74 | 1 | member |  | 401 403 422 404 429 403 403 503 |
-| EP-154 | PATCH | `/api/v1/me/notification-settings` | 更新（me）— 自分のアカウント・端末・テナント・使用量を整える | A74 | 1 | member | C2 | 401 403 422 404 409 413 429 403 403 503 |
-| EP-155 | POST | `/api/v1/me/notification-settings/copy` | 作成・実行（me）— 自分のアカウント・端末・テナント・使用量を整える | A74 | 1 | member | C2 | 401 403 409 422 404 413 429 403 403 503 |
-| EP-156 | PATCH | `/api/v1/me/passkeys/:id` | 更新（me）— パスキーを設定する（パスワードの人は 2 段階認証を設定 | A97 | 1 | member | C2 C8 | 401 403 404 422 413 429 403 403 503 |
-| EP-157 | DELETE | `/api/v1/me/passkeys/:id` | 削除（me）— パスキーを設定する（パスワードの人は 2 段階認証を設定 | A97 | 1 | member | C2 C8 | 401 403 404 422 409 429 403 403 503 |
-| EP-158 | POST | `/api/v1/me/password` | 作成・実行（me）— パスキーを設定する（パスワードの人は 2 段階認証 | A97 | 1 | member | C2 C8 | 401 403 409 422 413 429 403 403 503 |
-| EP-159 | PATCH | `/api/v1/me/password` | 更新（me）— パスキーを設定する（パスワードの人は 2 段階認証を設定 | A97 | 1 | member | C2 C8 | 401 403 422 503 413 429 403 403 503 |
-| EP-160 | GET | `/api/v1/me/security` | 取得（me）— 2段階認証を設定する／パスキーを設定する（パスワードの人 | A04 A97 | 1 | member | C8 | 401 403 422 429 403 503 |
-| EP-161 | GET | `/api/v1/me/sessions` | 取得（me）— 自分のアカウント・端末・テナント・使用量を整える | A74 | 1 | member |  | 401 403 422 429 403 403 503 |
-| EP-162 | DELETE | `/api/v1/me/sessions/:id` | 削除（me）— 自分のアカウント・端末・テナント・使用量を整える | A74 | 1 | member | C2 | 401 403 404 422 409 429 403 403 503 |
-| EP-163 | POST | `/api/v1/me/sessions/revoke-others` | 作成・実行（me）— 自分のアカウント・端末・テナント・使用量を整える | A74 | 1 | member | C2 | 401 403 409 422 413 429 403 403 503 |
-| EP-164 | GET | `/api/v1/me/setup-tasks` | 取得（me）— 自分のアカウント・端末・テナント・使用量を整える | A74 | 1 | member |  | 401 403 422 429 403 403 503 |
-| EP-165 | POST | `/api/v1/me/setup-tasks/dismiss` | 作成・実行（me）— 自分のアカウント・端末・テナント・使用量を整える | A74 | 1 | member | C2 | 401 403 409 422 413 429 403 403 503 |
-| EP-166 | GET | `/api/v1/me/ticket-drafts` | 取得（me）— チケットを作る（画面で・下書きから） | A99 | 1 | member |  | 401 403 422 429 403 403 503 |
-| EP-167 | POST | `/api/v1/me/ticket-drafts` | 作成・実行（me）— チケットを作る（画面で・下書きから） | A99 | 1 | member | C2 | 401 403 409 422 413 429 403 403 503 |
-| EP-168 | DELETE | `/api/v1/me/two-factor` | 削除（me）— 2段階認証を設定する | A04 | 1 | member | C2 C8 | 401 403 429 403 403 503 |
-| EP-169 | POST | `/api/v1/me/two-factor/confirm` | 作成・実行（me）— 2段階認証を設定する | A04 | 1 | member | C2 C8 | 401 403 409 422 413 429 403 503 |
-| EP-170 | POST | `/api/v1/me/two-factor/enable` | 作成・実行（me）— 2段階認証を設定する | A04 | 1 | member | C2 C8 | 401 403 409 422 413 429 403 503 |
-| EP-171 | GET | `/api/v1/me/usage` | 取得（me）— 自分のAIの使用量（サブスクの 5 時間の枠・週の枠とい | A94 | 1 | member |  | 401 403 422 429 403 403 503 |
-| EP-172 | DELETE | `/api/v1/me/workspaces/:id` | 削除（me）— 自分のアカウント・端末・テナント・使用量を整える | A74 | 1 | member | C2 | 401 403 404 422 409 409 429 403 403 503 |
-| EP-173 | POST | `/api/v1/me/workspaces/:id/switch` | 作成・実行（me）— 自分のアカウント・端末・テナント・使用量を整える | A74 | 1 | member | C2 | 401 403 404 409 422 413 429 403 403 503 |
-| EP-174 | GET | `/api/v1/members` | 取得（members）— 振り分ける（責任者・期限・分類・親）。AI と | A103 | 1 | member |  | 401 403 422 429 403 403 503 |
-| EP-175 | GET | `/api/v1/members/:id` | 取得（members）— メンバーの所属（兼務）・権限を決める | A61 | 1 | member |  | 401 403 404 422 429 403 403 503 |
-| EP-176 | PATCH | `/api/v1/members/:id/groups` | 更新（members）— メンバーの所属（兼務）・権限を決める | A61 | 1 | member | C2 | 401 403 404 422 403 404 409 409 409 503 413 429 403 403 503 |
-| EP-177 | POST | `/api/v1/members/:id/remove` | 作成・実行（members）— 抜ける人の依存を片付ける | A62 | 1 | member | C2 | 401 403 404 409 422 404 409 409 409 409 413 429 403 403 503 |
-| EP-178 | GET | `/api/v1/members/:id/remove-preview` | 取得（members）— 抜ける人の依存を片付ける | A62 | 1 | member |  | 401 403 404 422 429 403 403 503 |
-| EP-179 | POST | `/api/v1/members/:id/resume` | 作成・実行（members）— 抜ける人の依存を片付ける | A62 | 1 | member | C2 | 401 403 404 409 422 403 503 413 429 403 403 503 |
-| EP-180 | PATCH | `/api/v1/members/:id/role` | 更新（members）— メンバーの所属（兼務）・権限を決める | A61 | 1 | member | C2 | 401 403 404 422 403 404 409 409 409 503 413 429 403 403 503 |
-| EP-181 | POST | `/api/v1/members/:id/suspend` | 作成・実行（members）— 抜ける人の依存を片付ける | A62 | 1 | member | C2 | 401 403 404 409 422 403 409 409 503 413 429 403 403 503 |
-| EP-182 | POST | `/api/v1/members/:id/two-factor/reset` | 作成・実行（members）— 2段階認証を設定する | A04 | 2 | member | C2 C8 | 401 403 404 409 422 413 429 403 403 503 |
-| EP-183 | POST | `/api/v1/messages/:id/artifacts` | 作成・実行（messages）— 自分のAIの返事を成果物に書き出し、会 | A95 | 1 | member | C2 C4 | 401 403 404 409 422 413 429 403 403 503 |
-| EP-184 | GET | `/api/v1/notices` | 取得（notices）— 自分に届いたお知らせを新しい順に読む（本文と障 | A68 | 1 | member |  | 401 403 422 429 403 403 503 |
-| EP-185 | POST | `/api/v1/notices/:id/read` | 作成・実行（notices）— お知らせを見る | A68 | 1 | member | C2 | 401 403 404 409 422 413 429 403 403 503 |
-| EP-186 | GET | `/api/v1/notifications` | 取得（notifications）— 自分宛ての知らせを新しい順に見る（ | A109 | 1 | member |  | 401 403 422 409 429 403 403 503 |
-| EP-187 | PATCH | `/api/v1/notifications/:id` | 更新（notifications）— 知らせを見てチケットへ行く | A109 | 1 | member | C2 | 401 403 404 422 413 429 403 403 503 |
-| EP-188 | POST | `/api/v1/notifications/read-all` | 作成・実行（notifications）— 知らせを見てチケットへ行く | A109 | 1 | member | C2 | 401 403 409 422 413 429 403 403 503 |
-| EP-189 | GET | `/api/v1/ops/inquiries` | 取得（inquiries）— 運営の受信箱（箱と何について で絞る・数は | A70 | 1 | ops |  | 401 403 422 404 429 403 403 503 |
-| EP-190 | GET | `/api/v1/ops/inquiries/:id` | 取得（ops）— 問い合わせに答える | A70 | 1 | ops |  | 401 403 404 422 429 403 403 503 |
-| EP-191 | PATCH | `/api/v1/ops/inquiries/:id` | 更新（ops）— 問い合わせに答える | A70 | 1 | ops | C2 C6 | 401 403 404 422 409 409 413 429 403 403 503 |
-| EP-192 | POST | `/api/v1/ops/inquiries/:id/notes` | 作成・実行（ops）— 問い合わせに答える | A70 | 1 | ops | C2 C6 | 401 403 404 409 422 413 429 403 403 503 |
-| EP-193 | POST | `/api/v1/ops/inquiries/:id/replies` | 作成・実行（ops）— 問い合わせに答える | A70 | 1 | ops | C2 C6 | 401 403 404 409 422 413 429 403 403 503 |
-| EP-194 | GET | `/api/v1/ops/invoice-template` | 取得（ops）— 請求書を出し、入金を記録する | A72 | 1 | ops |  | 401 403 422 404 429 403 403 503 |
-| EP-195 | PUT | `/api/v1/ops/invoice-template` | 置き換え（ops）— 請求書を出し、入金を記録する | A72 | 1 | ops | C2 | 401 403 422 409 404 413 429 403 403 503 |
-| EP-196 | GET | `/api/v1/ops/invoices` | 取得（invoices）— 運営が月ごとの請求書を見る（お支払い待ち・払 | A72 | 1 | ops |  | 401 403 422 404 429 403 403 503 |
-| EP-197 | POST | `/api/v1/ops/invoices/:id/payments` | 作成・実行（ops）— 請求書を出し、入金を記録する | A72 | 1 | ops | C2 | 401 403 404 409 422 413 429 403 403 503 |
-| EP-198 | POST | `/api/v1/ops/invoices/issue` | 作成・実行（ops）— 請求書を出し、入金を記録する | A72 | 1 | ops | C2 C4 | 401 403 409 422 409 404 413 429 403 403 503 |
-| EP-199 | GET | `/api/v1/ops/mcp_plan_caps` | 取得（ops）— プランの値段・中身を変える案を作り、別の人が決める | A133 | 1 | ops | C4 | 401 403 422 404 429 403 403 503 |
-| EP-200 | PUT | `/api/v1/ops/mcp_plan_caps` | 置き換え（ops）— プランの値段・中身を変える案を作り、別の人が決める | A133 | 1 | ops | C2 C4 C6 | 401 403 422 409 404 413 429 403 403 503 |
-| EP-201 | POST | `/api/v1/ops/mcp_plan_caps/impact` | 作成・実行（ops）— プランの値段・中身を変える案を作り、別の人が決め | A133 | 1 | ops | C2 C4 C6 | 401 403 409 422 404 413 429 403 403 503 |
-| EP-202 | GET | `/api/v1/ops/members` | 取得（ops_members）— 生きている運営の人を作った順に見る（で | A134 | 1 | ops | C4 | 401 403 422 429 403 403 503 |
-| EP-203 | POST | `/api/v1/ops/members` | 作成・実行（ops）— 運営の人を足し、できることを決める | A134 | 1 | ops | C2 C4 | 401 403 409 422 409 503 413 429 403 403 503 |
-| EP-204 | PATCH | `/api/v1/ops/members/:id` | 更新（ops）— 運営の人を足し、できることを決める | A134 | 1 | ops | C2 C4 | 401 403 404 422 409 409 413 429 403 403 503 |
-| EP-205 | DELETE | `/api/v1/ops/members/:id` | 削除（ops）— 運営の人を足し、できることを決める | A134 | 1 | ops | C2 C4 | 401 403 404 422 409 409 429 403 403 503 |
-| EP-206 | GET | `/api/v1/ops/notices` | 取得（notices）— 運営のお知らせを新しい順に見る（下書き・予定・ | A71 | 1 | ops |  | 401 403 422 429 403 403 503 |
-| EP-207 | POST | `/api/v1/ops/notices` | 作成・実行（ops）— お知らせを出す | A71 | 1 | ops | C2 C6 | 401 403 409 422 404 413 429 403 403 503 |
-| EP-208 | GET | `/api/v1/ops/notices/:id` | 取得（ops）— お知らせを出す | A71 | 1 | ops |  | 401 403 404 422 429 403 403 503 |
-| EP-209 | PATCH | `/api/v1/ops/notices/:id` | 更新（ops）— お知らせを出す | A71 | 1 | ops | C2 C6 | 401 403 404 422 409 409 413 429 403 403 503 |
-| EP-210 | POST | `/api/v1/ops/notices/:id/publish` | 作成・実行（ops）— お知らせを出す | A71 | 1 | ops | C2 C6 | 401 403 404 409 422 409 413 429 403 403 503 |
-| EP-211 | POST | `/api/v1/ops/notices/:id/updates` | 作成・実行（ops）— お知らせを出す | A71 | 1 | ops | C2 C6 | 401 403 404 409 422 409 413 429 403 403 503 |
-| EP-212 | GET | `/api/v1/ops/operations` | 取得（ops）— 操作の版を見る（読むだけ） | A80 | 1 | ops |  | 401 403 422 404 429 403 403 503 |
-| EP-213 | DELETE | `/api/v1/ops/peeks/:id` | 削除（ops）— ワークスペースの 1 社を扱う（いまの状態・メンバー・ | A64 | 1 | ops | C2 | 401 403 404 422 409 429 403 403 503 |
-| EP-214 | GET | `/api/v1/ops/plan_history` | 取得（ops）— プランの値段・中身を変える案を作り、別の人が決める | A133 | 1 | ops | C4 | 401 403 422 429 403 403 503 |
-| EP-215 | GET | `/api/v1/ops/plan_proposals` | 取得（ops）— プランの値段・中身を変える案を作り、別の人が決める | A133 | 1 | ops | C4 | 401 403 422 429 403 403 503 |
-| EP-216 | POST | `/api/v1/ops/plan_proposals` | 作成・実行（ops）— プランの値段・中身を変える案を作り、別の人が決め | A133 | 1 | ops | C2 C4 C6 | 401 403 409 422 409 413 429 403 403 503 |
-| EP-217 | PATCH | `/api/v1/ops/plan_proposals/:id` | 更新（ops）— プランの値段・中身を変える案を作り、別の人が決める | A133 | 1 | ops | C2 C4 C6 | 401 403 404 422 409 409 413 429 403 403 503 |
-| EP-218 | POST | `/api/v1/ops/plan_proposals/:id/decide` | 作成・実行（ops）— プランの値段・中身を変える案を作り、別の人が決め | A133 | 1 | ops | C2 C4 C6 | 401 403 404 409 422 409 413 429 403 403 503 |
-| EP-219 | GET | `/api/v1/ops/plan_proposals/:id/impact` | 取得（ops）— プランの値段・中身を変える案を作り、別の人が決める | A133 | 1 | ops | C4 | 401 403 404 422 429 403 403 503 |
-| EP-220 | POST | `/api/v1/ops/plan_proposals/:id/return` | 作成・実行（ops）— プランの値段・中身を変える案を作り、別の人が決め | A133 | 1 | ops | C2 C4 C6 | 401 403 404 409 422 409 413 429 403 403 503 |
-| EP-221 | POST | `/api/v1/ops/plan_proposals/:id/submit` | 作成・実行（ops）— プランの値段・中身を変える案を作り、別の人が決め | A133 | 1 | ops | C2 C4 C6 | 401 403 404 409 422 413 429 403 403 503 |
-| EP-222 | GET | `/api/v1/ops/plans` | 取得（ops）— プランの値段・中身を変える案を作り、別の人が決める | A133 | 1 | ops | C4 | 401 403 422 429 403 403 503 |
-| EP-223 | GET | `/api/v1/ops/pwned` | 取得（security_events）— 照合が使えなかった登録の会社を | A138 | 1 | ops |  | 401 403 422 404 429 403 403 503 |
-| EP-224 | POST | `/api/v1/ops/pwned/pending/ack` | 作成・実行（ops）— パスワードの照合が使えなかった登録を確かめる（件 | A138 | 1 | ops | C2 | 401 403 409 422 503 404 413 429 403 403 503 |
-| EP-225 | GET | `/api/v1/ops/shell` | 取得（ops）— 各ワークスペースの様子を見る（気にかける） | A60 | 1 | ops |  | 401 403 422 404 429 403 403 503 |
-| EP-226 | GET | `/api/v1/ops/templates` | 取得（distributions）— 運営のひな形（種別・状態・項目）を | A128 | 1 | ops |  | 401 403 422 429 403 403 503 |
-| EP-227 | GET | `/api/v1/ops/templates/:id` | 取得（ops）— ひな形（層・マスタ）を作って配る | A128 | 1 | ops |  | 401 403 404 422 429 403 403 503 |
-| EP-228 | POST | `/api/v1/ops/templates/:id/versions` | 作成・実行（ops）— ひな形（層・マスタ）を作って配る | A128 | 1 | ops | C2 C6 | 401 403 404 409 422 409 413 429 403 403 503 |
-| EP-229 | GET | `/api/v1/ops/workspaces` | 取得（tenants）— 全社の一覧（名前・管理者のメールで探す・気にか | A60 | 1 | ops |  | 401 403 422 404 429 403 403 503 |
-| EP-230 | GET | `/api/v1/ops/workspaces/:id` | 取得（ops）— ワークスペースの 1 社を扱う（いまの状態・メンバー・ | A64 | 1 | ops |  | 401 403 404 422 429 403 403 503 |
-| EP-231 | GET | `/api/v1/ops/workspaces/:id/audit` | 取得（ops_audit_events）— 1 社についての運営の人の操 | A64 | 1 | ops |  | 401 403 404 422 429 403 403 503 |
-| EP-232 | GET | `/api/v1/ops/workspaces/:id/billing` | 取得（ops）— ワークスペースの 1 社を扱う（いまの状態・メンバー・ | A64 | 1 | ops |  | 401 403 404 422 429 403 403 503 |
-| EP-233 | GET | `/api/v1/ops/workspaces/:id/inquiries` | 取得（ops）— ワークスペースの 1 社を扱う（いまの状態・メンバー・ | A64 | 1 | ops |  | 401 403 404 422 429 403 403 503 |
-| EP-234 | GET | `/api/v1/ops/workspaces/:id/members` | 取得（ops）— ワークスペースの 1 社を扱う（いまの状態・メンバー・ | A64 | 1 | ops |  | 401 403 404 422 429 403 403 503 |
-| EP-235 | POST | `/api/v1/ops/workspaces/:id/members/:mid/resend-verification` | 作成・実行（ops）— ワークスペースの 1 社を扱う（いまの状態・メン | A64 | 1 | ops | C2 | 401 403 404 409 422 413 429 403 403 503 |
-| EP-236 | POST | `/api/v1/ops/workspaces/:id/notices` | 作成・実行（ops）— ワークスペースの 1 社を扱う（いまの状態・メン | A64 | 1 | ops | C2 | 401 403 404 409 422 413 429 403 403 503 |
-| EP-237 | POST | `/api/v1/ops/workspaces/:id/peeks` | 作成・実行（ops）— ワークスペースの 1 社を扱う（いまの状態・メン | A64 | 1 | ops | C2 | 401 403 404 409 422 413 429 403 403 503 |
-| EP-238 | POST | `/api/v1/ops/workspaces/:id/plan` | 作成・実行（ops）— ワークスペースの 1 社を扱う（いまの状態・メン | A64 | 1 | ops | C2 | 401 403 404 409 422 413 429 403 403 503 |
-| EP-239 | POST | `/api/v1/ops/workspaces/:id/pwned/ack` | 作成・実行（ops）— パスワードの照合が使えなかった登録を確かめる（件 | A138 | 1 | ops | C2 | 401 403 404 409 422 503 413 429 403 403 503 |
-| EP-240 | POST | `/api/v1/ops/workspaces/:id/resume` | 作成・実行（ops）— ワークスペースを止める・再開する（理由・先に知ら | A127 | 1 | ops | C2 | 401 403 404 409 422 413 429 403 403 503 |
-| EP-241 | POST | `/api/v1/ops/workspaces/:id/stop` | 作成・実行（ops）— ワークスペースを止める・再開する（理由・先に知ら | A127 | 1 | ops | C2 | 401 403 404 409 422 409 413 429 403 403 503 |
-| EP-242 | GET | `/api/v1/portal` | 取得（portal）— 見せてもらったチケットを見る | A125 | 1 | client |  | 401 403 422 404 429 403 403 503 |
-| EP-243 | POST | `/api/v1/portal/attachments` | 作成・実行（portal）— 依頼を出す・やり取りする | A124 | 1 | client | C2 C6 | 401 403 409 422 422 503 413 429 403 403 503 |
-| EP-244 | GET | `/api/v1/portal/notices` | 取得（portal）— 見せてもらったチケットを見る | A125 | 1 | client |  | 401 403 422 404 429 403 403 503 |
-| EP-245 | POST | `/api/v1/portal/requests` | 作成・実行（portal）— 依頼を出す・やり取りする | A124 | 1 | client | C2 C6 | 401 403 409 422 404 413 429 403 403 503 |
-| EP-246 | GET | `/api/v1/portal/requests/:id` | 取得（portal）— 依頼を出す・やり取りする | A124 | 1 | client |  | 401 403 404 422 429 403 403 503 |
-| EP-247 | POST | `/api/v1/portal/requests/:id/messages` | 作成・実行（portal）— 依頼を出す・やり取りする | A124 | 1 | client | C2 C6 | 401 403 404 409 422 413 429 403 403 503 |
-| EP-248 | POST | `/api/v1/portal/requests/questions` | 作成・実行（portal）— 依頼を出す・やり取りする | A124 | 1 | client | C2 C6 | 401 403 409 422 413 429 403 403 503 |
-| EP-249 | GET | `/api/v1/portal/tickets/:id` | 取得（portal）— 見せてもらったチケットを見る | A125 | 1 | client |  | 401 403 404 422 429 403 403 503 |
-| EP-250 | POST | `/api/v1/portal/tickets/:id/messages` | 作成・実行（portal）— 見せてもらったチケットを見る | A125 | 1 | client | C2 | 401 403 404 409 422 413 429 403 403 503 |
-| EP-251 | GET | `/api/v1/saved_views` | 取得（saved_views）— 保存した検索条件を名前の順に開く（自分 | A58 | 1 | member |  | 401 403 422 503 429 403 403 503 |
-| EP-252 | POST | `/api/v1/saved_views` | 作成・実行（saved_views）— 見え方を切り替える（一覧と詳細・ | A58 | 1 | member | C2 | 401 403 409 422 404 409 422 503 413 429 403 403 503 |
-| EP-253 | PATCH | `/api/v1/saved_views/:id` | 更新（saved_views）— 見え方を切り替える（一覧と詳細・カレン | A58 | 1 | member | C2 | 401 403 404 422 409 409 422 413 429 403 403 503 |
-| EP-254 | DELETE | `/api/v1/saved_views/:id` | 削除（saved_views）— 見え方を切り替える（一覧と詳細・カレン | A58 | 1 | member | C2 | 401 403 404 422 429 403 403 503 |
-| EP-255 | GET | `/api/v1/scopes` | 取得（scopes）— グループを作る・直す（メンバーの中） | A117 | 1 | member |  | 401 403 422 429 403 403 503 |
-| EP-256 | POST | `/api/v1/scopes` | 作成・実行（scopes）— グループを作る・直す（メンバーの中） | A117 | 1 | member | C2 | 401 403 409 422 404 413 429 403 403 503 |
-| EP-257 | PATCH | `/api/v1/scopes/:id` | 更新（scopes）— グループを作る・直す（メンバーの中） | A117 | 1 | member | C2 | 401 403 404 422 409 503 413 429 403 403 503 |
-| EP-258 | GET | `/api/v1/scopes/:id/overview` | 取得（scopes）— 見え方を切り替える（一覧と詳細・カレンダー・ガン | A58 | 1 | member |  | 401 403 404 422 429 403 403 503 |
-| EP-259 | GET | `/api/v1/search` | 取得（search）— 探す（チケット・決定・自分の会話・ナレッジのペー | A21 | 1 | member |  | 401 403 422 429 403 403 503 |
-| EP-260 | GET | `/api/v1/service-status` | 取得（service-status）— お知らせを見る | A68 | 1 | member |  | 401 403 422 429 403 403 503 |
-| EP-261 | GET | `/api/v1/shell` | 取得（shell）— 見え方を切り替える（一覧と詳細・カレンダー・ガント | A58 | 1 | member |  | 401 403 422 429 403 403 503 |
-| EP-262 | PATCH | `/api/v1/test_specs/:id` | 更新（test_specs）— テスト仕様を作る（AI の案・抜けの点検 | A102 | 1 | member | C2 C3 | 401 403 404 422 409 409 409 409 503 413 429 502 403 403 503 |
-| EP-263 | DELETE | `/api/v1/test_specs/:id` | 削除（test_specs）— テスト仕様を作る（AI の案・抜けの点検 | A102 | 1 | member | C2 C3 | 401 403 404 422 409 409 503 429 502 403 403 503 |
-| EP-264 | GET | `/api/v1/ticket-field-master` | 取得（custom_fields）— 会社の項目を並びの順に全部見る（型 | A118 | 1 | member |  | 401 403 422 503 429 403 403 503 |
-| EP-265 | GET | `/api/v1/ticket-fields` | 取得（custom_fields）— その種別で出す会社の項目を並びの順 | A103 | 1 | member |  | 401 403 422 404 429 403 403 503 |
-| EP-266 | POST | `/api/v1/ticket-fields` | 作成・実行（ticket-fields）— チケットの設定を整える（種別 | A118 | 1 | member | C2 | 401 403 409 422 404 409 503 413 429 403 403 503 |
-| EP-267 | PATCH | `/api/v1/ticket-fields/:id` | 更新（ticket-fields）— チケットの設定を整える（種別・状態 | A118 | 1 | member | C2 | 401 403 404 422 409 409 409 409 503 413 429 403 403 503 |
-| EP-268 | DELETE | `/api/v1/ticket-fields/:id` | 削除（ticket-fields）— チケットの設定を整える（種別・状態 | A118 | 1 | member | C2 | 401 403 404 422 503 429 403 403 503 |
-| EP-269 | POST | `/api/v1/ticket-fields/order` | 作成・実行（ticket-fields）— チケットの設定を整える（種別 | A118 | 1 | member | C2 | 401 403 409 422 503 413 429 403 403 503 |
-| EP-270 | PATCH | `/api/v1/ticket_decisions/:id` | 更新（ticket_decisions）— 決定を記録する（AI の候補 | A108 | 1 | member | C2 | 401 403 404 422 409 503 413 429 403 403 503 |
-| EP-271 | POST | `/api/v1/ticket_draft_conversations` | 作成・実行（ticket_draft_conversations）— 自 | A20 A99 | 1 | member | C2 C3 C4 | 401 403 409 422 403 503 413 429 502 403 403 503 |
-| EP-272 | POST | `/api/v1/ticket_draft_conversations/:id/adopt` | 作成・実行（ticket_draft_conversations）— 自 | A20 A99 | 1 | member | C2 C3 C4 | 401 403 404 409 422 409 503 413 429 502 403 403 503 |
-| EP-273 | POST | `/api/v1/ticket_draft_conversations/:id/messages` | 作成・実行（ticket_draft_conversations）— 自 | A20 A99 | 1 | member | C2 C3 C4 | 401 403 404 409 422 403 409 409 503 413 429 502 403 403 503 |
-| EP-274 | PATCH | `/api/v1/ticket_handovers/:id` | 更新（ticket_handovers）— 渡されたものを受ける／断る（ | A110 | 2 | member | C2 C6 | 401 403 404 422 409 413 429 403 403 503 |
-| EP-275 | POST | `/api/v1/ticket_handovers/:id/claim` | 作成・実行（ticket_handovers）— 上から配る（人・グルー | A111 | 1 | member | C2 C6 | 401 403 404 409 422 413 429 403 403 503 |
-| EP-276 | POST | `/api/v1/ticket_handovers/:id/remind` | 作成・実行（ticket_handovers）— 上から配る（人・グルー | A111 A51 | 1 | member | C2 C6 | 401 403 404 409 422 413 429 403 403 503 |
-| EP-277 | POST | `/api/v1/ticket_handovers/:id/withdraw` | 作成・実行（ticket_handovers）— 上から配る（人・グルー | A111 A48 A51 | 1 | member | C2 C6 | 401 403 404 409 422 413 429 403 403 503 |
-| EP-278 | POST | `/api/v1/ticket_imports` | 作成・実行（ticket_imports）— チケットを作る（画面で・下 | A99 | 1 | member | C2 C4 | 401 403 409 422 413 429 403 403 503 |
-| EP-279 | GET | `/api/v1/ticket_imports/:id` | 取得（ticket_imports）— チケットを作る（画面で・下書きか | A99 | 1 | member |  | 401 403 404 422 429 403 403 503 |
-| EP-280 | POST | `/api/v1/ticket_imports/:id/commit` | 作成・実行（ticket_imports）— チケットを作る（画面で・下 | A99 | 1 | member | C2 | 401 403 404 409 422 413 429 403 403 503 |
-| EP-281 | GET | `/api/v1/ticket_kinds` | 取得（ticket_kinds）— 振り分ける（責任者・期限・分類・親） | A103 | 1 | member |  | 401 403 422 429 403 403 503 |
-| EP-282 | POST | `/api/v1/ticket_kinds` | 作成・実行（ticket_kinds）— チケットの設定を整える（種別・ | A118 | 1 | member | C2 | 401 403 409 422 409 503 413 429 403 403 503 |
-| EP-283 | PATCH | `/api/v1/ticket_kinds/:id` | 更新（ticket_kinds）— チケットの設定を整える（種別・状態・ | A118 | 1 | member | C2 | 401 403 404 422 409 503 413 429 403 403 503 |
-| EP-284 | DELETE | `/api/v1/ticket_kinds/:id` | 削除（ticket_kinds）— チケットの設定を整える（種別・状態・ | A118 | 1 | member | C2 | 401 403 404 422 409 409 503 429 403 403 503 |
-| EP-285 | POST | `/api/v1/ticket_kinds/order` | 作成・実行（ticket_kinds）— チケットの設定を整える（種別・ | A118 | 1 | member | C2 | 401 403 409 422 503 413 429 403 403 503 |
-| EP-286 | GET | `/api/v1/ticket_kinds/template-updates` | 取得（tenant_distributions）— 会社に届いていて、ま | A120 | 1 | member |  | 401 403 422 404 429 403 403 503 |
-| EP-287 | POST | `/api/v1/ticket_kinds/template-updates/:id/apply` | 作成・実行（ticket_kinds）— ひな形の新しい版を取り込む | A120 | 1 | member | C2 | 401 403 404 409 422 413 429 403 403 503 |
-| EP-288 | DELETE | `/api/v1/ticket_links/:id` | 削除（ticket_links）— 振り分ける（責任者・期限・分類・親） | A103 | 1 | member | C2 | 401 403 404 422 503 429 403 403 503 |
-| EP-289 | PATCH | `/api/v1/ticket_messages/:id` | 更新（ticket_messages）— チケットのスレッドで話す（@  | A107 | 1 | member | C2 C6 | 401 403 404 422 404 503 503 413 429 403 403 503 |
-| EP-290 | DELETE | `/api/v1/ticket_messages/:id` | 削除（ticket_messages）— チケットのスレッドで話す（@  | A107 | 1 | member | C2 C6 | 401 403 404 422 503 503 429 403 403 503 |
-| EP-291 | POST | `/api/v1/ticket_messages/:id/star` | 作成・実行（ticket_messages）— チケットのスレッドで話す | A107 | 1 | member | C2 C6 | 401 403 404 409 422 503 503 413 429 403 403 503 |
-| EP-292 | GET | `/api/v1/ticket_milestones` | 取得（ticket_milestones）— チケットの設定を整える（種 | A118 | 1 | member |  | 401 403 422 429 403 403 503 |
-| EP-293 | POST | `/api/v1/ticket_milestones` | 作成・実行（ticket_milestones）— チケットの設定を整え | A118 | 1 | member | C2 | 401 403 409 422 409 503 413 429 403 403 503 |
-| EP-294 | PATCH | `/api/v1/ticket_milestones/:id` | 更新（ticket_milestones）— チケットの設定を整える（種 | A118 | 1 | member | C2 | 401 403 404 422 409 503 413 429 403 403 503 |
-| EP-295 | DELETE | `/api/v1/ticket_milestones/:id` | 削除（ticket_milestones）— チケットの設定を整える（種 | A118 | 1 | member | C2 | 401 403 404 422 409 409 503 429 403 403 503 |
-| EP-296 | POST | `/api/v1/ticket_milestones/order` | 作成・実行（ticket_milestones）— チケットの設定を整え | A118 | 1 | member | C2 | 401 403 409 422 503 413 429 403 403 503 |
-| EP-297 | GET | `/api/v1/ticket_priorities` | 取得（ticket_priorities）— チケットの設定を整える（種 | A118 | 1 | member |  | 401 403 422 429 403 403 503 |
-| EP-298 | POST | `/api/v1/ticket_priorities` | 作成・実行（ticket_priorities）— チケットの設定を整え | A118 | 1 | member | C2 | 401 403 409 422 409 503 413 429 403 403 503 |
-| EP-299 | PATCH | `/api/v1/ticket_priorities/:id` | 更新（ticket_priorities）— チケットの設定を整える（種 | A118 | 1 | member | C2 | 401 403 404 422 409 409 503 413 429 403 403 503 |
-| EP-300 | DELETE | `/api/v1/ticket_priorities/:id` | 削除（ticket_priorities）— チケットの設定を整える（種 | A118 | 1 | member | C2 | 401 403 404 422 409 409 409 503 429 403 403 503 |
-| EP-301 | POST | `/api/v1/ticket_priorities/order` | 作成・実行（ticket_priorities）— チケットの設定を整え | A118 | 1 | member | C2 | 401 403 409 422 503 413 429 403 403 503 |
-| EP-302 | GET | `/api/v1/ticket_stages` | 取得（ticket_stages）— 振り分ける（責任者・期限・分類・親 | A103 | 1 | member |  | 401 403 422 429 403 403 503 |
-| EP-303 | POST | `/api/v1/ticket_stages` | 作成・実行（ticket_stages）— チケットの設定を整える（種別 | A118 | 1 | member | C2 | 401 403 409 422 409 503 413 429 403 403 503 |
-| EP-304 | PATCH | `/api/v1/ticket_stages/:id` | 更新（ticket_stages）— チケットの設定を整える（種別・状態 | A118 | 1 | member | C2 | 401 403 404 422 409 409 503 413 429 403 403 503 |
-| EP-305 | DELETE | `/api/v1/ticket_stages/:id` | 削除（ticket_stages）— チケットの設定を整える（種別・状態 | A118 | 1 | member | C2 | 401 403 404 422 409 409 503 429 403 403 503 |
-| EP-306 | POST | `/api/v1/ticket_stages/order` | 作成・実行（ticket_stages）— チケットの設定を整える（種別 | A118 | 1 | member | C2 | 401 403 409 422 409 503 413 429 403 403 503 |
-| EP-307 | GET | `/api/v1/tickets` | 取得（tickets）— チケットの一覧を見る（自分に関わるもの・すべて | A113 A58 A99 | 1 | member |  | 401 403 422 409 429 403 403 503 |
-| EP-308 | POST | `/api/v1/tickets` | 作成・実行（tickets）— 過去のチケットを複製して作る／見本のチケ | A129 A98 A99 | 1 | member | C2 | 401 403 409 422 404 409 409 409 409 409 409 404 409 404 409 409 409 413 429 403 403 503 |
-| EP-309 | GET | `/api/v1/tickets/:id` | 取得（tickets）— チケットの中身（区画）を書く・直す | A101 | 1 | member |  | 401 403 404 422 429 403 403 503 |
-| EP-310 | PATCH | `/api/v1/tickets/:id` | 更新（tickets）— 振り分ける（責任者・期限・分類・親）。AI と | A103 A113 A115 A17 | 1 | member | C2 | 401 403 404 422 409 409 409 409 409 409 409 409 409 409 409 409 409 409 409 409 409 409 409 409 422 422 422 503 503 404 409 409 413 429 403 403 503 |
-| EP-311 | DELETE | `/api/v1/tickets/:id` | 削除（tickets）— チケットを消す・アーカイブする（子孫の扱いを決 | A116 | 1 | member | C2 | 401 403 404 422 409 503 429 403 403 503 |
-| EP-312 | GET | `/api/v1/tickets/:id/agent-session` | 取得（tickets）— 自分の AI に指示する・相談する（会話・添付 | A20 | 1 | member | C4 | 401 403 404 422 503 429 502 403 403 503 |
-| EP-313 | POST | `/api/v1/tickets/:id/agent-session/apply` | 作成・実行（tickets）— チケットの中身（区画）を書く・直す | A101 | 1 | member | C2 | 401 403 404 409 422 413 429 403 403 503 |
-| EP-314 | POST | `/api/v1/tickets/:id/agent-session/messages` | 作成・実行（tickets）— 自分の AI に指示する・相談する（会話 | A20 A91 | 1 | member | C2 C3 C4 C5 | 401 403 404 409 422 409 503 413 429 502 403 403 503 |
-| EP-315 | GET | `/api/v1/tickets/:id/artifacts` | 取得（tickets）— チケットの中身（区画）を書く・直す | A101 | 1 | member |  | 401 403 404 422 429 403 403 503 |
-| EP-316 | POST | `/api/v1/tickets/:id/attachments` | 作成・実行（tickets）— チケットの中身（区画）を書く・直す | A101 | 1 | member | C2 C4 | 401 403 404 409 422 413 429 403 403 503 |
-| EP-317 | PATCH | `/api/v1/tickets/:id/body` | 更新（tickets）— チケットの中身（区画）を書く・直す | A101 | 1 | member | C2 | 401 403 404 422 409 409 503 413 429 403 403 503 |
-| EP-318 | GET | `/api/v1/tickets/:id/claude-run` | 取得（tickets）— AI に任せる | A104 | 1 | member |  | 401 403 404 422 503 429 502 403 403 503 |
-| EP-319 | POST | `/api/v1/tickets/:id/claude-run` | 作成・実行（tickets）— AI に任せる | A104 | 1 | member | C2 C3 C5 | 401 403 404 409 422 409 409 503 413 429 502 403 403 503 |
-| EP-320 | POST | `/api/v1/tickets/:id/complete` | 作成・実行（tickets）— 完了にする | A106 | 1 | member | C2 C6 | 401 403 404 409 422 409 422 503 413 429 403 403 503 |
-| EP-321 | GET | `/api/v1/tickets/:id/decisions` | 取得（ticket_decisions）— チケットの決定を見る（生きて | A108 | 1 | member |  | 401 403 404 422 429 403 403 503 |
-| EP-322 | POST | `/api/v1/tickets/:id/decisions` | 作成・実行（tickets）— 決定を記録する（AI の候補を確定・直接 | A108 | 1 | member | C2 | 401 403 404 409 422 503 413 429 403 403 503 |
-| EP-323 | POST | `/api/v1/tickets/:id/delegate` | 作成・実行（tickets）— AI に任せる | A104 | 1 | member | C2 C3 C5 | 401 403 404 409 422 409 413 429 502 403 403 503 |
-| EP-324 | GET | `/api/v1/tickets/:id/delete-preview` | 取得（tickets）— チケットを消す・アーカイブする（子孫の扱いを決 | A116 | 1 | member |  | 401 403 404 422 503 429 403 403 503 |
-| EP-325 | POST | `/api/v1/tickets/:id/dry-run` | 作成・実行（tickets）— 試し打ちする（宛先を自分に差し替えて確か | A105 | 1 | member | C1 C2 C6 | 401 403 404 409 422 409 409 409 503 413 429 502 403 403 503 |
-| EP-326 | GET | `/api/v1/tickets/:id/guest-shares` | 取得（tickets）— チケットをゲストのグループに見せる | A123 | 1 | member |  | 401 403 404 422 429 403 403 503 |
-| EP-327 | PATCH | `/api/v1/tickets/:id/guest-shares` | 更新（tickets）— チケットをゲストのグループに見せる | A123 | 1 | member | C2 C6 | 401 403 404 422 409 413 429 403 403 503 |
-| EP-328 | GET | `/api/v1/tickets/:id/handover-preview` | 取得（tickets）— 上から配る（人・グループへ）／引き継ぐ（他の人 | A111 A48 A51 | 1 | member |  | 401 403 404 422 429 403 403 503 |
-| EP-329 | GET | `/api/v1/tickets/:id/handovers` | 取得（ticket_handovers）— チケットの渡しの今と前の渡し | A110 A51 | 1 | member |  | 401 403 404 422 429 403 403 503 |
-| EP-330 | POST | `/api/v1/tickets/:id/handovers` | 作成・実行（tickets）— 上から配る（人・グループへ）／上へ上げる | A111 A112 A48 A51 | 1 | member | C2 C6 | 401 403 404 409 422 413 429 403 403 503 |
-| EP-331 | GET | `/api/v1/tickets/:id/item-changes` | 取得（ticket_messages）— 項目の変更の点と、比べる 2  | A101 | 1 | member |  | 401 403 404 422 404 503 429 403 403 503 |
-| EP-332 | POST | `/api/v1/tickets/:id/item-changes/restore` | 作成・実行（tickets）— チケットの中身（区画）を書く・直す | A101 | 1 | member | C2 | 401 403 404 409 422 404 409 409 503 413 429 403 403 503 |
-| EP-333 | GET | `/api/v1/tickets/:id/kind-change-preview` | 取得（tickets）— 振り分ける（責任者・期限・分類・親）。AI と | A103 | 1 | member |  | 401 403 404 422 429 403 403 503 |
-| EP-334 | GET | `/api/v1/tickets/:id/links` | 取得（ticket_links）— チケットのつながり（関連・派生元）を | A103 | 1 | member |  | 401 403 404 422 404 503 429 403 403 503 |
-| EP-335 | POST | `/api/v1/tickets/:id/links` | 作成・実行（tickets）— 振り分ける（責任者・期限・分類・親）。A | A103 | 1 | member | C2 | 401 403 404 409 422 404 503 413 429 403 403 503 |
-| EP-336 | POST | `/api/v1/tickets/:id/messages` | 作成・実行（tickets）— チケットのスレッドで話す（@ で知らせる | A107 | 1 | member | C2 C6 | 401 403 404 409 422 404 409 409 409 409 422 404 503 503 413 429 403 403 503 |
-| EP-337 | GET | `/api/v1/tickets/:id/references` | 取得（tickets）— チケットの中身（区画）を書く・直す | A101 | 1 | member |  | 401 403 404 422 429 403 403 503 |
-| EP-338 | POST | `/api/v1/tickets/:id/restore` | 作成・実行（tickets）— チケットを消す・アーカイブする（子孫の扱 | A116 | 2 | member | C2 | 401 403 404 409 422 503 413 429 403 403 503 |
-| EP-339 | GET | `/api/v1/tickets/:id/runs` | 取得（tickets）— AI に任せる | A104 | 1 | member |  | 401 403 404 422 429 502 403 403 503 |
-| EP-340 | GET | `/api/v1/tickets/:id/test-specs` | 取得（test_specs）— チケットの確認項目を作った順に見る（文・ | A102 | 1 | member |  | 401 403 404 422 429 502 403 403 503 |
-| EP-341 | POST | `/api/v1/tickets/:id/test-specs` | 作成・実行（tickets）— テスト仕様を作る（AI の案・抜けの点検 | A102 | 1 | member | C2 C3 | 401 403 404 409 422 503 413 429 502 403 403 503 |
-| EP-342 | POST | `/api/v1/tickets/:id/test-specs/lint` | 作成・実行（tickets）— テスト仕様を作る（AI の案・抜けの点検 | A102 | 1 | member | C2 C3 | 401 403 404 409 422 413 429 502 403 403 503 |
-| EP-343 | POST | `/api/v1/tickets/:id/test-specs/suggest` | 作成・実行（tickets）— テスト仕様を作る（AI の案・抜けの点検 | A102 | 1 | member | C2 C3 | 401 403 404 409 422 413 429 502 403 403 503 |
-| EP-344 | GET | `/api/v1/tickets/:id/timeline` | 取得（ticket_messages）— やり取りを新しい方から読む（前 | A107 | 1 | member |  | 401 403 404 422 429 403 403 503 |
-| EP-345 | POST | `/api/v1/tickets/:id/timeline/seen` | 作成・実行（tickets）— チケットのスレッドで話す（@ で知らせる | A107 | 1 | member | C2 C6 | 401 403 404 409 422 503 413 429 403 403 503 |
-| EP-346 | GET | `/api/v1/tickets/:id/versions` | 取得（ticket_section_versions）— 本文の版を新し | A101 | 1 | member |  | 401 403 404 422 404 503 429 403 403 503 |
-| EP-347 | POST | `/api/v1/tickets/:id/versions/:v/restore` | 作成・実行（tickets）— チケットの中身（区画）を書く・直す | A101 | 1 | member | C2 | 401 403 404 409 422 404 409 409 503 413 429 403 403 503 |
-| EP-348 | POST | `/api/v1/tickets/bulk` | 作成・実行（tickets）— 振り分ける（責任者・期限・分類・親）。A | A103 A113 | 1 | member | C2 | 401 403 409 422 413 429 403 403 503 |
-| EP-349 | GET | `/api/v1/workspace` | 取得（workspace）— 会社の設定を決める | A75 | 1 | member |  | 401 403 422 429 403 403 503 |
-| EP-350 | PATCH | `/api/v1/workspace` | 更新（workspace）— 会社の設定を決める | A75 | 1 | member | C2 | 401 403 422 413 429 403 403 503 |
-| EP-351 | GET | `/api/v1/workspace/billing` | 取得（workspace）— プラン・利用量・請求書を見る | A69 | 1 | member |  | 401 403 422 429 403 403 503 |
-| EP-352 | PATCH | `/api/v1/workspace/billing-contact` | 更新（workspace）— プラン・利用量・請求書を見る | A69 | 1 | member | C2 | 401 403 422 413 429 403 403 503 |
-| EP-353 | POST | `/api/v1/workspace/deletion` | 作成・実行（workspace）— 会社の設定を決める | A75 | 1 | member | C2 | 401 403 409 422 403 503 413 429 403 403 503 |
-| EP-354 | DELETE | `/api/v1/workspace/deletion` | 削除（workspace）— 会社の設定を決める | A75 | 1 | member | C2 | 401 403 403 409 503 429 403 403 503 |
-| EP-355 | POST | `/api/v1/workspace/logo` | 作成・実行（workspace）— 会社の設定を決める | A75 | 1 | member | C2 | 401 403 409 422 413 422 502 503 413 429 403 403 503 |
-| EP-356 | GET | `/api/v1/workspace/members` | 取得（workspace）— 人を招く（層・権限の束） | A36 | 1 | member |  | 401 403 422 429 403 403 503 |
-| EP-357 | PATCH | `/api/v1/workspace/permissions` | 更新（workspace）— 会社の設定を決める | A75 | 1 | member | C2 | 401 403 422 403 503 413 429 403 403 503 |
-| EP-358 | POST | `/api/v1/workspace/plan` | 作成・実行（workspace）— プラン・利用量・請求書を見る | A69 | 1 | member | C2 | 401 403 409 422 404 413 429 403 403 503 |
-| EP-359 | GET | `/api/v1/workspace/plans` | 取得（workspace）— プラン・利用量・請求書を見る | A69 | 1 | member |  | 401 403 422 429 403 403 503 |
+| EP-153 | POST | `/api/v1/me/invitations/:id/accept` | 作成・実行（me）— 招待を受けて参加する（今のアカウントで別のテナント | A03 | 1 | member | C2 | 401 403 404 409 422 410 503 413 429 403 403 503 |
+| EP-154 | GET | `/api/v1/me/notification-settings` | 取得（me）— 自分のアカウント・端末・テナント・使用量を整える | A74 | 1 | member |  | 401 403 422 404 429 403 403 503 |
+| EP-155 | PATCH | `/api/v1/me/notification-settings` | 更新（me）— 自分のアカウント・端末・テナント・使用量を整える | A74 | 1 | member | C2 | 401 403 422 404 409 413 429 403 403 503 |
+| EP-156 | POST | `/api/v1/me/notification-settings/copy` | 作成・実行（me）— 自分のアカウント・端末・テナント・使用量を整える | A74 | 1 | member | C2 | 401 403 409 422 404 413 429 403 403 503 |
+| EP-157 | PATCH | `/api/v1/me/passkeys/:id` | 更新（me）— パスキーを設定する（パスワードの人は 2 段階認証を設定 | A97 | 1 | member | C2 C8 | 401 403 404 422 413 429 403 403 503 |
+| EP-158 | DELETE | `/api/v1/me/passkeys/:id` | 削除（me）— パスキーを設定する（パスワードの人は 2 段階認証を設定 | A97 | 1 | member | C2 C8 | 401 403 404 422 409 429 403 403 503 |
+| EP-159 | POST | `/api/v1/me/password` | 作成・実行（me）— パスキーを設定する（パスワードの人は 2 段階認証 | A97 | 1 | member | C2 C8 | 401 403 409 422 413 429 403 403 503 |
+| EP-160 | PATCH | `/api/v1/me/password` | 更新（me）— パスキーを設定する（パスワードの人は 2 段階認証を設定 | A97 | 1 | member | C2 C8 | 401 403 422 503 413 429 403 403 503 |
+| EP-161 | GET | `/api/v1/me/security` | 取得（me）— 2段階認証を設定する／パスキーを設定する（パスワードの人 | A04 A97 | 1 | member | C8 | 401 403 422 429 403 503 |
+| EP-162 | GET | `/api/v1/me/sessions` | 取得（me）— 自分のアカウント・端末・テナント・使用量を整える | A74 | 1 | member |  | 401 403 422 429 403 403 503 |
+| EP-163 | DELETE | `/api/v1/me/sessions/:id` | 削除（me）— 自分のアカウント・端末・テナント・使用量を整える | A74 | 1 | member | C2 | 401 403 404 422 409 429 403 403 503 |
+| EP-164 | POST | `/api/v1/me/sessions/revoke-others` | 作成・実行（me）— 自分のアカウント・端末・テナント・使用量を整える | A74 | 1 | member | C2 | 401 403 409 422 413 429 403 403 503 |
+| EP-165 | GET | `/api/v1/me/setup-tasks` | 取得（me）— 自分のアカウント・端末・テナント・使用量を整える | A74 | 1 | member |  | 401 403 422 429 403 403 503 |
+| EP-166 | POST | `/api/v1/me/setup-tasks/dismiss` | 作成・実行（me）— 自分のアカウント・端末・テナント・使用量を整える | A74 | 1 | member | C2 | 401 403 409 422 413 429 403 403 503 |
+| EP-167 | GET | `/api/v1/me/ticket-drafts` | 取得（me）— チケットを作る（画面で・下書きから） | A99 | 1 | member |  | 401 403 422 429 403 403 503 |
+| EP-168 | POST | `/api/v1/me/ticket-drafts` | 作成・実行（me）— チケットを作る（画面で・下書きから） | A99 | 1 | member | C2 | 401 403 409 422 413 429 403 403 503 |
+| EP-169 | DELETE | `/api/v1/me/two-factor` | 削除（me）— 2段階認証を設定する | A04 | 1 | member | C2 C8 | 401 403 429 403 403 503 |
+| EP-170 | POST | `/api/v1/me/two-factor/confirm` | 作成・実行（me）— 2段階認証を設定する | A04 | 1 | member | C2 C8 | 401 403 409 422 413 429 403 503 |
+| EP-171 | POST | `/api/v1/me/two-factor/enable` | 作成・実行（me）— 2段階認証を設定する | A04 | 1 | member | C2 C8 | 401 403 409 422 413 429 403 503 |
+| EP-172 | GET | `/api/v1/me/usage` | 取得（me）— 自分のAIの使用量（サブスクの 5 時間の枠・週の枠とい | A94 | 1 | member |  | 401 403 422 429 403 403 503 |
+| EP-173 | POST | `/api/v1/me/workspaces` | 作成・実行（me）— アカウントを作る（会社名が空なら本人の名前で個人の | A01 | 1 | member | C2 | 401 403 409 422 503 413 429 403 403 503 |
+| EP-174 | DELETE | `/api/v1/me/workspaces/:id` | 削除（me）— 自分のアカウント・端末・テナント・使用量を整える | A74 | 1 | member | C2 | 401 403 404 422 409 409 429 403 403 503 |
+| EP-175 | POST | `/api/v1/me/workspaces/:id/switch` | 作成・実行（me）— 自分のアカウント・端末・テナント・使用量を整える | A74 | 1 | member | C2 | 401 403 404 409 422 413 429 403 403 503 |
+| EP-176 | GET | `/api/v1/members` | 取得（members）— 振り分ける（責任者・期限・分類・親）。AI と | A103 | 1 | member |  | 401 403 422 429 403 403 503 |
+| EP-177 | GET | `/api/v1/members/:id` | 取得（members）— メンバーの所属（兼務）・権限を決める | A61 | 1 | member |  | 401 403 404 422 429 403 403 503 |
+| EP-178 | PATCH | `/api/v1/members/:id/groups` | 更新（members）— メンバーの所属（兼務）・権限を決める | A61 | 1 | member | C2 | 401 403 404 422 403 404 409 409 409 503 413 429 403 403 503 |
+| EP-179 | POST | `/api/v1/members/:id/remove` | 作成・実行（members）— 抜ける人の依存を片付ける | A62 | 1 | member | C2 | 401 403 404 409 422 404 409 409 409 409 413 429 403 403 503 |
+| EP-180 | GET | `/api/v1/members/:id/remove-preview` | 取得（members）— 抜ける人の依存を片付ける | A62 | 1 | member |  | 401 403 404 422 429 403 403 503 |
+| EP-181 | POST | `/api/v1/members/:id/resume` | 作成・実行（members）— 抜ける人の依存を片付ける | A62 | 1 | member | C2 | 401 403 404 409 422 403 503 413 429 403 403 503 |
+| EP-182 | PATCH | `/api/v1/members/:id/role` | 更新（members）— メンバーの所属（兼務）・権限を決める | A61 | 1 | member | C2 | 401 403 404 422 403 404 409 409 409 503 413 429 403 403 503 |
+| EP-183 | POST | `/api/v1/members/:id/suspend` | 作成・実行（members）— 抜ける人の依存を片付ける | A62 | 1 | member | C2 | 401 403 404 409 422 403 409 409 503 413 429 403 403 503 |
+| EP-184 | POST | `/api/v1/members/:id/two-factor/reset` | 作成・実行（members）— 2段階認証を設定する | A04 | 2 | member | C2 C8 | 401 403 404 409 422 413 429 403 403 503 |
+| EP-185 | POST | `/api/v1/messages/:id/artifacts` | 作成・実行（messages）— 自分のAIの返事を成果物に書き出し、会 | A95 | 1 | member | C2 C4 | 401 403 404 409 422 413 429 403 403 503 |
+| EP-186 | GET | `/api/v1/notices` | 取得（notices）— 自分に届いたお知らせを新しい順に読む（本文と障 | A68 | 1 | member |  | 401 403 422 429 403 403 503 |
+| EP-187 | POST | `/api/v1/notices/:id/read` | 作成・実行（notices）— お知らせを見る | A68 | 1 | member | C2 | 401 403 404 409 422 413 429 403 403 503 |
+| EP-188 | GET | `/api/v1/notifications` | 取得（notifications）— 自分宛ての知らせを新しい順に見る（ | A109 | 1 | member |  | 401 403 422 409 429 403 403 503 |
+| EP-189 | PATCH | `/api/v1/notifications/:id` | 更新（notifications）— 知らせを見てチケットへ行く | A109 | 1 | member | C2 | 401 403 404 422 413 429 403 403 503 |
+| EP-190 | POST | `/api/v1/notifications/read-all` | 作成・実行（notifications）— 知らせを見てチケットへ行く | A109 | 1 | member | C2 | 401 403 409 422 413 429 403 403 503 |
+| EP-191 | GET | `/api/v1/ops/inquiries` | 取得（inquiries）— 運営の受信箱（箱と何について で絞る・数は | A70 | 1 | ops |  | 401 403 422 404 429 403 403 503 |
+| EP-192 | GET | `/api/v1/ops/inquiries/:id` | 取得（ops）— 問い合わせに答える | A70 | 1 | ops |  | 401 403 404 422 429 403 403 503 |
+| EP-193 | PATCH | `/api/v1/ops/inquiries/:id` | 更新（ops）— 問い合わせに答える | A70 | 1 | ops | C2 C6 | 401 403 404 422 409 409 413 429 403 403 503 |
+| EP-194 | POST | `/api/v1/ops/inquiries/:id/notes` | 作成・実行（ops）— 問い合わせに答える | A70 | 1 | ops | C2 C6 | 401 403 404 409 422 413 429 403 403 503 |
+| EP-195 | POST | `/api/v1/ops/inquiries/:id/replies` | 作成・実行（ops）— 問い合わせに答える | A70 | 1 | ops | C2 C6 | 401 403 404 409 422 413 429 403 403 503 |
+| EP-196 | GET | `/api/v1/ops/invoice-template` | 取得（ops）— 請求書を出し、入金を記録する | A72 | 1 | ops |  | 401 403 422 404 429 403 403 503 |
+| EP-197 | PUT | `/api/v1/ops/invoice-template` | 置き換え（ops）— 請求書を出し、入金を記録する | A72 | 1 | ops | C2 | 401 403 422 409 404 413 429 403 403 503 |
+| EP-198 | GET | `/api/v1/ops/invoices` | 取得（invoices）— 運営が月ごとの請求書を見る（お支払い待ち・払 | A72 | 1 | ops |  | 401 403 422 404 429 403 403 503 |
+| EP-199 | POST | `/api/v1/ops/invoices/:id/payments` | 作成・実行（ops）— 請求書を出し、入金を記録する | A72 | 1 | ops | C2 | 401 403 404 409 422 413 429 403 403 503 |
+| EP-200 | POST | `/api/v1/ops/invoices/issue` | 作成・実行（ops）— 請求書を出し、入金を記録する | A72 | 1 | ops | C2 C4 | 401 403 409 422 409 404 413 429 403 403 503 |
+| EP-201 | GET | `/api/v1/ops/mcp_plan_caps` | 取得（ops）— プランの値段・中身を変える案を作り、別の人が決める | A133 | 1 | ops | C4 | 401 403 422 404 429 403 403 503 |
+| EP-202 | PUT | `/api/v1/ops/mcp_plan_caps` | 置き換え（ops）— プランの値段・中身を変える案を作り、別の人が決める | A133 | 1 | ops | C2 C4 C6 | 401 403 422 409 404 413 429 403 403 503 |
+| EP-203 | POST | `/api/v1/ops/mcp_plan_caps/impact` | 作成・実行（ops）— プランの値段・中身を変える案を作り、別の人が決め | A133 | 1 | ops | C2 C4 C6 | 401 403 409 422 404 413 429 403 403 503 |
+| EP-204 | GET | `/api/v1/ops/members` | 取得（ops_members）— 生きている運営の人を作った順に見る（で | A134 | 1 | ops | C4 | 401 403 422 429 403 403 503 |
+| EP-205 | POST | `/api/v1/ops/members` | 作成・実行（ops）— 運営の人を足し、できることを決める | A134 | 1 | ops | C2 C4 | 401 403 409 422 409 503 413 429 403 403 503 |
+| EP-206 | PATCH | `/api/v1/ops/members/:id` | 更新（ops）— 運営の人を足し、できることを決める | A134 | 1 | ops | C2 C4 | 401 403 404 422 409 409 413 429 403 403 503 |
+| EP-207 | DELETE | `/api/v1/ops/members/:id` | 削除（ops）— 運営の人を足し、できることを決める | A134 | 1 | ops | C2 C4 | 401 403 404 422 409 409 429 403 403 503 |
+| EP-208 | GET | `/api/v1/ops/notices` | 取得（notices）— 運営のお知らせを新しい順に見る（下書き・予定・ | A71 | 1 | ops |  | 401 403 422 429 403 403 503 |
+| EP-209 | POST | `/api/v1/ops/notices` | 作成・実行（ops）— お知らせを出す | A71 | 1 | ops | C2 C6 | 401 403 409 422 404 413 429 403 403 503 |
+| EP-210 | GET | `/api/v1/ops/notices/:id` | 取得（ops）— お知らせを出す | A71 | 1 | ops |  | 401 403 404 422 429 403 403 503 |
+| EP-211 | PATCH | `/api/v1/ops/notices/:id` | 更新（ops）— お知らせを出す | A71 | 1 | ops | C2 C6 | 401 403 404 422 409 409 413 429 403 403 503 |
+| EP-212 | POST | `/api/v1/ops/notices/:id/publish` | 作成・実行（ops）— お知らせを出す | A71 | 1 | ops | C2 C6 | 401 403 404 409 422 409 413 429 403 403 503 |
+| EP-213 | POST | `/api/v1/ops/notices/:id/updates` | 作成・実行（ops）— お知らせを出す | A71 | 1 | ops | C2 C6 | 401 403 404 409 422 409 413 429 403 403 503 |
+| EP-214 | GET | `/api/v1/ops/operations` | 取得（ops）— 操作の版を見る（読むだけ） | A80 | 1 | ops |  | 401 403 422 404 429 403 403 503 |
+| EP-215 | DELETE | `/api/v1/ops/peeks/:id` | 削除（ops）— ワークスペースの 1 社を扱う（いまの状態・メンバー・ | A64 | 1 | ops | C2 | 401 403 404 422 409 429 403 403 503 |
+| EP-216 | GET | `/api/v1/ops/plan_history` | 取得（ops）— プランの値段・中身を変える案を作り、別の人が決める | A133 | 1 | ops | C4 | 401 403 422 429 403 403 503 |
+| EP-217 | GET | `/api/v1/ops/plan_proposals` | 取得（ops）— プランの値段・中身を変える案を作り、別の人が決める | A133 | 1 | ops | C4 | 401 403 422 429 403 403 503 |
+| EP-218 | POST | `/api/v1/ops/plan_proposals` | 作成・実行（ops）— プランの値段・中身を変える案を作り、別の人が決め | A133 | 1 | ops | C2 C4 C6 | 401 403 409 422 409 413 429 403 403 503 |
+| EP-219 | PATCH | `/api/v1/ops/plan_proposals/:id` | 更新（ops）— プランの値段・中身を変える案を作り、別の人が決める | A133 | 1 | ops | C2 C4 C6 | 401 403 404 422 409 409 413 429 403 403 503 |
+| EP-220 | POST | `/api/v1/ops/plan_proposals/:id/decide` | 作成・実行（ops）— プランの値段・中身を変える案を作り、別の人が決め | A133 | 1 | ops | C2 C4 C6 | 401 403 404 409 422 409 413 429 403 403 503 |
+| EP-221 | GET | `/api/v1/ops/plan_proposals/:id/impact` | 取得（ops）— プランの値段・中身を変える案を作り、別の人が決める | A133 | 1 | ops | C4 | 401 403 404 422 429 403 403 503 |
+| EP-222 | POST | `/api/v1/ops/plan_proposals/:id/return` | 作成・実行（ops）— プランの値段・中身を変える案を作り、別の人が決め | A133 | 1 | ops | C2 C4 C6 | 401 403 404 409 422 409 413 429 403 403 503 |
+| EP-223 | POST | `/api/v1/ops/plan_proposals/:id/submit` | 作成・実行（ops）— プランの値段・中身を変える案を作り、別の人が決め | A133 | 1 | ops | C2 C4 C6 | 401 403 404 409 422 413 429 403 403 503 |
+| EP-224 | GET | `/api/v1/ops/plans` | 取得（ops）— プランの値段・中身を変える案を作り、別の人が決める | A133 | 1 | ops | C4 | 401 403 422 429 403 403 503 |
+| EP-225 | GET | `/api/v1/ops/pwned` | 取得（security_events）— 照合が使えなかった登録の会社を | A138 | 1 | ops |  | 401 403 422 404 429 403 403 503 |
+| EP-226 | POST | `/api/v1/ops/pwned/pending/ack` | 作成・実行（ops）— パスワードの照合が使えなかった登録を確かめる（件 | A138 | 1 | ops | C2 | 401 403 409 422 503 404 413 429 403 403 503 |
+| EP-227 | GET | `/api/v1/ops/shell` | 取得（ops）— 各ワークスペースの様子を見る（気にかける） | A60 | 1 | ops |  | 401 403 422 404 429 403 403 503 |
+| EP-228 | GET | `/api/v1/ops/templates` | 取得（distributions）— 運営のひな形（種別・状態・項目）を | A128 | 1 | ops |  | 401 403 422 429 403 403 503 |
+| EP-229 | GET | `/api/v1/ops/templates/:id` | 取得（ops）— ひな形（層・マスタ）を作って配る | A128 | 1 | ops |  | 401 403 404 422 429 403 403 503 |
+| EP-230 | POST | `/api/v1/ops/templates/:id/versions` | 作成・実行（ops）— ひな形（層・マスタ）を作って配る | A128 | 1 | ops | C2 C6 | 401 403 404 409 422 409 413 429 403 403 503 |
+| EP-231 | GET | `/api/v1/ops/workspaces` | 取得（tenants）— 全社の一覧（名前・管理者のメールで探す・気にか | A60 | 1 | ops |  | 401 403 422 404 429 403 403 503 |
+| EP-232 | GET | `/api/v1/ops/workspaces/:id` | 取得（ops）— ワークスペースの 1 社を扱う（いまの状態・メンバー・ | A64 | 1 | ops |  | 401 403 404 422 429 403 403 503 |
+| EP-233 | GET | `/api/v1/ops/workspaces/:id/audit` | 取得（ops_audit_events）— 1 社についての運営の人の操 | A64 | 1 | ops |  | 401 403 404 422 429 403 403 503 |
+| EP-234 | GET | `/api/v1/ops/workspaces/:id/billing` | 取得（ops）— ワークスペースの 1 社を扱う（いまの状態・メンバー・ | A64 | 1 | ops |  | 401 403 404 422 429 403 403 503 |
+| EP-235 | GET | `/api/v1/ops/workspaces/:id/inquiries` | 取得（ops）— ワークスペースの 1 社を扱う（いまの状態・メンバー・ | A64 | 1 | ops |  | 401 403 404 422 429 403 403 503 |
+| EP-236 | GET | `/api/v1/ops/workspaces/:id/members` | 取得（ops）— ワークスペースの 1 社を扱う（いまの状態・メンバー・ | A64 | 1 | ops |  | 401 403 404 422 429 403 403 503 |
+| EP-237 | POST | `/api/v1/ops/workspaces/:id/members/:mid/resend-verification` | 作成・実行（ops）— ワークスペースの 1 社を扱う（いまの状態・メン | A64 | 1 | ops | C2 | 401 403 404 409 422 413 429 403 403 503 |
+| EP-238 | POST | `/api/v1/ops/workspaces/:id/notices` | 作成・実行（ops）— ワークスペースの 1 社を扱う（いまの状態・メン | A64 | 1 | ops | C2 | 401 403 404 409 422 413 429 403 403 503 |
+| EP-239 | POST | `/api/v1/ops/workspaces/:id/peeks` | 作成・実行（ops）— ワークスペースの 1 社を扱う（いまの状態・メン | A64 | 1 | ops | C2 | 401 403 404 409 422 413 429 403 403 503 |
+| EP-240 | POST | `/api/v1/ops/workspaces/:id/plan` | 作成・実行（ops）— ワークスペースの 1 社を扱う（いまの状態・メン | A64 | 1 | ops | C2 | 401 403 404 409 422 413 429 403 403 503 |
+| EP-241 | POST | `/api/v1/ops/workspaces/:id/pwned/ack` | 作成・実行（ops）— パスワードの照合が使えなかった登録を確かめる（件 | A138 | 1 | ops | C2 | 401 403 404 409 422 503 413 429 403 403 503 |
+| EP-242 | POST | `/api/v1/ops/workspaces/:id/resume` | 作成・実行（ops）— ワークスペースを止める・再開する（理由・先に知ら | A127 | 1 | ops | C2 | 401 403 404 409 422 413 429 403 403 503 |
+| EP-243 | POST | `/api/v1/ops/workspaces/:id/stop` | 作成・実行（ops）— ワークスペースを止める・再開する（理由・先に知ら | A127 | 1 | ops | C2 | 401 403 404 409 422 409 413 429 403 403 503 |
+| EP-244 | GET | `/api/v1/portal` | 取得（portal）— 見せてもらったチケットを見る | A125 | 1 | client |  | 401 403 422 404 429 403 403 503 |
+| EP-245 | POST | `/api/v1/portal/attachments` | 作成・実行（portal）— 依頼を出す・やり取りする | A124 | 1 | client | C2 C6 | 401 403 409 422 422 503 413 429 403 403 503 |
+| EP-246 | GET | `/api/v1/portal/notices` | 取得（portal）— 見せてもらったチケットを見る | A125 | 1 | client |  | 401 403 422 404 429 403 403 503 |
+| EP-247 | POST | `/api/v1/portal/requests` | 作成・実行（portal）— 依頼を出す・やり取りする | A124 | 1 | client | C2 C6 | 401 403 409 422 404 413 429 403 403 503 |
+| EP-248 | GET | `/api/v1/portal/requests/:id` | 取得（portal）— 依頼を出す・やり取りする | A124 | 1 | client |  | 401 403 404 422 429 403 403 503 |
+| EP-249 | POST | `/api/v1/portal/requests/:id/messages` | 作成・実行（portal）— 依頼を出す・やり取りする | A124 | 1 | client | C2 C6 | 401 403 404 409 422 413 429 403 403 503 |
+| EP-250 | POST | `/api/v1/portal/requests/questions` | 作成・実行（portal）— 依頼を出す・やり取りする | A124 | 1 | client | C2 C6 | 401 403 409 422 413 429 403 403 503 |
+| EP-251 | GET | `/api/v1/portal/tickets/:id` | 取得（portal）— 見せてもらったチケットを見る | A125 | 1 | client |  | 401 403 404 422 429 403 403 503 |
+| EP-252 | POST | `/api/v1/portal/tickets/:id/messages` | 作成・実行（portal）— 見せてもらったチケットを見る | A125 | 1 | client | C2 | 401 403 404 409 422 413 429 403 403 503 |
+| EP-253 | GET | `/api/v1/saved_views` | 取得（saved_views）— 保存した検索条件を名前の順に開く（自分 | A58 | 1 | member |  | 401 403 422 503 429 403 403 503 |
+| EP-254 | POST | `/api/v1/saved_views` | 作成・実行（saved_views）— 見え方を切り替える（一覧と詳細・ | A58 | 1 | member | C2 | 401 403 409 422 404 409 422 503 413 429 403 403 503 |
+| EP-255 | PATCH | `/api/v1/saved_views/:id` | 更新（saved_views）— 見え方を切り替える（一覧と詳細・カレン | A58 | 1 | member | C2 | 401 403 404 422 409 409 422 413 429 403 403 503 |
+| EP-256 | DELETE | `/api/v1/saved_views/:id` | 削除（saved_views）— 見え方を切り替える（一覧と詳細・カレン | A58 | 1 | member | C2 | 401 403 404 422 429 403 403 503 |
+| EP-257 | GET | `/api/v1/scopes` | 取得（scopes）— グループを作る・直す（メンバーの中） | A117 | 1 | member |  | 401 403 422 429 403 403 503 |
+| EP-258 | POST | `/api/v1/scopes` | 作成・実行（scopes）— グループを作る・直す（メンバーの中） | A117 | 1 | member | C2 | 401 403 409 422 404 413 429 403 403 503 |
+| EP-259 | PATCH | `/api/v1/scopes/:id` | 更新（scopes）— グループを作る・直す（メンバーの中） | A117 | 1 | member | C2 | 401 403 404 422 409 503 413 429 403 403 503 |
+| EP-260 | PUT | `/api/v1/scopes/:id/favorite` | 置き換え（scopes）— 見え方を切り替える（一覧と詳細・カレンダー・ | A58 | 1 | member | C2 | 401 403 404 422 413 429 403 403 503 |
+| EP-261 | DELETE | `/api/v1/scopes/:id/favorite` | 削除（scopes）— 見え方を切り替える（一覧と詳細・カレンダー・ガン | A58 | 1 | member | C2 | 401 403 404 422 429 403 403 503 |
+| EP-262 | GET | `/api/v1/scopes/:id/overview` | 取得（scopes）— 見え方を切り替える（一覧と詳細・カレンダー・ガン | A58 | 1 | member |  | 401 403 404 422 429 403 403 503 |
+| EP-263 | GET | `/api/v1/search` | 取得（search）— 探す（チケット・決定・自分の会話・ナレッジのペー | A21 | 1 | member |  | 401 403 422 429 403 403 503 |
+| EP-264 | GET | `/api/v1/service-status` | 取得（service-status）— お知らせを見る | A68 | 1 | member |  | 401 403 422 429 403 403 503 |
+| EP-265 | GET | `/api/v1/shell` | 取得（shell）— 見え方を切り替える（一覧と詳細・カレンダー・ガント | A58 | 1 | member |  | 401 403 422 429 403 403 503 |
+| EP-266 | PATCH | `/api/v1/test_specs/:id` | 更新（test_specs）— テスト仕様を作る（AI の案・抜けの点検 | A102 | 1 | member | C2 C3 | 401 403 404 422 409 409 409 409 503 413 429 502 403 403 503 |
+| EP-267 | DELETE | `/api/v1/test_specs/:id` | 削除（test_specs）— テスト仕様を作る（AI の案・抜けの点検 | A102 | 1 | member | C2 C3 | 401 403 404 422 409 409 503 429 502 403 403 503 |
+| EP-268 | GET | `/api/v1/ticket-field-master` | 取得（custom_fields）— 会社の項目を並びの順に全部見る（型 | A118 | 1 | member |  | 401 403 422 503 429 403 403 503 |
+| EP-269 | GET | `/api/v1/ticket-fields` | 取得（custom_fields）— その種別で出す会社の項目を並びの順 | A103 | 1 | member |  | 401 403 422 404 429 403 403 503 |
+| EP-270 | POST | `/api/v1/ticket-fields` | 作成・実行（ticket-fields）— チケットの設定を整える（種別 | A118 | 1 | member | C2 | 401 403 409 422 404 409 503 413 429 403 403 503 |
+| EP-271 | PATCH | `/api/v1/ticket-fields/:id` | 更新（ticket-fields）— チケットの設定を整える（種別・状態 | A118 | 1 | member | C2 | 401 403 404 422 409 409 409 409 503 413 429 403 403 503 |
+| EP-272 | DELETE | `/api/v1/ticket-fields/:id` | 削除（ticket-fields）— チケットの設定を整える（種別・状態 | A118 | 1 | member | C2 | 401 403 404 422 503 429 403 403 503 |
+| EP-273 | POST | `/api/v1/ticket-fields/order` | 作成・実行（ticket-fields）— チケットの設定を整える（種別 | A118 | 1 | member | C2 | 401 403 409 422 503 413 429 403 403 503 |
+| EP-274 | PATCH | `/api/v1/ticket_decisions/:id` | 更新（ticket_decisions）— 決定を記録する（AI の候補 | A108 | 1 | member | C2 | 401 403 404 422 409 503 413 429 403 403 503 |
+| EP-275 | POST | `/api/v1/ticket_draft_conversations` | 作成・実行（ticket_draft_conversations）— 自 | A20 A99 | 1 | member | C2 C3 C4 | 401 403 409 422 403 503 413 429 502 403 403 503 |
+| EP-276 | POST | `/api/v1/ticket_draft_conversations/:id/adopt` | 作成・実行（ticket_draft_conversations）— 自 | A20 A99 | 1 | member | C2 C3 C4 | 401 403 404 409 422 409 503 413 429 502 403 403 503 |
+| EP-277 | POST | `/api/v1/ticket_draft_conversations/:id/messages` | 作成・実行（ticket_draft_conversations）— 自 | A20 A99 | 1 | member | C2 C3 C4 | 401 403 404 409 422 403 409 409 503 413 429 502 403 403 503 |
+| EP-278 | PATCH | `/api/v1/ticket_handovers/:id` | 更新（ticket_handovers）— 渡されたものを受ける／断る（ | A110 | 2 | member | C2 C6 | 401 403 404 422 409 413 429 403 403 503 |
+| EP-279 | POST | `/api/v1/ticket_handovers/:id/claim` | 作成・実行（ticket_handovers）— 上から配る（人・グルー | A111 | 1 | member | C2 C6 | 401 403 404 409 422 413 429 403 403 503 |
+| EP-280 | POST | `/api/v1/ticket_handovers/:id/remind` | 作成・実行（ticket_handovers）— 上から配る（人・グルー | A111 A51 | 1 | member | C2 C6 | 401 403 404 409 422 413 429 403 403 503 |
+| EP-281 | POST | `/api/v1/ticket_handovers/:id/withdraw` | 作成・実行（ticket_handovers）— 上から配る（人・グルー | A111 A48 A51 | 1 | member | C2 C6 | 401 403 404 409 422 413 429 403 403 503 |
+| EP-282 | POST | `/api/v1/ticket_imports` | 作成・実行（ticket_imports）— チケットを作る（画面で・下 | A99 | 1 | member | C2 C4 | 401 403 409 422 413 429 403 403 503 |
+| EP-283 | GET | `/api/v1/ticket_imports/:id` | 取得（ticket_imports）— チケットを作る（画面で・下書きか | A99 | 1 | member |  | 401 403 404 422 429 403 403 503 |
+| EP-284 | POST | `/api/v1/ticket_imports/:id/commit` | 作成・実行（ticket_imports）— チケットを作る（画面で・下 | A99 | 1 | member | C2 | 401 403 404 409 422 413 429 403 403 503 |
+| EP-285 | GET | `/api/v1/ticket_kinds` | 取得（ticket_kinds）— 振り分ける（責任者・期限・分類・親） | A103 | 1 | member |  | 401 403 422 429 403 403 503 |
+| EP-286 | POST | `/api/v1/ticket_kinds` | 作成・実行（ticket_kinds）— チケットの設定を整える（種別・ | A118 | 1 | member | C2 | 401 403 409 422 409 503 413 429 403 403 503 |
+| EP-287 | PATCH | `/api/v1/ticket_kinds/:id` | 更新（ticket_kinds）— チケットの設定を整える（種別・状態・ | A118 | 1 | member | C2 | 401 403 404 422 409 503 413 429 403 403 503 |
+| EP-288 | DELETE | `/api/v1/ticket_kinds/:id` | 削除（ticket_kinds）— チケットの設定を整える（種別・状態・ | A118 | 1 | member | C2 | 401 403 404 422 409 409 503 429 403 403 503 |
+| EP-289 | POST | `/api/v1/ticket_kinds/order` | 作成・実行（ticket_kinds）— チケットの設定を整える（種別・ | A118 | 1 | member | C2 | 401 403 409 422 503 413 429 403 403 503 |
+| EP-290 | GET | `/api/v1/ticket_kinds/template-updates` | 取得（tenant_distributions）— 会社に届いていて、ま | A120 | 1 | member |  | 401 403 422 404 429 403 403 503 |
+| EP-291 | POST | `/api/v1/ticket_kinds/template-updates/:id/apply` | 作成・実行（ticket_kinds）— ひな形の新しい版を取り込む | A120 | 1 | member | C2 | 401 403 404 409 422 413 429 403 403 503 |
+| EP-292 | DELETE | `/api/v1/ticket_links/:id` | 削除（ticket_links）— 振り分ける（責任者・期限・分類・親） | A103 | 1 | member | C2 | 401 403 404 422 503 429 403 403 503 |
+| EP-293 | PATCH | `/api/v1/ticket_messages/:id` | 更新（ticket_messages）— チケットのスレッドで話す（@  | A107 | 1 | member | C2 C6 | 401 403 404 422 404 503 503 413 429 403 403 503 |
+| EP-294 | DELETE | `/api/v1/ticket_messages/:id` | 削除（ticket_messages）— チケットのスレッドで話す（@  | A107 | 1 | member | C2 C6 | 401 403 404 422 503 503 429 403 403 503 |
+| EP-295 | POST | `/api/v1/ticket_messages/:id/star` | 作成・実行（ticket_messages）— チケットのスレッドで話す | A107 | 1 | member | C2 C6 | 401 403 404 409 422 503 503 413 429 403 403 503 |
+| EP-296 | GET | `/api/v1/ticket_milestones` | 取得（ticket_milestones）— チケットの設定を整える（種 | A118 | 1 | member |  | 401 403 422 429 403 403 503 |
+| EP-297 | POST | `/api/v1/ticket_milestones` | 作成・実行（ticket_milestones）— チケットの設定を整え | A118 | 1 | member | C2 | 401 403 409 422 409 503 413 429 403 403 503 |
+| EP-298 | PATCH | `/api/v1/ticket_milestones/:id` | 更新（ticket_milestones）— チケットの設定を整える（種 | A118 | 1 | member | C2 | 401 403 404 422 409 503 413 429 403 403 503 |
+| EP-299 | DELETE | `/api/v1/ticket_milestones/:id` | 削除（ticket_milestones）— チケットの設定を整える（種 | A118 | 1 | member | C2 | 401 403 404 422 409 409 503 429 403 403 503 |
+| EP-300 | POST | `/api/v1/ticket_milestones/order` | 作成・実行（ticket_milestones）— チケットの設定を整え | A118 | 1 | member | C2 | 401 403 409 422 503 413 429 403 403 503 |
+| EP-301 | GET | `/api/v1/ticket_priorities` | 取得（ticket_priorities）— チケットの設定を整える（種 | A118 | 1 | member |  | 401 403 422 429 403 403 503 |
+| EP-302 | POST | `/api/v1/ticket_priorities` | 作成・実行（ticket_priorities）— チケットの設定を整え | A118 | 1 | member | C2 | 401 403 409 422 409 503 413 429 403 403 503 |
+| EP-303 | PATCH | `/api/v1/ticket_priorities/:id` | 更新（ticket_priorities）— チケットの設定を整える（種 | A118 | 1 | member | C2 | 401 403 404 422 409 409 503 413 429 403 403 503 |
+| EP-304 | DELETE | `/api/v1/ticket_priorities/:id` | 削除（ticket_priorities）— チケットの設定を整える（種 | A118 | 1 | member | C2 | 401 403 404 422 409 409 409 503 429 403 403 503 |
+| EP-305 | POST | `/api/v1/ticket_priorities/order` | 作成・実行（ticket_priorities）— チケットの設定を整え | A118 | 1 | member | C2 | 401 403 409 422 503 413 429 403 403 503 |
+| EP-306 | GET | `/api/v1/ticket_stages` | 取得（ticket_stages）— 振り分ける（責任者・期限・分類・親 | A103 | 1 | member |  | 401 403 422 429 403 403 503 |
+| EP-307 | POST | `/api/v1/ticket_stages` | 作成・実行（ticket_stages）— チケットの設定を整える（種別 | A118 | 1 | member | C2 | 401 403 409 422 409 503 413 429 403 403 503 |
+| EP-308 | PATCH | `/api/v1/ticket_stages/:id` | 更新（ticket_stages）— チケットの設定を整える（種別・状態 | A118 | 1 | member | C2 | 401 403 404 422 409 409 503 413 429 403 403 503 |
+| EP-309 | DELETE | `/api/v1/ticket_stages/:id` | 削除（ticket_stages）— チケットの設定を整える（種別・状態 | A118 | 1 | member | C2 | 401 403 404 422 409 409 503 429 403 403 503 |
+| EP-310 | POST | `/api/v1/ticket_stages/order` | 作成・実行（ticket_stages）— チケットの設定を整える（種別 | A118 | 1 | member | C2 | 401 403 409 422 409 503 413 429 403 403 503 |
+| EP-311 | GET | `/api/v1/tickets` | 取得（tickets）— チケットの一覧を見る（自分に関わるもの・すべて | A113 A58 A99 | 1 | member |  | 401 403 422 409 429 403 403 503 |
+| EP-312 | POST | `/api/v1/tickets` | 作成・実行（tickets）— 過去のチケットを複製して作る／見本のチケ | A129 A98 A99 | 1 | member | C2 | 401 403 409 422 404 409 409 409 409 409 409 404 409 404 409 409 409 413 429 403 403 503 |
+| EP-313 | GET | `/api/v1/tickets/:id` | 取得（tickets）— チケットの中身（区画）を書く・直す | A101 | 1 | member |  | 401 403 404 422 429 403 403 503 |
+| EP-314 | PATCH | `/api/v1/tickets/:id` | 更新（tickets）— 振り分ける（責任者・期限・分類・親）。AI と | A103 A113 A115 A17 | 1 | member | C2 | 401 403 404 422 409 409 409 409 409 409 409 409 409 409 409 409 409 409 409 409 409 409 409 409 422 422 422 503 503 404 409 409 413 429 403 403 503 |
+| EP-315 | DELETE | `/api/v1/tickets/:id` | 削除（tickets）— チケットを消す・アーカイブする（子孫の扱いを決 | A116 | 1 | member | C2 | 401 403 404 422 409 503 429 403 403 503 |
+| EP-316 | GET | `/api/v1/tickets/:id/agent-session` | 取得（tickets）— 自分の AI に指示する・相談する（会話・添付 | A20 | 1 | member | C4 | 401 403 404 422 503 429 502 403 403 503 |
+| EP-317 | POST | `/api/v1/tickets/:id/agent-session/apply` | 作成・実行（tickets）— チケットの中身（区画）を書く・直す | A101 | 1 | member | C2 | 401 403 404 409 422 413 429 403 403 503 |
+| EP-318 | POST | `/api/v1/tickets/:id/agent-session/messages` | 作成・実行（tickets）— 自分の AI に指示する・相談する（会話 | A20 A91 | 1 | member | C2 C3 C4 C5 | 401 403 404 409 422 409 503 413 429 502 403 403 503 |
+| EP-319 | GET | `/api/v1/tickets/:id/artifacts` | 取得（tickets）— チケットの中身（区画）を書く・直す | A101 | 1 | member |  | 401 403 404 422 429 403 403 503 |
+| EP-320 | POST | `/api/v1/tickets/:id/attachments` | 作成・実行（tickets）— チケットの中身（区画）を書く・直す | A101 | 1 | member | C2 C4 | 401 403 404 409 422 413 429 403 403 503 |
+| EP-321 | PATCH | `/api/v1/tickets/:id/body` | 更新（tickets）— チケットの中身（区画）を書く・直す | A101 | 1 | member | C2 | 401 403 404 422 409 409 503 413 429 403 403 503 |
+| EP-322 | GET | `/api/v1/tickets/:id/claude-run` | 取得（tickets）— AI に任せる | A104 | 1 | member |  | 401 403 404 422 503 429 502 403 403 503 |
+| EP-323 | POST | `/api/v1/tickets/:id/claude-run` | 作成・実行（tickets）— AI に任せる | A104 | 1 | member | C2 C3 C5 | 401 403 404 409 422 409 409 503 413 429 502 403 403 503 |
+| EP-324 | POST | `/api/v1/tickets/:id/complete` | 作成・実行（tickets）— 完了にする | A106 | 1 | member | C2 C6 | 401 403 404 409 422 409 422 503 413 429 403 403 503 |
+| EP-325 | GET | `/api/v1/tickets/:id/decisions` | 取得（ticket_decisions）— チケットの決定を見る（生きて | A108 | 1 | member |  | 401 403 404 422 429 403 403 503 |
+| EP-326 | POST | `/api/v1/tickets/:id/decisions` | 作成・実行（tickets）— 決定を記録する（AI の候補を確定・直接 | A108 | 1 | member | C2 | 401 403 404 409 422 503 413 429 403 403 503 |
+| EP-327 | POST | `/api/v1/tickets/:id/delegate` | 作成・実行（tickets）— AI に任せる | A104 | 1 | member | C2 C3 C5 | 401 403 404 409 422 409 413 429 502 403 403 503 |
+| EP-328 | GET | `/api/v1/tickets/:id/delete-preview` | 取得（tickets）— チケットを消す・アーカイブする（子孫の扱いを決 | A116 | 1 | member |  | 401 403 404 422 503 429 403 403 503 |
+| EP-329 | POST | `/api/v1/tickets/:id/dry-run` | 作成・実行（tickets）— 試し打ちする（宛先を自分に差し替えて確か | A105 | 1 | member | C1 C2 C6 | 401 403 404 409 422 409 409 409 503 413 429 502 403 403 503 |
+| EP-330 | GET | `/api/v1/tickets/:id/guest-shares` | 取得（tickets）— チケットをゲストのグループに見せる | A123 | 1 | member |  | 401 403 404 422 429 403 403 503 |
+| EP-331 | PATCH | `/api/v1/tickets/:id/guest-shares` | 更新（tickets）— チケットをゲストのグループに見せる | A123 | 1 | member | C2 C6 | 401 403 404 422 409 413 429 403 403 503 |
+| EP-332 | GET | `/api/v1/tickets/:id/handover-preview` | 取得（tickets）— 上から配る（人・グループへ）／引き継ぐ（他の人 | A111 A48 A51 | 1 | member |  | 401 403 404 422 429 403 403 503 |
+| EP-333 | GET | `/api/v1/tickets/:id/handovers` | 取得（ticket_handovers）— チケットの渡しの今と前の渡し | A110 A51 | 1 | member |  | 401 403 404 422 429 403 403 503 |
+| EP-334 | POST | `/api/v1/tickets/:id/handovers` | 作成・実行（tickets）— 上から配る（人・グループへ）／上へ上げる | A111 A112 A48 A51 | 1 | member | C2 C6 | 401 403 404 409 422 413 429 403 403 503 |
+| EP-335 | GET | `/api/v1/tickets/:id/item-changes` | 取得（ticket_messages）— 項目の変更の点と、比べる 2  | A101 | 1 | member |  | 401 403 404 422 404 503 429 403 403 503 |
+| EP-336 | POST | `/api/v1/tickets/:id/item-changes/restore` | 作成・実行（tickets）— チケットの中身（区画）を書く・直す | A101 | 1 | member | C2 | 401 403 404 409 422 404 409 409 503 413 429 403 403 503 |
+| EP-337 | GET | `/api/v1/tickets/:id/kind-change-preview` | 取得（tickets）— 振り分ける（責任者・期限・分類・親）。AI と | A103 | 1 | member |  | 401 403 404 422 429 403 403 503 |
+| EP-338 | GET | `/api/v1/tickets/:id/links` | 取得（ticket_links）— チケットのつながり（関連・派生元）を | A103 | 1 | member |  | 401 403 404 422 404 503 429 403 403 503 |
+| EP-339 | POST | `/api/v1/tickets/:id/links` | 作成・実行（tickets）— 振り分ける（責任者・期限・分類・親）。A | A103 | 1 | member | C2 | 401 403 404 409 422 404 503 413 429 403 403 503 |
+| EP-340 | POST | `/api/v1/tickets/:id/messages` | 作成・実行（tickets）— チケットのスレッドで話す（@ で知らせる | A107 | 1 | member | C2 C6 | 401 403 404 409 422 404 409 409 409 409 422 404 503 503 413 429 403 403 503 |
+| EP-341 | GET | `/api/v1/tickets/:id/references` | 取得（tickets）— チケットの中身（区画）を書く・直す | A101 | 1 | member |  | 401 403 404 422 429 403 403 503 |
+| EP-342 | POST | `/api/v1/tickets/:id/restore` | 作成・実行（tickets）— チケットを消す・アーカイブする（子孫の扱 | A116 | 2 | member | C2 | 401 403 404 409 422 503 413 429 403 403 503 |
+| EP-343 | GET | `/api/v1/tickets/:id/runs` | 取得（tickets）— AI に任せる | A104 | 1 | member |  | 401 403 404 422 429 502 403 403 503 |
+| EP-344 | GET | `/api/v1/tickets/:id/test-specs` | 取得（test_specs）— チケットの確認項目を作った順に見る（文・ | A102 | 1 | member |  | 401 403 404 422 429 502 403 403 503 |
+| EP-345 | POST | `/api/v1/tickets/:id/test-specs` | 作成・実行（tickets）— テスト仕様を作る（AI の案・抜けの点検 | A102 | 1 | member | C2 C3 | 401 403 404 409 422 503 413 429 502 403 403 503 |
+| EP-346 | POST | `/api/v1/tickets/:id/test-specs/lint` | 作成・実行（tickets）— テスト仕様を作る（AI の案・抜けの点検 | A102 | 1 | member | C2 C3 | 401 403 404 409 422 413 429 502 403 403 503 |
+| EP-347 | POST | `/api/v1/tickets/:id/test-specs/suggest` | 作成・実行（tickets）— テスト仕様を作る（AI の案・抜けの点検 | A102 | 1 | member | C2 C3 | 401 403 404 409 422 413 429 502 403 403 503 |
+| EP-348 | GET | `/api/v1/tickets/:id/timeline` | 取得（ticket_messages）— やり取りを新しい方から読む（前 | A107 | 1 | member |  | 401 403 404 422 429 403 403 503 |
+| EP-349 | POST | `/api/v1/tickets/:id/timeline/seen` | 作成・実行（tickets）— チケットのスレッドで話す（@ で知らせる | A107 | 1 | member | C2 C6 | 401 403 404 409 422 503 413 429 403 403 503 |
+| EP-350 | GET | `/api/v1/tickets/:id/versions` | 取得（ticket_section_versions）— 本文の版を新し | A101 | 1 | member |  | 401 403 404 422 404 503 429 403 403 503 |
+| EP-351 | POST | `/api/v1/tickets/:id/versions/:v/restore` | 作成・実行（tickets）— チケットの中身（区画）を書く・直す | A101 | 1 | member | C2 | 401 403 404 409 422 404 409 409 503 413 429 403 403 503 |
+| EP-352 | POST | `/api/v1/tickets/bulk` | 作成・実行（tickets）— 振り分ける（責任者・期限・分類・親）。A | A103 A113 | 1 | member | C2 | 401 403 409 422 413 429 403 403 503 |
+| EP-353 | GET | `/api/v1/workspace` | 取得（workspace）— 会社の設定を決める | A75 | 1 | member |  | 401 403 422 429 403 403 503 |
+| EP-354 | PATCH | `/api/v1/workspace` | 更新（workspace）— 会社の設定を決める | A75 | 1 | member | C2 | 401 403 422 413 429 403 403 503 |
+| EP-355 | GET | `/api/v1/workspace/billing` | 取得（workspace）— プラン・利用量・請求書を見る | A69 | 1 | member |  | 401 403 422 429 403 403 503 |
+| EP-356 | PATCH | `/api/v1/workspace/billing-contact` | 更新（workspace）— プラン・利用量・請求書を見る | A69 | 1 | member | C2 | 401 403 422 413 429 403 403 503 |
+| EP-357 | POST | `/api/v1/workspace/deletion` | 作成・実行（workspace）— 会社の設定を決める | A75 | 1 | member | C2 | 401 403 409 422 403 503 413 429 403 403 503 |
+| EP-358 | DELETE | `/api/v1/workspace/deletion` | 削除（workspace）— 会社の設定を決める | A75 | 1 | member | C2 | 401 403 403 409 503 429 403 403 503 |
+| EP-359 | POST | `/api/v1/workspace/logo` | 作成・実行（workspace）— 会社の設定を決める | A75 | 1 | member | C2 | 401 403 409 422 413 422 502 503 413 429 403 403 503 |
+| EP-360 | GET | `/api/v1/workspace/members` | 取得（workspace）— 人を招く（層・権限の束） | A36 | 1 | member |  | 401 403 422 429 403 403 503 |
+| EP-361 | PATCH | `/api/v1/workspace/permissions` | 更新（workspace）— 会社の設定を決める | A75 | 1 | member | C2 | 401 403 422 403 503 413 429 403 403 503 |
+| EP-362 | POST | `/api/v1/workspace/plan` | 作成・実行（workspace）— プラン・利用量・請求書を見る | A69 | 1 | member | C2 | 401 403 409 422 404 413 429 403 403 503 |
+| EP-363 | GET | `/api/v1/workspace/plans` | 取得（workspace）— プラン・利用量・請求書を見る | A69 | 1 | member |  | 401 403 422 429 403 403 503 |
 
 ## 3. 画面 ↔ API カバレッジ
 
@@ -390,4 +394,4 @@
 
 ## 6. 変更履歴
 
-- v1.0 2026-12-11 凍結（endpoints 359）
+- v1.0 2026-12-11 凍結（endpoints 363）

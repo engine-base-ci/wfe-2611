@@ -367,4 +367,7 @@ export const MIGRATIONS = [
   "20261206131700_mcp_plan_caps.sql",
   "20261211050000_kn_review_conflicts_side.sql",
   "20261216120000_files_owner.sql",
+  "20261226000100_me_accept_invitation.sql",
+  "20261226000200_me_create_workspace.sql",
+  "20261226000300_scope_favorites.sql",
 ] as const;

@@ -835,7 +835,8 @@
     "today",
     "clone-thread",
     "clone-chat",
-    "import"
+    "import",
+    "tickets"
    ],
    "internal": false,
    "reason": null
@@ -849,7 +850,8 @@
     "today",
     "clone-thread",
     "clone-chat",
-    "import"
+    "import",
+    "tickets"
    ],
    "internal": false,
    "reason": null
@@ -5397,6 +5399,7 @@
     "ops-tenant",
     "ops-audit",
     "member-detail",
+    "tickets",
     "layers"
    ],
    "internal": false,
@@ -5423,6 +5426,7 @@
     "ops-tenant",
     "ops-audit",
     "member-detail",
+    "tickets",
     "layers"
    ],
    "internal": false,
@@ -5456,6 +5460,7 @@
     "ops-tenant",
     "ops-audit",
     "member-detail",
+    "tickets",
     "layers"
    ],
    "internal": false,
@@ -5482,6 +5487,7 @@
     "ops-tenant",
     "ops-audit",
     "member-detail",
+    "tickets",
     "layers"
    ],
    "internal": false,
@@ -5508,6 +5514,7 @@
     "ops-tenant",
     "ops-audit",
     "member-detail",
+    "tickets",
     "layers"
    ],
    "internal": false,
@@ -6894,7 +6901,8 @@
     "ops-tenant",
     "ops-review",
     "ops-audit",
-    "member-detail"
+    "member-detail",
+    "tickets"
    ],
    "internal": false,
    "reason": null
@@ -6921,7 +6929,8 @@
     "ops-tenant",
     "ops-review",
     "ops-audit",
-    "member-detail"
+    "member-detail",
+    "tickets"
    ],
    "internal": false,
    "reason": null
@@ -6948,7 +6957,8 @@
     "ops-tenant",
     "ops-review",
     "ops-audit",
-    "member-detail"
+    "member-detail",
+    "tickets"
    ],
    "internal": false,
    "reason": null
@@ -6975,7 +6985,8 @@
     "ops-tenant",
     "ops-review",
     "ops-audit",
-    "member-detail"
+    "member-detail",
+    "tickets"
    ],
    "internal": false,
    "reason": null
@@ -7002,7 +7013,8 @@
     "ops-tenant",
     "ops-review",
     "ops-audit",
-    "member-detail"
+    "member-detail",
+    "tickets"
    ],
    "internal": false,
    "reason": null
@@ -7029,7 +7041,8 @@
     "ops-tenant",
     "ops-review",
     "ops-audit",
-    "member-detail"
+    "member-detail",
+    "tickets"
    ],
    "internal": false,
    "reason": null
@@ -7056,7 +7069,8 @@
     "ops-tenant",
     "ops-review",
     "ops-audit",
-    "member-detail"
+    "member-detail",
+    "tickets"
    ],
    "internal": false,
    "reason": null

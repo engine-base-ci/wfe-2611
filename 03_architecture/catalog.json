@@ -5,8 +5,8 @@
   "D-128.129"
  ],
  "counts": {
-  "api": 359,
-  "api_built": 317,
+  "api": 363,
+  "api_built": 321,
   "api_only_later_phase": 20,
   "legacy_routes": 16,
   "db": 165,
@@ -2618,6 +2618,21 @@
    ]
   },
   {
+   "op": "acceptMyInvitation",
+   "method": "POST",
+   "path": "/api/v1/me/invitations/:id/accept",
+   "what": "作成・実行（me）— 招待を受けて参加する（今のアカウントで別のテナントにも）",
+   "flows": [
+    "F2"
+   ],
+   "only_later_phase": false,
+   "tables": [
+    "invitations"
+   ],
+   "status": "作った",
+   "owner_tickets": []
+  },
+  {
    "op": "getNotificationSettings",
    "method": "GET",
    "path": "/api/v1/me/notification-settings",
@@ -2937,6 +2952,21 @@
    "owner_tickets": [
     "K-73"
    ]
+  },
+  {
+   "op": "createMyWorkspace",
+   "method": "POST",
+   "path": "/api/v1/me/workspaces",
+   "what": "作成・実行（me）— アカウントを作る（会社名が空なら本人の名前で個人のテナン",
+   "flows": [
+    "F1"
+   ],
+   "only_later_phase": false,
+   "tables": [
+    "tenants"
+   ],
+   "status": "作った",
+   "owner_tickets": []
   },
   {
    "op": "leaveWorkspace",
@@ -4423,6 +4453,36 @@
     "K-70",
     "K-804"
    ]
+  },
+  {
+   "op": "setScopeFavorite",
+   "method": "PUT",
+   "path": "/api/v1/scopes/:id/favorite",
+   "what": "置き換え（scopes）— 見え方を切り替える（一覧と詳細・カレンダー・ガント）",
+   "flows": [
+    "F7"
+   ],
+   "only_later_phase": false,
+   "tables": [
+    "scopes"
+   ],
+   "status": "作った",
+   "owner_tickets": []
+  },
+  {
+   "op": "unsetScopeFavorite",
+   "method": "DELETE",
+   "path": "/api/v1/scopes/:id/favorite",
+   "what": "削除（scopes）— 見え方を切り替える（一覧と詳細・カレンダー・ガント）",
+   "flows": [
+    "F7"
+   ],
+   "only_later_phase": false,
+   "tables": [
+    "scopes"
+   ],
+   "status": "作った",
+   "owner_tickets": []
   },
   {
    "op": "getScopeOverview",
@@ -7269,10 +7329,11 @@
    "class": "skeleton",
    "why": "第1フェーズの口が使う（08_api/endpoints.json）",
    "writes": [
-    "F10"
+    "F10",
+    "F7"
    ],
    "reads": [],
-   "boundary": false
+   "boundary": true
   },
   {
    "table": "security_events",
@@ -7462,6 +7523,7 @@
    "class": "skeleton",
    "why": "第1フェーズの口が使う（08_api/endpoints.json）",
    "writes": [
+    "F1",
     "F10"
    ],
    "reads": [
