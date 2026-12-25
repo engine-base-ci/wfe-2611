@@ -29,6 +29,8 @@ test.beforeAll(async () => {
 const tag = (scope: Page | Locator, name: string): Locator =>
   scope.locator(".k-color-tag").filter({ hasText: new RegExp(`^${name}$`) });
 const save = (scope: Page | Locator): Locator => scope.getByRole("button", { name: "保存する", exact: true });
+/** 作り物のマイルストーンの期日（milestones-mock.ts）より前の日に時計を止める（過ぎると「N 日過ぎ」の字が出る・K-1397） */
+const NOW = new Date("2026-12-02T09:00:00+09:00");
 const wide = (browser: Browser): Promise<Page> => browser.newPage({ viewport: { width: 1440, height: 900 } });
 
 /** その頁の今の見た目での、鍵の色と、濃い色の上の字の色 */
@@ -74,6 +76,7 @@ async function choose(page: Page, g: Locator, key: ColorKey, shown: string): Pro
 const colors = (scope: Page | Locator): Locator => scope.getByRole("group", { name: "色", exact: true });
 
 async function openSettings(page: Page, tab: "milestones" | "fields", query = ""): Promise<void> {
+  await page.clock.setFixedTime(NOW);
   await page.setViewportSize({ width: 1440, height: 900 });
   await loginAs(page, owner.token);
   await page.goto(`${PATH}?tab=${tab}${query}`);
@@ -86,6 +89,7 @@ async function expectMilestone(browser: Browser, mk: MMock, key: ColorKey): Prom
   const ref = { id: m.id, name: m.name, due_on: m.due_on, color_key: m.color_key };
 
   const over = await wide(browser);
+  await over.clock.setFixedTime(NOW);
   await mockMine(over);
   await over.route(/\/api\/v1\/scopes\/[^/]+\/overview(\?|$)/, (r) =>
     r.fulfill({
@@ -102,6 +106,7 @@ async function expectMilestone(browser: Browser, mk: MMock, key: ColorKey): Prom
   await over.close();
 
   const detail = await wide(browser);
+  await detail.clock.setFixedTime(NOW);
   await mockNotion(detail, {
     t: { milestone: ref },
     milestones: [{ ...MILESTONES[0]!, ...ref }, MILESTONES[1]!],

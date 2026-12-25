@@ -3,6 +3,7 @@
 //   キャンバス WsLog・WsSettings・EdDeleteWs。書き出し（持ち出し）は作らない（D-154.4）。キャンバスに無い状態（誤り・権限が無い）の字は仮
 import type { ReactNode } from "react";
 import { NoAccess } from "@/components/k";
+import { initialOf } from "@/components/k/tone";
 import { DeleteWsDialog } from "@/features/F10/ws/delete-dialog";
 import { LogPage, type LogEntry, type LogPageProps } from "@/features/F10/ws/log";
 import { SettingsPage, type SettingsState } from "@/features/F10/ws/settings";
@@ -113,7 +114,8 @@ export function renderWs(id: string, theme: Theme): ReactNode | null {
     case "st-name-saved":
       return <Settings theme={theme} s={{ name: "ENGINE BASE 株式会社", nameStatus: "saved" }} />;
     case "st-name-error":
-      return <Settings theme={theme} s={{ name: "", live: true }} />;
+      // 空では保存されないので、会社の印は保存してある名前の字のまま
+      return <Settings theme={theme} s={{ name: "", initial: initialOf(WS_NAME), live: true }} />;
     case "st-logo":
       return <Settings theme={theme} s={{ logo: "image", logoError: true }} />;
     case "st-perm":
