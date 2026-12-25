@@ -465,6 +465,10 @@
    "class": "internal",
    "why": "口は無いがコードが使う（packages/db/src/migrate.ts ほか）"
   },
+  "scope_favorites": {
+   "class": "internal",
+   "why": "人ごと・グループごとのお気に入りの印（app スキーマ・アプリの役は直に触れない）。関数 app.scope_favorite_set が書き、app.scope_favorite_ids を外枠の口 getShell が読む（K-1918）"
+  },
   "scope_memberships": {
    "class": "skeleton",
    "why": "第1フェーズの口が使う（08_api/endpoints.json）"

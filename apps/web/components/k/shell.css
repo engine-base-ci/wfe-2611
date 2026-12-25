@@ -89,13 +89,13 @@ button.k-ws-switch {
 }
 .k-nav-more {
   position: absolute;
-  top: 50%;
-  right: 4px;
-  transform: translateY(-50%);
+  inset-block: 0;
+  inset-inline-end: var(--k-s-xs);
+  margin-block: auto;
   display: inline-grid;
   place-items: center;
-  width: 24px;
-  height: 24px;
+  width: var(--k-s-lg);
+  height: var(--k-s-lg);
   padding: 0;
   border: 0;
   border-radius: var(--k-r-md);
@@ -111,7 +111,7 @@ button.k-ws-switch {
 }
 .k-nav-more:hover,
 .k-nav-more[data-popup-open] {
-  background: var(--k-outline-variant);
+  background: var(--k-surface-variant);
 }
 .k-nav-grow:hover .k-nav-count,
 .k-nav-grow:focus-within .k-nav-count {

@@ -7,6 +7,7 @@ import type { Auth } from "@kaname/auth";
 import { withTenant } from "@kaname/db/context";
 import { kanameError } from "@kaname/errors";
 import type { HookArgs, HookReply } from "../../../contract/deps.js";
+import { loginOf } from "./login-of.js";
 
 export interface CreateMyWorkspaceDeps {
   appPool: pg.Pool;
@@ -36,12 +37,10 @@ export function createCreateMyWorkspace(d: CreateMyWorkspaceDeps) {
     const name = workspaceNameOf(a.input);
     if (name === null) return invalid;
     try {
-      const s = await d.auth.api.getSession({ headers: a.c.req.raw.headers });
-      const sid = s?.session.id ?? "";
-      const userId = s?.user.id ?? "";
-      if (!s || sid === "" || userId === "") return unauthenticated;
+      const who = await loginOf(d.auth, a);
+      if (!who) return unauthenticated;
       const v = await withTenant(d.appPool, a.ctx, async (cl) => {
-        const r = await cl.query<{ v: Answer }>("select app.me_create_workspace($1, $2, $3) as v", [name, userId, sid]);
+        const r = await cl.query<{ v: Answer }>("select app.me_create_workspace($1, $2, $3) as v", [name, who.userId, who.sid]);
         return r.rows[0]!.v;
       });
       if ("error" in v) return v.error === "invalid" ? invalid : unauthenticated;

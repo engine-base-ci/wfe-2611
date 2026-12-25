@@ -877,7 +877,7 @@ test("K138-SH-023 突き合わせの設定：shell-nav・shell-tabs が enrolled
   const bar = nav.find((p) => p.canvas === ".kn-bar" && p.app === ".k-bar");
   expect(bar?.props).toEqual(expect.arrayContaining(["height", "background-color"]));
   const group = nav.find(
-    (p) => p.canvas === '.kn-nav > a.kn-item[title="営業"]' && p.app === '.k-nav > .k-nav-item[data-group="営業"]',
+    (p) => p.canvas === '.kn-nav > a.kn-item[title="営業"]' && p.app === '.k-nav .k-nav-item[data-group="営業"]',
   );
   expect(group?.props).toEqual(expect.arrayContaining(["height", "font-size"]));
 });
