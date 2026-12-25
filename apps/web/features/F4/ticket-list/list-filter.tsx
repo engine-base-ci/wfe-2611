@@ -92,15 +92,19 @@ function SearchHead({
   onAdvanced,
   q,
   fold,
+  word,
 }: {
   advanced: boolean;
   onAdvanced: (v: boolean) => void;
   q: string;
-  /** 帯の「畳む」のボタン */
+  /** 帯の「条件」のボタン */
   fold: ReactNode;
+  /** 言葉の欄（帯の左上に置く・K-1902） */
+  word: ReactNode;
 }) {
   return (
     <div className="k-list-search-row">
+      {word}
       <b>検索条件</b>
       <span className="k-list-search-seg">
         <button
@@ -166,7 +170,9 @@ export function ListSearch({
       {...(sampleStages ? { sampleStages } : {})}
       query={query}
       onQuery={sendQuery}
-      head={(fold) => <SearchHead advanced={advanced} onAdvanced={setAdvanced} q={text} fold={fold} />}
+      head={(fold, word) => (
+        <SearchHead advanced={advanced} onAdvanced={setAdvanced} q={text} fold={fold} word={word} />
+      )}
       groups={
         <div className="k-list-search-chips">
           <ChipGroup

@@ -183,15 +183,23 @@
   width: var(--k-c-color-tag-icon-width);
   height: var(--k-c-color-tag-icon-height);
 }
-/* 閉じた形：1 行（題・効いている条件・言葉の欄・開く）。条件が多ければ札だけが折り返す */
+/* 効いている条件の数（閉じた形の「条件」の右） */
+.k-filter-fold-count {
+  font-variant-numeric: tabular-nums;
+  color: var(--k-primary);
+  font-weight: var(--k-c-list-search-seg-item-fw);
+}
+/* 開いた形の言葉の欄：帯の最初の行の左の端（一覧は頭の行・カレンダーとガントは k-filter-top） */
+.k-list-search-row > .k-filter-q {
+  flex: 0 1 calc(var(--k-c-filter-fields-column-width) * 2);
+  min-width: 0;
+}
+/* 閉じた形：1 行（言葉の欄・効いている条件・「条件」）。条件が多ければ札だけが折り返す */
 .k-filter-bar[data-folded] {
   flex-direction: row;
   align-items: center;
   gap: var(--k-s-sm);
   padding-block: var(--k-s-sm);
-}
-.k-filter-folded-title {
-  flex: none;
 }
 .k-filter-chips {
   flex: 1;
@@ -199,10 +207,6 @@
   flex-wrap: wrap;
   gap: var(--k-s-xs);
   min-width: 0;
-}
-.k-filter-chips-none {
-  color: var(--k-on-surface-variant);
-  font-size: var(--k-text-body-sm);
 }
 .k-filter-chip {
   display: inline-flex;
@@ -231,20 +235,17 @@
   white-space: nowrap;
 }
 .k-filter-bar[data-folded] > .k-filter-q {
-  flex: 0 1 var(--k-c-filter-fields-column-width);
+  flex: 0 1 calc(var(--k-c-filter-fields-column-width) * 2);
   min-width: 0;
 }
-/* 狭い幅：題は出さず（帯の名前は読み上げに残る）、札は条件があるときだけ 1 行上に置く */
+/* 狭い幅：言葉の欄と「条件」を 1 行に置き、札は条件があるときだけ次の行に置く */
 @media (max-width: 767px) {
   .k-filter-bar[data-folded] {
     flex-wrap: wrap;
   }
-  .k-filter-folded-title,
-  .k-filter-chips-none {
-    display: none;
-  }
   .k-filter-bar[data-folded] > .k-filter-chips {
     flex: 1 0 100%;
+    order: 1;
   }
   .k-filter-bar[data-folded] > .k-filter-chips:not(:has(.k-filter-chip)) {
     display: none;

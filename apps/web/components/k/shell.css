@@ -260,6 +260,29 @@ button.k-ws-switch {
   justify-content: center;
   padding: 0;
 }
+/* 自分で畳んだ形（1024 以上）：「開く」は会社の印の下に置かず、印に重ねる（K-1902・決める人 2026-12-25「開く部分がアイコンの下になっている」）。
+   ふだんは会社の印だけが見え、印にポインタを乗せる・キーで焦点が入ると「開く」の絵に替わり、押すと開く。
+   幅で畳まれる形（768〜1023）と、畳んだまま動かせない形（railed の指定）は前のまま（そこでは会社の印が会社の切り替えの引き金） */
+@media (min-width: 1024px) {
+  .k-shell[data-self-railed] .k-nav .k-nav-top {
+    display: grid;
+    place-items: center;
+  }
+  .k-shell[data-self-railed] .k-nav .k-nav-top > * {
+    grid-area: 1 / 1;
+  }
+  .k-shell[data-self-railed] .k-nav .k-nav-toggle {
+    opacity: 0;
+  }
+  .k-shell[data-self-railed] .k-nav .k-nav-top:hover .k-nav-toggle,
+  .k-shell[data-self-railed] .k-nav .k-nav-toggle:focus-visible {
+    opacity: 1;
+  }
+  .k-shell[data-self-railed] .k-nav .k-nav-top:hover .k-ws-mark,
+  .k-shell[data-self-railed] .k-nav .k-nav-top:has(.k-nav-toggle:focus-visible) .k-ws-mark {
+    visibility: hidden;
+  }
+}
 @media (max-width: 1023px) {
   .k-nav {
     flex-basis: 56px;
