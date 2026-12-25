@@ -16,7 +16,9 @@
 //   木の並び（tree=true・K-1675・tree.ts）：1 本目（bonesSql）で、絞り込みに合う行の id・親・並びの値だけを全部と、絞り込みの外の親を読んで木を作り、
 //     2 本目（一覧の文に頁の行の ids を渡した物）で頁の行の中身を読む。行に tree、meta に tree（件数）が付く。件数の上限は無い。
 //     1 本目と 2 本目の間に消えた行は、その頁に出ない（件数は 1 本目の数）。
-//   select は 1 本（tree=true は 2 本・関門 C2・withTenant の接続 1 本）。ログに題名と q を出さない
+//   ガントの行（gantt=true・K-1678・gantt.ts）：木の並びと同じ 2 本で読む。1 本目は、絞り込みに合う期限のある行と、そこから上の親（期限の無い親・絞り込みの外の親）だけ。
+//     並びは完了でない行が期限の早い順に先・完了が期限の新しい順に後ろ（sort は見ない）。行に span（棒の範囲）、meta に period（期間）が足される。
+//   select は 1 本（tree=true と gantt=true は 2 本・関門 C2・withTenant の接続 1 本）。ログに題名と q を出さない
 import type pg from "pg";
 import { withTenant } from "@kaname/db/context";
 import { KanameError } from "@kaname/errors";
@@ -37,7 +39,8 @@ import {
   type ListQuery,
   type SortDef,
 } from "./query.js";
-import { buildTree, CONTEXT_UP_MAX, encodeTreeCursor, pageOf, type Bone, type Tree, type TreeRow } from "./tree.js";
+import { buildGantt, type GanttBone } from "./gantt.js";
+import { buildTree, CONTEXT_UP_MAX, encodeTreeCursor, pageOf, type Tree, type TreeRow } from "./tree.js";
 
 interface ListRow {
   id: string;
@@ -203,38 +206,53 @@ const boneKeys = (d: SortDef) =>
       ? `case when isfinite(${d.expr}) then (${d.expr} - date '1970-01-01')::float8 end`
       : micros(d.expr)
   } as k0, ${d.tieUpdated ? micros("t.updated_at") : "0::float8"} as k1`;
+/** ガントの並びの値（K-1678）：完了でない行は期限の日の数、完了の行はそれより必ず後ろで期限の新しい順（DB の date の日の数は 22 億まで）。期限の無い行は位置を持たない */
+const GANTT_DONE_AT = "1e10::float8";
+const GANTT_KEYS = `case when t.due_on is null then null
+              when ${NOT_DONE} then (t.due_on - date '1970-01-01')::float8
+              else ${GANTT_DONE_AT} - (t.due_on - date '1970-01-01')::float8 end as k0, ${micros("t.updated_at")} as k1`;
 /** 木の 1 本目（$1〜$5 は一覧の文と同じ・欄の値は $6 から）。own：絞り込みに合う行（一覧の文と同じ条件）。
  *  up：答えに無い親を、見える物だけ CONTEXT_UP_MAX 段まで上へ（帯の欄・言葉・グループ・view は当てない＝画面が ids で読む形と同じ）。
- *  合う行に着いたら止める（その上は、その行から数え直す）。counts のときは木が空でも数の行が 1 行返る */
-const bonesSql = (d: SortDef, conds: readonly string[], counts: boolean): string => `
+ *  合う行に着いたら止める（その上は、その行から数え直す）。counts のときは木が空でも数の行が 1 行返る。
+ *  gantt のとき（K-1678）は、期限のある合う行だけから上へたどる。期限の無い合う行は、その途中に在れば普通の親（context は偽）として出る */
+const bonesSql = (keys: string, conds: readonly string[], counts: boolean, gantt: boolean): string => {
+  const dates = (a: "t" | "x" | "b") =>
+    !gantt
+      ? ""
+      : a === "b"
+        ? ", b.start_on, b.due_on"
+        : `, ${a}.start_on::text as start_on, ${a}.due_on::text as due_on`;
+  const dated = (a: "o" | "w") => (gantt ? ` and ${a}.due_on is not null` : "");
+  return `
 with recursive ${LOOKUP_CTES}
 ${SCOPE_DOWN_CTE}${counts ? COUNTS_CTE : ""}
 own as materialized (
-  select t.id, t.parent_ticket_id as parent_id, ${boneKeys(d)}
+  select t.id, t.parent_ticket_id as parent_id, ${keys}${dates("t")}
     from tickets t
    where $2::date is not null
      and ${MATCH_SQL}${conds.map((c) => `\n     and (${c})`).join("")}
 ),
 missing as materialized (
   select distinct o.parent_id as id from own o
-   where o.parent_id is not null and not exists (select 1 from own w where w.id = o.parent_id)
+   where o.parent_id is not null${dated("o")} and not exists (select 1 from own w where w.id = o.parent_id${dated("w")})
 ),
-up(id, parent_id, n) as (
-  select x.id, x.parent_ticket_id, 1 from missing m join tickets x on x.id = m.id
+up as (
+  select x.id, x.parent_ticket_id as parent_id, 1 as n${dates("x")} from missing m join tickets x on x.id = m.id
    where ${aliveSql("x")}
   union
-  select x.id, x.parent_ticket_id, up.n + 1 from up join tickets x on x.id = up.parent_id
+  select x.id, x.parent_ticket_id, up.n + 1${dates("x")} from up join tickets x on x.id = up.parent_id
    where up.n < ${CONTEXT_UP_MAX}
-     and not exists (select 1 from own w where w.id = up.parent_id)
+     and not exists (select 1 from own w where w.id = up.parent_id${dated("w")})
      and ${aliveSql("x")}
 ),
 bones as (
-  select id, parent_id, false as context, k0, k1 from own
+  select b.id, b.parent_id, false as context, b.k0, b.k1${dates("b")} from own b${gantt ? " where b.due_on is not null" : ""}
   union all
-  select distinct id, parent_id, true, null::float8, 0::float8 from up
+  select distinct b.id, b.parent_id, ${gantt ? "not exists (select 1 from own w where w.id = b.id)" : "true"}, null::float8, 0::float8${dates("b")} from up b
 )
-select b.id, b.parent_id, b.context, b.k0, b.k1${counts ? COUNT_COLS : ""}
+select b.id, b.parent_id, b.context, b.k0, b.k1${dates("b")}${counts ? COUNT_COLS : ""}
   from ${counts ? "cnt c left join bones b on true" : "bones b"}`;
+};
 
 /** 付いている欄の値（無ければ undefined） */
 const filterValue = (q: ListQuery, name: string): unknown => q.filters.find((f) => f.def.name === name)?.value;
@@ -276,12 +294,15 @@ type BoneRow = Pick<ListRow, "c_overdue" | "c_today" | "c_assigned" | "c_ai" | "
   context: boolean;
   k0: number | null;
   k1: number;
+  /** gantt のときだけ選ぶ */
+  start_on?: string | null;
+  due_on?: string | null;
 };
 const buildBones = (q: ListQuery, today: string, counts: boolean): { text: string; values: unknown[] } => {
   const values: unknown[] = [q.view === "mine", today, q.titleLike, q.number, q.scopeId];
   const add = (v: unknown): string => `$${values.push(v)}`;
   const conds = q.filters.map((f) => f.def.sql(f.value, add)).filter((x): x is string => x !== null);
-  return { text: bonesSql(SORTS[q.sort], conds, counts), values };
+  return { text: bonesSql(q.gantt ? GANTT_KEYS : boneKeys(SORTS[q.sort]), conds, counts, q.gantt), values };
 };
 const IDS = FILTERS.find((f) => f.name === "ids")!;
 /** 頁の行の中身を読む問い合わせ：絞り込みを外して ids だけにした一覧（絞り込みの外の親も同じ形で読む）。見せる欄と追加項目の値は元のまま */
@@ -325,16 +346,19 @@ function countsOf(
 const treeFields = (r: TreeRow) => ({
   tree: { depth: r.depth, parent_id: r.parentId, child_count: r.childCount, context: r.context },
 });
-/** 木の並びの 1 頁（tree=true） */
+/** 木の並びの 1 頁（tree=true・gantt=true） */
 async function readTreePage(cl: pg.PoolClient, q: ListQuery): Promise<HookReply> {
   const today = todayJst();
   const counted = q.view === "mine" && q.treeCursor === null; // 数の札は自分に関わるものの 1 回目だけ（平らな一覧と同じ）
   const first = buildBones(q, today, counted);
   const got = (await cl.query<BoneRow>(first.text, first.values)).rows;
-  const bones = got.flatMap((r): Bone[] =>
-    r.id === null ? [] : [{ id: r.id, parentId: r.parent_id, context: r.context, k0: r.k0, k1: r.k1 }],
-  );
-  const tree: Tree = buildTree(bones, SORTS[q.sort].dir);
+  const bones = got.flatMap((r): GanttBone[] => {
+    if (r.id === null) return [];
+    const dates = { start: r.start_on ?? null, due: r.due_on ?? null };
+    return [{ id: r.id, parentId: r.parent_id, context: r.context, k0: r.k0, k1: r.k1, ...dates }];
+  });
+  const gantt = q.gantt ? buildGantt(bones) : null;
+  const tree: Tree = gantt ? gantt.tree : buildTree(bones, SORTS[q.sort].dir);
   const { rows, more } = pageOf(tree, q.treeCursor, q.limit);
   const ids = rows.map((r) => r.id);
   const second = ids.length > 0 ? build(rowsQuery(q, ids), today) : null;
@@ -346,11 +370,13 @@ async function readTreePage(cl: pg.PoolClient, q: ListQuery): Promise<HookReply>
     body: {
       data: rows.flatMap((r) => {
         const row = byId.get(r.id);
-        return row ? [{ ...toItem(row, q.fields, withCustom), ...treeFields(r) }] : [];
+        const span = gantt ? { span: gantt.spans.get(r.id)! } : {};
+        return row ? [{ ...toItem(row, q.fields, withCustom), ...treeFields(r), ...span }] : [];
       }),
       meta: {
-        next_cursor: more ? encodeTreeCursor(tree, rows[rows.length - 1]!, q.view, q.sort) : null,
+        next_cursor: more ? encodeTreeCursor(tree, rows[rows.length - 1]!, q.view, q.gantt ? "gantt" : q.sort) : null,
         tree: { total: tree.total, context_total: tree.contextTotal },
+        ...(gantt ? { period: gantt.period } : {}),
         ...(counted ? { counts: countsOf(got[0]) } : {}),
       },
     },

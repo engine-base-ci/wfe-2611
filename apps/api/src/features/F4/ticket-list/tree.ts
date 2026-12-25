@@ -1,4 +1,4 @@
-// チケットの一覧を木の並びで返すときの木と続きの鍵（K-1675・listTickets の tree=true）。DB に触らない純粋な関数だけ。
+// チケットの一覧を木の並びで返すときの木と続きの鍵（K-1675・listTickets の tree=true。ガントの gantt=true も同じ木と鍵を使う・K-1678・gantt.ts）。DB に触らない純粋な関数だけ。
 //   入る物（Bone）：絞り込みに合う行（id・親・並びの値）と、絞り込みの外の親（id・親だけ）。hooks.ts の BONES の文が読む。
 //   木の決まりは画面の treeOf（apps/web/features/F4/ticket-list/list-tree.ts・K-1594）と同じ：
 //     親：出ている行の中に在る親の下に置く。どこにも無い親（見えない親）はたどらず、子を一番上の段に出す。
@@ -21,6 +21,8 @@ export interface Bone {
   k1: number;
 }
 export type Dir = "asc" | "desc";
+/** 木の並びの名前（続きの鍵に入る）：一覧の sort か、ガントの決まった並び（K-1678・sort は見ない） */
+export type TreeOrder = SortKey | "gantt";
 /** 並びの位置：主の値（無い物は Infinity＝どちらの向きでも最後）・更新の時刻・id */
 interface Key {
   k0: number;
@@ -153,20 +155,21 @@ const MARK = 0x54;
 const HEAD = 3;
 const STEP = 48;
 /** 並びの番号（鍵に入る。足すときは後ろに・前の番号は変えない） */
-const SORT_CODE: Readonly<Record<SortKey, number>> = {
+const SORT_CODE: Readonly<Record<TreeOrder, number>> = {
   due_on: 0,
   due_on_desc: 1,
   start_on: 2,
   updated_at: 3,
   created_at: 4,
+  gantt: 5,
 };
-const kindCode = (view: View, sort: SortKey): number => (view === "mine" ? 0x10 : 0x20) + SORT_CODE[sort];
+const kindCode = (view: View, sort: TreeOrder): number => (view === "mine" ? 0x10 : 0x20) + SORT_CODE[sort];
 /** 覚える段：一番上・2 段目・最後の行（チケットの親子は 3 段までなので、ふつうは道の全部） */
 const stepLevels = (depth: number): number[] => [...new Set([0, Math.min(1, depth), depth])];
 const idBytes = (id: string): Buffer => Buffer.from(id.replaceAll("-", ""), "hex");
 const idText = (b: Buffer): string => b.toString("hex").replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, "$1-$2-$3-$4-$5");
 
-export function encodeTreeCursor(tree: Tree, last: TreeRow, view: View, sort: SortKey): string {
+export function encodeTreeCursor(tree: Tree, last: TreeRow, view: View, sort: TreeOrder): string {
   const path = pathOf(tree, last);
   const parts = stepLevels(last.depth).map((level) => {
     const { id, key } = path[level]!;
@@ -184,7 +187,7 @@ export function encodeTreeCursor(tree: Tree, last: TreeRow, view: View, sort: So
 }
 
 /** 中身を読む。壊れた物・長さの違う物・別の view や別の並びの鍵・平らな一覧の鍵は null（呼ぶ側が 409・E-LST-001） */
-export function decodeTreeCursor(s: string, view: View, sort: SortKey): TreeCursor | null {
+export function decodeTreeCursor(s: string, view: View, sort: TreeOrder): TreeCursor | null {
   const b = Buffer.from(s, "base64url");
   if (b.length < HEAD || b.toString("base64url") !== s || b[0] !== MARK || b[1] !== kindCode(view, sort)) return null;
   const depth = b[2]!;
