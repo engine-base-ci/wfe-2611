@@ -5,6 +5,7 @@
 //   断り：409（先に決まっていた）・404 は正本の文を出して次へ（数に入れない）。503 ほかは同じ 1 件のまま文を出す（差し戻しは小窓を開いたまま、文も小窓の中）。401 は入り直し。
 //   層を閉じると、読んだ並びと詳細を捨てる（直して開き直したとき、前の版の字を見て承認しない）
 //   字と並びは下絵（features/F5/more/queue.tsx の FocusView・FocusDone）。見た目は more.css の k-more-focus*（生の値を書かない）
+import { useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Button, Callout, Loading } from "@/components/k";
@@ -15,6 +16,7 @@ import { jstDay } from "@/features/F5/approve-complete/due";
 import { messageOf } from "@/features/F5/approve-complete/message";
 import type { QueueRow } from "@/features/F5/approve-complete/queue";
 import { ReturnDialog } from "@/features/F5/approve-complete/return-dialog";
+import { settleDecided } from "@/features/F5/approve-complete/settle";
 import { useQueueQuery } from "../fills/queue-tools";
 import { ChecksSlot, StopApprovalActSlot } from "../slots";
 import { FOCUS_LAYER_ATTR, useFocusKeys } from "./focus-keys";
@@ -156,6 +158,7 @@ type Sub = "approve" | "return" | null;
 
 function FocusRun({ rows, onClose }: { rows: readonly QueueRow[]; onClose: () => void }) {
   const router = useRouter();
+  const qc = useQueryClient();
   const run = useFocusRun(rows);
   const cur = run.current;
   const detail = useFocusDetail(cur?.id ?? null, run.nextRows[0]?.id ?? null);
@@ -179,6 +182,7 @@ function FocusRun({ rows, onClose }: { rows: readonly QueueRow[]; onClose: () =>
     setNotice(null);
     try {
       const r = await call("approveApproval", { params: { id: cur.id }, body: {}, screenId: "approvals" });
+      settleDecided(qc, "approvals", r); // 左のメニューの数を合わせる（K-1671）
       setSub(null);
       if (r.ok) run.decide(cur.id, "approved");
       else refused(r);

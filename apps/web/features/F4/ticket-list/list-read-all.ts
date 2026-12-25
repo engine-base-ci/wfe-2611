@@ -3,13 +3,15 @@
 //     読むのは 2,000 件まで（LIST_CAP）。それより多ければ止めて capped（画面が帯で絞るように一言）。
 //   絞り込みの外の親：答えの行の親で答えに無い物を ids（uuid をコンマで 100 個まで）で読み、その親の親もたどる（DEPTH_MAX 段まで）。
 //     帯の欄・言葉・scope_id は付けない（別のグループの親も見えれば出す）。見えない親は口が答えない（出さない）。答えのうち頼んだ id だけを使う。
-//     ガント（features/F7/gantt/use-gantt-data.ts の readParents）と同じ読み方。
+//     ガント（features/F7/gantt/gantt-read.ts の readParents）と同じ読み方：同じ段の 100 個ずつの組は同時に PARENT_POOL 本まで（K-1672）。
+//     1 つでも失敗したら（429 も）残りの組は始めない。失敗の答えは最初に失敗した口の物（429 の待つ秒もその答えから）。
 //   途中の 1 回でも失敗したら、読んだ分を捨てて失敗の答え（半端な木を出さない）。partial＝最初のページは読めた後の失敗（呼ぶ側が前の行を残すかを決める）。
 //   止める：signal（AbortSignal）を口まで渡す。止めた読みは aborted（失敗にしない・呼ぶ側は何も描かない）。
 //   その行だけ読み直す（readPatch）：窓から消した・元に戻した行と手元の子孫を ids で 1 回読み、手元の行と差し替える（全部は読み直さない）。
 //   かかった時間は performance.measure（名前 LIST_READ_MEASURE・detail に件数と口の回数）に残す（2,000 件の読みの実測に使う・画面には出さない）
 import { isUuid } from "@kaname/contracts";
 import { DEPTH_MAX } from "@/features/F7/gantt/gantt-period";
+import { PARENT_POOL } from "@/features/F7/gantt/gantt-read";
 import { call, type CallErr, type CallResult } from "@/lib/api/call";
 import { LIST_CAP, TREE_PAGE_SIZE, missingParentIds } from "./list-tree";
 import type { ListItem } from "./use-ticket-list";
@@ -73,22 +75,37 @@ function record(start: number, detail: { rows: number; parents: number; calls: n
   }
 }
 
-/** ids を 100 個ずつ読む（query に ids と limit を足す）。答えのうち頼んだ id だけを返す。失敗したらその答え */
+/** ids を 100 個ずつ、同時に PARENT_POOL 本まで読む（query に ids と limit を足す）。答えのうち頼んだ id だけを、頼んだ組の順で返す。
+ *  失敗したら残りの組を始めずに、最初に失敗した答え */
 async function askIds(
   query: Record<string, string | number>,
   ids: readonly string[],
   signal: AbortSignal | undefined,
   onCall: () => void,
 ): Promise<ListItem[] | { failed: ListResult | null }> {
-  const found: ListItem[] = [];
-  for (let i = 0; i < ids.length; i += IDS_LIMIT) {
-    const asked = new Set(ids.slice(i, i + IDS_LIMIT));
-    onCall();
-    const res = await ask({ ...query, ids: [...asked].join(","), limit: IDS_LIMIT }, signal);
-    if (!res?.ok) return { failed: res };
-    found.push(...listOf(res.data).filter((r) => asked.has(r.id)));
-  }
-  return found;
+  const groups = Array.from({ length: Math.ceil(ids.length / IDS_LIMIT) }, (_, i) =>
+    ids.slice(i * IDS_LIMIT, (i + 1) * IDS_LIMIT),
+  );
+  const found = new Map<number, ListItem[]>();
+  const run: { next: number; failed: { failed: ListResult | null } | null } = { next: 0, failed: null };
+  const worker = async (): Promise<void> => {
+    while (run.failed === null && run.next < groups.length) {
+      const at = run.next++;
+      const asked = new Set(groups[at]);
+      onCall();
+      const res = await ask({ ...query, ids: [...asked].join(","), limit: IDS_LIMIT }, signal);
+      if (!res?.ok) {
+        run.failed ??= { failed: res };
+        return;
+      }
+      found.set(
+        at,
+        listOf(res.data).filter((r) => asked.has(r.id)),
+      );
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(PARENT_POOL, groups.length) }, worker));
+  return run.failed ?? groups.flatMap((_, i) => found.get(i) ?? []);
 }
 
 /** 答えに無い親を ids で読む（親の親も）。失敗したらその答え */

@@ -1,20 +1,22 @@
 # K-472 チケットの一覧（listTickets・GET /api/v1/tickets）の絞り込みの受け皿
 #   本体 05_flow/screen_api.py にあった listTickets の 3 行（QUERIES・META・LIST_DETAILS）をここへ移した（同じ鍵を 2 つの断片が持てないので、前からの行を直す葉はこの葉だけ）。
 #   この断片の行を K-473（QUERIES・LIST_DETAILS の sort・QUERY_RANGES の行）・K-474（META と meta）が直す。
-#   絞り込みの欄は apps/api/src/features/F4/ticket-list/query.ts の FILTERS（K-472：kind_id・stage_id・assignee_id・done／K-473：due_from・due_to・start_from・start_to・overdue・fire・parent・fields・due・delegated・approving と並び sort／K-1494：milestone_id／K-1429：priority／K-1592：ids／K-1596：cf・cf_fields〈custom-fields.ts〉）。*_id は契約で uuid（入口が uuid でない値を口の前に断る）
+#   絞り込みの欄は apps/api/src/features/F4/ticket-list/query.ts の FILTERS（K-472：kind_id・stage_id・assignee_id・done／K-473：due_from・due_to・start_from・start_to・overdue・fire・parent・fields・due・delegated・approving と並び sort／K-1494：milestone_id／K-1429：priority／K-1592：ids／K-1596：cf・cf_fields〈custom-fields.ts〉／K-1679：days_from〈days.ts〉）。*_id は契約で uuid（入口が uuid でない値を口の前に断る）
 QUERIES = {
     "listTickets": ["view", "q", "scope_id", "kind_id", "stage_id", "assignee_id", "kind_ids", "assignee_ids", "done",
-                    "due", "delegated", "approving", "due_from", "due_to", "start_from", "start_to", "overdue", "fire", "parent", "fields", "milestone_id", "priority", "ids", "cf", "cf_fields"],
+                    "due", "delegated", "approving", "due_from", "due_to", "start_from", "start_to", "overdue", "fire", "parent", "fields", "milestone_id", "priority", "ids", "cf", "cf_fields", "days_from"],
 }
 META = {
     "listTickets": {
         "next_cursor": {"type": "string", "nullable": True},   # 次の分の鍵（keyset・最後の分は null）。総数は返さない（D-144.3・K-92）
         # 数の札（K-474・D-128.111）：自分に関わるもの（view=mine）の 1 回目（cursor なし）の答えだけに付く。完了は数えない・「渡されたもの」は数えない（D-148.13）
         "counts": {"type": "object", "properties": {"overdue": {"type": "integer"}, "today": {"type": "integer"}, "assigned": {"type": "integer"}, "ai": {"type": "integer"}, "approve": {"type": "integer"}}},
+        # 日ごとの件数（K-1679）：days_from を付けた読みだけに付く。1 件も無い日は入らない・見える行だけを数える
+        "days": {"type": "array", "items": {"type": "object", "properties": {"due_on": {"type": "string", "format": "date"}, "count": {"type": "integer"}}}},
     },
 }
 LIST_DETAILS = {
-    "listTickets": {"limit_max": 100, "desc": "取得（tickets）— チケットの一覧を見る（自分に関わるもの・すべて・グループ・題名か番号・担当者・段・種別・取引先・完了・期限と開始の範囲・期限切れ・炎・親・期限なし・AI に任せている・自分が承認で絞る・並べる・見せる欄を足す・id を並べて引く〈ids＝uuid をコンマでつないで 100 個まで〉・追加項目で絞る・追加項目の値を足す・期限切れの印）", "meta": "{ next_cursor, counts? }"},
+    "listTickets": {"limit_max": 100, "desc": "取得（tickets）— チケットの一覧を見る（自分に関わるもの・すべて・グループ・題名か番号・担当者・段・種別・取引先・完了・期限と開始の範囲・期限切れ・炎・親・期限なし・AI に任せている・自分が承認で絞る・並べる・見せる欄を足す・id を並べて引く〈ids＝uuid をコンマでつないで 100 個まで〉・追加項目で絞る・追加項目の値を足す・日ごとの先の2件と件数を引く〈days_from＝最初の日・件数はmeta.days〉・期限切れの印）", "meta": "{ next_cursor, counts?, days? }"},
 }
 # 問い合わせの値域を契約に書く（K-468 の仕組み・口が 422 にするのは契約に書ける形に合わない値だけ）
 #   view：mine か all。done：true か false。q：送られたままの文字で 100 文字まで（query.ts の Q_MAX）。
@@ -41,6 +43,7 @@ QUERY_RANGES = {
         "priority": {"pattern": "^[a-z0-9-]{1,40}(?:,[a-z0-9-]{1,40}){0,7}$"},   # K-1429：会社の優先度の key をコンマで 8 つまで（在るかは口が見ない・無い key は 0 件）
         "ids": {"maxItems": 100},   # K-1592：チケットの id（uuid の並び・*_ids と同じ形）を 100 個まで。問い合わせではコンマでつなぐ。要素の形は入口（op.ts の uuidParamIssues）、数と重なりは口（query.ts の idsFilter）が見る
         "cf": {"maxLength": 2663},   # K-1596：追加項目の絞り込み `<項目の id>:<選択肢の id>[:…]` をコンマで（項目 8 つ × 選択肢 8 つ＝(36＋8×37)×8＋コンマ 7）。形・数は口（custom-fields.ts）が見る
+        "days_from": {"format": "date", "pattern": "^(?!0000-)[0-9]{4}-[0-9]{2}-[0-9]{2}$"},   # K-1679：日ごとの読みの最初の日（ほかの日付の欄と同じ形）
         "cf_fields": {"maxLength": 739},   # K-1596：行に値を付ける追加項目の id（uuid）をコンマで 20 個まで（36 字 × 20 ＋ コンマ 19）。要素の形と数は口（custom-fields.ts の cfFieldsFilter）が見る
     },
 }
@@ -48,7 +51,7 @@ QUERY_RANGES = {
 ERRORS_4XX = {
     "listTickets": [
         {"status": 409, "code": "CONFLICT", "body": {"error": "conflict", "code": "E-LST-001"}, "errors": ["E-LST-001"],
-         "trigger": "続きの鍵が形（base64url の 1〜200 字）には合うが、今の状態では読めない（JSON でない・中身が合わない・古い形・別の view や並びの鍵）",
+         "trigger": "続きの鍵が形（base64url の 1〜200 字）には合うが、今の状態では読めない（JSON でない・中身が合わない・古い形・別の view や並びの鍵・日ごとの読み days_from に付けた鍵）",
          "ears_form": "UNWANTED: IF 続きの鍵が形に合うのに今の状態では読めないなら、Kaname は 409 と E-LST-001 を返し、最初から読み直すよう促す"},
     ],
 }

@@ -6,6 +6,7 @@
 //   流れ（口を呼ぶ・数える）は use-complete.ts。この部品は渡された値を描くだけ。文は全部文字として出す（HTML を作らない）
 import { Button, Callout, Dialog } from "@/components/k";
 import type { Problem } from "./complete-model";
+import { TicketLink } from "./ticket-link";
 import "@/features/F4/doc/doc.css";
 import "./approve.css";
 
@@ -67,12 +68,12 @@ export function CompleteDialog({ target, tasks, specs, problems, busy, onBack, o
           ))}
         </Callout>
       ) : null}
-      {problems.length ? <Problems problems={problems} /> : null}
+      {problems.length ? <Problems problems={problems} onLeave={onBack} /> : null}
     </Dialog>
   );
 }
 
-function Problems({ problems }: { problems: readonly Problem[] }) {
+function Problems({ problems, onLeave }: { problems: readonly Problem[]; onLeave: () => void }) {
   return (
     <div role="alert" className="k63-problems k-err">
       {problems.map((p, i) => (
@@ -83,9 +84,9 @@ function Problems({ problems }: { problems: readonly Problem[] }) {
               {p.items.map((x, j) => (
                 <li key={j}>
                   {x.href ? (
-                    <a className="k-link" href={x.href}>
+                    <TicketLink className="k-link" href={x.href} onLeave={onLeave}>
                       {x.text}
-                    </a>
+                    </TicketLink>
                   ) : (
                     x.text
                   )}
