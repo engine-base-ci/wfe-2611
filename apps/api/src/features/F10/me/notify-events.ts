@@ -14,7 +14,7 @@ export interface NotifyEvent {
 /** 出来事 7 つ（画面に並べる順） */
 export const NOTIFY_EVENTS: readonly NotifyEvent[] = [
   { key: "approval_waiting", bell: true, mail: true, fixed: false }, // 承認を待っている
-  { key: "mentioned", bell: true, mail: true, fixed: false }, // @ で呼ばれた・やり取りで知らせる人にされた
+  { key: "mentioned", bell: true, mail: true, fixed: false }, // @ で呼ばれた・担当か承認するチケットに書き込みがあった
   { key: "handed_over", bell: true, mail: true, fixed: false }, // 渡された・配られた
   { key: "clone_stopped", bell: true, mail: true, fixed: false }, // 分身が止まった・落ちて直せない
   { key: "clone_finished", bell: true, mail: false, fixed: false }, // 分身が実行を終えた

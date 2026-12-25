@@ -9,7 +9,7 @@
 //   K-1501：グループは子（詳細の child_count）が 1 以上なら送らずに確かめの小窓（move-children-confirm.tsx）を開き、移し方を選んでから 1 回送る
 import { useQuery } from "@tanstack/react-query";
 import { useCallback, useRef, useState, type ReactNode } from "react";
-import { KSelect, notify, type KOption } from "@/components/k";
+import { KSelect, colorOf, notify, type KOption } from "@/components/k";
 import { Face, type Look } from "@/components/k/chip";
 import { call, type CallErr } from "@/lib/api/call";
 import { ONCE, SCOPES_KEY, readScopes } from "@/features/F4/create-ticket/ticket-shell";
@@ -23,12 +23,14 @@ const NO_MILESTONE = "none";
 export interface KindNow {
   id: string;
   name: string;
-  color?: string | null;
+  /** 色の鍵（画面は colorOf で読む・K-1623） */
+  color_key?: string | null;
 }
 export interface MilestoneNow {
   id: string;
   name: string;
   due_on?: string | null;
+  color_key?: string | null;
 }
 interface Common {
   ticketId: string;
@@ -44,11 +46,11 @@ const monthDay = (ymd: string | null | undefined): string | undefined =>
 const kindOption = (k: KindNow): KOption => ({
   value: k.id,
   label: k.name,
-  look: { kind: "kind", name: k.name, color: k.color ?? null },
+  look: { kind: "kind", name: k.name, color: colorOf(k) },
 });
 const milestoneLook = (m: MilestoneNow): Look => {
   const due = monthDay(m.due_on);
-  return due ? { kind: "milestone", name: m.name, due } : { kind: "milestone", name: m.name };
+  return { kind: "milestone", name: m.name, color: colorOf(m), ...(due ? { due } : {}) };
 };
 const NONE_OPTION: KOption = {
   value: NO_MILESTONE,
@@ -80,17 +82,19 @@ function useOpenList<T>(read: () => Promise<T[] | null>): { rows: T[] | null; op
 async function readKinds(): Promise<KindNow[] | null> {
   const r = await call("listTicketKinds", { screenId: "tickets" });
   if (!r.ok) return null;
-  return r.data.flatMap((k) => (k.id && k.name ? [{ id: k.id, name: k.name, color: k.color ?? null }] : []));
+  return r.data.flatMap((k) => (k.id && k.name ? [{ id: k.id, name: k.name, color_key: k.color_key ?? null }] : []));
 }
 
 async function readMilestones(): Promise<MilestoneNow[] | null> {
   const r = await call("listTicketMilestones", { screenId: "tickets" });
   if (!r.ok) return null;
-  return r.data.flatMap((m) => (m.id && m.name ? [{ id: m.id, name: m.name, due_on: m.due_on ?? null }] : []));
+  return r.data.flatMap((m) =>
+    m.id && m.name ? [{ id: m.id, name: m.name, due_on: m.due_on ?? null, color_key: m.color_key ?? null }] : [],
+  );
 }
 
 /** 欄を押す・キーで開く手前で一覧を読み始める（KSelect は開いたことを外に知らせないので、引き金の手前で拾う） */
-function OpenWatch({ onOpen, children }: { onOpen: () => void; children: ReactNode }) {
+export function OpenWatch({ onOpen, children }: { onOpen: () => void; children: ReactNode }) {
   return (
     <span className="k-prop-pick" onPointerDownCapture={onOpen} onKeyDownCapture={onOpen}>
       {children}

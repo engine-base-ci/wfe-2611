@@ -563,37 +563,19 @@ button.k-list-tool:hover {
 .k-list-table td.k-list-dim {
   font-size: var(--k-text-body-sm);
 }
-.k-list-tag {
-  display: inline-block;
+/* 種別・状態の色のタグ：4 字までの名前で幅がそろう（K-1675） */
+.k-list-table .k-color-tag {
   min-width: var(--k-c-list-tag-min-width);
-  padding: var(--k-c-list-tag-pad);
-  border-radius: var(--k-c-list-tag-radius);
-  color: var(--k-c-list-tag-fg);
-  font-size: var(--k-c-list-tag-text);
-  font-weight: var(--k-c-list-tag-fw);
-  text-align: center;
-  background: var(--k-neutral-strong);
-}
-/* 種別・状態の札の色は components/k/tone.ts の kindTone・stageTone の答え（data-f7-tone → tones.css の --k-f7-tone・v1.0.4 K-1439） */
-.k-list-tag[data-f7-tone] {
-  background: var(--k-f7-tone);
 }
 .k-list-who {
   display: inline-flex;
   align-items: center;
   gap: var(--k-c-list-who-gap);
 }
-.k-list-avatar {
-  display: grid;
-  place-items: center;
-  flex: none;
-  width: var(--k-c-list-avatar-width);
-  height: var(--k-c-list-avatar-height);
-  border-radius: var(--k-c-list-avatar-radius);
-  background: var(--k-c-list-avatar-bg);
-  color: var(--k-c-list-avatar-fg);
-  font-size: var(--k-c-list-avatar-text);
-  font-weight: var(--k-c-list-avatar-fw);
+/* 一覧の人の丸は少し大きく（md＋sm＝24・行の高さ 36 は変わらない・K-1675） */
+.k-list-who > .k-person-avatar {
+  width: calc(var(--k-s-md) + var(--k-s-sm));
+  height: calc(var(--k-s-md) + var(--k-s-sm));
 }
 .k-list-ai {
   gap: var(--k-c-list-ai-gap);
@@ -621,7 +603,7 @@ button.k-list-tool:hover {
 }
 
 /* ---- 一覧（全部）・グループの一覧（K-252・キャンバス List） ---- */
-/* グループの一覧の見出しの頭の札（地は左のメニューの札と同じグループの色） */
+/* グループの一覧の見出しの頭の札（地と字の色は GroupMark＝グループの色の鍵・K-1626） */
 .k-list-scope-mark {
   flex: none;
   display: grid;
@@ -632,31 +614,6 @@ button.k-list-tool:hover {
   color: var(--k-c-list-scope-mark-fg);
   font-size: var(--k-c-list-scope-mark-text);
   font-weight: var(--k-c-list-scope-mark-fw);
-  background: var(--k-d-teal);
-}
-.k-list-scope-mark[data-tone="indigo"] {
-  background: var(--k-d-indigo);
-}
-.k-list-scope-mark[data-tone="teal"] {
-  background: var(--k-d-teal);
-}
-.k-list-scope-mark[data-tone="amber"] {
-  background: var(--k-d-amber);
-}
-.k-list-scope-mark[data-tone="coral"] {
-  background: var(--k-d-coral);
-}
-.k-list-scope-mark[data-tone="sage"] {
-  background: var(--k-d-sage);
-}
-.k-list-scope-mark[data-tone="plum"] {
-  background: var(--k-d-plum);
-}
-.k-list-scope-mark[data-tone="lavender"] {
-  background: var(--k-d-lavender);
-}
-.k-list-scope-mark[data-tone="teal-light"] {
-  background: var(--k-d-teal-light);
 }
 /* 検索条件の箱：言葉の欄だけが使える。ほかは出すが押せない（D-145.9） */
 .k-list-search {

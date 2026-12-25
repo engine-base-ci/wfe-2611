@@ -1,9 +1,10 @@
 "use client";
 // 検索条件の帯の容れ物（K-1446・D-128.195）。URL の絞りの組（extra）と帯の部品（filter-bar.tsx）をつなぐ。一覧・カレンダー（K-1447）・ガント（K-1448）が置く。
-//   読む口：人・種別（useListNames・外枠と同じ鍵）・段（札を押したときだけ）・/me（外枠と同じ鍵）・優先度のマスタ（useTicketPriorities・作る面と同じ鍵）・マイルストーンのマスタ（useTicketMilestones・K-1495）。どちらも本番の帯だけ。下絵〈onExtra 無し〉は呼ばない＝口 0 回。
+//   読む口：人・種別（useListNames・外枠と同じ鍵）・状態のマスタ（札の並びと色・1 回だけ・K-1623）・/me（外枠と同じ鍵）・優先度のマスタ（useTicketPriorities・作る面と同じ鍵）・マイルストーンのマスタ（useTicketMilestones・K-1495）。どちらも本番の帯だけ。下絵〈onExtra 無し〉は呼ばない＝口 0 回。
 //   状態＝すべて→stage_id と done を外す／完了以外→done=false／ほか→段の名前から stage_id。種別・担当者→並びの欄（kind_ids・assignee_ids）。優先度→priority（コンマ）。
 //   マスタに無くなった優先度の key は、マスタを読み終えたとき URL から外す（読めなかったときは外さない）。
-//   選ぶ物に無い種別・人の id は外さない（口は 0 件で返す・帯は「見つからない」の顔）。名前を読めないときは押せない形と「指定あり」（URL の id は口へ送る）
+//   選ぶ物に無い種別・人の id は外さない（口は 0 件で返す・帯は「見つからない」の顔）。名前を読めないときは押せない形と「指定あり」（URL の id は口へ送る）。状態のマスタを読めないときは、その訳と「もう一度読む」も札の並びに出す（K-1623）
+//   開け閉め（K-1880）：useBandFold が覚え、閉じている間は効いている条件を conditionsOf（保存の小窓と同じ字）で札に出す
 //   useUrlExtra：URL の問い合わせから組を読み（形の外は cleanBand で落とす・落としたら URL も置き換える）、替えるときは history.replaceState
 //   マイルストーン（K-1495・D-128.212）：useMilestoneBand がマイルストーンのマスタ（useTicketMilestones・K-1493・鍵 MILESTONES_KEY＝作る面・詳細と同じ鍵で口を増やさない）を読み、
 //   FilterBar の choices.milestones・milestonesFailed と value.milestone・onChange のマイルストーンに渡す。選んだ id は URL の milestone_id（1 つ）。
@@ -13,7 +14,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
-import type { Tone } from "@/components/k/tone";
 import { withParams, without } from "@/features/F7/saved/filter-params";
 import { KINDS_KEY, MEMBERS_KEY, useListFields, useListNames, useStageNames } from "@/features/F7/saved/use-list-names";
 import { useTicketMilestones } from "@/features/F9/settings/use-milestones";
@@ -29,6 +29,8 @@ import {
   type FilterPriority,
   type FilterValue,
 } from "./filter-bar";
+import { conditionsOf } from "@/features/F7/saved/summary";
+import { useBandFold } from "./use-band-fold";
 import type { ListExtra } from "./use-ticket-list";
 
 const ONCE = { retry: false, staleTime: Infinity, refetchOnWindowFocus: false, refetchOnReconnect: false } as const;
@@ -63,7 +65,7 @@ export function useUrlExtra(keys: readonly string[]): [ListExtra, (next: ListExt
   return [extra, setExtra];
 }
 
-/** 状態の札：押している札の名前（URL の stage_id は段の名前が分かったときだけ押した形） */
+/** 状態の札：押している札の名前（URL の stage_id は段の名前が分かったときだけ押した形。名前を読めないときの「指定あり」は stageChosen が出す） */
 function stageOf(extra: ListExtra, stages: readonly { id: string; name: string }[] | null): string {
   const id = extra["stage_id"];
   if (id) return stages?.find((s) => s.id === id)?.name ?? "";
@@ -71,25 +73,17 @@ function stageOf(extra: ListExtra, stages: readonly { id: string; name: string }
   return extra["done"] ? "" : STAGE_ALL;
 }
 
-/** 状態の札を押す：すべて・完了以外は段の口を読まない。ほかは段の名前から id を引く（まだなら読んでから） */
+/** 状態の札：会社の状態のマスタ（本番の帯だけが読む・下絵は読まない）と、押したとき。すべて・完了以外のほかは名前から id を引く */
 function useStagePick(extra: ListExtra, onExtra: (next: ListExtra) => void, live: boolean) {
-  const names = useStageNames(false);
-  const [wanted, setWanted] = useState<string | null>(null);
-  const stages = names.stages;
-  useEffect(() => {
-    if (wanted === null || stages === null) return;
-    setWanted(null);
-    const hit = stages.find((s) => s.name === wanted);
-    if (hit) onExtra(withParams(extra, { stage_id: hit.id, done: null }));
-  }, [wanted, stages, extra, onExtra]);
+  const { stages, state, retry } = useStageNames(live);
   const pick = (stage: string) => {
     if (!live) return;
     if (stage === STAGE_ALL) return onExtra(without(extra, ["stage_id", "done"]));
     if (stage === STAGE_NOT_DONE) return onExtra(withParams(extra, { stage_id: null, done: "false" }));
-    if (stages === null) names.load();
-    setWanted(stage);
+    const hit = stages?.find((s) => s.name === stage);
+    if (hit) onExtra(withParams(extra, { stage_id: hit.id, done: null }));
   };
-  return { stages, pick };
+  return { stages, state: live ? state : "ok", retry, pick } as const;
 }
 
 interface PriorityAnswerLike {
@@ -104,7 +98,7 @@ function prioritiesOf(data: unknown): FilterPriority[] {
   return (data as PriorityAnswerLike[]).map((p) => ({
     key: String(p.key ?? ""),
     name: String(p.name ?? ""),
-    ...(typeof p.color_key === "string" ? { tone: p.color_key as Tone } : {}),
+    color_key: typeof p.color_key === "string" ? p.color_key : null,
     ...(typeof p.dir === "string" && DIRS.has(p.dir) ? { dir: p.dir as FilterPriority["dir"] } : {}),
   }));
 }
@@ -140,6 +134,7 @@ export interface MilestoneChoice {
   name: string;
   /** 期日の「MM/DD」 */
   due: string;
+  color_key?: string | null;
 }
 
 export interface MilestoneBand {
@@ -169,7 +164,7 @@ export function useMilestoneBand(extra: ListExtra, onExtra: (next: ListExtra) =>
   return {
     choices: {
       // 答えの並び（position・id の順）のまま
-      milestones: (rows ?? []).map((m) => ({ id: m.id, name: m.name, due: mmdd(m.due_on) })),
+      milestones: (rows ?? []).map((m) => ({ id: m.id, name: m.name, due: mmdd(m.due_on), color_key: m.color_key })),
       // 読めた答えが無い（読む前と失敗の両方）
       milestonesFailed: !q.isSuccess,
     },
@@ -218,8 +213,12 @@ export interface FilterBandProps {
   /** 言葉の欄の初めの字（URL に載せない） */
   query?: string;
   onQuery: (q: string) => void;
-  head?: ReactNode;
+  head?: (fold: ReactNode) => ReactNode;
   groups?: ReactNode;
+  /** 帯のすぐ下に続ける物（一覧の「条件を組む」）。帯を閉じている間は隠す（組みかけの条件は残す） */
+  below?: ReactNode;
+  /** 下絵の状態のマスタの見本（本番の帯はマスタの口を読む） */
+  sampleStages?: FilterChoices["stages"];
 }
 
 /** 本番の帯（onExtra あり）は優先度・マイルストーンのマスタを読む。下絵は読まない（口 0 回） */
@@ -246,11 +245,14 @@ function BandBody({
   onQuery,
   head,
   groups,
+  below,
+  sampleStages = [],
   prio,
   ms,
 }: FilterBandProps & { prio: PriorityBand; ms: MilestoneBand }) {
   const live = onExtra !== undefined;
   const set = onExtra ?? NOOP;
+  const { folded, setFolded } = useBandFold(live);
   const [q, setQ] = useState(query);
   const qc = useQueryClient();
   const { people, kinds } = useListNames(live);
@@ -271,6 +273,10 @@ function BandBody({
   const choices: FilterChoices = {
     me: { id: who.data?.member_id ?? "", name: who.data?.display_name ?? "" },
     people,
+    stages: live ? (stage.stages ?? []) : sampleStages,
+    stagesState: stage.state,
+    stageChosen: extra["stage_id"] !== undefined,
+    onStagesRetry: stage.retry,
     kinds,
     priorities: prio.master,
     prioritiesFailed: prio.failed,
@@ -298,5 +304,31 @@ function BandBody({
     const nextCustom = next.custom ?? {};
     if (!sameCustom(nextCustom, custom.value)) return set(withParams(extra, { [CF_KEY]: formatCf(nextCustom) }));
   };
-  return <FilterBar where={where} value={value} choices={choices} onChange={onChange} head={head} groups={groups} />;
+  const chips = folded
+    ? conditionsOf({
+        extra,
+        people,
+        kinds,
+        stages: choices.stages,
+        priorities: prio.master,
+        milestones: ms.choices.milestones,
+        customFields: custom.fields,
+      }).map((c) => ({ id: c.id, text: c.text, onRemove: () => set(c.drop(extra)) }))
+    : [];
+  return (
+    <>
+      <FilterBar
+        where={where}
+        value={value}
+        choices={choices}
+        onChange={onChange}
+        {...(head ? { head } : {})}
+        groups={groups}
+        folded={folded}
+        onFold={setFolded}
+        chips={chips}
+      />
+      {below ? <div hidden={folded}>{below}</div> : null}
+    </>
+  );
 }

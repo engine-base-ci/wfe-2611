@@ -1,28 +1,20 @@
 "use client";
 // ひな形の新しい版の 1 つを直す・足す小窓（K-1111）。種別＝名前・色・本文のひな形／状態＝名前・色／項目＝名前・必須・説明（足すときだけ種類）。
 //   ［保存する］は直し（Edits）に入れるだけで口は呼ばない。入れられないとき（名前が空・種別は 10 まで）は小窓を閉じず中身を残し、小窓の中に赤字を出す。
-//   段 10 の部品（TextField・Select・DocEditor・色の見本の形）を使う。色は段 10 の 8 つの字（K-704・K-1010 の契約と同じ）。
+//   段 10 の部品（TextField・Select・DocEditor）を使う。色の選びは共通の ColorPick（契約の 16 色・K-1625）。
 //   小窓の中身の下絵は無い（仮・下絵が来たら字と並びだけを合わせる）
-import { Check } from "lucide-react";
 import { useState } from "react";
-import type { Doc } from "@kaname/contracts";
-import { Button, Checkbox, Dialog, NoticeBox, Radio, RadioGroup, Select, TextArea, TextField } from "@/components/k";
+import { COLOR_NAMES, toColorKey, type ColorKey, type Doc } from "@kaname/contracts";
+import { Button, Checkbox, ColorPick, Dialog, NoticeBox, Select, TextArea, TextField, colorOf } from "@/components/k";
 import { DocEditor } from "@/features/F4/doc/editor";
 import "@/features/F9/settings/settings.css";
 import type { Part, TemplateItem } from "./template-edit-shape";
 
-/** 色（段 10 の 8 つの字と名前） */
-export const TONES: readonly { key: string; name: string }[] = [
-  { key: "indigo", name: "藍" },
-  { key: "teal", name: "青緑" },
-  { key: "amber", name: "黄土" },
-  { key: "coral", name: "珊瑚" },
-  { key: "sage", name: "若草" },
-  { key: "plum", name: "葡萄" },
-  { key: "lavender", name: "藤" },
-  { key: "teal-light", name: "浅葱" },
-];
-export const toneName = (key: string | undefined): string => TONES.find((t) => t.key === key)?.name ?? "—";
+/** 色の名前（契約の COLOR_NAMES。無い・16 の外は「—」） */
+export const toneName = (key: string | undefined): string => {
+  const known = toColorKey(key);
+  return known ? COLOR_NAMES[known] : "—";
+};
 
 /** 項目の種類（段 10 の 7 つと金額・K-1010 の契約の字と画面の字・金額は answer=6280a4739b6e） */
 export const FIELD_TYPES: readonly { key: string; name: string }[] = [
@@ -37,6 +29,8 @@ export const FIELD_TYPES: readonly { key: string; name: string }[] = [
 ];
 export const fieldTypeName = (key: string | undefined): string => FIELD_TYPES.find((t) => t.key === key)?.name ?? "—";
 
+/** 足すときの初めの色 */
+const NEW_COLOR: ColorKey = "indigo";
 const NAME_MAX = 40;
 const DESC_MAX = 200;
 const NAME_INVALID = `名前を 1〜${NAME_MAX} 字で入れてください`; // （仮）
@@ -47,32 +41,6 @@ const isDoc = (v: unknown): v is Doc =>
   typeof v === "object" &&
   (v as { type?: unknown }).type === "doc" &&
   Array.isArray((v as { content?: unknown }).content);
-
-function ColorRadios({ value, name, onChange }: { value: string; name: string; onChange: (k: string) => void }) {
-  return (
-    <div className="k-f9s-colors">
-      <p className="k-label" aria-hidden="true">
-        色
-      </p>
-      <RadioGroup
-        role="radiogroup"
-        legend="色"
-        hideLegend
-        name={name}
-        className="k-f9s-swatches"
-        value={value}
-        onValueChange={onChange}
-      >
-        {TONES.map((t) => (
-          <label key={t.key} className="k-f9s-swatch" data-tone={t.key} title={t.name}>
-            <Radio value={t.key} aria-label={t.name} data-choice="f12-template-item" />
-            <Check size={14} aria-hidden="true" />
-          </label>
-        ))}
-      </RadioGroup>
-    </div>
-  );
-}
 
 export interface TemplateItemDialogProps {
   open: boolean;
@@ -91,7 +59,7 @@ export interface TemplateItemDialogProps {
 export function TemplateItemDialog(p: TemplateItemDialogProps) {
   const base = p.item;
   const [name, setName] = useState(base?.name ?? "");
-  const [tone, setTone] = useState(base?.color_key ?? TONES[0]!.key);
+  const [tone, setTone] = useState<ColorKey>(base ? colorOf(base) : NEW_COLOR);
   const [doc, setDoc] = useState<Doc | null>(isDoc(base?.body_template) ? base.body_template : null);
   const [fieldType, setFieldType] = useState(base?.field_type ?? FIELD_TYPES[0]!.key);
   const [required, setRequired] = useState(base?.required ?? false);
@@ -164,7 +132,15 @@ export function TemplateItemDialog(p: TemplateItemDialogProps) {
           error={nameError}
           onChange={(e) => setName(e.target.value)}
         />
-        {p.part !== "field" ? <ColorRadios value={tone} name="template_item_tone" onChange={setTone} /> : null}
+        {p.part !== "field" ? (
+          <ColorPick
+            role="radiogroup"
+            value={tone}
+            name="template_item_tone"
+            lookOf={(color) => ({ kind: p.part === "kind" ? "kind" : "stage", name, color })}
+            onChange={setTone}
+          />
+        ) : null}
         {p.part === "kind" ? (
           <div className="k-field">
             <p className="k-label">本文のひな形</p>

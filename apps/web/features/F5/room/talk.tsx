@@ -13,7 +13,9 @@ import { Fragment, useEffect, useRef, type ChangeEvent, type KeyboardEvent, type
 import { Button, Callout } from "@/components/k";
 import { ProposalCard, type Proposal } from "./proposal";
 import { InertButton } from "@/features/F4/create-ticket/detail-head";
+import { flowBoxOf } from "./flow-box";
 import "./room.css";
+import "./room-fixed.css";
 
 export interface Msg {
   id: string;
@@ -46,8 +48,11 @@ function useTopEdge(onTop: (() => void) | undefined) {
   useEffect(() => {
     if (!on) return;
     const seen = () => {
-      const r = ref.current?.getBoundingClientRect();
-      if (r && r.top >= -1 && r.top <= window.innerHeight) cb.current?.();
+      const el = ref.current;
+      if (!el) return;
+      const top = el.getBoundingClientRect().top;
+      const edge = flowBoxOf(el)?.getBoundingClientRect().top ?? 0;
+      if (top >= edge - 1 && top <= window.innerHeight) cb.current?.();
     };
     const wheel = (e: WheelEvent) => {
       if (e.deltaY < 0) seen();
@@ -359,21 +364,24 @@ export function TalkBody({
 }) {
   const title = current === null ? "新しい会話" : (convs.find((c) => c.id === current)?.title ?? "会話");
   return (
-    <div className="k-room-talk" data-mview={mview}>
+    <div className="k-room-talk k-fixed" data-mview={mview}>
       <ConvList items={convs} current={current} {...(onPick ? { onPick } : {})} {...(onNew ? { onNew } : {})} />
       <section className="k-room-chat" aria-label="会話">
         <ChatBar title={title} name={name} {...(onBack ? { onBack } : {})} />
-        <p className="k-room-aside">{ROOM_ONLY}</p>
-        {main ??
-          (notFound ? (
-            <div className="k-room-empty">
-              <h2>この会話はありません</h2>
-            </div>
-          ) : entries.length === 0 ? (
-            <TalkStart name={name} noPc={composer.mode === "no-pc"} />
-          ) : (
-            <Thread entries={entries} {...(onTop ? { onTop } : {})} />
-          ))}
+        {/* 流れるのは会話だけ。帯と書く欄は下に残る（K-1880） */}
+        <div className="k-room-flow k-fixed-scroll">
+          <p className="k-room-aside">{ROOM_ONLY}</p>
+          {main ??
+            (notFound ? (
+              <div className="k-room-empty">
+                <h2>この会話はありません</h2>
+              </div>
+            ) : entries.length === 0 ? (
+              <TalkStart name={name} noPc={composer.mode === "no-pc"} />
+            ) : (
+              <Thread entries={entries} {...(onTop ? { onTop } : {})} />
+            ))}
+        </div>
         {notice}
         <ChatComposer {...composer} />
       </section>

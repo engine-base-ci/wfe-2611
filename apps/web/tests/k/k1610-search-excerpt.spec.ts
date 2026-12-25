@@ -53,7 +53,7 @@ test("K1610-UI-001 本文だけで当たったチケット：番号は左・段�
   await expect(byBody.locator(".k-f7-hit-snippet")).toHaveText("…前の段落です。 月末に請求書を送ります。 後の段落…");
   await expect(byBody.locator(".k-f7-hit-snippet .k-f7-hit-mark")).toHaveText(["請求書"]);
   // 段の札に抜き書きが混ざらない（1 行目と 2 行目を分けて読む）
-  await expect(byBody.locator(".k-badge")).toHaveText("作業中");
+  await expect(byBody.locator(".k-color-tag")).toHaveText("作業中");
 });
 
 // ---- 正のモック f7-search-excerpt（K-1610 が持ち主・/dev/mock/f7。口は呼ばない） ----
@@ -80,7 +80,7 @@ for (const width of [375, 1440] as const) {
     const byBody = hits(page).nth(1);
     await expect(byBody.locator(".k-f7-hit-lead")).toHaveText("EG-140");
     await expect(byBody.locator(".k-f7-hit-title")).toHaveText("月末の作業");
-    await expect(byBody.locator(".k-badge")).toHaveText("作業中");
+    await expect(byBody.locator(".k-color-tag")).toHaveText("作業中");
     const snippet = byBody.locator(".k-f7-hit-snippet");
     await expect(snippet).toBeVisible();
     await expect(snippet).toHaveText(MOCK_EXCERPT);

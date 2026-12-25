@@ -7,6 +7,8 @@ import Link from "next/link";
 import type { Route } from "next";
 import { LayoutGrid, Plus } from "lucide-react";
 import { Empty } from "@/components/k";
+import type { ColorKey } from "@/components/k/color-of";
+import { GroupMark } from "@/components/k/color-tag";
 import "./pick-group.css";
 
 export interface PickGroupItem {
@@ -14,7 +16,8 @@ export interface PickGroupItem {
   code: string;
   name: string;
   count?: number;
-  tone: "indigo" | "teal" | "amber" | "coral" | "sage" | "plum" | "lavender" | "teal-light";
+  /** グループの色の鍵（colorOf の答え） */
+  tone: ColorKey;
 }
 
 export interface OverviewPickGroupProps {
@@ -36,7 +39,7 @@ function CreateLink({ href }: { href: string }) {
 export function OverviewPickGroup({ groups, hrefOf, createHref }: OverviewPickGroupProps) {
   if (groups.length === 0)
     return (
-      <div className="k-list-body k-pick-group-body">
+      <div className="k-list-body k-fixed-scroll k-pick-group-body">
         <Empty
           title="グループがまだありません"
           icon={<LayoutGrid size={24} />}
@@ -49,7 +52,7 @@ export function OverviewPickGroup({ groups, hrefOf, createHref }: OverviewPickGr
       </div>
     );
   return (
-    <div className="k-list-body k-pick-group-body">
+    <div className="k-list-body k-fixed-scroll k-pick-group-body">
       <Empty
         title="グループを選んでください"
         icon={<LayoutGrid size={24} />}
@@ -59,9 +62,9 @@ export function OverviewPickGroup({ groups, hrefOf, createHref }: OverviewPickGr
               {groups.map((g) => (
                 <li key={g.id}>
                   <Link className="k-pick-group-item" href={hrefOf(g.id) as never}>
-                    <span className="k-list-scope-mark" data-tone={g.tone} aria-hidden="true">
+                    <GroupMark color={g.tone} className="k-list-scope-mark">
                       {g.code}
-                    </span>
+                    </GroupMark>
                     <span className="k-pick-group-name">{g.name}</span>
                     {g.count !== undefined ? <span className="k-pick-group-count">{g.count} 件</span> : null}
                   </Link>

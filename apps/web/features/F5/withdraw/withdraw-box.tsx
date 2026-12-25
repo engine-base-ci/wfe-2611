@@ -3,7 +3,7 @@
 //   （承認した本人・0096 の created_by）のときだけ、実行待ちの箱に［承認を取り下げる］を出す。ほかの人・ほかの状態は受けた箱をそのまま返す（口の 403・409 が最後の砦）。
 //   PC が開いている：下絵 withdraw-band の箱（淡い橙「実行待ち ・ PC が受け取るのを待っています」）に替える。
 //   PC が閉じている：受けた箱（「実行待ち ・ PC が閉じています」・「PC をつなぐ」）の acts に［承認を取り下げる］を足す（題と文は替えない）。
-//   取り下げる承認の id は決めた履歴の口 listApprovalHistory（K-750）から引く（実行の答えは承認の id を持たない）。
+//   取り下げる承認の id は決めた履歴の口 listApprovalHistory（K-750）から、このチケットの id で絞って引く（実行の答えは承認の id を持たない。絞らないと、自分の承認の新しい 20 件より古い承認が見つからない・K-1676）。
 //   押すと確かめの小窓（Confirm・役 alertdialog・× は無い・閉じ方は「やめる」と Esc）。「取り下げる」で口 withdrawApproval（K-733）を 1 回。
 //   201：帯の下の 1 行と読み直し。409 E-APR-010 ほかの断り：帯の上の知らせ（正本の文）と読み直し。文は全部文字として出す
 import "@/features/F5/more/more.css";
@@ -13,6 +13,7 @@ import { Band, Button, Confirm } from "@/components/k";
 import { call } from "@/lib/api/call";
 import { me } from "@/lib/auth/ext";
 import { messageOf } from "@/features/F5/approve-complete/message";
+import { settleDecided } from "@/features/F5/approve-complete/settle";
 import { runsKey, type RunView } from "@/features/F5/delegate/use-run";
 import { timelineKey } from "@/features/F6/thread/use-timeline";
 import { clearNotice, pushNotice, pushTrail } from "@/features/F5/more/trail";
@@ -60,7 +61,7 @@ function useWithdrawable(ticketId: string, enabled: boolean): string | null {
     retry: false,
     queryFn: async (): Promise<string | null> => {
       const r = await call("listApprovalHistory", {
-        query: { decision: "approve", limit: "20" },
+        query: { decision: "approve", limit: "20", ticket_id: ticketId },
         screenId: SCREEN,
       });
       if (!r.ok) return null;
@@ -95,6 +96,7 @@ export function useWithdraw(ticketId: string, onChanged: () => Promise<void>) {
     setBusy(true);
     try {
       const r = await call("withdrawApproval", { params: { id: approvalId }, body: {}, screenId: SCREEN });
+      settleDecided(qc, SCREEN, r); // 左のメニューの数を合わせる（K-1671）
       setBusy(false);
       setOpen(false);
       if (r.ok) {

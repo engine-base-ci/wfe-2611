@@ -5,12 +5,14 @@ REQUIRED_INPUTS = {
     "reorderTicketMilestones": {"milestone_ids"},
 }
 NO_REQUIRED_INPUTS = {
-    "updateTicketMilestone": "送った欄だけ直す（K-1491）。name・due_on・description のどれか 1 つは要る（空の体は形の決まり INPUT_RULES で 422）",
+    "updateTicketMilestone": "送った欄だけ直す（K-1491）。name・due_on・description・color_key のどれか 1 つは要る（空の体は形の決まり INPUT_RULES で 422）",
 }
 PATH_PATTERNS = {}
+# K-1626：選べる色 16 の鍵（packages/contracts の COLOR_KEYS の写し）
+_COLORS = ["gray", "brown", "red", "coral", "orange", "amber", "sage", "green", "teal", "teal-light", "blue", "indigo", "violet", "lavender", "plum", "pink"]
 VALUE_RANGES = {
-    "createTicketMilestone": {"name": {"pattern": "\\S", "maxLength": 40}, "due_on": {"format": "date"}, "description": {"maxLength": 500}},
-    "updateTicketMilestone": {"name": {"pattern": "\\S", "maxLength": 40}, "due_on": {"format": "date"}, "description": {"maxLength": 500}},
+    "createTicketMilestone": {"name": {"pattern": "\\S", "maxLength": 40}, "due_on": {"format": "date"}, "description": {"maxLength": 500}, "color_key": {"enum": list(_COLORS)}},
+    "updateTicketMilestone": {"name": {"pattern": "\\S", "maxLength": 40}, "due_on": {"format": "date"}, "description": {"maxLength": 500}, "color_key": {"enum": list(_COLORS)}},
     "reorderTicketMilestones": {"milestone_ids": {"minItems": 1}},
 }
 # 消す口の問い合わせの値は screen_api.d/K-1491.py の QUERY_RANGES で契約に書く（値域の表を持つ口は UNEXPRESSIBLE_422 を持たない・K-468・K144-SHAPE-028）

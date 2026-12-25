@@ -4,7 +4,7 @@ import { createElement as h, Fragment, type ReactNode } from "react";
 import { stage5ChangeText, type ChangeCtx } from "@/features/F4/thread-lines/change-text";
 import { knowledgeRowOf } from "@/features/F9/knowledge/ticket-rows";
 import { isExpanded } from "@/features/F9/knowledge/ticket-rows-shape";
-import { actorView, whoOf, type Actor } from "./actor";
+import { actorKind, actorView, whoOf, type Actor } from "./actor";
 import { Mention, type PostView, type ThreadItem } from "./views";
 
 export interface Who {
@@ -231,8 +231,19 @@ const runOwner = (a: Actor): string => {
   return w ? callOf(w) : "";
 };
 
-function itemOf(it: TimelineItem, ctx: ChangeCtx, at: At, openRun?: (runId: string) => void): ThreadItem | null {
+/** 見ている人がした更新か（自分の AI がした更新は、自分の分に数えない・K-1720） */
+const isMine = (a: Actor, me: string | null): boolean =>
+  me !== null && actorKind(a) === "member" && whoOf(a)?.member_id === me;
+
+function itemOf(
+  it: TimelineItem,
+  ctx: ChangeCtx,
+  at: At,
+  me: string | null,
+  openRun?: (runId: string) => void,
+): ThreadItem | null {
   const time = hhmm(it.at);
+  const own = isMine(it.actor, me) ? { own: true } : {};
   switch (it.kind) {
     case "post":
       return it.message ? { kind: "post", post: postOf(it, it.message) } : null;
@@ -246,10 +257,11 @@ function itemOf(it: TimelineItem, ctx: ChangeCtx, at: At, openRun?: (runId: stri
         who,
         text: h(Fragment, null, h("b", null, who.name), " が", joinParts(changeParts(it.changes ?? [], ctx))),
         time,
+        ...own,
       };
     }
     case "system":
-      return { kind: "line", who: personOf(it.actor, callOf), text: it.message?.body ?? "", time };
+      return { kind: "line", who: personOf(it.actor, callOf), text: it.message?.body ?? "", time, ...own };
     case "run": {
       const r = it.run;
       if (!r) return null;
@@ -279,22 +291,24 @@ function itemOf(it: TimelineItem, ctx: ChangeCtx, at: At, openRun?: (runId: stri
             )
           : h(Fragment, null, h("b", null, callOf(d.by)), " が書き込みを消しました"),
         time,
+        ...(me !== null && d.by.member_id === me ? { own: true } : {}),
       };
     }
   }
 }
 
 /** 答え（古い順）を、日付の区切りを入れた並びに直す（古い順のまま。並びの逆は部品が持つ）。
- *  ctx は追加項目の名前の引き先（詳細の答えの fields から makeChangeCtx で作る・K-574） */
+ *  ctx は追加項目の名前の引き先（詳細の答えの fields から makeChangeCtx で作る・K-574）。me は見ている人の id（自分がした更新を右に寄せる） */
 export function toItems(
   items: readonly TimelineItem[],
   openRun?: (runId: string) => void,
   ctx: ChangeCtx = NO_CTX,
+  me: string | null = null,
 ): ThreadItem[] {
   const out: ThreadItem[] = [];
   let lastDay = "";
   for (const [index, it] of items.entries()) {
-    const row = itemOf(it, ctx, { index, length: items.length }, openRun);
+    const row = itemOf(it, ctx, { index, length: items.length }, me, openRun);
     if (!row) continue;
     const day = dayKey(it.at);
     if (day !== lastDay) {

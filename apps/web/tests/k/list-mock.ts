@@ -19,6 +19,7 @@ import {
   type FidelityPair,
 } from "../../../../scripts/ci/fidelity_compare.mjs";
 import { FIDELITY_STATES, routeCanvasFonts } from "../_lib/fidelity-states";
+import { asGantt } from "./gantt-mock";
 import { shellData } from "./shell-answer";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -52,6 +53,26 @@ export const item = (i: number, o: Record<string, unknown> = {}) => ({
   ...o,
 });
 export const items = (n: number, from = 1) => Array.from({ length: n }, (_, k) => item(from + k));
+
+/** 日ごとの読み（days_from・K-1679）の答え：渡された行を本物の口と同じ形（期間の中の行だけ・日ごとに先の 2 件・meta.days の件数・続きなし）に直す。
+ *  days_from の無い読みと、失敗の答え・自分で days を付けた答えはそのまま */
+export function byDays(r: Reply, q: URLSearchParams): Reply {
+  const from = q.get("days_from");
+  const body = r.body as { data?: { due_on?: string | null }[]; meta?: Record<string, unknown> } | null;
+  if (!from || r.status !== 200 || !body || !Array.isArray(body.data) || body.meta?.["days"]) return r;
+  const to = q.get("due_to") ?? "9999-12-31";
+  const counts = new Map<string, number>();
+  const data = [...body.data]
+    .sort((a, b) => (a.due_on ?? "").localeCompare(b.due_on ?? ""))
+    .filter((x) => {
+      if (!x.due_on || x.due_on < from || x.due_on > to) return false;
+      const n = (counts.get(x.due_on) ?? 0) + 1;
+      counts.set(x.due_on, n);
+      return n <= 2;
+    });
+  const days = [...counts].map(([due_on, count]) => ({ due_on, count }));
+  return { ...r, body: { data, meta: { ...body.meta, next_cursor: null, days } } };
+}
 
 /** はじめにやることの口（K-250）の 1 件 */
 export interface SetupTask {
@@ -217,7 +238,8 @@ export async function mockList(page: MockTarget, o: Partial<ListMock> = {}): Pro
       };
     } else if (p === "/api/v1/tickets" && req.method() === "GET") {
       m.listCalls.push(u.searchParams);
-      r = await m.list(u.searchParams, m.listCalls.length);
+      // ガントの口（gantt=true・K-1678）は木と範囲の付いた形に、日ごとの読み（days_from・K-1679）は日ごとの先の 2 件と件数の形に替える
+      r = byDays(asGantt(u.searchParams, await m.list(u.searchParams, m.listCalls.length)), u.searchParams);
     } else if (/^\/api\/v1\/tickets\/[^/]+$/.test(p)) {
       const id = p.split("/").pop()!;
       const n = Number(id.slice(-12));

@@ -5,8 +5,3 @@
   gap: var(--k-s-xs);
   min-width: 0;
 }
-/* 選択肢 1 つ分（色の札は K-1620〜がここを替える） */
-.k-list-cf-option {
-  min-width: 0;
-  overflow-wrap: anywhere;
-}

@@ -1,7 +1,7 @@
 // 探す口（search・K-468〜K-470）の答えを、探す箱の部品の値に直す（純な関数・K-471）。
-//   口の 1 件は kind・id・title・snippet・url の 5 つ。種類ごとの組は画面の順（チケット → 決定 → ナレッジ → 会話）に並べ替え、組の中の並びは口のまま。
+//   口の 1 件は kind・id・title・snippet・url と、チケットの当たりの color_key（状態の色の鍵・K-1621。ほかの種類は null）。種類ごとの組は画面の順（チケット → 決定 → ナレッジ → 会話）に並べ替え、組の中の並びは口のまま。
 //   行き先は url が「/」で始まり「//」でないときだけ押せる（それ以外は出すが押せない形）
-import type { BadgeTone } from "@/components/k";
+import { colorOf } from "@/components/k/color-of";
 import { HITS_PER_KIND, type HitKind, type SearchGroupView, type SearchHitView } from "./search-types";
 
 /** 口の答えの 1 件（契約の SearchHit） */
@@ -11,6 +11,8 @@ export interface ApiHit {
   title: string;
   snippet: string;
   url: string;
+  /** チケットの当たりだけ状態の色の鍵 */
+  color_key?: string | null;
 }
 
 const KINDS: readonly HitKind[] = ["ticket", "decision", "knowledge", "conversation"];
@@ -30,16 +32,6 @@ export function isHit(v: unknown): v is ApiHit {
 /** 押せる行き先か（同じ場所の中の道だけ） */
 export function hrefOf(url: string): string | undefined {
   return url.startsWith("/") && !url.startsWith("//") ? url : undefined;
-}
-
-const WARNING = new Set(["承認待ち", "渡し中"]);
-const PROGRESS = new Set(["実行中", "作業中"]);
-/** チケットの段の札の色 */
-export function badgeToneOf(stage: string): BadgeTone {
-  if (WARNING.has(stage)) return "warning";
-  if (PROGRESS.has(stage)) return "progress";
-  if (stage === "完了") return "success";
-  return "neutral";
 }
 
 const SEP = "・";
@@ -62,7 +54,7 @@ export function hitViewOf(hit: ApiHit): SearchHitView {
     return {
       ...base,
       ...(lead ? { lead } : {}),
-      ...(stage ? { tag: { label: stage, tone: badgeToneOf(stage) } } : {}),
+      ...(stage ? { tag: { label: stage, color: colorOf(hit) } } : {}),
       ...(excerpt ? { snippet: excerpt } : {}),
     };
   }

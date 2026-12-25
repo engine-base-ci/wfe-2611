@@ -1,16 +1,8 @@
 // K-710「メンバーをグループごとに（グループを押すとメンバーが出る）」の単体の試験（画面の外の、決まった形だけ）：
-//   メンバーの口の答え → グループの行の値（札の色・マネージャーの行・初めに開く物・見出しの字・開き閉じ）（features/F9/members/shape.ts）。ブラウザ・口は使わない。
+//   メンバーの口の答え → グループの行の値（マネージャーの行・初めに開く物・見出しの字・開き閉じ）（features/F9/members/shape.ts）。ブラウザ・口は使わない。
 //   行 ID は 11_tickets/K-710.md の表。テストはチケットを作る人が書き、実装する人は変えない
 import { describe, expect, it } from "vitest";
-import {
-  groupKey,
-  headSub,
-  initialOpen,
-  managerLine,
-  peopleTotal,
-  toggled,
-  toneOf,
-} from "../features/F9/members/shape";
+import { groupKey, headSub, initialOpen, managerLine, peopleTotal, toggled } from "../features/F9/members/shape";
 
 type MemberIn = Parameters<typeof managerLine>[0][number];
 const m = (
@@ -27,8 +19,7 @@ const g = (id: string, code: string | null, name: string, members: ReturnType<ty
   ({ id, code, name, members }) as GroupIn;
 
 describe("K710-UN", () => {
-  it("K710-UN-001 toneOf・groupKey：札の色は作った順（口の並び）に teal・plum・amber を回す・札の字は code（無ければグループ名の頭 1 字）", () => {
-    expect([0, 1, 2, 3, 4, 5].map(toneOf)).toEqual(["teal", "plum", "amber", "teal", "plum", "amber"]);
+  it("K710-UN-001 groupKey：札の字は code（無ければグループ名の頭 1 字）", () => {
     expect(groupKey(g("a", "EG", "営業", []))).toBe("EG");
     expect(groupKey(g("b", null, "受託開発", []))).toBe("受");
     expect(groupKey(g("c", "", "経理", []))).toBe("経");

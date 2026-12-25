@@ -3,7 +3,7 @@
 //   左の端だけ（開始日だけ）を動かしたときは小窓を開かず、小さなお知らせだけ（この画面では開始日だけを変えない）。
 //   期限は「土日を飛ばす」（既定は入り）で土日なら次の月曜に直す。棒ごと動かしたときの開始日は直さない（土日に始まってよい・口は曜日を問わない）。
 //   親の期限を過ぎる日は「にする」を押せない形（口も 409 E-DUE-005 で守る）。送るのは updateTicket の
-//   { due_on, start_on・expected_start_on（棒ごとのときだけ）, due_reason, expected_due_on }。成功は動かした行だけを読み直して描く（onMoved に id を渡す・答えの中身は使わない）。
+//   { due_on, start_on・expected_start_on（棒ごとのときだけ）, due_reason, expected_due_on }。成功は書いた日付を渡して読み直す（onMoved に id と日付・答えの中身は使わない）。先に変えられていたときは id だけを渡す（読み直すだけ）。
 //   日付の計算・理由の確かめは K-484 の due-dates.ts を呼ぶ（写さない）
 import { useCallback, useRef, useState } from "react";
 import { PAGE_ERROR, errorCodeOf, errorText, useNotify } from "@/components/k";
@@ -11,6 +11,7 @@ import { call, type CallErr } from "@/lib/api/call";
 import { CATALOG } from "@kaname/errors/catalog";
 import { addDays, checkReason, exceedsParent, label, skipWeekend } from "../due/due-dates";
 import type { GanttMove, GanttScale } from "./gantt-inner";
+import type { NewDates } from "./gantt-read";
 
 const DOW = ["日", "月", "火", "水", "木", "金", "土"] as const;
 const DAY_MS = 86_400_000;
@@ -139,7 +140,7 @@ export interface MoveBars {
   cancel: () => void;
 }
 
-export function useMoveBars({ onMoved }: { onMoved: (id: string) => void }): MoveBars {
+export function useMoveBars({ onMoved }: { onMoved: (id: string, to?: NewDates) => void }): MoveBars {
   const notify = useNotify();
   const [draft, setDraft] = useState<Draft | null>(null);
   const [busy, setBusy] = useState(false);
@@ -189,7 +190,7 @@ export function useMoveBars({ onMoved }: { onMoved: (id: string) => void }): Mov
       if (res.ok) {
         setDraft(null);
         notify(`期限を ${label(due)} に変えました`);
-        onMoved(draft.row.id);
+        onMoved(draft.row.id, { due, ...(draft.start !== null ? { start: draft.start } : {}) });
         return;
       }
       const f = refusalOf(res);

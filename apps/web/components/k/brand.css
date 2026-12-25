@@ -29,15 +29,26 @@
 .k-brand-word {
   fill: var(--k-primary);
 }
-/* 社内の左のメニューのいちばん下の印（印だけ 20・押せない・answer=ff1a11bffa68）。PC の印と同じ左の寄せ、レールでは真ん中 */
+/* 社内の左のメニューのいちばん下のロゴ（印と名前の横並び・押せない・K-1680）。PC の印と同じ左の寄せ。
+   細くしたレール（畳んだとき・1023 以下）は名前が入らないので、印だけを真ん中に出す */
 .k-nav-brand {
+  flex: none;
+  display: flex;
   margin: var(--k-s-xs) var(--k-s-sm) var(--k-s-sm);
 }
 .k-shell[data-railed] .k-nav .k-nav-brand {
-  margin-inline: auto;
+  justify-content: center;
+  margin-inline: 0;
+}
+.k-shell[data-railed] .k-nav .k-nav-brand .k-brand-wordmark {
+  display: none;
 }
 @media (max-width: 1023px) {
   .k-nav .k-nav-brand {
-    margin-inline: auto;
+    justify-content: center;
+    margin-inline: 0;
+  }
+  .k-nav .k-nav-brand .k-brand-wordmark {
+    display: none;
   }
 }

@@ -83,6 +83,15 @@ const STATES: Record<string, (page: Page, w: number) => Promise<void>> = {
     await nameOf(d).fill("取引先の区分");
     await chooseType(page, d, "1 つ選ぶ");
     await optBoxes(d).first().fill("既存");
+    // モックの「既存」は青緑を選んだ形（色の選びは閉じた後の見た目を比べる・K-1626）
+    const color = d.getByRole("button", { name: "既存の色を選ぶ", exact: true });
+    await color.click();
+    await d
+      .getByRole("group", { name: "既存の色", exact: true })
+      .getByRole("radio", { name: "青緑", exact: true })
+      .check();
+    await color.click();
+    await expect(color).toHaveAttribute("aria-expanded", "false");
     await d.getByRole("button", { name: "選ぶ物を足す", exact: true }).click();
     await optBoxes(d).last().fill("新規");
     const ks = kindsOf(page, d);

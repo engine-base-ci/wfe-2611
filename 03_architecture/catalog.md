@@ -2,7 +2,7 @@
 
 > 生成物（`python3 scripts/ci/build_catalog.py`）。手で直さない。チケットを切るときは、まずここを探す。使えるなら依存として書き、無いときだけ作る（D-128.125・D-128.129）。
 
-API 363（作った 321・後のフェーズの行為だけ 20）・前の道すじ 16・表 170・画面の部品 26・共通の処理 13・エラー 541・部品 85・設定 49
+API 363（作った 321・後のフェーズの行為だけ 20）・前の道すじ 16・表 171・画面の部品 30・共通の処理 13・エラー 541・部品 85・設定 49
 
 ## 共通の処理
 
@@ -49,7 +49,11 @@ API 363（作った 321・後のフェーズの行為だけ 20）・前の道す
 | `apps/web/components/k/doc-tools` | DocTools, DOC_TOOL_ITEMS | 本文の道具の帯（K-226・正本 components.doc-toolbar・doc-tool・キャンバス TicketDetail・Create）。 |
 | `apps/web/components/k/search-field` | SearchField | 探す欄の型（段 9・代表の直し 2026-11-20）。虫眼鏡と入力を 1 つの枠に入れ、焦点が中に入ったら枠全体に輪を出す（:focus-within）。 |
 | `apps/web/components/k/use-live-query` | useLiveQuery, LIVE_QUERY_WAIT_MS | 打ちながら絞る欄の動き（v1.0.4 の要望 R1・PM の決め 2026-12-02・K-1398）。探す欄はどれもこの 1 つを使う（design-system §10）。 |
-| `apps/web/components/k/chip` | Chip, Avatar, Face, PersonTag | 色の札と人の丸（v1.0.4・K-1434・D-128.190）。状態・種別・優先度・マイルストーン・人を、どこでも同じ形で出す（選ぶ欄の中・選んだ形・一覧の札）。 |
+| `apps/web/components/k/chip` | Avatar, Face, PersonName, PersonTag | 選ぶ物の顔と人の丸（v1.0.4・K-1434・D-128.190）。状態・種別・優先度・マイルストーンは色のタグ（color-tag.tsx の ColorFace・K-1623・D-192.13）、 |
+| `apps/web/components/k/company-mark` | CompanyMark | 会社の印の中身（K-1690）：ロゴの画像があれば画像、無ければ会社名の最初の 1 字。 |
+| `apps/web/components/k/color-tag` | ColorTag, ColorFace, ColorSwatch, GroupMark | 色のタグ（K-1622・D-192.13）。状態・種別・優先度・グループ・マイルストーン・追加項目の選択肢を、どこでも同じ 1 つの形で出す。 |
+| `apps/web/components/k/color-pick` | ColorPick | 色の選び（K-1625・D-192.13・下絵 ticket-colors）。状態・種別・優先度（と K-1626 のマイルストーン・グループ・選択肢）の色を、どこでも同じ 1 つの欄で選ぶ。 |
+| `apps/web/components/k/color-of` | colorOf | 色の鍵を決める、たった 1 つの関数（K-1622・D-192.13）。 |
 | `apps/web/components/k/date-field` | DateField | 日付を選ぶ欄（v1.0.4・K-1436・D-128.192・要望 R4）。開始日・期限の欄。押すと小窓くらいの大きさのカレンダーが欄の下に重なって開く。 |
 | `apps/web/components/k/leave-guard` | useLeaveGuard | 書きかけのまま離れるときの確かめ（K-1471・D-128.181）。頁の中の移り（リンク・戻る・外枠の移り）は共通の確かめの小窓（Confirm）、 |
 
@@ -71,6 +75,7 @@ API 363（作った 321・後のフェーズの行為だけ 20）・前の道す
 | `client_request_messages` | skeleton |  |  |  |
 | `client_requests` | skeleton | F11 |  |  |
 | `clones` | skeleton |  | F5 |  |
+| `color_keys` | internal |  |  |  |
 | `conversations` | skeleton | F4,F5 |  | ○ |
 | `credentials` | skeleton | F3 |  |  |
 | `custom_field_kinds` | skeleton |  |  |  |
@@ -398,7 +403,7 @@ API 363（作った 321・後のフェーズの行為だけ 20）・前の道す
 | `withdrawApproval` | POST /api/v1/approvals/:id/withdraw | 作成・実行（approvals）— AI を止める・承認を取り下げる | F5 | 作った | K-61,K-733 |
 | `bulkApprove` | POST /api/v1/approvals/bulk | 作成・実行（approvals）— 承認する／自分で直す／差し戻す／止める | F5 | 作った | K-61,K-768 |
 | `previewBulkApproval` | POST /api/v1/approvals/bulk/preview | 作成・実行（approvals）— 承認する／自分で直す／差し戻す／止める | F5 | 作った | K-61,K-768 |
-| `listApprovalHistory` | GET /api/v1/approvals/history | 取得（approvals）— 自分が決めた AI の成果物の承認を、決めた新しい順に読む（決めと期間で絞る・取り下げられるかの印） | F5 | 作った | K-61,K-750 |
+| `listApprovalHistory` | GET /api/v1/approvals/history | 取得（approvals）— 自分が決めた AI の成果物の承認を、決めた新しい順に読む（決め・期間・チケットで絞る・取り下げられるかの印） | F5 | 作った | K-61,K-750 |
 | `listApprovalQueue` | GET /api/v1/approvals/queue | 取得（approvals）— 承認する／自分で直す／差し戻す／止める | F5 | 作った | K-161 |
 | `getFileForBridge` | GET /api/v1/bridge/files/:ref | 取得（bridge）— AI に任せる | F5 | 作った | K-761 |
 | `reportBrowserState` | POST /api/v1/bridge/jobs/:id/browser | 作成・実行（bridge）— AI に任せる | F5 | 作った | K-761 |

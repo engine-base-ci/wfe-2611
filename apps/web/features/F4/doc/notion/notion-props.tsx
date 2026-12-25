@@ -4,7 +4,7 @@
 //   前の段の下絵の枠（f4・f7・f8）は values で担当者・期限などの値を、className と after で期限の小窓の重ね先を差し込む（既定は見本の欄のまま）
 import { Building2, CalendarDays, CircleDot, Flag, Milestone, Tag, User, Users, type LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
-import { DateField, KSelect, type KOption } from "@/components/k";
+import { DateField, KSelect, colorOf, type KOption } from "@/components/k";
 
 export interface PropRowProps {
   icon: LucideIcon;
@@ -35,11 +35,15 @@ export function PropRow({ icon: Icon, name, children, required = false, full = f
   );
 }
 
-const STAGES: KOption[] = ["未着手", "作業中", "確認中", "承認待ち", "実行中", "完了"].map((n) => ({
-  value: n,
-  label: n,
-  look: { kind: "stage", name: n },
-}));
+/** 見本のマスタ（色は会社に初めから入っている状態・種別・優先度の色と同じ） */
+const STAGES: KOption[] = [
+  { name: "未着手", color_key: "gray" },
+  { name: "作業中", color_key: "indigo" },
+  { name: "確認中", color_key: "violet" },
+  { name: "承認待ち", color_key: "orange" },
+  { name: "実行中", color_key: "blue" },
+  { name: "完了", color_key: "green" },
+].map((s) => ({ value: s.name, label: s.name, look: { kind: "stage", name: s.name, color: colorOf(s) } }));
 const PEOPLE: KOption[] = [
   { id: "m-takamoto", name: "高本" },
   { id: "m-sato", name: "佐藤" },
@@ -47,18 +51,22 @@ const PEOPLE: KOption[] = [
   { id: "m-tanaka", name: "田中" },
 ].map((p) => ({ value: p.id, label: p.name, look: { kind: "person", id: p.id, name: p.name } }));
 const PRIORITIES: KOption[] = [
-  { key: "high", name: "高" },
-  { key: "mid", name: "中" },
-  { key: "low", name: "低" },
-].map((p) => ({ value: p.key, label: p.name, look: { kind: "priority", key: p.key, name: p.name } }));
-const KINDS: KOption[] = ["タスク", "依頼", "問い合わせ"].map((n) => ({
-  value: n,
-  label: n,
-  look: { kind: "kind", name: n },
+  { key: "high", name: "高", color_key: "red", dir: "up" as const },
+  { key: "mid", name: "中", color_key: "amber", dir: "flat" as const },
+  { key: "low", name: "低", color_key: "gray", dir: "down" as const },
+].map((p) => ({
+  value: p.key,
+  label: p.name,
+  look: { kind: "priority", name: p.name, color: colorOf(p), dir: p.dir },
 }));
+const KINDS: KOption[] = [
+  { name: "タスク", color_key: "teal" },
+  { name: "依頼", color_key: "violet" },
+  { name: "問い合わせ", color_key: "orange" },
+].map((k) => ({ value: k.name, label: k.name, look: { kind: "kind", name: k.name, color: colorOf(k) } }));
 const MILESTONES: KOption[] = [
-  { value: "m11", label: "11月 締め", look: { kind: "milestone", name: "11月 締め", due: "11/30" } },
-  { value: "m12", label: "12月 締め", look: { kind: "milestone", name: "12月 締め", due: "12/31" } },
+  { value: "m11", label: "11月 締め", look: { kind: "milestone", name: "11月 締め", color: "indigo", due: "11/30" } },
+  { value: "m12", label: "12月 締め", look: { kind: "milestone", name: "12月 締め", color: "indigo", due: "12/31" } },
 ];
 const GROUPS: KOption[] = [
   { value: "eg", label: "営業", look: { kind: "plain", name: "営業" } },

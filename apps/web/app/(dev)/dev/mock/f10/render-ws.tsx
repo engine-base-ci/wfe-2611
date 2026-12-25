@@ -3,6 +3,7 @@
 //   キャンバス WsLog・WsSettings・EdDeleteWs。書き出し（持ち出し）は作らない（D-154.4）。キャンバスに無い状態（誤り・権限が無い）の字は仮
 import type { ReactNode } from "react";
 import { NoAccess } from "@/components/k";
+import { initialOf } from "@/components/k/tone";
 import { DeleteWsDialog } from "@/features/F10/ws/delete-dialog";
 import { LogPage, type LogEntry, type LogPageProps } from "@/features/F10/ws/log";
 import { SettingsPage, type SettingsState } from "@/features/F10/ws/settings";
@@ -17,6 +18,7 @@ const ENTRIES: readonly LogEntry[] = [
     id: "a",
     when: "11/02 09:58",
     who: "高本 聖斗",
+    person: { id: "taka", name: "高本 聖斗" },
     text: "鈴木 一郎 を 営業 の マネージャー → メンバー にした",
     reason: "兼務が終わったため",
     device: "iPhone から",
@@ -26,13 +28,27 @@ const ENTRIES: readonly LogEntry[] = [
     id: "b",
     when: "10/12 14:20",
     who: "高本 聖斗",
+    person: { id: "taka", name: "高本 聖斗" },
     text: "鈴木 一郎 を 営業 の マネージャー にした",
     device: "MacBook から",
   },
 ];
 const MORE: readonly LogEntry[] = [
-  { id: "d", when: "11/04 13:02", who: "田中 美咲", text: "新しい端末（Windows の PC）で入った", device: "大阪から" },
-  { id: "e", when: "11/03 10:15", who: "高本 聖斗", text: "高本のAI に「請求書を送る」を許可した" },
+  {
+    id: "d",
+    when: "11/04 13:02",
+    who: "田中 美咲",
+    person: { id: "tanaka", name: "田中 美咲" },
+    text: "新しい端末（Windows の PC）で入った",
+    device: "大阪から",
+  },
+  {
+    id: "e",
+    when: "11/03 10:15",
+    who: "高本 聖斗",
+    person: { id: "taka", name: "高本 聖斗" },
+    text: "高本のAI に「請求書を送る」を許可した",
+  },
   ...ENTRIES,
 ];
 const DELETED: readonly LogEntry[] = [
@@ -40,6 +56,7 @@ const DELETED: readonly LogEntry[] = [
     id: "x",
     when: "11/01 17:30",
     who: "鈴木 一郎",
+    person: { id: "suzuki", name: "鈴木 一郎" },
     text: "チケット EG-120 を消した",
     deleted: true,
   },
@@ -47,6 +64,7 @@ const DELETED: readonly LogEntry[] = [
     id: "y",
     when: "10/20 11:05",
     who: "佐藤 花子",
+    person: { id: "sato", name: "佐藤 花子" },
     text: "チケット EG-87 を消した",
     deleted: true,
   },
@@ -96,7 +114,8 @@ export function renderWs(id: string, theme: Theme): ReactNode | null {
     case "st-name-saved":
       return <Settings theme={theme} s={{ name: "ENGINE BASE 株式会社", nameStatus: "saved" }} />;
     case "st-name-error":
-      return <Settings theme={theme} s={{ name: "", live: true }} />;
+      // 空では保存されないので、会社の印は保存してある名前の字のまま
+      return <Settings theme={theme} s={{ name: "", initial: initialOf(WS_NAME), live: true }} />;
     case "st-logo":
       return <Settings theme={theme} s={{ logo: "image", logoError: true }} />;
     case "st-perm":

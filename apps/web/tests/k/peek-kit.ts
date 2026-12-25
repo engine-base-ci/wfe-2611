@@ -35,7 +35,7 @@ export async function expectClosed(page: Page): Promise<void> {
   await expect(page.locator(".k-peek-backdrop")).toHaveCount(0);
 }
 
-/** 窓の中を下へ回して、中だけが動き頁（document）は動かないかを数で返す */
+/** 窓の中を下へ回して、中だけが動き、背の頁（頁全体と本文の箱・K-1880）は動かないかを数で返す */
 export async function scrollInside(
   page: Page,
 ): Promise<{ inner: number; doc: number; headY0: number; headY1: number }> {
@@ -45,7 +45,12 @@ export async function scrollInside(
   await page.mouse.wheel(0, 600);
   await expect.poll(() => body(page).evaluate((e) => e.scrollTop)).toBeGreaterThan(0);
   const inner = await body(page).evaluate((e) => e.scrollTop);
-  const doc = await page.evaluate(() => (document.scrollingElement ?? document.documentElement).scrollTop);
+  const doc = await page.evaluate(() =>
+    Math.max(
+      document.documentElement.scrollTop,
+      ...[...document.querySelectorAll("main.k-main")].map((e) => e.scrollTop),
+    ),
+  );
   const headY1 = (await rectOf(head(page))).y;
   return { inner, doc, headY0, headY1 };
 }

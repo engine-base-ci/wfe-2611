@@ -40,7 +40,7 @@ SPECS = [f for s in SPLIT.values() for k, f in s.items() if k != "kit"]
 # K395-UI-001 だけは、K-1440 の足し（ac5f344ff7・K-1440.md:236）を K-1484 の取り込み 59cbd3a2e4 が段の枝へ運んだ `blur: d.blur` を受けた字（段の枝 i/v1.0.4 2bbd4f401d の版）
 BLOCKS: dict[str, dict[str, str]] = {
     SPLIT["k395"]["main"]: {
-        "K395-UI-001": "f9f1d2f9013c92ab", "K395-UI-002": "061b7bce4f83724a", "K395-UI-003": "4841cabf5bbc19b0",
+        "K395-UI-001": "f9f1d2f9013c92ab", "K395-UI-002": "013615de428d15ca", "K395-UI-003": "4841cabf5bbc19b0",
         "K395-UI-004": "0b2981271805e007", "K395-UI-005": "de3f6e1a7d102d08", "K395-UI-006": "5e06b083472183ff",
         "K395-UI-007": "5cfa9c633983955a", "K395-UI-008": "d8328101c27c2335", "K395-UI-009": "ccb8782c4ef1f63b",
         "K395-UI-010": "9908a5cee91a2e7e", "K395-UI-011": "deb4ead72974c162", "K395-UI-012": "64f94f53c9f8512e",
@@ -63,8 +63,8 @@ BLOCKS: dict[str, dict[str, str]] = {
     SPLIT["k478"]["more"]: {
         "K478-UI-016": "7a7584a4e62eb2d7", "K478-UI-017": "07d4818c2ac1f0f3", "K478-UI-018": "45c5f05d8d86370e",
         "K478-UI-019": "f0325ada7d885015", "K478-UI-020": "57da0229ff2d1f5c", "K478-UI-021": "9fbf2f66cac415f8",
-        "K478-UI-022": "5387c769aa289f81", "K478-UI-023": "9052da3885a7f11b", "K478-UI-024": "5dc37e57c3848f2b",
-        "K478-UI-025": "bb92315a9a4a5b3a", "K478-UI-026": "93af10da167e3fe7", "K478-UI-027": "41ef74ae9f7d5ffa",
+        "K478-UI-022": "5387c769aa289f81", "K478-UI-023": "9052da3885a7f11b", "K478-UI-024": "6ec9a38f42eb32fd",
+        "K478-UI-025": "bb92315a9a4a5b3a", "K478-UI-026": "93af10da167e3fe7", "K478-UI-027": "f19a1e0f555f8d55",
         "K478-UI-028": "611903653380b47f", "K478-UI-029": "ee9095b6d6dfdae9", "K478-UI-030": "79dcb914b0711563",
     },
 }

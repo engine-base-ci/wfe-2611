@@ -286,7 +286,7 @@ export function PrioritiesContainer({ onForbidden }: SettingsPanelProps) {
   const delTarget =
     delRow ??
     (del
-      ? { id: del.id, name: del.name, tone: "neutral" as const, dir: "flat" as const, reasonRequired: false, used: 0 }
+      ? { id: del.id, name: del.name, tone: "gray" as const, dir: "flat" as const, reasonRequired: false, used: 0 }
       : undefined);
   return (
     <>

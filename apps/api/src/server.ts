@@ -4,7 +4,7 @@ import { serve, type ServerType } from "@hono/node-server";
 import { loadConfig, type Config, type StartupReport } from "@kaname/config";
 import { createPool } from "@kaname/db/pool";
 import { createMemberHub } from "@kaname/db/listen";
-import { createRepository } from "@kaname/db/repository";
+import { Repository } from "@kaname/db/repository";
 import { createAuth, createOAuthHandler, createOAuthTokenCheck } from "@kaname/auth";
 import { mcpPlanGate } from "@kaname/billing";
 import { withTenant } from "@kaname/db/context";
@@ -108,7 +108,8 @@ export interface Booted {
 /** 設定から API を組み立て、存在確認を通す。落ちたら例外（起動しない） */
 export async function bootApi(config: Config, o: BootOptions = {}): Promise<Booted> {
   const appPool = createPool({ databaseUrl: config.databaseUrl, max: o.poolMax?.app ?? 10 });
-  const repo = await createRepository(appPool);
+  // 表と列は起動の確かめ（startup.ts の db:tables）が 1 回だけ読む（K-1670。ここでも読むと同じ文が 2 回流れる）
+  const repo = new Repository(appPool);
   // メールの送出（関門 C6）：Resend の鍵があれば送る。無ければ URL をログに出す（開発）
   // 署名（会社名・代表者名・問い合わせ）と返信先（info@）は、ここで全部のメールに付ける（D-096・関門 C6）
   const inner = o.mail ?? (config.resendApiKey ? resendMail(config.resendApiKey) : null);

@@ -1,0 +1,37 @@
+/* 「話す」の固定（K-1880・T-55）：頭・会話の一覧・書く欄は動かさず、会話だけが流れる（一覧は長ければ一覧の中で流れる）。
+   区切りは components/k/fixed.css の k-fixed と同じ。スマホは頁全体が流れ、書く欄が下のタブの上に貼り付く今の形（room.css） */
+.k-room-flow {
+  display: flex;
+  flex-direction: column;
+  gap: var(--k-s-md);
+  min-width: 0;
+}
+@media (max-width: 767px) {
+  .k-room-flow {
+    display: contents;
+  }
+}
+@media (min-width: 768px) and (min-height: 480px) {
+  /* 書く欄の下の余白は頁の箱の分だけ */
+  .k-room-body.k-fixed {
+    padding-bottom: 0;
+  }
+  .k-room-talk.k-fixed {
+    display: grid;
+    grid-template-rows: minmax(0, 1fr);
+    align-items: stretch;
+  }
+  .k-room-talk.k-fixed > .k-room-convs {
+    min-height: 0;
+    overflow-y: auto;
+  }
+  .k-room-talk.k-fixed > .k-room-convs > * {
+    flex: none;
+  }
+  .k-room-talk.k-fixed > .k-room-chat {
+    min-height: 0;
+  }
+  .k-room-chat > .k-room-flow > * {
+    flex: none;
+  }
+}

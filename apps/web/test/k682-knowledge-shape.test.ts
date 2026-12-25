@@ -28,8 +28,8 @@ const tree = (over: Partial<TreeIn> = {}): TreeIn =>
       { kind: "page", id: "p2", title: "メール", must: false, mark: "draft" },
     ],
     groups: [
-      { id: GA, name: "営業", code: "EG", tone: "teal", shared: false, nodes: [] },
-      { id: GB, name: "受託開発", code: null, tone: "plum", shared: true, nodes: [] },
+      { id: GA, name: "営業", code: "EG", color_key: "teal", shared: false, nodes: [] },
+      { id: GB, name: "受託開発", code: null, color_key: "plum", shared: true, nodes: [] },
     ],
     my_nodes: [],
     can_write: { company: true, group_ids: [GA], me: true },

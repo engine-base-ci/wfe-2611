@@ -15,10 +15,11 @@ import { PcNone, RoomFailed, RoomLoading } from "./overview";
 import { RoomFrame } from "./room-frame";
 import { roomName } from "./room-words";
 import { TalkBody, TalkNotice, type ComposerMode } from "./talk";
+import { talkBox } from "./flow-box";
 import { openTalkStream } from "./talk-stream";
 import { jstDay, stopNotice, toConvItems, toEntries, type MessageView } from "./talk-words";
 import { useCloneMe } from "./use-clone";
-import { CONVS_KEY, TalkError, convKey, useConv, useConvs, useOlder, useSay, useStop } from "./use-talk";
+import { CONVS_KEY, TALK_KEY, TalkError, convKey, useConv, useConvs, useOlder, useSay, useStop } from "./use-talk";
 
 const TALK = "/ai/talk";
 const BRIDGE_HREF = "/setup/bridge";
@@ -46,19 +47,23 @@ function CatalogNotice({ code, title }: { code: string; title?: string }) {
   );
 }
 
-/** 開いた時は頁を一番下（新しい行）へ。古い行を上に足したときは巻いた位置を保つ */
+/** 開いた時は会話を一番下（新しい行）へ。古い行を上に足したときは巻いた位置を保つ */
 function useScrollKeeper(openId: string | null, loaded: boolean, olderCount: number) {
   const before = useRef<number | null>(null);
   useEffect(() => {
-    if (openId && loaded) window.scrollTo(0, document.documentElement.scrollHeight);
+    if (openId && loaded) {
+      const box = talkBox();
+      box.scrollTop = box.scrollHeight;
+    }
   }, [openId, loaded]);
   useLayoutEffect(() => {
     if (before.current === null) return;
-    window.scrollBy(0, document.documentElement.scrollHeight - before.current);
+    const box = talkBox();
+    box.scrollTop += box.scrollHeight - before.current;
     before.current = null;
   }, [olderCount]);
   return () => {
-    before.current = document.documentElement.scrollHeight;
+    before.current = talkBox().scrollHeight;
   };
 }
 
@@ -66,6 +71,12 @@ export function RoomTalkPage() {
   const sp = useSearchParams();
   const c = sp.get("c");
   const isNew = sp.get("new") === "1";
+  const qc = useQueryClient();
+  // 会話の読みは自分では読み直さない（staleTime Infinity）。離れている間に終わった答えを拾うため、開いた時に古い印を付けて 1 回読む（K-1671）。
+  //   読みが始まる（useEffect）より前に付ける。読み終えると印は消えるので、親と子の 2 か所で使っても読むのは 1 回
+  useLayoutEffect(() => {
+    void qc.invalidateQueries({ queryKey: TALK_KEY, refetchType: "none" });
+  }, [qc]);
   const convs = useConvs();
   const rows = convs.data ?? [];
   // スマホで ?c も ?new も無く、会話が在る（読み中を含む）→ 一覧だけの画面
@@ -130,6 +141,15 @@ function RoomTalk({ c, isNew, mview }: { c: string | null; isNew: boolean; mview
     }
   }, [qc]);
 
+  // 送っている・送った後の答えをまだ読めていない・AI が作業中：この間は画面が隠れても流れを切らない（K-1671）
+  const sending = useRef(false);
+  const asked = useRef(false);
+  const answering = useRef<() => boolean>(() => false);
+  answering.current = () => sending.current || asked.current || Boolean(view?.work) || Boolean(view?.running_job_id);
+  useEffect(() => {
+    if (view || conv.isError) asked.current = false;
+  }, [view, conv.isError]);
+
   // 流れは会話ごとに 1 本。StrictMode の付け外しで 2 本開かないよう、次の番に開く
   useEffect(() => {
     if (!openId) return;
@@ -144,6 +164,7 @@ function RoomTalk({ c, isNew, mview }: { c: string | null; isNew: boolean; mview
           window.location.assign(
             `/login?next=${encodeURIComponent(window.location.pathname + window.location.search)}`,
           ),
+        busy: () => answering.current(),
       });
     }, 0);
     return () => {
@@ -165,7 +186,6 @@ function RoomTalk({ c, isNew, mview }: { c: string | null; isNew: boolean; mview
   const stop = useStop();
 
   // 二度押しの守り：isPending は次の描き直しまで偽のままなので、同じ瞬間の 2 回目は印（ref）で止める（K762-UI-008）
-  const sending = useRef(false);
   const send = async () => {
     if (sending.current || say.isPending || text.trim() === "") return;
     sending.current = true;
@@ -173,11 +193,15 @@ function RoomTalk({ c, isNew, mview }: { c: string | null; isNew: boolean; mview
       sending.current = false;
     });
     if (!r.ok) return setSayNote(sayNoticeOf(r.err));
+    asked.current = true;
     setSayNote(null);
     setText("");
     void qc.invalidateQueries({ queryKey: CONVS_KEY, exact: true });
     if (r.created) router.replace(go(`?c=${r.id}`), { scroll: false });
-    else void qc.refetchQueries({ queryKey: convKey(r.id), exact: true });
+    else
+      void qc.refetchQueries({ queryKey: convKey(r.id), exact: true }).finally(() => {
+        asked.current = false;
+      });
   };
 
   const work = view?.work ?? null;

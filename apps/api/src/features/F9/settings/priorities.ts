@@ -13,7 +13,7 @@
 import type pg from "pg";
 import type { TicketPrioritySetting as PrioritySettingContract } from "@kaname/contracts";
 import { withTenant } from "@kaname/db/context";
-import { isUuid } from "@kaname/contracts";
+import { isUuid, toColorKey } from "@kaname/contracts";
 import { kanameError } from "@kaname/errors";
 import type { HookArgs, HookReply } from "../../../contract/deps.js";
 
@@ -75,6 +75,10 @@ const PRIORITY_CONFLICT: Readonly<Record<string, string>> = {
 };
 
 const NAME_MAX = 20;
+
+/** 色の鍵：前の名前（danger・neutral）は今の版だけ受けて今の鍵（red・gray）にして書く（K-1620・D-192.13）。
+ *  色の鍵でない値はそのまま DB の関数へ渡す（関数が invalid＝422 の欄 color_key を返す） */
+const nowColorKey = (v: unknown): unknown => toColorKey(v) ?? v;
 
 function priorityInvalid(field: string): HookReply {
   const details = [{ field, message: "入力内容を確認してください" }];
@@ -183,7 +187,7 @@ export const createCreateTicketPriority = (appPool: pg.Pool) =>
       if (i["reason_required"] !== undefined && typeof i["reason_required"] !== "boolean") {
         return priorityInvalid("reason_required");
       }
-      return [i["name"], i["color_key"], i["dir"], i["reason_required"] ?? false];
+      return [i["name"], nowColorKey(i["color_key"]), i["dir"], i["reason_required"] ?? false];
     },
     (v) => settlePriority(v, 201),
   );
@@ -197,7 +201,9 @@ export const createUpdateTicketPriority = (appPool: pg.Pool) =>
     "select app.ticket_priority_update($1, $2::jsonb) as v",
     (a) => {
       const patch = Object.fromEntries(
-        PATCH_KEYS.filter((k) => a.input[k] !== undefined).map((k) => [k, a.input[k]] as const),
+        PATCH_KEYS.filter((k) => a.input[k] !== undefined).map(
+          (k) => [k, k === "color_key" ? nowColorKey(a.input[k]) : a.input[k]] as const,
+        ),
       );
       if (!Object.keys(patch).length) return priorityInvalid("body");
       if (patch["name"] !== undefined && badName(patch["name"])) return priorityInvalid("name");

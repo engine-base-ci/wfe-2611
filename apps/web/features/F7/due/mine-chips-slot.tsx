@@ -6,7 +6,7 @@
 //   幅 767 以下は絞りの行と表の代わりに、スマホの本文（MobileMineBody：絞りの札と 1 件 1 行）を描く（overview.css が出し分ける）
 import { useQuery } from "@tanstack/react-query";
 import type { ReactNode } from "react";
-import { Menu, MenuItem, MenuPopup, MenuTrigger } from "@/components/k";
+import { Menu, MenuItem, MenuPopup, MenuTrigger, colorOf } from "@/components/k";
 import { ONCE } from "@/features/F4/create-ticket/ticket-shell";
 import { ColumnSettings, type Columns } from "@/features/F4/ticket-list/list-columns";
 import { aiNowTitle } from "@/features/F4/ticket-list/list-side";
@@ -83,7 +83,7 @@ function phoneSections(rows: readonly ListItem[]): MobileSection[] {
         number: r.number,
         title: r.title,
         stage: r.stage?.name ?? "",
-        stageKey: r.stage?.key ?? null,
+        color: colorOf(r.stage),
         who: r.delegated_to_clone ? `${r.assignee?.display_name ?? ""}のAI` : (r.assignee?.display_name ?? ""),
         due: mmdd(r.due_on),
         late: r.overdue,

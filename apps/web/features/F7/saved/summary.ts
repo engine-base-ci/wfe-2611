@@ -1,29 +1,44 @@
-// 保存の小窓の「条件」の札の字（K-479）。順は 担当者・期限・状態・種別・優先度（K-1446）・マイルストーン（K-1495）・親子・AI に任せている・言葉・列。
+// 保存の小窓の「条件」の札の字（K-479）と、閉じた検索条件の帯の札（conditionsOf・K-1880）。順は 担当者・期限・状態・種別・優先度（K-1446）・マイルストーン（K-1495）・親子・AI に任せている・言葉・列。
 //   担当者・種別は帯の並びの欄と前の 1 個の欄（listOf）の名前を「・」でつなぐ。優先度はマスタの名前（K-1446）
 //   名前は K-478 の useListNames（人・種別）と useStageNames（段・小窓を開いたとき 1 回）の答えから引く。引けなければ「指定あり」
 import { listOf } from "@/features/F4/ticket-list/band-params";
-import { MISSING_OPTION, parseCf, type CustomFieldDef } from "@/features/F4/ticket-list/custom-fields";
+import {
+  CF_KEY,
+  MISSING_OPTION,
+  formatCf,
+  parseCf,
+  type CustomFieldDef,
+} from "@/features/F4/ticket-list/custom-fields";
+import { without, withParams } from "./filter-params";
 import type { Density } from "./open-view";
 
 export interface NamedItem {
   id: string;
   name: string;
 }
-export interface SummaryInput {
+/** 効いている条件 1 つ。drop は、この条件だけを外した組を返す */
+export interface Condition {
+  id: string;
+  text: string;
+  drop: (extra: Readonly<Record<string, string>>) => Record<string, string>;
+}
+export interface ConditionInput {
   extra: Readonly<Record<string, string>>;
-  q: string;
   people: readonly NamedItem[];
   kinds: readonly NamedItem[];
   /** 段の名前（まだ読んでいない・読めないときは null） */
   stages: readonly NamedItem[] | null;
-  columns: readonly string[];
-  density: Density;
   /** 優先度のマスタ（key と名前）。引けない key は「指定あり」 */
   priorities?: readonly { key: string; name: string }[];
   /** マイルストーンのマスタ（K-1493 の useTicketMilestones の答え。読めていなければ無し＝「指定あり」） */
   milestones?: readonly NamedItem[];
   /** 会社の追加項目のマスタ（K-1596）。引けない項目は「追加項目：指定あり」・引けない選択肢は「（見つからない選択肢）」 */
   customFields?: readonly CustomFieldDef[];
+}
+export interface SummaryInput extends ConditionInput {
+  q: string;
+  columns: readonly string[];
+  density: Density;
 }
 
 const DAY_MS = 86_400_000;
@@ -61,38 +76,64 @@ const prioritiesText = (list: readonly { key: string; name: string }[], keys: re
   keys.map((k) => list.find((p) => p.key === k)?.name ?? "指定あり").join("・");
 
 /** 追加項目の絞り込み（URL の cf）の札の字：「<項目の名前>：<選択肢の名前>・…」を項目ごとに 1 つ（cf に書いた順） */
-function customText(cf: string | undefined, fields: readonly CustomFieldDef[] | undefined): string[] {
-  return Object.entries(parseCf(cf)).map(([fieldId, options]) => {
-    const def = fields?.find((f) => f.id === fieldId);
-    if (!def) return "追加項目：指定あり";
-    const names = options.map((o) => def.options.find((x) => x.id === o)?.name ?? MISSING_OPTION);
-    return `${def.name}：${names.join("・")}`;
-  });
+function customText(
+  fieldId: string,
+  options: readonly string[],
+  fields: readonly CustomFieldDef[] | undefined,
+): string {
+  const def = fields?.find((f) => f.id === fieldId);
+  if (!def) return "追加項目：指定あり";
+  const names = options.map((o) => def.options.find((x) => x.id === o)?.name ?? MISSING_OPTION);
+  return `${def.name}：${names.join("・")}`;
+}
+
+/** 追加項目を 1 つだけ外した組 */
+const dropCustom =
+  (fieldId: string): Condition["drop"] =>
+  (extra) => {
+    const rest = Object.entries(parseCf(extra[CF_KEY])).filter(([id]) => id !== fieldId);
+    return withParams(extra, { [CF_KEY]: formatCf(Object.fromEntries(rest)) });
+  };
+
+/** 効いている条件（URL の組）を、1 つずつ外せる形で。言葉・列は含まない */
+export function conditionsOf(input: ConditionInput, now: Date = new Date()): Condition[] {
+  const { extra, people, kinds, stages, priorities = [], milestones } = input;
+  const out: Condition[] = [];
+  const add = (id: string, text: string, keys: readonly string[]) =>
+    out.push({ id, text, drop: (from) => without(from, keys) });
+  const assignees = listOf(extra, "assignee_ids", "assignee_id");
+  if (assignees.length > 0) add("assignee", `担当者：${namesOf(people, assignees)}`, ["assignee_ids", "assignee_id"]);
+  const due = dueText(extra["due_from"], extra["due_to"], now);
+  if (due) add("due", `期限：${due}`, ["due_from", "due_to"]);
+  if (extra["stage_id"]) add("stage", `状態：${nameOf(stages, extra["stage_id"])}`, ["stage_id", "done"]);
+  else if (extra["done"] === "false") add("stage", "状態：完了でない", ["done"]);
+  const kindIds = listOf(extra, "kind_ids", "kind_id");
+  if (kindIds.length > 0) add("kind", `種別：${namesOf(kinds, kindIds)}`, ["kind_ids", "kind_id"]);
+  const prio = (extra["priority"] ?? "").split(",").filter((k) => k !== "");
+  if (prio.length > 0) add("priority", `優先度：${prioritiesText(priorities, prio)}`, ["priority"]);
+  // マイルストーンは優先度（K-1446）の後ろ
+  if (extra["milestone_id"])
+    add("milestone", `マイルストーン：${nameOf(milestones ?? null, extra["milestone_id"])}`, ["milestone_id"]);
+  if (extra["parent"] === "none") add("parent", "親子：親だけ", ["parent"]);
+  else if (extra["parent"] === "any") add("parent", "親子：子だけ", ["parent"]);
+  // 追加項目は親子の後ろ（K-1596）
+  for (const [fieldId, options] of Object.entries(parseCf(extra[CF_KEY])))
+    out.push({
+      id: `cf:${fieldId}`,
+      text: customText(fieldId, options, input.customFields),
+      drop: dropCustom(fieldId),
+    });
+  if (extra["delegated"] === "true") add("delegated", "AI に任せている", ["delegated"]);
+  else if (extra["delegated"] === "false") add("delegated", "AI に任せていない", ["delegated"]);
+  return out;
 }
 
 export function summaryOf(input: SummaryInput, now: Date = new Date()): string[] {
-  const { extra, q, people, kinds, stages, columns, density, priorities = [], milestones } = input;
-  const out: string[] = [];
-  const assignees = listOf(extra, "assignee_ids", "assignee_id");
-  if (assignees.length > 0) out.push(`担当者：${namesOf(people, assignees)}`);
-  const due = dueText(extra["due_from"], extra["due_to"], now);
-  if (due) out.push(`期限：${due}`);
-  if (extra["stage_id"]) out.push(`状態：${nameOf(stages, extra["stage_id"])}`);
-  else if (extra["done"] === "false") out.push("状態：完了でない");
-  const kindIds = listOf(extra, "kind_ids", "kind_id");
-  if (kindIds.length > 0) out.push(`種別：${namesOf(kinds, kindIds)}`);
-  const prio = (extra["priority"] ?? "").split(",").filter((k) => k !== "");
-  if (prio.length > 0) out.push(`優先度：${prioritiesText(priorities, prio)}`);
-  // マイルストーンは優先度（K-1446）の後ろ
-  if (extra["milestone_id"]) out.push(`マイルストーン：${nameOf(milestones ?? null, extra["milestone_id"])}`);
-  if (extra["parent"] === "none") out.push("親子：親だけ");
-  else if (extra["parent"] === "any") out.push("親子：子だけ");
-  // 追加項目は親子の後ろ（K-1596）
-  out.push(...customText(extra["cf"], input.customFields));
-  if (extra["delegated"] === "true") out.push("AI に任せている");
-  else if (extra["delegated"] === "false") out.push("AI に任せていない");
+  const { q, columns, density } = input;
   const text = q.trim();
-  if (text) out.push(`言葉：「${text}」`);
-  out.push(`列：${columns.length}${density === "compact" ? "（行を詰める）" : ""}`);
-  return out;
+  return [
+    ...conditionsOf(input, now).map((c) => c.text),
+    ...(text ? [`言葉：「${text}」`] : []),
+    `列：${columns.length}${density === "compact" ? "（行を詰める）" : ""}`,
+  ];
 }

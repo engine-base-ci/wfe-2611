@@ -2,7 +2,7 @@
 // チケットの詳細（K-60 では読むだけ・道 /tickets/[id]）。K-226 でキャンバス TicketDetail の形にした：
 //   K-1454 で Notion の頁の作法に組み直した（answer=995d11b3a16a）：左の列 section.k-nsplit-main ＞ article.k-nticket に
 //   上の行（DetailTop：番号・コピー・作成・操作）→ 題名（h1.k-ntitle）→ 属性の並び（detail-props.tsx）→ 帯 → 本文 → 確認項目 → 結果の場所 →
-//   ゲストに見せる → 実行の記録、その下に子チケット・つながりのカード（LinksEntry）。本文と結果の場所は detail-body.tsx。操作の入口は detail-entry-slots.tsx。
+//   ゲストに見せる → 実行の記録 → 子チケット・つながりのカード（LinksEntry）。番号の行と題名は、中身を送っても上に残る（detail-pin.tsx・K-1880）。本文と結果の場所は detail-body.tsx。操作の入口は detail-entry-slots.tsx。
 //   右にやり取りと AI のパネル（幅 380・detail-panel.tsx）。1023 以下はパネルを本文の下に回す。
 //   「確認項目を足す」の合図（kaname:f4:open-spec-add・K-573 が出す）は詳細の一番上で聞き、足す小窓を開くだけ（タブは替えない）。
 //   帯（承認と実行 K-162・AI に任せる K-62・渡し・保留）は属性の並びの下・本文の上。帯の中身は K-227（承認待ち）・K-228。
@@ -41,6 +41,7 @@ import { CompleteActSlot, DelegateActSlot, LinksEntry, type ActsProps } from "./
 import type { Detail } from "./detail-types";
 import { DetailTop, InertButton, StagePill, TopActs } from "./detail-head";
 import { DetailPanel } from "./detail-panel";
+import { DetailPin } from "./detail-pin";
 import { DetailProps } from "./detail-props";
 import { DetailSkeleton } from "./detail-skeleton";
 import { bandYieldTo, useBandOrder, type SlotDetail, type SlotTicket } from "./detail-slots";
@@ -299,28 +300,30 @@ function DetailView({
         <SpecAddSignal id={id} onOpen={openAdd} />
         <TicketBandCopyProvider value={side ? null : <DetailBandSet {...bandProps} live={false} />}>
           <AiTabFrame side={side} ticketId={id} number={t.number} title={t.title} openPanel={openPanel}>
-            <section className={side ? "k-root" : "k-root k-nsplit-main"} aria-labelledby={titleId}>
+            <section className={side ? "k-root" : "k-root k-nsplit-main k-fixed-scroll"} aria-labelledby={titleId}>
               <article className="k-nticket">
-                <DetailTop
-                  number={t.number}
-                  createdAt={t.created_at}
-                  {...(side
-                    ? {}
-                    : {
-                        acts: (
-                          <TopActs
-                            slot={st}
-                            acts={
-                              <>
-                                <DelegateActSlot {...actsProps} />
-                                <CompleteActSlot {...actsProps} />
-                              </>
-                            }
-                          />
-                        ),
-                      })}
-                />
-                {title}
+                <DetailPin facts={{ stage: d.stage, assignee: d.assignee?.display_name ?? null, due: t.due_on }}>
+                  <DetailTop
+                    number={t.number}
+                    createdAt={t.created_at}
+                    {...(side
+                      ? {}
+                      : {
+                          acts: (
+                            <TopActs
+                              slot={st}
+                              acts={
+                                <>
+                                  <DelegateActSlot {...actsProps} />
+                                  <CompleteActSlot {...actsProps} />
+                                </>
+                              }
+                            />
+                          ),
+                        })}
+                  />
+                  {title}
+                </DetailPin>
                 <F6.TitleSlot ticket={st} />
                 <DetailProps
                   ticketId={id}
@@ -363,8 +366,8 @@ function DetailView({
                     <RunLatest runs={runs.runs} />
                   </>
                 )}
+                <LinksEntry ticket={st} />
               </article>
-              <LinksEntry ticket={st} />
             </section>
             {side || panelOpen ? null : (
               <button
@@ -513,7 +516,10 @@ function AiTabFrame({
   }, [side, setTab, ticketId, openPanel]);
   const ai = !side && scope?.tab === "ai";
   return (
-    <div className={side ? "k-detail k-detail-side" : "k-detail"} {...(ai ? { "data-mtab": "ai" } : {})}>
+    <div
+      className={side ? "k-detail k-detail-side" : "k-detail k-fixed k-fixed-scroll"}
+      {...(ai ? { "data-mtab": "ai" } : {})}
+    >
       {ai ? <TicketMobileBar ticket={number} title={title} onBack={() => setTab?.("talk")} /> : null}
       {children}
     </div>

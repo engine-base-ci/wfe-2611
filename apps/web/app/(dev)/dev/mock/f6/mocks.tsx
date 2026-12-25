@@ -1,7 +1,7 @@
 "use client";
 // 段 7（F6 自分で進める・話す・決める）の下絵のモック（部品先行・枝 c/段7）。本番と同じ部品（features/F6/{progress,thread,decisions}/views.tsx・
 //   詳細の部品 features/F4/create-ticket/detail-head.tsx・components/k）を、決めた値で並べる。1 つの id ＝ 1 つの状態。
-//   代表の答え（段7-代表に聞くこと.md の末尾・answer=eaa451436670・f5cd1647389f）：⑤ 開き直すを入れる／⑧ 読める人は書ける／⑨ 知らせる人の欄を残す／
+//   代表の答え（段7-代表に聞くこと.md の末尾・answer=eaa451436670・f5cd1647389f）：⑤ 開き直すを入れる／⑧ 読める人は書ける／⑨ 知らせる人の欄（K-1710 で無くした）／
 //   ⑬「新しい」の印とタブの数を出す／⑯ AI の決定の案は人が書く所まで（AI の案の欄はグレー）／⑰ 決定の取り消しは印と理由を付けて残す／残りの 17 個は勧めのとおり
 //   本番の詳細の部品（ticket-detail.tsx・detail-panel.tsx）はここでは使わない。詳細の並びはここで同じクラスで組む（差し込み口は K-380・その先の入れ物は K-382）。
 //   ticket はその状態を本物にする画面の葉（K-382・K-392〜K-398・段 7 の切る段で決めた番号）
@@ -9,9 +9,9 @@
 import { PanelRight } from "lucide-react";
 import type { ReactNode } from "react";
 import { Band, Prose, Shell, Toaster } from "@/components/k";
-import { kindTone } from "@/components/k/tone";
-import { InertButton } from "@/features/F4/create-ticket/detail-head";
+import { InertButton, KindPill } from "@/features/F4/create-ticket/detail-head";
 import "@/features/F4/create-ticket/ticket-detail.css";
+import { SAMPLE_STAGES, sampleKind } from "@/features/F4/ticket-list/sample-masters";
 import { completedLine } from "@/features/F5/approve-complete/complete-model";
 import {
   ActualTime,
@@ -22,6 +22,7 @@ import {
   StageMenu,
   type StageView,
 } from "@/features/F6/progress/views";
+import type { StageColors } from "@/features/F6/progress/use-stage-colors";
 import {
   Composer,
   DeleteMessageConfirm,
@@ -142,7 +143,7 @@ export const MOCKS: readonly MockEntry[] = [
     id: "talk-compose",
     screen: "tickets",
     ps: "PS0",
-    label: "書く欄：@ の候補・知らせる人",
+    label: "書く欄：@ の候補",
     ticket: "K-393",
   },
   {
@@ -230,14 +231,19 @@ export const MOCKS: readonly MockEntry[] = [
 // ---- 見本の値 ----
 const ME = "高本";
 const TITLE = "セイコー様へ 11 月分の請求書を送る";
-const ST: Record<string, StageView> = {
-  todo: { key: "todo", name: "未着手" },
-  doing: { key: "doing", name: "作業中" },
-  hold: { key: "hold", name: "保留" },
-  awaiting: { key: "awaiting_approval", name: "承認待ち" },
-  done: { key: "done", name: "完了" },
+const stageOf = (name: string): StageView => {
+  const s = SAMPLE_STAGES.find((x) => x.name === name);
+  return { key: s?.key ?? "todo", name, color_key: s?.color_key ?? null };
 };
-const DEFAULT_NOTIFY = ["鈴木", "佐藤"] as const; // 担当者と承認する人（自分は除く）
+const ST: Record<string, StageView> = {
+  todo: stageOf("未着手"),
+  doing: stageOf("作業中"),
+  hold: stageOf("保留"),
+  awaiting: stageOf("承認待ち"),
+  done: stageOf("完了"),
+};
+/** 選ぶ段の色（本番は会社の状態のマスタから読む） */
+const COLORS: StageColors = Object.fromEntries(SAMPLE_STAGES.map((s) => [s.key, s.color_key]));
 
 // ---- 詳細の並び（本番の DetailView と同じクラス） ----
 function Fields({ rows }: { rows: [string, ReactNode][] }) {
@@ -289,7 +295,7 @@ interface TalkProps {
   /** 新しい方から 20 件より前の書き込みの数（「前の書き込みを見る（あと N 件）」） */
   older?: number;
 }
-function TalkBody({ filter = "all", items = THREAD_PS0, composer = { notify: DEFAULT_NOTIFY }, older }: TalkProps) {
+function TalkBody({ filter = "all", items = THREAD_PS0, composer = {}, older }: TalkProps) {
   return (
     <div className="k-talk">
       <ThreadFilters active={filter} {...(items !== "empty" && items !== "failed" ? { mineCount: 1 } : {})} />
@@ -335,11 +341,7 @@ function Page({ theme, ps, stage, band, tab = "talk", count, panel, decisions, d
           <NotionColumn
             title={TITLE}
             stage={stage}
-            kind={
-              <span data-part="kind" className="k-detail-kind" data-f7-tone={kindTone("タスク")}>
-                タスク
-              </span>
-            }
+            kind={<KindPill kind={{ name: "タスク", ...sampleKind("タスク") }} />}
             assignee="高本 聖斗"
             start="10/30（金）"
             due="11/05（木）"
@@ -382,7 +384,7 @@ function Page({ theme, ps, stage, band, tab = "talk", count, panel, decisions, d
   );
 }
 
-const menu = (stage: StageView, open = false) => <StageMenu stage={stage} canChange open={open} />;
+const menu = (stage: StageView, open = false) => <StageMenu stage={stage} canChange open={open} colors={COLORS} />;
 
 /** 1 つの状態。製品の時点を data-ps に出す（[id]/page.tsx は server なので、MOCKS の値はここで読む） */
 export function MockView({ id, theme }: { id: string; theme: Theme }) {
@@ -435,7 +437,7 @@ function view(id: string, theme: Theme): ReactNode {
           stage={<StageMenu stage={ST.awaiting!} canChange locked />}
           band={<Band tone="approval" title="承認待ち ・ 佐藤 花子 が承認します" sub="（承認と実行の帯は今のまま）" />}
           count={1}
-          panel={<TalkBody items={THREAD_FULL} composer={{ notify: DEFAULT_NOTIFY, stageLocked: true }} />}
+          panel={<TalkBody items={THREAD_FULL} composer={{ stageLocked: true }} />}
         />
       );
     case "prog-time":
@@ -468,7 +470,7 @@ function view(id: string, theme: Theme): ReactNode {
           ps="PS2"
           stage={menu(ST.done!, true)}
           band={<Band tone="ok" title={completedLine({ at: "2026-11-02T06:30:00Z", by: "高本 聖斗" })} />}
-          panel={<TalkBody items={THREAD_FULL} composer={{ notify: DEFAULT_NOTIFY, stageLocked: true }} />}
+          panel={<TalkBody items={THREAD_FULL} composer={{ stageLocked: true }} />}
         />
       );
     case "prog-hold-reason":
@@ -489,7 +491,7 @@ function view(id: string, theme: Theme): ReactNode {
           }
           band={<Band tone="danger" role="alert" title="実行が止まりました" sub="（承認と実行の帯は今のまま）" />}
           count={1}
-          panel={<TalkBody items={THREAD_FULL} composer={{ notify: DEFAULT_NOTIFY }} />}
+          panel={<TalkBody items={THREAD_FULL} />}
         />
       );
     case "talk-list":
@@ -500,7 +502,7 @@ function view(id: string, theme: Theme): ReactNode {
           stage={menu(ST.hold!)}
           count={1}
           jump={3}
-          panel={<TalkBody items={THREAD_FULL} older={14} composer={{ notify: DEFAULT_NOTIFY }} />}
+          panel={<TalkBody items={THREAD_FULL} older={14} />}
         />
       );
     case "talk-empty":
@@ -517,7 +519,6 @@ function view(id: string, theme: Theme): ReactNode {
             <TalkBody
               composer={{
                 text: "了解です。@鈴",
-                notify: DEFAULT_NOTIFY,
                 mentions: [
                   { name: "鈴木 一郎", sub: "担当者" },
                   { name: "鈴木 健", sub: "経理グループ" },
@@ -533,7 +534,7 @@ function view(id: string, theme: Theme): ReactNode {
           theme={theme}
           ps="PS0"
           stage={menu(ST.doing!)}
-          panel={<TalkBody composer={{ text: "検収が終わるまで止めます", notify: DEFAULT_NOTIFY, stage: "保留…" }} />}
+          panel={<TalkBody composer={{ text: "検収が終わるまで止めます", stage: "保留…" }} />}
         />
       );
     case "talk-edit": {
@@ -565,6 +566,7 @@ function view(id: string, theme: Theme): ReactNode {
         {
           kind: "line",
           who: TAKA,
+          own: true,
           text: (
             <>
               <b>高本</b> が書き込みを消しました
@@ -599,11 +601,7 @@ function view(id: string, theme: Theme): ReactNode {
           theme={theme}
           ps="PS0"
           stage={menu(ST.doing!)}
-          panel={
-            <TalkBody
-              composer={{ text: "了解です。10/19 分を外して今日中に送ります", notify: DEFAULT_NOTIFY, failed: true }}
-            />
-          }
+          panel={<TalkBody composer={{ text: "了解です。10/19 分を外して今日中に送ります", failed: true }} />}
         />
       );
     case "talk-cannot":
@@ -613,7 +611,7 @@ function view(id: string, theme: Theme): ReactNode {
           ps="PS2"
           stage={menu(ST.done!)}
           band={<Band tone="ok" title={completedLine({ at: "2026-11-02T06:30:00Z", by: "高本 聖斗" })} />}
-          panel={<TalkBody items={THREAD_FULL} composer={{ notify: DEFAULT_NOTIFY, stageLocked: true }} />}
+          panel={<TalkBody items={THREAD_FULL} composer={{ stageLocked: true }} />}
         />
       );
     case "talk-narrow":
@@ -624,7 +622,7 @@ function view(id: string, theme: Theme): ReactNode {
           stage={menu(ST.hold!)}
           count={1}
           jump={3}
-          panel={<TalkBody items={THREAD_FULL} older={14} composer={{ notify: DEFAULT_NOTIFY }} />}
+          panel={<TalkBody items={THREAD_FULL} older={14} />}
         />
       );
     case "dec-log":

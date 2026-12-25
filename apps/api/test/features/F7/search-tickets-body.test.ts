@@ -71,6 +71,15 @@ async function stageOf(id: string): Promise<string> {
     )
   ).rows[0]!.n;
 }
+/** 段の色の鍵（K-1621：当たりの color_key はこれと同じ） */
+async function stageColorOf(id: string): Promise<string> {
+  return (
+    await f().admin.query<{ c: string }>(
+      "select s.color_key as c from tickets t join ticket_stages s on s.id = t.stage_id where t.id = $1",
+      [id],
+    )
+  ).rows[0]!.c;
+}
 const hitOf = (h: Hit[], id: string): Hit => {
   const x = h.find((y) => y.id === id);
   expect(x, `${id} が答えに無い`).toBeDefined();
@@ -90,19 +99,20 @@ afterAll(async () => {
 });
 
 describe("K-1610 探す：チケットの本文の言葉", () => {
-  it("K1610-API-001 本文だけで当たる：1 件の鍵は 5 つのまま・title は題名・snippet は「番号・段の名前」の次の行に本文の抜き書き（短い本文は全部・段落の改行は 1 つの空白）", async () => {
+  it("K1610-API-001 本文だけで当たる：1 件の鍵は 6 つ（色の鍵 color_key を含む・K-1621）・title は題名・snippet は「番号・段の名前」の次の行に本文の抜き書き（短い本文は全部・段落の改行は 1 つの空白）", async () => {
     const w = await world();
     const t = await makeWithBody(w, { title: "月末の作業", lines: ["前の文です。", "月末に請求書を送ります。"] });
     await makeWithBody(w, { title: "別の作業", lines: ["関係のない本文"] });
     const h = await ok(w.me, qs("請求書"));
     expect(ids(h)).toEqual([t.id]);
-    expect(Object.keys(h[0]!).sort()).toEqual(["id", "kind", "snippet", "title", "url"]);
+    expect(Object.keys(h[0]!).sort()).toEqual(["color_key", "id", "kind", "snippet", "title", "url"]);
     expect(h[0]).toEqual({
       kind: "ticket",
       id: t.id,
       title: "月末の作業",
       snippet: `${t.number}・${await stageOf(t.id)}\n前の文です。 月末に請求書を送ります。`,
       url: `/tickets/${t.id}`,
+      color_key: await stageColorOf(t.id),
     });
   });
 

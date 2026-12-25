@@ -38,12 +38,13 @@ class ShellHostRestTest(unittest.TestCase):
         self.assertFalse([r for r in routes if r == "/help" or r.startswith("/ops")], routes)
 
     def test_K1342_SITE_003_every_route_has_page_and_count(self) -> None:
-        """道の表のどの道にも頁が在り、組の数は 27（K-1341 の 13＋この葉の 14）"""
+        """道の表のどの道にも頁が在り、組の数は 28（K-1341 の 13＋この葉の 14＋K-1690 の /workspace/ai）"""
         rows = host.frames()
         pages = {host.route_of(p) for p in host.APP.rglob("page.tsx") if "(dev)" not in p.parts}
         for r, _ in rows:
             self.assertIn(r, pages, r)
-        self.assertEqual(len(rows), 27, rows)
+        self.assertEqual(dict(rows).get("/workspace/ai"), "members")
+        self.assertEqual(len(rows), 28, rows)
 
     def test_K1342_SITE_004_ci_wiring(self) -> None:
         """G65 の置き場に 1 行"""

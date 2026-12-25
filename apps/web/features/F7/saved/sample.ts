@@ -1,6 +1,7 @@
 // 段 8（F7）の下絵のモック（保存した検索条件・絞る・片付ける）が並べる見本の値。キャンバス（Main・List・LsSave・TdDue）の顔ぶれ。
 //   日付は物語の今日（11/02）に固定する（時計は読まない）。本物のデータにはつながない
 import { COLUMN_KEYS, type ColumnKey } from "@/features/F4/ticket-list/list-columns";
+import { sampleStage } from "@/features/F4/ticket-list/sample-masters";
 import type { Approvals, ListItem } from "@/features/F4/ticket-list/use-ticket-list";
 import type { Group } from "@/components/k";
 import type { DuePopoverProps, MineChip, NumberCard } from "@/features/F7/due/views";
@@ -32,7 +33,7 @@ export function row(o: {
     number: o.number,
     title: o.title,
     kind: KIND,
-    stage: { id: `stage-${o.key ?? o.stage}`, name: o.stage, key: o.key ?? null },
+    stage: { id: `stage-${o.key ?? o.stage}`, name: o.stage, key: o.key ?? null, ...sampleStage(o.stage) },
     assignee: { id: `m-${o.who}`, display_name: o.who },
     delegated_to_clone: o.ai === true,
     due_on: o.due,

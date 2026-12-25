@@ -25,13 +25,9 @@ const PHONE_NOTE = "スマホではガントを出しません。カレンダー
 
 interface G {
   bars: URLSearchParams[];
-  /** 残りを完了で埋める読み（done=true・sort=due_on_desc・K-1592 のレビューの直し 2 回目）。棒の読み（bars）とは別に数える */
-  fills: URLSearchParams[];
   none: URLSearchParams[];
   rows: () => Record<string, unknown>[];
   noneRows: () => Record<string, unknown>[];
-  /** 書いた後の 1 行の読み直し（ids・K-1592）に返す行：日を入れた後の行（本物の口は書いた後の行を返す）。棒の読み（bars）には数えない */
-  dated: Record<string, unknown>[];
   fail: number | null;
 }
 const t = (i: number, due: string | null, start: string | null = null) =>
@@ -40,11 +36,9 @@ const t = (i: number, due: string | null, start: string | null = null) =>
 async function setup(page: Page, o: Partial<Pick<G, "rows" | "noneRows">> = {}) {
   const g: G = {
     bars: [],
-    fills: [],
     none: [],
     rows: o.rows ?? (() => [t(126, "2026-11-05", "2026-11-02"), t(127, "2026-11-10")]),
     noneRows: o.noneRows ?? (() => [t(150, null)]),
-    dated: [],
     fail: null,
   };
   const m = await mockMine(page, {
@@ -52,19 +46,6 @@ async function setup(page: Page, o: Partial<Pick<G, "rows" | "noneRows">> = {}) 
       if (q.get("due") === "none") {
         g.none.push(q);
         return ok(g.noneRows(), { next_cursor: null });
-      }
-      const ids = q.get("ids");
-      if (ids !== null) {
-        const want = new Set(ids.split(","));
-        return ok(
-          g.dated.filter((r) => want.has(String(r["id"]))),
-          { next_cursor: null },
-        );
-      }
-      // 完了の読み：この作り物の行は棒の読みに全部返しているので、こちらは 0 件
-      if (q.get("sort") === "due_on_desc") {
-        g.fills.push(q);
-        return ok([], { next_cursor: null });
       }
       g.bars.push(q);
       if (g.fail !== null) return { status: g.fail, body: { error: "error", code: "INTERNAL" } };
@@ -134,7 +115,7 @@ test("K1448-UI-003 帯で絞ると、棒の読みと開始・期限が無いも�
   await kPickMany(page, field(page, "担当者"), [/鈴木/]);
   await kPickMany(page, field(page, "優先度"), ["低"]);
   const want = { done: "false", assignee_ids: SUZUKI, priority: "low", scope_id: SALES };
-  await expect.poll(() => lastOf(g.bars)).toMatchObject({ ...want, fields: "start_on", sort: "due_on" });
+  await expect.poll(() => lastOf(g.bars)).toMatchObject({ ...want, fields: "start_on", gantt: "true" });
   await expect.poll(() => listOf(lastOf(g.bars)["kind_ids"])).toEqual(new Set([TASK, KIND_QA]));
   await expect.poll(() => lastOf(g.none)).toMatchObject({ ...want, due: "none" });
   await expect.poll(() => listOf(lastOf(g.none)["kind_ids"])).toEqual(new Set([TASK, KIND_QA]));
@@ -162,9 +143,6 @@ test("K1448-UI-004 読み直す範囲：帯を替えると棒と期限なしの�
   await expect.poll(() => g.bars.length).toBe(2);
   expect(lastOf(g.bars)["assignee_ids"]).toBe(ME);
   await expect.poll(() => g.none.length).toBe(2);
-  // 完了の読みも帯ごとに 1 回ずつ（帯の欄が付く）で、目盛り・「今日」では増えない
-  await expect.poll(() => g.fills.length).toBe(2);
-  expect(lastOf(g.fills)).toMatchObject({ assignee_ids: ME, done: "true", sort: "due_on_desc" });
 });
 
 test("K1448-UI-005 言葉の欄：「請求」と打つと、打つのをやめてから棒と期限なしの読みに q＝請求（URL には載せない）", async ({
@@ -257,14 +235,15 @@ test("K1448-UI-010 幅 320・375・768・1024・1440：帯を出したガント�
   }
 });
 
-test("K1448-UI-011 日を入れて期限なしから外した行は、帯を替えて期限なしを読み直しても戻らない。日を入れた棒（placed）は帯を替えたら消し、棒は新しい答えだけ：EG-150 に日を入れる（PATCH 成功・EG-150 の棒が出る）→ 帯の担当者で［鈴木］を選ぶ → 期限なしの口は読み直す（答えにまだ EG-150 が在る）が、「期限なし」の数は 0 件でボタンは出ず（K-1582）、小窓の行にも EG-150 は出ない。棒の口も assignee_ids＝鈴木で読み直し、その答え（EG-128 が出る）に無い EG-150 の棒は 0 件", async ({
+test("K1448-UI-011 日を入れて期限なしから外した行は、帯を替えて期限なしを読み直しても戻らない。日を入れた棒は帯を替えたら消し、棒は新しい答えだけ：EG-150 に日を入れる（PATCH 成功・EG-150 の棒が出る）→ 帯の担当者で［鈴木］を選ぶ → 期限なしの口は読み直す（答えにまだ EG-150 が在る）が、「期限なし」の数は 0 件でボタンは出ず（K-1582）、小窓の行にも EG-150 は出ない。棒の口も assignee_ids＝鈴木で読み直し、その答え（EG-128 が出る）に無い EG-150 の棒は 0 件", async ({
   page,
 }) => {
   const { g } = await setup(page);
   await page.route(/\/api\/v1\/tickets\/[^/]+$/, async (route) => {
     if (route.request().method() !== "PATCH") return route.fallback();
-    // 書けた行：1 行の読み直し（ids）はこの行を返す（本物の口と同じ・K-1592）
-    g.dated = [t(150, "2026-11-12")];
+    // 書いた後の棒の読み直し（K-1678）はこの行も返す（本物の口と同じ）
+    const had = g.rows();
+    g.rows = () => [...had, t(150, "2026-11-12")];
     await route.fulfill({
       status: 200,
       contentType: "application/json",

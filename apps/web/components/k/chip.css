@@ -70,6 +70,15 @@
   font-size: var(--k-c-chip-text);
 }
 
+/* 文や行の中の人の名前（PersonName）：字は人の色の濃い字（tones.css の ink）。長い名前は折り返す */
+.k-person-name {
+  color: var(--k-f7-tone-ink);
+}
+.k-person-name > .k-person-avatar {
+  margin-inline-end: var(--k-c-chip-gap);
+  vertical-align: middle;
+}
+
 /* 人の札：地は人の色の淡い面・字は淡い面の上の字（作ったことを知らせる人・担当者の複数選び） */
 .k-person-tag {
   display: inline-flex;

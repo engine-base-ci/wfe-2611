@@ -6,12 +6,12 @@ import { createHash } from "node:crypto";
 import type { Context } from "hono";
 import { ENDPOINTS, isUuid, queryIssues, shapeIssues, type EndpointDef } from "@kaname/contracts";
 import { INPUT_SHAPES, QUERY_RULES, REQUIRED_BY_HOOKS, SCHEMAS } from "@kaname/contracts/schemas";
-import type { Row, TableName } from "@kaname/db/repository";
+import type { ListOptions, Row, TableName } from "@kaname/db/repository";
 import type { Vars } from "../middleware/tenant.js";
 import type { ContractDeps, Hook, HookArgs, HookReply } from "./deps.js";
 import type { TenantContext } from "@kaname/db/context";
 import { checkFor, stepUpFresh, stepUpOrFreshLogin } from "./permissions.js";
-import { OWN_SORT_OPS } from "./list_query.js";
+import { OWN_SORT_OPS, namedFilter } from "./list_query.js";
 import { kanameError } from "@kaname/errors";
 import { OPS_TENANT_ID } from "@kaname/db/id";
 import { STOP_OPEN_OPS } from "./stop-open.js";
@@ -488,7 +488,7 @@ function handler(deps: ContractDeps, operationId: string, def: EndpointDef, sche
         if (details.length) return err(c, 422, "validation_failed", "VALIDATION_ERROR", { details });
       }
     }
-    let list: { where: Row; limit: number; offset: number; orderBy?: string } | null = null;
+    let list: ListPage | null = null;
     if (def.kind === "list") {
       // 空の値（?limit=）は「指定なし」と同じ（画面の検索欄が空のまま送っても 422 にしない・K-35）
       const q = Object.fromEntries(Object.entries(c.req.query()).filter(([, v]) => v !== ""));
@@ -507,6 +507,8 @@ function handler(deps: ContractDeps, operationId: string, def: EndpointDef, sche
           (!OWN_SORT_OPS.has(operationId) && !repo.hasColumn(def.table as TableName, q["sort"])))
       )
         details.push({ field: "sort", message: "列名" });
+      const named = namedFilter(operationId, q); // listMembers の usable=true（K-1676）
+      if (named.issue) details.push(named.issue);
       if (details.length) return err(c, 422, "validation_failed", "VALIDATION_ERROR", { details });
       list = {
         where: q["scope_id"] ? { scope_id: q["scope_id"] } : {},
@@ -514,6 +516,7 @@ function handler(deps: ContractDeps, operationId: string, def: EndpointDef, sche
         offset: offset!,
         // OWN_SORT_OPS の sort は表の列ではない（口が読む）ので、素の一覧の並びには渡さない（K-748）
         ...(q["sort"] && !OWN_SORT_OPS.has(operationId) ? { orderBy: q["sort"] } : {}),
+        ...(named.filter ? { filter: named.filter } : {}),
       };
     }
     // 5) 冪等（POST）。同じキーで同時に来た要求は、先に来た 1 本の結果を待って同じ結果を返す（記録は 1 回）
@@ -556,6 +559,8 @@ function handler(deps: ContractDeps, operationId: string, def: EndpointDef, sche
   };
 }
 
+/** 素の一覧に渡す物（関門 C2 の ListOptions のうち入口が必ず決める 3 つ） */
+type ListPage = ListOptions & { where: Row; limit: number; offset: number };
 export type Reply = { status: number; body: unknown; raw?: Response };
 /** 同じ冪等キーで処理中の要求（キーに会社・本人を含む）。終わったら消え、結果は idempotency の器に残る */
 const INFLIGHT = new Map<string, Promise<(Reply & { hash: string }) | undefined>>();
@@ -581,11 +586,7 @@ const fail = (status: number, error: string, code: string, extra: Partial<ErrBod
 });
 
 /** 6) ポリシー・承認 → 7) 副作用（外向き・関門経由・記録の前。失敗は 502 で記録しない）→ 8) 記録（関門 C2・RLS）→ 9) 記録の後 */
-async function execute(
-  hook: Hook | undefined,
-  args: HookArgs,
-  list: { where: Row; limit: number; offset: number; orderBy?: string } | null,
-): Promise<Reply> {
+async function execute(hook: Hook | undefined, args: HookArgs, list: ListPage | null): Promise<Reply> {
   const { e: def, ctx, repo, input, id } = args;
   if (hook?.before) {
     const r = await hook.before(args);

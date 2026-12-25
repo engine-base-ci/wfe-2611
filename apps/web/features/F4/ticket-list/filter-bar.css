@@ -33,16 +33,68 @@
 .k-filter-stage:hover {
   background: var(--k-select);
 }
-/* 押した札：その状態の淡い面・濃い字・同じ色の線（「すべて」「完了以外」は紺） */
+/* 色のタグを入れた札：左右を詰めてタグを囲む（K-1623・下絵 ticket-colors 3） */
+.k-filter-stage:not([data-plain]) {
+  padding-inline: calc(var(--k-s-xs) / 2);
+}
+/* 押した札：タグの色は変えず、紺の輪とチェックで見せる（「すべて」「完了以外」は紺の淡い面） */
 .k-filter-stage[aria-pressed="true"] {
-  background: var(--k-f7-tone-soft);
-  border-color: var(--k-f7-tone);
-  color: var(--k-f7-tone-ink);
-  font-weight: var(--k-fw-label-md);
+  border-color: var(--k-primary);
+  box-shadow: 0 0 0 calc(var(--k-s-xs) / 4) var(--k-primary);
 }
 .k-filter-stage[data-plain][aria-pressed="true"] {
   background: var(--k-primary-soft);
-  border-color: var(--k-primary);
+  box-shadow: none;
+  color: var(--k-primary);
+  font-weight: var(--k-fw-label-md);
+}
+/* 名前を読めないときの「指定あり」（同じ帯の選ぶ欄の押せない形と同じ薄さ） */
+.k-filter-stage:disabled {
+  opacity: var(--k-c-input-disabled-opacity);
+  cursor: default;
+}
+/* マスタを読む間の空の札：札（.k-filter-stage）と中のタグ（.k-color-tag）と同じ箱。中の字は全角の空白なので幅も同じ */
+.k-filter-stage-waits {
+  display: contents;
+}
+.k-filter-stage-wait {
+  display: inline-flex;
+  align-items: center;
+  box-sizing: border-box;
+  height: var(--k-c-list-search-chip-height);
+  padding-inline: calc(var(--k-s-xs) / 2);
+  border: var(--k-c-list-search-chip-border);
+  border-radius: var(--k-c-list-search-chip-radius);
+}
+.k-filter-stage-wait-tag {
+  display: inline-flex;
+  align-items: center;
+  box-sizing: border-box;
+  height: var(--k-c-color-tag-height);
+  padding: var(--k-c-color-tag-pad);
+  border-radius: var(--k-c-color-tag-radius);
+  background: var(--k-surface-variant);
+  font-size: var(--k-c-color-tag-text);
+  font-weight: var(--k-c-color-tag-fw);
+  white-space: pre;
+}
+/* タグの左の丸と、丸と字の間のぶん */
+.k-filter-stage-wait-tag::before {
+  content: "";
+  width: calc(var(--k-c-color-tag-dot-width) + var(--k-c-color-tag-gap));
+}
+.k-filter-stage-failed {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--k-s-xs);
+  color: var(--k-on-surface-variant);
+}
+.k-filter-stage-check {
+  flex: none;
+  width: var(--k-c-color-tag-icon-width);
+  height: var(--k-c-color-tag-icon-height);
+  margin-left: calc(var(--k-s-xs) / 2);
   color: var(--k-primary);
 }
 .k-filter-fields {
@@ -116,5 +168,88 @@
   /* 狭い幅は項目名の幅をそろえ、欄の左の端を 1 本にする */
   .k-filter-fields .k-kselect[data-size="bar"] {
     grid-template-columns: var(--k-c-filter-label-narrow-width) minmax(0, 1fr);
+  }
+}
+
+/* ---- 開け閉め（K-1880・T-55） ---- */
+.k-filter-fold {
+  flex: none;
+  gap: var(--k-s-xs);
+  margin-left: auto;
+}
+.k-filter-fold svg,
+.k-filter-chip svg {
+  flex: none;
+  width: var(--k-c-color-tag-icon-width);
+  height: var(--k-c-color-tag-icon-height);
+}
+/* 閉じた形：1 行（題・効いている条件・言葉の欄・開く）。条件が多ければ札だけが折り返す */
+.k-filter-bar[data-folded] {
+  flex-direction: row;
+  align-items: center;
+  gap: var(--k-s-sm);
+  padding-block: var(--k-s-sm);
+}
+.k-filter-folded-title {
+  flex: none;
+}
+.k-filter-chips {
+  flex: 1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--k-s-xs);
+  min-width: 0;
+}
+.k-filter-chips-none {
+  color: var(--k-on-surface-variant);
+  font-size: var(--k-text-body-sm);
+}
+.k-filter-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--k-s-xs);
+  box-sizing: border-box;
+  max-width: 100%;
+  height: var(--k-c-list-search-chip-height);
+  padding: var(--k-c-list-search-chip-pad);
+  border: var(--k-c-list-search-chip-border);
+  border-color: var(--k-primary);
+  border-radius: var(--k-c-list-search-chip-radius);
+  background: var(--k-primary-soft);
+  color: var(--k-primary);
+  font: inherit;
+  font-size: var(--k-c-list-search-chip-text);
+  cursor: pointer;
+}
+.k-filter-chip:hover {
+  background: var(--k-select);
+}
+.k-filter-chip-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.k-filter-bar[data-folded] > .k-filter-q {
+  flex: 0 1 var(--k-c-filter-fields-column-width);
+  min-width: 0;
+}
+/* 狭い幅：題は出さず（帯の名前は読み上げに残る）、札は条件があるときだけ 1 行上に置く */
+@media (max-width: 767px) {
+  .k-filter-bar[data-folded] {
+    flex-wrap: wrap;
+  }
+  .k-filter-folded-title,
+  .k-filter-chips-none {
+    display: none;
+  }
+  .k-filter-bar[data-folded] > .k-filter-chips {
+    flex: 1 0 100%;
+  }
+  .k-filter-bar[data-folded] > .k-filter-chips:not(:has(.k-filter-chip)) {
+    display: none;
+  }
+  .k-filter-bar[data-folded] > .k-filter-q {
+    flex: 1 1 0;
   }
 }

@@ -56,6 +56,8 @@ export interface Group {
   code: string;
   name: string;
   members: Person[];
+  /** グループの色の鍵（K-1626・色を選んでいなければ null。無い答えは灰に見える） */
+  color_key?: string | null;
 }
 export interface Invited {
   id: string;

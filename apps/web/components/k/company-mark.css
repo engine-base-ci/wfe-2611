@@ -1,0 +1,11 @@
+/* 会社のロゴの画像（company-mark.tsx）：印の四角いっぱいに、切らずに収める。透ける画像でも見えるよう地はカードの色 */
+.k-company-logo {
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  border-radius: inherit;
+  background: var(--k-card);
+  object-fit: contain;
+}

@@ -6,19 +6,20 @@
 //   はじめにやること：閉じる・飛ばすの口は押している間は押せず、失敗したら箱とその項目をそのまま残す（K251-UI-028）
 //   K-252：一覧（全部）とグループの一覧は、言葉（q・打った字のまま）とグループ（scope_id）を口に渡す。言葉を替えたときは
 //     読んだ行を残したまま読み直し（言葉の欄を消さない）、遅れて届いた前の言葉の答えでは描かない。言葉かグループで 0 件なら はじめて にしない
-//   K-1594：一覧・グループの一覧を親子の木で出すとき（filter.tree）は、全部の行（2,000 件まで）と絞り込みの外の親を読んでから描く
-//     （list-read-all.ts・「もっと見る」は無い＝next は null）。途中で失敗したら読んだ分も出さずに失敗の形。木にしないときは今までどおり 50 件ずつ。
+//   K-1594・K-1675：一覧・グループの一覧を親子の木で出すとき（filter.tree）は、口に tree=true を付けて木の並びの行を 50 行ずつ読む（list-tree-read.ts）。
+//     最初の 50 行をすぐ描き、続きは「もっと見る」を押したときだけ読む（裏で先に読まない）。件数（meta.tree）は続きの答えの新しい値で直す。
 //     読み直すたびに前の読みを止める（AbortController・画面を離れたときも）。止めた読みは失敗にしない。
-//     429 は待つ秒（retry_after_sec）を持ち、画面はその間「もう一度」を押せなくする。
-//     前の行を残した読み直しが続きのページ・親の読みで失敗したら、前の行を残して知らせる（reloadError・一覧全体を失敗の形に替えない）。
-//     窓から消した・元に戻した行は、その行だけ読み直して手元の行と差し替える（refresh・全部は読み直さない）
+//     429 は待つ秒（retry_after_sec）を持ち、画面はその間「もう一度」を押せなくする（木の続きも）。
+//     窓から消した・元に戻した後（refresh）は、前の行を残したまま手元にあった行数の分を 1 頁目から読み直し、揃ったら 1 回で差し替える。
+//       失敗したら前の行を残して知らせる（reloadError・一覧全体を失敗の形に替えない）
 import { useQuery } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { PAGE_ERROR, errorCodeOf } from "@/components/k/error-of";
 import { call, type CallErr, type CallResult } from "@/lib/api/call";
 import type { OpName } from "@kaname/contracts";
 import { APPROVALS_KEY, ONCE, readApprovals, type ApprovalsAnswer } from "../create-ticket/ticket-shell";
-import { readAllTickets, readPatch, type ReadFail } from "./list-read-all";
+import { mergeRows, totalsOf, type TreeTotals } from "./list-tree";
+import { TREE_FIRST_SIZE, askTree, readTreeAgain, readTreeMore, type TreeRead } from "./list-tree-read";
 
 export type ListView = "mine" | "all" | "overview" | "calendar" | "gantt";
 
@@ -55,17 +56,20 @@ export interface ListItem {
   id: string;
   number: string;
   title: string;
-  kind: { id: string; name: string } | null;
-  stage: { id: string; name: string; key: string | null } | null;
+  /** color_key は色の鍵（K-1621・画面は colorOf で読む）。前の答え・下絵の見本は持たないことがある */
+  kind: { id: string; name: string; color_key?: string | null } | null;
+  stage: { id: string; name: string; key: string | null; color_key?: string | null } | null;
   assignee: { id: string; display_name: string } | null;
   delegated_to_clone: boolean;
   due_on: string | null;
   overdue: boolean;
   updated_at: string;
-  /** 親のチケット（無ければ null・K-1594 の木が読む。下絵の見本は持たないことがある） */
+  /** 親のチケット（無ければ null。下絵の見本は持たないことがある） */
   parent_ticket_id?: string | null;
   /** 祖先をたどって数えた段（口の値・1 はじまり） */
   depth?: number;
+  /** 木の並びで読んだ行の位置（口に tree=true を付けたときだけ在る・K-1675）。段（一番上が 0）・木の上の親・すぐ下の子の数（まだ返していない子も）・絞り込みの外の親か */
+  tree?: { depth: number; parent_id: string | null; child_count: number; context: boolean };
   /** 追加項目の値（項目の id → 値）。口に cf_fields を付けたときだけ在る（K-1596） */
   custom?: Record<string, unknown>;
 }
@@ -79,18 +83,17 @@ export type ListState =
   /** waitSec：送りすぎ（429）で待つ秒。その間は「もう一度」を押せない */
   | { state: "error"; code: string; waitSec?: number }
   /** first：会社にチケットが 1 枚も無い（はじめて・キャンバス OnHome）。
-   *  tree：親子の木で出す読み（全部の行を読んだ・K-1594）。parents は ids で読んだ親・capped は 2,000 件で止めた・
-   *    plain は parents を普通の行として出す（絞り込みが無く上限で切れた先の親。薄くしない） */
+   *  tree：親子の木で読んだ（行は木の並び・K-1675）。絞り込みに合う全部の数と、絞り込みの外の親の数 */
   | {
       state: "ok";
       rows: ListItem[];
       next: string | null;
       first: boolean;
-      tree?: { parents: ListItem[]; capped: boolean; plain: boolean };
+      tree?: TreeTotals;
     };
 
-/** 読み直しの失敗（前の行を残したまま知らせる）。waitSec は 429 で待つ秒（無ければ null） */
-export interface ReloadError {
+/** 続きの読み・読み直しの失敗（前の行を残したまま知らせる）。waitSec は 429 で待つ秒（無ければ null） */
+export interface ReadError {
   code: string;
   waitSec: number | null;
 }
@@ -123,26 +126,21 @@ async function companyIsEmpty(): Promise<boolean | null> {
   return r?.kind === "unauthenticated" ? null : false;
 }
 
-/** その行だけの読み直しの失敗を知らせる（止めた読み・入り直しは知らせない。行は前のまま） */
-function noteFail(res: ReadFail, set: (e: ReloadError) => void): void {
-  if (res.aborted || res.result?.kind === "unauthenticated") return;
-  set({ code: codeOf(res.result), waitSec: waitOf(res.result) });
-}
-
 export interface TicketList {
   list: ListState;
   /** 次の分を読んでいる間 */
   loadingMore: boolean;
-  /** 次の分が読めなかった（正本のエラーの ID） */
-  moreError: string | null;
+  /** 次の分が読めなかった（正本のエラーの ID。待つ秒は木の続きの 429 だけ） */
+  moreError: ReadError | null;
   /** 読んだ行を残したまま読み直している（言葉を替えた直後。この間は「もっと見る」を受けない・K252-UI-020） */
   reloading: boolean;
-  /** 前の行を残した読み直し・その行だけの読み直しが失敗した（行は前のまま・K-1594）。無ければ null */
-  reloadError: ReloadError | null;
+  /** 窓から消した・元に戻した後の読み直しが失敗した（行は前のまま・K-1594）。無ければ null */
+  reloadError: ReadError | null;
   reload: () => void;
-  /** その行だけ読み直す（窓から消した・元に戻した行の id）。木でないときは全部読み直す */
-  refresh: (ids: readonly string[]) => void;
-  loadMore: () => void;
+  /** 窓から消した・元に戻した後の読み直し。木は手元の行数の分を読み、揃ったら差し替える。木でないときは reload と同じ */
+  refresh: () => void;
+  /** 続きを読む。木では visible（行の組のうち今の開け閉めで見える数）で、見える行が増えたかを見る */
+  loadMore: (visible?: (rows: readonly ListItem[]) => number) => void;
   /** 一覧の答えの meta.counts（最初の答えで決める・次の分では持ち直さない）。無ければ null */
   counts: Counts | null;
 }
@@ -153,7 +151,7 @@ export interface ListFilter {
   scopeId?: string | null;
   /** 問い合わせにそのまま足す欄の組（値は文字のまま。誤りは口が 422 で返す・画面で捨てない） */
   extra?: Readonly<Record<string, string>>;
-  /** 親子の木で出す（K-1594）：全部の行と絞り込みの外の親を読んでから描く。一覧・グループの一覧だけ（自分に関わるものでは効かない） */
+  /** 親子の木で出す（K-1594）：口に tree=true を付けて木の並びで読む。一覧・グループの一覧だけ（自分に関わるものでは効かない） */
   tree?: boolean;
 }
 
@@ -163,7 +161,7 @@ const apiViewOf = (view: ListView): ApiView => (view === "all" ? "all" : "mine")
 
 type ListQueryBase = Record<string, string | number> & { view: ApiView };
 type ListQuery = ListQueryBase & { limit: number };
-/** 件数と続きの鍵を付ける前の問い合わせ（木の読みはこれに limit=100 と cursor を付ける） */
+/** 件数と続きの鍵を付ける前の問い合わせ（木の読みはこれに tree・limit・cursor を付ける） */
 const baseQueryOf = (view: ListView, f: ListFilter): ListQueryBase => ({
   ...(f.extra ?? {}),
   view: apiViewOf(view),
@@ -205,19 +203,19 @@ export function useTicketList(view: ListView, enabled: boolean, filter: ListFilt
   /** 今の見え方とグループ（言葉だけを替えたときは、読んだ行を残して読み直す） */
   const shown = useRef<string | null>(null);
   const okNow = useRef(false);
-  /** 今の一覧（その行だけの読み直しが、呼ばれた時の手元の行を読む） */
+  /** 今の一覧（窓からの読み直しが、呼ばれた時の手元の行数を読む） */
   const latest = useRef<ListState>(list);
   const [reloading, setReloading] = useState(false);
-  const [reloadError, setReloadError] = useState<ReloadError | null>(null);
+  const [reloadError, setReloadError] = useState<ReadError | null>(null);
   /** 今の読みを止める手（次の読み直し・画面を離れたときに止める） */
   const abort = useRef<AbortController | null>(null);
-  // 絞り込み（言葉・グループ・帯の欄）が何も無い。並べ方（sort）は絞り込みに数えない
-  const unfiltered = q === "" && scopeId === null && Object.keys(extra ?? {}).every((k) => k === "sort");
+  // 言葉・グループ・帯の欄のどれかで絞った（0 件でも はじめて にしない・K252-UI-014）
+  const filtered = q !== "" || scopeId !== null || extraSig !== "";
   /** 今の問い合わせ（見え方・言葉・グループ）。続きの答えは、始めた時と今が同じときだけ描く */
   const asked = useRef("");
   asked.current = `${view}|${q}|${scopeId ?? ""}|${extraSig}|${tree ? "tree" : "flat"}`;
   const [loadingMore, setLoadingMore] = useState(false);
-  const [moreError, setMoreError] = useState<string | null>(null);
+  const [moreError, setMoreError] = useState<ReadError | null>(null);
   const seq = useRef(0);
   const busy = useRef(false);
   /** 読み直しが済んだら表の下に出す失敗（続きの鍵が読めない 409 のとき・K-478） */
@@ -237,47 +235,38 @@ export function useTicketList(view: ListView, enabled: boolean, filter: ListFilt
     setReloadError(null);
     if (!keep) setList({ state: "loading" });
     setReloading(keep);
-    // 前の読みを止める（言葉・並べ方・まとめるを替えるたびに、古い木の読み＝何十回もの口を最後まで走らせない。平らな 1 回の口は前のとおり印で見分ける）
+    // 前の読みを止める（言葉・並べ方・まとめるを替えるたびに、古い木の読みを最後まで走らせない。平らな 1 回の口は前のとおり印で見分ける）
     abort.current?.abort();
     const stop = new AbortController();
     abort.current = stop;
     void (async () => {
       const f = { q, scopeId, ...(extra ? { extra } : {}) };
-      // 木：全部の行と絞り込みの外の親を読み終えてから描く（途中の失敗は読んだ分も出さない）
-      const all = tree ? await readAllTickets(baseQueryOf(view, f), stop.signal) : null;
-      const r = all
-        ? null
+      const r = tree
+        ? await askTree(baseQueryOf(view, f), TREE_FIRST_SIZE, null, stop.signal)
         : await safeCall(() => call("listTickets", { query: queryOf(view, f), screenId: "tickets" }));
       if (mine !== seq.current || stop.signal.aborted) return; // 後から切り替えた見え方の答えだけを描く・止めた読みは描かない
       setReloading(false);
-      const failed = all ? (all.ok ? undefined : all.result) : r?.ok ? undefined : r;
-      if (failed !== undefined) {
-        if (failed?.kind === "unauthenticated") return;
-        const waitSec = waitOf(failed);
-        // 前の行を残した読み直しが、最初のページの後（続きのページ・親の読み）で失敗：前の行を残して知らせる
-        if (keep && all && !all.ok && all.partial) return setReloadError({ code: codeOf(failed), waitSec });
-        setList({ state: "error", code: codeOf(failed), ...(waitSec !== null ? { waitSec } : {}) });
+      if (!r?.ok) {
+        if (r?.kind === "unauthenticated") return;
+        const waitSec = waitOf(r);
+        setList({ state: "error", code: codeOf(r), ...(waitSec !== null ? { waitSec } : {}) });
         return;
       }
-      const meta = all?.ok ? all.meta : r?.ok ? r.meta : {};
-      const rows = all?.ok ? all.rows : r?.ok ? listOf(r.data) : [];
-      const next = all ? null : nextOf(meta);
-      setCounts(countsOf(meta));
+      const rows = tree ? mergeRows([], listOf(r.data)) : listOf(r.data);
+      setCounts(countsOf(r.meta));
       // 0 件なら、会社にチケットが在るかを確かめる（はじめては会社に 0 件のときだけ・PM の決め 2026-11-17）
-      //   言葉かグループで絞ったときは、0 件でも はじめて にしない（条件に合うものが無いだけ・K252-UI-014）
-      const filtered = q !== "" || scopeId !== null || extraSig !== "";
       const first = rows.length === 0 && !filtered && (view === "all" || (await companyIsEmpty()));
       if (mine !== seq.current || first === null) return;
       setList({
         state: "ok",
         rows,
-        next,
+        next: nextOf(r.meta),
         first,
-        ...(all?.ok ? { tree: { parents: all.parents, capped: all.capped, plain: all.capped && unfiltered } } : {}),
+        ...(tree ? { tree: totalsOf(r.meta) } : {}),
       });
-      if (restartNote) setMoreError(restartNote);
+      if (restartNote) setMoreError({ code: restartNote, waitSec: null });
     })();
-  }, [view, q, scopeId, extra, extraSig, tree, unfiltered]);
+  }, [view, q, scopeId, extra, filtered, tree]);
 
   useEffect(() => {
     okNow.current = list.state === "ok";
@@ -293,59 +282,88 @@ export function useTicketList(view: ListView, enabled: boolean, filter: ListFilt
     };
   }, [enabled, reload]);
 
-  const refresh = useCallback(
-    (ids: readonly string[]) => {
-      // 木でない（平ら・自分に関わるもの）・まだ読めていないときは、前のとおり全部読み直す（1 回の口）
-      //   手元の行は今の物を読む（お知らせの「元に戻す」は消した時の関数を持ち続ける。その時の行で上書きしない）
-      const list = latest.current;
-      if (!tree || list.state !== "ok" || !list.tree || ids.length === 0) return reload();
+  const refresh = useCallback(() => {
+    // 木でない（平ら・自分に関わるもの）・まだ読めていない・0 件のときは、最初の分から読み直す（1 回の口）
+    //   手元の行数は今の物を読む（お知らせの「元に戻す」は消した時の関数を持ち続ける）
+    const now = latest.current;
+    if (!tree || now.state !== "ok" || !now.tree || now.rows.length === 0) return reload();
+    const mine = ++seq.current;
+    busy.current = false;
+    setLoadingMore(false);
+    setMoreError(null);
+    setReloadError(null);
+    setReloading(true);
+    abort.current?.abort();
+    const stop = new AbortController();
+    abort.current = stop;
+    const query = baseQueryOf(view, { q, scopeId, ...(extra ? { extra } : {}) });
+    void readTreeAgain(query, now.rows.length, stop.signal).then((res) => {
+      if (mine !== seq.current || res === "stopped") return; // 読み直した後・絞りを替えた後に届いた答えは使わない
+      setReloading(false);
+      if ("failed" in res) {
+        if (res.failed?.kind !== "unauthenticated")
+          setReloadError({ code: codeOf(res.failed), waitSec: waitOf(res.failed) });
+        return;
+      }
+      setList({
+        state: "ok",
+        rows: res.rows,
+        next: res.next,
+        first: res.rows.length === 0 && !filtered,
+        tree: res.totals,
+      });
+    });
+  }, [tree, view, q, scopeId, extra, filtered, reload]);
+
+  const loadMore = useCallback(
+    (visible: (rows: readonly ListItem[]) => number = (rows) => rows.length) => {
+      if (busy.current || reloading || list.state !== "ok" || !list.next) return;
+      busy.current = true;
       const mine = seq.current;
       const startedFor = asked.current;
-      const cur = { rows: list.rows, parents: list.tree.parents };
-      const query = baseQueryOf(view, { q, scopeId, ...(extra ? { extra } : {}) });
-      void readPatch(query, cur, ids, abort.current?.signal).then((res) => {
-        // 読み直した後・絞りを替えた後に届いた答えは使わない
-        if (mine !== seq.current || startedFor !== asked.current) return;
-        if (res.ok)
-          return setList((now) =>
-            now.state === "ok" && now.tree
-              ? { ...now, rows: res.rows, tree: { ...now.tree, parents: res.parents } }
-              : now,
-          );
-        noteFail(res, setReloadError);
+      const cursor = list.next;
+      setLoadingMore(true);
+      setMoreError(null);
+      // 読み直した後・言葉かグループを替えた後に届いた続きは描かない（前の言葉の行を新しい一覧に混ぜない）
+      const old = () => mine !== seq.current || startedFor !== asked.current;
+      /** 続きの読みが済んだ。failed は失敗した口の答え（届かなかったら null・読めたら undefined） */
+      const end = (failed: CallErr | null | undefined, waitSec: number | null) => {
+        busy.current = false;
+        setLoadingMore(false);
+        if (failed === undefined || failed?.kind === "unauthenticated") return;
+        if (failed?.code === LIST_RESTART) {
+          // 続きの鍵が今の状態では読めない（K-472）：続きを足さず、鍵なしで最初の分から読み直し、読み直した後に正本の文を出す
+          afterReload.current = codeOf(failed);
+          reload();
+        } else setMoreError({ code: codeOf(failed), waitSec });
+      };
+      const filters = { q, scopeId, ...(extra ? { extra } : {}) };
+      const signal = abort.current?.signal;
+      if (list.tree && signal) {
+        const onPage = (now: TreeRead) => {
+          if (!old()) setList({ state: "ok", rows: now.rows, next: now.next, first: false, tree: now.totals });
+        };
+        const query = baseQueryOf(view, filters);
+        void readTreeMore({ query, rows: list.rows, next: cursor, signal, visible, onPage }).then((res) => {
+          if (res === "stopped" || old()) return;
+          if (res === "done") end(undefined, null);
+          else end(res.failed, waitOf(res.failed));
+        });
+        return;
+      }
+      void safeCall(() =>
+        call("listTickets", { query: { ...queryOf(view, filters), cursor }, screenId: "tickets" }),
+      ).then((r) => {
+        if (old()) return;
+        if (r?.ok) {
+          const more = listOf(r.data);
+          setList((cur) => (cur.state === "ok" ? { ...cur, rows: [...cur.rows, ...more], next: nextOf(r.meta) } : cur));
+        }
+        end(r?.ok ? undefined : r, null);
       });
     },
-    [tree, view, q, scopeId, extra, reload],
+    [list, reloading, view, q, scopeId, extra, reload],
   );
-
-  const loadMore = useCallback(() => {
-    if (busy.current || reloading || list.state !== "ok" || !list.next) return;
-    busy.current = true;
-    const mine = seq.current;
-    const startedFor = asked.current;
-    const cursor = list.next;
-    setLoadingMore(true);
-    setMoreError(null);
-    void safeCall(() =>
-      call("listTickets", {
-        query: { ...queryOf(view, { q, scopeId, ...(extra ? { extra } : {}) }), cursor },
-        screenId: "tickets",
-      }),
-    ).then((r) => {
-      // 読み直した後・言葉かグループを替えた後に届いた続きは描かない（前の言葉の行を新しい一覧に混ぜない）
-      if (mine !== seq.current || startedFor !== asked.current) return;
-      busy.current = false;
-      setLoadingMore(false);
-      if (r?.ok) {
-        const more = listOf(r.data);
-        setList((cur) => (cur.state === "ok" ? { ...cur, rows: [...cur.rows, ...more], next: nextOf(r.meta) } : cur));
-      } else if (r && !r.ok && r.code === LIST_RESTART) {
-        // 続きの鍵が今の状態では読めない（K-472）：続きを足さず、鍵なしで最初の分から読み直し、読み直した後に正本の文を出す
-        afterReload.current = codeOf(r);
-        reload();
-      } else if (r?.kind !== "unauthenticated") setMoreError(codeOf(r));
-    });
-  }, [list, reloading, view, q, scopeId, extra, reload]);
 
   return { list, loadingMore, moreError, reloading, reloadError, reload, refresh, loadMore, counts };
 }

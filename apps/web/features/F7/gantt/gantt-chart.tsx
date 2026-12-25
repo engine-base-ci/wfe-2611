@@ -8,7 +8,8 @@
 //   棒（親の細い帯も）・左の表の行を押すか、棒に焦点を置いて Enter で、チケットを窓で開く（onOpen・K-1412）。つかんで動かした押しは開かない
 //   期間（range）は画面が読んだ組から決め、本体は横に送って見る（K-1592）。「前へ」「次へ」は無い。scrollTo の日を左の端に置き（seq が替わるたび）、
 //   leftRef に左の端に今見えている日を読む関数を置く。絞り込みの外の親（行の ctx）は薄く出し、凡例に「絞り込みの外の親」・右に数と期間（summary）。
-//   上限で止めた一言（notice）は凡例の上
+//   表の下に「もっと見る」の行（more・K-1678）。親の開け閉めは画面が持ち（closed・onFold）、行を読み足しても・読み直しても閉じたまま。
+//   svar の行の id は行の id ごとに 1 度だけ決める数（idBook）：行が増えても・並びが替わっても同じ棒は同じ数（つかんでいる棒が別の行にならない）
 //   本体の箱は焦点を置ける（Tab で届く・名前「ガントの本体（左右の矢印で横に送る）」）。箱そのものに焦点があるとき ←・→ で 1 目盛りずつ横に送り、
 //   Home は「今日」と同じ・End は右の端。中の棒・左の表に焦点があるときは何もしない（svar の上下の動きのまま）
 import dynamic from "next/dynamic";
@@ -17,6 +18,7 @@ import {
   useEffect,
   useMemo,
   useRef,
+  useState,
   type KeyboardEvent as ReactKeyboardEvent,
   type RefObject,
   type MouseEvent as ReactMouseEvent,
@@ -24,12 +26,11 @@ import {
   type ReactNode,
   type SyntheticEvent,
 } from "react";
-import { KSelect, LoadingBody, type KOption } from "@/components/k";
+import { KSelect, LoadingBody, colorOf, type ColorKey, type KOption } from "@/components/k";
 import type { PeekTarget } from "@/features/F4/ticket-peek/use-peek";
 import "../../F4/ticket-list/ticket-list.css";
-import { stageTone } from "@/components/k/tone";
-import "../overview/tones.css";
 import "./gantt.css";
+import { GanttSwatch } from "./gantt-bar";
 import { CTX_LABEL } from "./gantt-period";
 import { CELL_WIDTH_TOKEN, readLen } from "./read-len";
 import type { GanttMove, GanttScale, GanttScroll } from "./gantt-inner";
@@ -44,22 +45,26 @@ export type { GanttMove, GanttScale, GanttScroll } from "./gantt-inner";
 
 export interface GanttRow {
   id: string;
-  /** 「EG-126」（親・マイルストーンは無し） */
+  /** 「EG-126」（マイルストーンは無し） */
   number?: string;
-  /** 件名の字（「EG-126 更新の見積を作る」「【親】…」） */
+  /** 件名の字（「EG-126 更新の見積を作る」・親も同じ） */
   title: string;
   owner: string;
-  /** 状態の名前（stageTone の 1 つ目） */
+  /** 担当の id（丸いアイコンの色を決める・K-1677）。無ければ名前で決める（下絵の見本の行だけ） */
+  ownerId?: string;
+  /** 状態の名前 */
   stage: string;
-  /** 状態の鍵（ticket_stages.key・stageTone の 2 つ目。名前を替えた既定の段も鍵の色・v1.0.4 K-1439） */
-  stageKey?: string;
+  /** 状態の色の鍵（colorOf の答え・K-1624）。棒と左の表のタグ・凡例が同じ鍵で塗る */
+  color: ColorKey;
+  /** 終わりの状態か（ticket_stages.key が done）。色でなくこれで完了の形にする */
+  done?: boolean;
   kind: "task" | "parent" | "milestone";
   parentId?: string;
   /** 開始（マイルストーンはその日） */
   start: Date;
   /** 最後の日（その日を含む。マイルストーンは無し） */
   end?: Date;
-  /** 期限切れ（棒を赤い線で囲む） */
+  /** 期限切れ（棒の外側に赤い輪・番号の前に炎） */
   late?: boolean;
   /** 絞り込みの外の親（薄く出す・押すと開く・期間は動かせない・K-1592） */
   ctx?: boolean;
@@ -68,16 +73,30 @@ export interface GanttRow {
 }
 
 const DAY = 86_400_000;
-/** 凡例の既定の段（[鍵, 名前]・色は stageTone(名前, 鍵)） */
-const STAGES = [
-  ["todo", "未着手"],
-  ["doing", "作業中"],
-  ["checking", "確認中"],
-  ["awaiting_approval", "承認待ち"],
-  ["running", "実行中"],
-  ["done", "完了"],
-  ["hold", "保留"],
-] as const;
+/** 凡例の 1 つ（会社の状態のマスタの 1 行・色は colorOf(color_key)） */
+export interface LegendStage {
+  id: string;
+  name: string;
+  key: string | null;
+  color_key?: string | null;
+}
+interface LegendItem {
+  id: string;
+  name: string;
+  color: ColorKey;
+  done: boolean;
+}
+/** 凡例に並べる状態：会社のマスタの順。マスタが無い（読む前・読めなかった）ときは、出ている行の状態を上から（同じ名前と色は 1 つ・薄い親は数えない） */
+export function legendOf(stages: readonly LegendStage[] | null | undefined, rows: readonly GanttRow[]): LegendItem[] {
+  if (stages && stages.length > 0)
+    return stages.map((s) => ({ id: s.id, name: s.name, color: colorOf(s), done: s.key === "done" }));
+  const seen = new Map<string, LegendItem>();
+  for (const r of rows) {
+    const id = `${r.stage} ${r.color}`;
+    if (r.stage && !r.ctx && !seen.has(id)) seen.set(id, { id, name: r.stage, color: r.color, done: Boolean(r.done) });
+  }
+  return [...seen.values()];
+}
 const SCALE_LABEL: Readonly<Record<GanttScale, string>> = { day: "日", week: "週", month: "月" };
 /** まとめ方の項目（担当者・マイルストーンは準備中で押せない） */
 const GROUPS: readonly KOption[] = [
@@ -86,17 +105,27 @@ const GROUPS: readonly KOption[] = [
   { value: "マイルストーン", label: "マイルストーン", look: { kind: "plain", name: "マイルストーン" }, disabled: true },
 ];
 
-/** 行 → svar の行（id は数値・最上位の parent は 0・子を持つ行だけ open）。子を持つかは先に作った表で引く（行の数の 2 乗にしない） */
-export function toTasks(rows: readonly GanttRow[]): ITask[] {
-  const num = new Map(rows.map((r, i) => [r.id, i + 1] as const));
+export interface TaskOptions {
+  /** 行の id → svar の数の id（無ければ並びの番号） */
+  numOf?: (id: string) => number;
+  /** 閉じている親の id */
+  closed?: ReadonlySet<string>;
+}
+/** 行 → svar の行（id は数値・最上位の parent は 0・手元に子の在る行だけ open）。子を持つかは先に作った表で引く（行の数の 2 乗にしない）。
+ *  親がまだ手元に無い行は最上位に置く（svar は、渡した行の中に無い parent の行を黙って捨てる）。子が手元に無い行に open は付けない（svar が子を開こうとして落ちる） */
+export function toTasks(rows: readonly GanttRow[], { numOf, closed }: TaskOptions = {}): ITask[] {
+  const num = new Map(rows.map((r, i) => [r.id, numOf ? numOf(r.id) : i + 1] as const));
   const hasKids = new Set(rows.flatMap((r) => (r.parentId ? [r.parentId] : [])));
   return rows.map((r) => {
     const base = {
       id: num.get(r.id) ?? 0,
       text: r.title,
+      label: r.title,
       owner: r.owner,
+      ownerId: r.ownerId ?? "",
       stage: r.stage,
-      stageKey: r.stageKey ?? "",
+      colorKey: r.color,
+      done: Boolean(r.done),
       number: r.number ?? "",
       late: Boolean(r.late),
       ctx: Boolean(r.ctx),
@@ -112,14 +141,26 @@ export function toTasks(rows: readonly GanttRow[]): ITask[] {
       start: r.start,
       end,
       duration: Math.max(1, Math.round((end.getTime() - r.start.getTime()) / DAY)),
-      ...(hasKids.has(r.id) ? { open: true } : {}),
+      ...(hasKids.has(r.id) ? { open: !closed?.has(r.id) } : {}),
     } as ITask;
   });
+}
+
+/** 行の id ごとに 1 から順に数を決めて覚える（同じ id はいつも同じ数） */
+function idBook(): (id: string) => number {
+  const known = new Map<string, number>();
+  return (id) => {
+    const n = known.get(id) ?? known.size + 1;
+    known.set(id, n);
+    return n;
+  };
 }
 
 export interface GanttChartProps {
   rows: readonly GanttRow[];
   scale: GanttScale;
+  /** 凡例に並べる会社の状態（マスタの順・K-1624）。無ければ出ている行の状態から作る */
+  stages?: readonly LegendStage[] | null;
   /** 期間（最初の日と最後の日・どちらも含む）。本体はこの全部を横に送って見る */
   range: { start: Date; end: Date };
   /** 左の端に置く日（seq が替わるたびに置き直す）。無ければ期間の最初 */
@@ -128,8 +169,13 @@ export interface GanttChartProps {
   leftRef?: RefObject<(() => Date | null) | null>;
   /** 凡例の右の数と期間（「12 件（ほかに絞り込みの外の親 2 件）・2026/11/2〜2027/3/26」） */
   summary?: string;
-  /** 凡例の上に出す一言（上限で止めた・K-1592） */
-  notice?: ReactNode;
+  /** 表の下に出す「もっと見る」・続きの失敗の行（K-1678） */
+  more?: ReactNode;
+  /** 閉じている親の id と、開けた・閉じたとき（行の id） */
+  closed?: ReadonlySet<string>;
+  onFold?: (id: string, open: boolean) => void;
+  /** 期間を range のまま動かさない（棒が端に触れても 1 目盛り広げない・K-1678） */
+  fixed?: boolean;
   today: Date;
   /** まとめ方（親子・担当者・マイルストーン） */
   groupBy: "親子" | "担当者" | "マイルストーン";
@@ -188,8 +234,10 @@ function scrollBoxOf(root: HTMLElement): HTMLElement | null {
 const DRAG_SLOP = 4;
 
 export function GanttChart(p: GanttChartProps) {
-  const tasks = useMemo(() => toTasks(p.rows), [p.rows]);
-  const back = useMemo(() => new Map(p.rows.map((r, i) => [i + 1, r.id] as const)), [p.rows]);
+  const [numOf] = useState(idBook);
+  const { closed, onFold } = p;
+  const tasks = useMemo(() => toTasks(p.rows, { numOf, ...(closed ? { closed } : {}) }), [p.rows, numOf, closed]);
+  const back = useMemo(() => new Map(p.rows.map((r) => [numOf(r.id), r.id] as const)), [p.rows, numOf]);
   const end = useMemo(() => new Date(p.range.end.getTime() + DAY), [p.range.end]);
   const onMove = p.onMove;
   const moved = useMemo(
@@ -201,6 +249,16 @@ export function GanttChart(p: GanttChartProps) {
           }
         : undefined,
     [onMove, back],
+  );
+  const folded = useMemo(
+    () =>
+      onFold
+        ? (id: number, open: boolean) => {
+            const row = back.get(id);
+            if (row) onFold(row, open);
+          }
+        : undefined,
+    [onFold, back],
   );
   const noDateBtn = useRef<HTMLButtonElement>(null);
   const { noDateOpen, onNoDateEscape } = p;
@@ -272,6 +330,8 @@ export function GanttChart(p: GanttChartProps) {
   const off = p.content !== undefined;
   const noDate = p.noDateCount > 0 || (p.noDateMore ?? false);
   const hasCtx = p.rows.some((r) => r.ctx);
+  const legend = useMemo(() => legendOf(p.stages, p.rows), [p.stages, p.rows]);
+  const finished = legend.find((s) => s.done);
   const act = (fn?: () => void) => (off ? { disabled: true } : { onClick: fn });
   return (
     <div className="k-list-body">
@@ -310,21 +370,26 @@ export function GanttChart(p: GanttChartProps) {
             p.content
           ) : (
             <>
-              {p.notice ? <div className="k-f7-gantt-notice">{p.notice}</div> : null}
               <ul className="k-f7-gantt-legend" aria-label="状態の色">
-                {STAGES.map(([key, name]) => (
-                  <li key={key}>
-                    <span className="k-f7-gantt-swatch" data-f7-tone={stageTone(name, key)} aria-hidden="true" />
-                    {name}
+                {legend.map((s) => (
+                  <li key={s.id}>
+                    <GanttSwatch color={s.color} />
+                    {s.name}
                   </li>
                 ))}
+                {finished ? (
+                  <li>
+                    <GanttSwatch color={finished.color} form="done" />
+                    {finished.name}（淡い）
+                  </li>
+                ) : null}
                 <li>
-                  <span className="k-f7-gantt-swatch" data-late="true" aria-hidden="true" />
+                  <GanttSwatch form="late" />
                   期限切れ
                 </li>
                 {hasCtx ? (
                   <li>
-                    <span className="k-f7-gantt-swatch" data-ctx="true" aria-hidden="true" />
+                    <GanttSwatch form="ctx" />
                     {CTX_LABEL}
                   </li>
                 ) : null}
@@ -349,9 +414,12 @@ export function GanttChart(p: GanttChartProps) {
                   readonly={p.readonly ?? true}
                   {...(p.scrollTo ? { scrollTo: p.scrollTo } : {})}
                   {...(p.leftRef ? { leftRef: p.leftRef } : {})}
+                  {...(p.fixed ? { fixed: true } : {})}
+                  {...(folded ? { onFold: folded } : {})}
                   {...(moved ? { onMove: moved } : {})}
                 />
               </div>
+              {p.more}
             </>
           )}
           <p className="k-f7-gantt-phone-note">スマホではガントを出しません。カレンダーか一覧で見てください</p>

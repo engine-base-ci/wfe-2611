@@ -150,13 +150,15 @@ describe("K-833 自分を読む・直す（getMe・updateMe）", () => {
     expect(ws.find((x) => x.tenant_id === w.tenantId)!.assigned_total).toBe(1);
   });
 
-  it("K833-API-006 外枠の会社名 workspace_name：前後の空白（全角を含む）を取って返す・空白だけなら null・前からの欄（member の id・name）は変わらない", async () => {
+  it("K833-API-006 外枠の会社名 workspace_name：前後の空白（全角を含む）を取って返す・空白だけの名前は DB が断り（K-1690）前の名前のまま・前からの欄（member の id・name）は変わらない", async () => {
     await h.ready();
     const w = await h.world();
     await h.f.admin.query("update tenants set name = $2 where id = $1", [w.tenantId, "　株式会社テスト　 "]);
     expect((await h.json(await get(w.member))).data!["workspace_name"]).toBe("株式会社テスト");
-    await h.f.admin.query("update tenants set name = $2 where id = $1", [w.tenantId, " 　 "]);
-    expect((await h.json(await get(w.member))).data!["workspace_name"]).toBeNull();
+    await expect(h.f.admin.query("update tenants set name = $2 where id = $1", [w.tenantId, " 　 "])).rejects.toThrow(
+      "tenants_name_not_blank_ck",
+    );
+    expect((await h.json(await get(w.member))).data!["workspace_name"]).toBe("株式会社テスト");
   });
 
   it("K833-API-007 直す：名前・呼ばれ方を変えると 200・前後の空白を削る・DB と読み直しに出る・saved_at が付く・変えない欄はそのまま", async () => {

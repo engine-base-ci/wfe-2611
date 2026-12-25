@@ -53,19 +53,21 @@ export interface MeMenuBoxProps {
   screen: string;
   /** 読み中・読めないときの名前（外枠の名前） */
   fallbackName: string;
+  /** 読み中・読めないときの人の id（丸の色を外枠の丸と同じにする・K-1690） */
+  memberId?: string | undefined;
   /** PC の状態。null は外枠の答えの前（分からない：嘘の「つないでいない」を出さない・K-1402） */
   bridgeConnected: boolean | null;
   theme: Theme;
   onSignOut: () => void;
 }
 
-export function MeMenuBox({ screen, fallbackName, bridgeConnected, theme, onSignOut }: MeMenuBoxProps) {
+export function MeMenuBox({ screen, fallbackName, memberId, bridgeConnected, theme, onSignOut }: MeMenuBoxProps) {
   const q = useMeOnOpen(screen);
   const [t, setT] = useState<Theme>(theme);
   const answer = q.data ?? null;
   return (
     <MeMenuPanel
-      who={whoOf(answer, fallbackName)}
+      who={whoOf(answer, fallbackName, memberId)}
       aiHint={aiHintOf(answer, fallbackName)}
       pc={bridgeConnected === null ? PC_CHECKING : pcLine(bridgeConnected)}
       theme={t}

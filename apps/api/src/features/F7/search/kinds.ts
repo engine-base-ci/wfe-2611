@@ -12,13 +12,14 @@ import type { QueryVector } from "./vector.js";
 export const KINDS = ["ticket", "decision", "conversation", "knowledge"] as const;
 export type Kind = (typeof KINDS)[number];
 
-/** 答えの 1 件（契約の SearchHit・鍵は 5 つ） */
+/** 答えの 1 件（契約の SearchHit・鍵は 6 つ）。color_key はチケットの当たりだけ状態の色の鍵・ほかの種類は null（K-1621） */
 export interface SearchHit {
   kind: Kind;
   id: string;
   title: string;
   snippet: string;
   url: string;
+  color_key: string | null;
 }
 export interface SearchInput {
   /** そろえた探す言葉（全角半角・前後の空白・大文字小文字をそろえた形） */

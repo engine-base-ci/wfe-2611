@@ -41,6 +41,6 @@
   }
  ],
  "reads_ok": {
-  "apps/web/tests/k/k1439-stage-kind-tone.spec.ts": "apps/web の features・components・app の .ts・.tsx と、一覧・詳細の CSS を読み、状態・種別の段の表と表を直に引く所が tone.ts の外に無いかと、stageTone(名前, 鍵)・kindTone を読む所（一覧・詳細・カレンダー・概要・スマホの行・F6 の段の札・ガント・F11 share/frame.tsx の段の札）と、種別の札を字の値 data-tone で塗る所が無く下絵 6 か所が kindTone で塗るかを確かめる（K-1439）"
+  "apps/web/tests/k/k1439-stage-kind-tone.spec.ts": "apps/web の features・components・app の .ts・.tsx と、一覧・詳細の CSS を読み、状態・種別の段の表と表を直に引く所が tone.ts の外に無いかと、stageTone(名前, 鍵)・kindTone を読む所（一覧・詳細・F6 の段の札・F11 share/frame.tsx の段の札）と、口の色の鍵 colorOf で決める所（カレンダー・概要・スマホの行・ガント・K-1624）と、種別の札を字の値 data-tone で塗る所が無く下絵 6 か所が kindTone で塗るかを確かめる（K-1439）"
  }
 }

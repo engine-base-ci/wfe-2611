@@ -1,5 +1,5 @@
 "use client";
-// メンバーの 1 人の小窓（段 11・F10）：グループを移す・兼ねるグループを足す外す。
+// メンバーの 1 人の小窓（段 11・F10）：兼ねるグループを足す外す。
 //   キャンバスに絵が無いので、画面に出る文は「仮」。足のボタンは「本人確認して〇〇」（本人確認の取り直しが先に入る）。
 //   値は props で受け取って描くだけ。選びは部品の Select（components/k・下絵と同じ）。足すグループの選びに空の選び肢は置かない（選ぶまで ▾ は「選ぶ」・保存は押せない）。
 //   入れ物（K-820）が足す任意の props：groups（選べるグループ）・value・onChange・onSubmit・onCancel・busy・notice・error・（兼ねる）onRemove・removed・addable。
@@ -18,8 +18,6 @@ const GROUP_OPTIONS: readonly GroupChoice[] = [
   { value: "受託開発", label: "受託開発" },
   { value: "経理", label: "経理" },
 ];
-/** 移せるグループが無い（会社にグループが 1 つだけ）（仮） */
-const NO_MOVE = "移せるグループがありません";
 
 interface CommonProps {
   open: boolean;
@@ -66,60 +64,6 @@ function Foot({
 const closeOf = (busy: boolean | undefined, onCancel: (() => void) | undefined) => (o: boolean) => {
   if (!o && !busy) onCancel?.();
 };
-
-/** グループを移す（本人確認が要る） */
-export function MoveDialog({
-  open,
-  name,
-  from,
-  to,
-  groups,
-  loading,
-  onChange,
-  onSubmit,
-  onCancel,
-  busy,
-  error,
-  submitDisabled,
-}: CommonProps & { from: string; to: string; onChange?: (v: string) => void }) {
-  const options = groups ?? GROUP_OPTIONS;
-  const none = !loading && options.length === 0;
-  return (
-    <Dialog
-      title="グループを移す"
-      subtitle={`${name} の、いまのグループ：${from}`}
-      size="form"
-      open={open}
-      onOpenChange={closeOf(busy, onCancel)}
-      actions={
-        <Foot
-          submit="本人確認して移す"
-          busy={busy}
-          disabled={submitDisabled || none}
-          onCancel={onCancel}
-          onSubmit={onSubmit}
-        />
-      }
-    >
-      <div className="k-dialog-stack">
-        {error ? <NoticeBox>{error}</NoticeBox> : null}
-        {none ? (
-          <p className="k-f10d-sub">{NO_MOVE}</p>
-        ) : (
-          <Select
-            name="move-to"
-            label="移す先のグループ"
-            options={[...options]}
-            value={to || null}
-            disabled={loading}
-            onValueChange={(v) => onChange?.(v ?? "")}
-          />
-        )}
-        <p className="k-f10d-sub">役割はそのままです。担当しているチケットも、そのまま持ちます</p>
-      </div>
-    </Dialog>
-  );
-}
 
 /** 兼ねるグループを足す・外す（本人確認が要る） */
 export function AlsoDialog({

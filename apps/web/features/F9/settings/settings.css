@@ -95,98 +95,16 @@
   gap: var(--k-s-sm);
 }
 
-/* ---- 色（見分けの色 8 つ） ---- */
-.k-f9s-dot {
-  flex: none;
-  width: var(--k-s-sm);
-  height: var(--k-s-sm);
-  border-radius: var(--k-r-full);
-}
-.k-f9s-colors,
+/* ---- 欄の組（枠と余白を消す）。色の選びは部品 ColorPick（components/k/color-pick.css・K-1625） ---- */
 .k-f9s-options {
   min-width: 0;
   margin: 0;
   padding: 0;
   border: 0;
 }
-.k-f9s-colors legend,
 .k-f9s-options legend {
   padding: 0;
   margin-bottom: var(--k-s-xs);
-}
-.k-f9s-swatches {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--k-s-sm);
-}
-.k-f9s-swatch {
-  position: relative;
-  display: grid;
-  place-items: center;
-  width: calc(var(--k-s-lg) + var(--k-s-sm));
-  height: calc(var(--k-s-lg) + var(--k-s-sm));
-  border-radius: var(--k-r-full);
-  color: var(--k-on-primary);
-  cursor: pointer;
-}
-.k-f9s-swatch input {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  margin: 0;
-  opacity: 0;
-  cursor: pointer;
-}
-.k-f9s-swatch svg {
-  visibility: hidden;
-}
-.k-f9s-swatch:has(input:checked) {
-  outline: var(--k-c-f9s-swatch-ring-border);
-  outline-offset: var(--k-c-f9s-swatch-ring-gap-width);
-}
-.k-f9s-swatch:has(input:checked) svg {
-  visibility: visible;
-}
-.k-f9s-dot[data-tone="indigo"],
-.k-f9s-swatch[data-tone="indigo"],
-.k-f9s-pill[data-tone="indigo"] {
-  background: var(--k-d-indigo);
-}
-.k-f9s-dot[data-tone="teal"],
-.k-f9s-swatch[data-tone="teal"],
-.k-f9s-pill[data-tone="teal"] {
-  background: var(--k-d-teal);
-}
-.k-f9s-dot[data-tone="amber"],
-.k-f9s-swatch[data-tone="amber"],
-.k-f9s-pill[data-tone="amber"] {
-  background: var(--k-d-amber);
-}
-.k-f9s-dot[data-tone="coral"],
-.k-f9s-swatch[data-tone="coral"],
-.k-f9s-pill[data-tone="coral"] {
-  background: var(--k-d-coral);
-}
-.k-f9s-dot[data-tone="sage"],
-.k-f9s-swatch[data-tone="sage"],
-.k-f9s-pill[data-tone="sage"] {
-  background: var(--k-d-sage);
-}
-.k-f9s-dot[data-tone="plum"],
-.k-f9s-swatch[data-tone="plum"],
-.k-f9s-pill[data-tone="plum"] {
-  background: var(--k-d-plum);
-}
-.k-f9s-dot[data-tone="lavender"],
-.k-f9s-swatch[data-tone="lavender"],
-.k-f9s-pill[data-tone="lavender"] {
-  background: var(--k-d-lavender);
-}
-.k-f9s-dot[data-tone="teal-light"],
-.k-f9s-swatch[data-tone="teal-light"],
-.k-f9s-pill[data-tone="teal-light"] {
-  background: var(--k-d-teal-light);
 }
 
 /* ---- 状態の並び ---- */
@@ -233,15 +151,6 @@
   background: var(--k-select);
   color: var(--k-primary);
 }
-.k-f9s-pill {
-  padding: 0 var(--k-s-md);
-  border-radius: var(--k-r-full);
-  color: var(--k-on-primary);
-  font-size: var(--k-text-body-sm);
-  font-weight: var(--k-fw-label-md);
-  line-height: var(--k-c-f9s-pill-lh);
-  white-space: nowrap;
-}
 .k-f9s-lock {
   font-size: var(--k-text-label-md);
   color: var(--k-on-surface-variant);
@@ -270,6 +179,7 @@
 }
 .k-f9s-options li {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--k-s-xs);
 }
@@ -277,7 +187,11 @@
   flex: 1;
   min-width: 0;
 }
-/* 印と字のそろえ方は共通の部品（.k-choice・K-642）が持つ。ここは字の前の色の点と名前を並べるだけ（K-1312） */
+/* 選ぶ物の色の選びは、行の下に全幅で開く（K-1626） */
+.k-f9s-options li .k-color-pick {
+  flex-basis: 100%;
+}
+/* 印と字のそろえ方は共通の部品（.k-choice・K-642）が持つ。ここは種別のタグを 1 行の高さの真ん中に置くだけ（K-1312） */
 .k-f9s-check .k-choice-text {
   display: inline-flex;
   align-items: center;
@@ -312,13 +226,6 @@
   }
 }
 
-/* v1.0.4（優先度のマスタ・K-1426）：優先度は赤・灰も選べる */
-.k-f9s-swatch[data-tone="danger"] {
-  background: var(--k-st-danger);
-}
-.k-f9s-swatch[data-tone="neutral"] {
-  background: var(--k-neutral-strong);
-}
 /* K-1461 UI-007：小窓（.k-dialog）の中の浮く帯は小窓の幅（.k-dialog の max-width と同じ式）まで。部品の既定（100vw − 2·sm）のままだと幅 375 で小窓の右へはみ出て切れる */
 .k-dialog .k-f4d-ed2 .k-bubble {
   max-width: var(--k-c-popup-layer-max-width);

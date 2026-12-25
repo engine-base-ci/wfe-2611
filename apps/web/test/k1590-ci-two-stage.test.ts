@@ -1,5 +1,5 @@
 // K-1590：CI を 2 段で流す定義（.github/workflows/ci.yml）と、1 段目に流す試験を選ぶ台本（scripts/ci/ci_select.mjs）の試験。
-// 見ること：2 段目は 1 段目の関門が緑の時だけ流れる・必須の ci は 2 段目まで緑の時だけ緑・選んだ試験の組を黙って飛ばせない・
+// 見ること：2 段目は 1 段目を待たずに始まる（K-1890）・必須の ci は両方の段が緑の時だけ緑・選んだ試験の組を黙って飛ばせない・
 //   1 段目と 2 段目の統合の台が同じ・選ぶ台本が頁の閉包と道の字と変えた試験から選ぶ・本線の参照が無い時は選ばない。
 import { execFileSync, spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
@@ -49,11 +49,11 @@ const needs = (name: string): string[] =>
     .filter((s) => s !== "");
 
 describe("K-1590 CI の 2 段の形（ci.yml）", () => {
-  it("K1590-CI-001 2 段目（unit・integration・extra-playwright・extra-tools）は 1 段目の関門 stage1 だけを待ち、stage1 が success の時だけ流れる", () => {
-    for (const name of ["unit", "integration", "extra-playwright", "extra-tools"]) {
-      expect(needs(name)).toEqual(["stage1"]);
-      expect(job(name)).toContain("    if: ${{ !cancelled() && needs.stage1.result == 'success' }}\n");
-    }
+  it("K1590-CI-001 2 段目は 1 段目の関門を待たずに始まる（K-1890）：unit・extra-tools は何も待たず、画面を使う integration・extra-playwright は build だけを待つ。どれにも流さない条件（組の if）が無い", () => {
+    for (const name of ["unit", "extra-tools"]) expect(needs(name), name).toEqual([]);
+    for (const name of ["integration", "extra-playwright"]) expect(needs(name), name).toEqual(["build"]);
+    for (const name of ["unit", "integration", "extra-playwright", "extra-tools"])
+      expect(job(name), name).not.toMatch(/^ {4}(needs:(?! \[build\]$)|if:)/m);
   });
 
   it("K1590-CI-002 1 段目の関門は 型・ビルド・セキュリティ・選ぶ組・spec が呼ぶ台本・選んだ単体・選んだ統合 の全部を待ち、飛ばされない", () => {

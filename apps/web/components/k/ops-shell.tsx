@@ -20,10 +20,11 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState, type MouseEvent, type ReactNode } from "react";
+import { useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { personTone } from "@/components/k/tone";
 import "@/features/F7/overview/tones.css";
 import { KanameSymbol } from "./brand";
+import { useMainScroll } from "./main-scroll";
 import { routeOf } from "./route-of";
 import { NavSkel } from "./skeleton";
 import type { Crumb } from "./shell";
@@ -193,6 +194,8 @@ export function OpsShell(p: OpsShellProps) {
   // 運営の外枠は layout に在り、移っても描き直されない（K-1340）。道が変わったら引き出しを閉じる（戻る・進むでも）。
   //   前の道を状態で持ち、描く間に比べて閉じる（効果で閉じると一度開いたまま描かれる）
   const path = usePathname();
+  const mainRef = useRef<HTMLElement>(null);
+  useMainScroll(mainRef, path);
   const [drawerPath, setDrawerPath] = useState(path);
   if (drawerPath !== path) {
     setDrawerPath(path);
@@ -305,7 +308,7 @@ export function OpsShell(p: OpsShellProps) {
           </div>
         </header>
         <div className="k-work k-op-shell-work">
-          <main id="k-main" className="k-main k-op-shell-main" tabIndex={-1}>
+          <main ref={mainRef} id="k-main" className="k-main k-op-shell-main" tabIndex={-1}>
             {p.children}
           </main>
         </div>

@@ -266,7 +266,6 @@ const TONES = [
   "coral",
   "sage",
 ];
-
 test("K460-DS-001 正本（DESIGN-kaname.md の components）と生成物（k-tokens.css）に、足す値 14 の部品・17 の欄が入っている（値は下絵が借りていた値のまま）", () => {
   const design = readFileSync(DESIGN, "utf8");
   const tokens = readFileSync(TOKENS, "utf8");
@@ -304,7 +303,8 @@ test("K460-DS-002 下絵が借りていた値の置き換えを CSS に反映し
   const cal = css("calendar", "calendar.css");
   expect(cal).toContain("var(--k-c-calendar-day-height)");
   expect(cal).toContain("var(--k-c-calendar-day-compact-height)");
-  expect(cal).toContain("var(--k-c-f7-dot-width)");
+  expect(cal).toContain(".k-f7-calendar-item > .k-color-tag"); // 前の点（f7-dot）は色のタグの丸に替わった（K-1624）
+  expect(cal).not.toContain("f7-dot");
   expect(cal).toContain("var(--k-c-calendar-tray-width)");
   expect(cal).not.toMatch(/calc\(var\(--k-s-xl\)|--k-s-xs\) \* 1\.5/);
   const gantt = css("gantt", "gantt.css");

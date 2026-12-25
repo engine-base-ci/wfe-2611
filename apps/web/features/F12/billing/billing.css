@@ -124,6 +124,17 @@
   border-radius: var(--k-r-card);
   background: var(--k-card);
 }
+/* 設定のカードの行の中：枠・地・余白はカードと行が持つ（枠を二重にしない・K-1681） */
+.k-ub-setting[data-bare] {
+  padding: 0;
+  border: 0;
+  background: none;
+}
+/* 読めなかった知らせも、カードの 1 行として置く */
+.k-ub-setting-notice {
+  padding: var(--k-c-pc-row-pad);
+  border-top: var(--k-c-pc-row-border-top);
+}
 .k-ub-setting-line {
   display: flex;
   flex-wrap: wrap;

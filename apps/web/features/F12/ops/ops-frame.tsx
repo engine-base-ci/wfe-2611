@@ -89,7 +89,8 @@ function Frame({ path, children }: { path: string; children: ReactNode }) {
   if (r?.kind === "login" || r?.kind === "setup") return null;
   const screen = opsScreenOf(path);
   const name = session?.user.name || session?.user.email || "";
-  const operator = { name, initial: name.slice(0, 1) };
+  // 丸の色は人の id から決まる。答えの前も残した印の member_id で塗る（別の色からのちらつきを出さない・K-1690）
+  const operator = { name, initial: name.slice(0, 1), ...(kept ? { id: kept.member_id } : {}) };
   // 残した前回のできること（印あり・caps ありのときだけ・D-192.3）
   const keptCaps = kept?.caps;
   if (shell.isPending)

@@ -3,9 +3,11 @@
 //   開くと口 getMe を 1 回（use-me.ts）。名前・呼ばれ方は欄を離れたとき・Enter で updateMe（直した欄だけ）・見え方は選んだ欄だけ・
 //   顔は uploadAvatar（multipart の file・文字に戻すは reset=true だけ）。書いた答えで差し替え、読み直さない。
 //   401 は call が入り直しへ送る。読めないときは ErrorState と「もう一度読む」
+import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { Button, Callout, ErrorState, PAGE_ERROR, applyTheme, errorCodeOf, errorText } from "@/components/k";
 import { call, type CallErr } from "@/lib/api/call";
+import { rereadMemberNames } from "@/lib/api/member-names";
 import {
   PHOTO_MAX_BYTES,
   PHOTO_TOO_BIG,
@@ -61,6 +63,7 @@ async function patchMe(body: MePatch): Promise<{ ok: true; saved: MeSaved } | { 
 
 /** 名前・呼ばれ方の保存（同じ値・誤り・処理中は送らない） */
 function useTextSave(me: MeAnswer | undefined, replace: ReturnType<typeof useMeCache>["replaceMe"]) {
+  const qc = useQueryClient();
   const busy = useRef(false);
   const [notice, setNotice] = useState<string | undefined>();
   const [savedAt, setSavedAt] = useState<string | undefined>();
@@ -77,6 +80,7 @@ function useTextSave(me: MeAnswer | undefined, replace: ReturnType<typeof useMeC
     busy.current = false;
     if (r.ok) {
       replace((a) => ({ ...a, member: r.saved.member }));
+      if (field === "name") void rereadMemberNames(qc);
       setSavedAt(clockText(r.saved.saved_at));
       setNotice(undefined);
       setFieldErr({});

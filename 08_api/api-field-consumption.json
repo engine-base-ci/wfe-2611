@@ -11264,6 +11264,15 @@
    "reason": null
   },
   {
+   "entity": "ticket_milestones",
+   "field": "color_key",
+   "consumed_by_screens": [
+    "masters"
+   ],
+   "internal": false,
+   "reason": null
+  },
+  {
    "entity": "class_axes",
    "field": "<common>",
    "consumed_by_screens": [],

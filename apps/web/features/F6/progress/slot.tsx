@@ -5,15 +5,17 @@
 //   一覧の右に開く詳細（layout が "side"）で今のままなのは予定・実績だけ（窓にはパネルが無い）。
 //   知らせ（口の失敗）は notice.ts で分け合い、帯の入れ物の中（F5 の帯の後）に HoldBandSlot が描く（帯ではないので onWant は呼ばず yieldTo にも従わない）
 import { useEffect, useState, type ReactNode } from "react";
-import { KSelect, NoticeBox, type KOption } from "@/components/k";
+import { KSelect, NoticeBox, colorOf, type KOption } from "@/components/k";
 import { bandYieldTo, type BandSlotProps, type SlotTicket } from "@/features/F4/create-ticket/detail-slots";
 import { catalogMessage } from "@/features/F5/approve-complete/message";
 import { useComplete } from "@/features/F5/approve-complete/use-complete";
+import { OpenWatch } from "@/features/F4/items/kind-group-fields";
 import { clearProgressState } from "./notice";
 import { holdErrorsOf, type HoldErrors } from "./hold-fields";
 import { holdByLine, LOCKED_STAGES, progressOf, type ProgressView } from "./progress-detail";
 import { TIME_ERROR_ID, toMinutes } from "./to-minutes";
 import { useProgress } from "./use-progress";
+import { useStageColors, type StageColors } from "./use-stage-colors";
 import {
   ActualTime,
   ActualTimeEdit,
@@ -23,6 +25,7 @@ import {
   STAGES,
   StageMenu,
   hm,
+  withColor,
   type StageView,
 } from "./views";
 
@@ -44,15 +47,18 @@ const targetOf = (number: string | null, title: string | null): string | undefin
 const optionOf = (s: StageView, disabled = false): KOption => ({
   value: s.key,
   label: s.name,
-  look: { kind: "stage", name: s.name, key: s.key === CUSTOM_STAGE ? null : s.key },
+  look: { kind: "stage", name: s.name, color: colorOf(s) },
   disabled,
 });
 
-/** 今の段ごとの選び肢（上から）。完了は作業中で完了にできる人だけ押せる。完了の段は 完了・作業中（開き直す）だけ */
-function stageOptions(v: ProgressView, current: StageView): KOption[] {
-  if (v.stageKey === "done") return [optionOf(STAGES.done), optionOf(STAGES.doing)];
+/** 今の段ごとの選び肢（上から）。完了は作業中で完了にできる人だけ押せる。完了の段は 完了・作業中（開き直す）だけ。
+ *  色：今の段は詳細の答え（current）・ほかは会社の状態のマスタ（colors） */
+function stageOptions(v: ProgressView, current: StageView, colors: StageColors): KOption[] {
+  const of = (s: StageView, disabled = false) =>
+    optionOf(s.key === current.key ? { ...s, color_key: current.color_key ?? null } : withColor(s, colors), disabled);
+  if (v.stageKey === "done") return [of(STAGES.done), of(STAGES.doing)];
   const canDone = v.stageKey === "doing" && v.canComplete;
-  const base = [optionOf(STAGES.todo), optionOf(STAGES.doing), optionOf(STAGES.hold), optionOf(STAGES.done, !canDone)];
+  const base = [of(STAGES.todo), of(STAGES.doing), of(STAGES.hold), of(STAGES.done, !canDone)];
   return v.stageKey === null ? [optionOf(current), ...base] : base;
 }
 
@@ -60,13 +66,14 @@ function stageOptions(v: ProgressView, current: StageView): KOption[] {
 export function StageSlot({ ticket, children }: Wrap): ReactNode {
   const v = progressOf(ticket.detail);
   const { busy, send } = useProgress(ticket);
+  const { colors, load } = useStageColors();
   const [holding, setHolding] = useState(false);
   const [holdErrors, setHoldErrors] = useState<HoldErrors | undefined>(undefined);
   // 「完了」は F5 の完了の流れ（K-572・確認項目を読んで未チェックの注意の小窓か、そのまま完了）。小窓と知らせは F5 の帯が出す
   const complete = useComplete({ ticketId: ticket.id, doc: bodyDocOf(ticket.detail), onChanged: ticket.reload });
   if (!v.hasStage) return children;
 
-  const current: StageView = { key: v.stageKey ?? CUSTOM_STAGE, name: v.stageName };
+  const current: StageView = { key: v.stageKey ?? CUSTOM_STAGE, name: v.stageName, color_key: v.stageColor };
   const locked = v.stageKey !== null && LOCKED_STAGES.has(v.stageKey);
   const target = targetOf(v.number, v.title);
   // 選んだ後は今の動きのまま：保留は小窓・完了は F5 の完了の流れ・ほかは段の組を 1 回（今の段と同じなら何もしない）
@@ -96,16 +103,19 @@ export function StageSlot({ ticket, children }: Wrap): ReactNode {
       {locked ? (
         <StageMenu stage={current} canChange locked />
       ) : v.canProgress ? (
-        <KSelect
-          label="状態"
-          labelHidden
-          name="prop-stage"
-          size="row"
-          options={stageOptions(v, current)}
-          value={current.key}
-          disabled={busy}
-          onChange={pick}
-        />
+        // 欄を開く手前でマスタの色を読み始める（種別の欄と同じ形・items/kind-group-fields.tsx の OpenWatch）
+        <OpenWatch onOpen={load}>
+          <KSelect
+            label="状態"
+            labelHidden
+            name="prop-stage"
+            size="row"
+            options={stageOptions(v, current, colors)}
+            value={current.key}
+            disabled={busy}
+            onChange={pick}
+          />
+        </OpenWatch>
       ) : (
         children
       )}

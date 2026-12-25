@@ -20,6 +20,10 @@ export interface JsonProp {
   description?: string;
   enum?: readonly (string | number | boolean)[];
   items?: JsonProp;
+  /** 物（object）の中の欄。書いた所だけ、入力の確かめ（checkInput）が中まで見る */
+  properties?: Record<string, JsonProp>;
+  required?: readonly string[];
+  additionalProperties?: false;
 }
 
 export interface JsonSchema {

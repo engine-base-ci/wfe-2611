@@ -1,6 +1,7 @@
 // K-481「カレンダー：月の格子・日の小窓・期限が決まっていないもの・日を動かす（理由が必須）を口につなぐ」の画面の試験（実 Chrome・実装より先に積む）。
 //   正のモック：/dev/mock/f7 の f7-calendar・f7-calendar-day・f7-view-empty（本番と同じ部品 features/F7/calendar・代表 OK 待ち）。
-//   口：月の範囲は listTickets（view=all・scope_id・due_from・due_to・sort=due_on・limit=100・K-473）を、答えの next_cursor が無くなるまで読む。
+//   口：月の範囲は listTickets（view=all・scope_id・due_from・due_to・sort=due_on・days_from＝格子の最初の日）を 1 回（日ごとの先の 2 件と件数・K-1679 で替えた）。
+//   日の小窓は、開いた時に同じ口をその日だけ（due_from＝due_to・days_from なし・50 件ずつ）で読む（K-1679）。
 //   期限が決まっていないものは listTickets に due=none を付けて読む（仮の名前・K-473 に足してもらう物・K-481 の md「PM に確かめたいこと」1）。
 //   期限を動かすのは updateTicket（PATCH /api/v1/tickets/:id・体は due_on・due_reason・expected_due_on・K-483。エラーは E-DUE-001・002・005〜008 と E-VAL-028・E-VAL-012〈E-DUE-003 は欠番・E-VAL-028 と E-VAL-012 は段 5 の K-437 が定義・どちらも 409・欄なし〉）。
 //   外枠・一覧・口は前からの土台 list-mock.ts と K-478 の f7-list-mock.ts。固定の待ちは使わない。時計は page.clock で固定する（2026-11-02 月曜 10:00 日本時間）。
@@ -35,9 +36,9 @@ const t = (i: number, due: string | null, o: Record<string, unknown> = {}): Row 
   item(i, { number: `EG-${i}`, title: `チケット ${i}`, due_on: due, ...o });
 // 月の格子に出る項目（1 日 2 件まで）は 17 個：モックの見本（f7-calendar）と同じ数にして、突き合わせの「当たった数」（項目・点）をそろえる。
 //   11/1 1・11/2 2（3 件のうち 2 つ）・11/5 1・11/20 1 に、ほかの日の 10 個（3・4・6・7・8・10・12・14・15・18 日に 1 つずつ）と 11/30 の 3 件（2 つ）を足して 5＋10＋2＝17。
-//   先頭の項目（11/1）はモックと同じ「期限切れ・種別 課題（橙の点）」
+//   先頭の項目（11/1）はモックと同じ「期限切れ・種別 課題（色の鍵 orange）」。色は口の color_key（K-1624）
 const MONTH_ROWS: Row[] = [
-  t(100, "2026-11-01", { overdue: true, kind: { id: "k-issue", name: "課題" } }),
+  t(100, "2026-11-01", { overdue: true, kind: { id: "k-issue", name: "課題", color_key: "orange" } }),
   t(101, "2026-11-02"),
   t(102, "2026-11-02"),
   t(103, "2026-11-02", { kind: { id: "k-qa", name: "QA" } }),
@@ -66,6 +67,8 @@ interface Cal {
   /** 月の範囲の問い合わせ・期限なしの問い合わせ・書き込み */
   month: URLSearchParams[];
   none: URLSearchParams[];
+  /** 日の小窓の読み（K-1679：月の読みとは別に数える） */
+  day: URLSearchParams[];
   patches: { id: string; body: Record<string, unknown> }[];
   /** 次の PATCH の答えを替える（1 回だけ） */
   next: () => Reply | undefined | Promise<Reply | undefined>;
@@ -81,6 +84,7 @@ async function setup(page: Page, o: { rows?: Row[]; none?: Row[] } = {}) {
   const c: Cal = {
     month: [],
     none: [],
+    day: [],
     patches: [],
     next: () => undefined,
     rows: [...(o.rows ?? MONTH_ROWS)],
@@ -95,8 +99,9 @@ async function setup(page: Page, o: { rows?: Row[]; none?: Row[] } = {}) {
         if (c.noneFail !== null) return { status: c.noneFail, body: { error: "error", code: "INTERNAL" } };
         return ok(c.none_rows, { next_cursor: null });
       }
-      c.month.push(q);
-      if (c.monthFail !== null) return { status: c.monthFail, body: { error: "error", code: "INTERNAL" } };
+      const day = !q.get("days_from");
+      (day ? c.day : c.month).push(q);
+      if (!day && c.monthFail !== null) return { status: c.monthFail, body: { error: "error", code: "INTERNAL" } };
       const from = q.get("due_from") ?? "0000-00-00";
       const to = q.get("due_to") ?? "9999-99-99";
       const hit = c.rows.filter((r) => r.due_on !== null && r.due_on >= from && r.due_on <= to);
@@ -145,7 +150,7 @@ const tray = (p: Page) => p.getByRole("complementary", { name: "期限が決ま�
 const moveBtn = (d: Locator, number: string) => d.getByRole("button", { name: `${number} の日を動かす`, exact: true });
 const reasonBox = (d: Locator) => d.getByRole("textbox", { name: "理由", exact: true });
 
-test("K481-UI-001 開く：/tickets?view=calendar&scope=営業 で、タブ「カレンダー」が今いる・月の見出し「2026年 11月」・曜日は 日 月 火 水 木 金 土。月の口は 1 回で view=all・scope_id・due_from＝格子の最初の日（11/01）・due_to＝最後の日（12/05）・sort=due_on・limit=100。期限なしの口は 1 回（due=none・done=false）", async ({
+test("K481-UI-001 開く：/tickets?view=calendar&scope=営業 で、タブ「カレンダー」が今いる・月の見出し「2026年 11月」・曜日は 日 月 火 水 木 金 土。月の口は 1 回で view=all・scope_id・due_from＝格子の最初の日（11/01）・due_to＝最後の日（12/05）・sort=due_on・days_from＝格子の最初の日（11/01・K-1679）。期限なしの口は 1 回（due=none・done=false）", async ({
   page,
 }) => {
   const { c } = await setup(page);
@@ -163,7 +168,7 @@ test("K481-UI-001 開く：/tickets?view=calendar&scope=営業 で、タブ「�
       due_from: "2026-11-01",
       due_to: "2026-12-05",
       sort: "due_on",
-      limit: "100",
+      days_from: "2026-11-01",
     });
   expect(c.none).toHaveLength(1);
   expect(queryOf(c.none[0]!)).toMatchObject({ view: "all", scope_id: SALES, due: "none", done: "false" });
@@ -510,33 +515,41 @@ test("K481-UI-015 読めない：月の口が 500 なら正本 E-PAGE-007 の文
   await expect.poll(() => c.month.length).toBe(months + 1);
 });
 
-test("K481-UI-016 答えが 100 件を超える月：next_cursor が付いている間は読み続け、全部のチケットを格子に出す（口は cursor を付けて 2 回）", async ({
+test("K481-UI-016 1 日に 130 件ある月（K-1679 で替えた）：月の口は 1 回だけで「ほか 128 件」まで正しく出る（全部は読まない）。日の小窓は 50 件ずつで、「もっと見る」を 2 回押すと 130 件が全部出て「もっと見る」が消える", async ({
   page,
 }) => {
   const many = Array.from({ length: 130 }, (_, i) => t(300 + i, "2026-11-12"));
-  const { c } = await setup(page, { rows: [] });
-  await page.route(/\/api\/v1\/tickets(\?|$)/, async (route: Route) => {
+  const { c } = await setup(page, { rows: many });
+  await page.route(/\/api\/v1\/tickets\?/, async (route: Route) => {
     const q = new URL(route.request().url()).searchParams;
-    if (q.get("due") === "none")
-      return route.fulfill({
-        status: 200,
-        contentType: "application/json",
-        body: JSON.stringify({ data: [], meta: { next_cursor: null } }),
-      });
-    c.month.push(q);
-    const first = !q.get("cursor");
-    const data = first ? many.slice(0, 100) : many.slice(100);
+    if (q.get("due") === "none" || q.get("days_from")) return route.fallback();
+    c.day.push(q);
+    const from = Number(q.get("cursor") ?? "0");
+    const next = from + 50 < many.length ? String(from + 50) : null;
     return route.fulfill({
       status: 200,
       contentType: "application/json",
-      body: JSON.stringify({ data, meta: { next_cursor: first ? "c2" : null } }),
+      body: JSON.stringify({ data: many.slice(from, from + 50), meta: { next_cursor: next } }),
     });
   });
   await open(page, PATH);
   await expect(grid(page)).toBeVisible();
-  await expect(cellOf(page, "11月12日（木）").getByRole("button", { name: /ほか 128 件/ })).toBeVisible();
-  await expect.poll(() => c.month).toHaveLength(2);
-  await expect.poll(() => c.month[1]?.get("cursor")).toBe("c2");
+  const more = cellOf(page, "11月12日（木）").getByRole("button", { name: /ほか 128 件/ });
+  await expect(more).toBeVisible();
+  await expect.poll(() => c.month).toHaveLength(1);
+  expect(c.day).toHaveLength(0);
+  await more.click();
+  const d = dlg(page, "11/12（木）");
+  const rows = d.getByRole("listitem").filter({ has: page.getByRole("link") });
+  const next = d.getByRole("button", { name: "もっと見る", exact: true });
+  for (const n of [50, 100]) {
+    await expect(rows).toHaveCount(n);
+    await next.click();
+  }
+  await expect(rows).toHaveCount(130);
+  await expect(next).toHaveCount(0);
+  await expect.poll(() => c.day.map((q) => q.get("cursor"))).toEqual([null, "50", "100"]);
+  await expect.poll(() => c.month).toHaveLength(1);
 });
 
 test("K481-UI-017 幅 320・375・768・1024・1440：横溢れ 0。767 以下は件名を出さず種別の色の点だけ並べ、「ほか N 件」は「+N」で、日の数字を押すと日の小窓で見られる。右の列は格子の下", async ({
@@ -547,7 +560,7 @@ test("K481-UI-017 幅 320・375・768・1024・1440：横溢れ 0。767 以下�
     await openCal(page, w);
     expect(await overflowX(page), `幅 ${w}`).toBe(0);
     if (w <= 767) {
-      await expect(cellOf(page, "11月5日（木）").locator(".k-f7-calendar-item-text")).toBeHidden();
+      await expect(cellOf(page, "11月5日（木）").locator(".k-f7-calendar-item .k-color-tag-text")).toBeHidden();
       await expect(cellOf(page, "11月2日（月）").getByText("+1", { exact: true })).toBeVisible();
       const g = (await grid(page).boundingBox())!;
       const s = (await tray(page).boundingBox())!;
@@ -592,13 +605,20 @@ const CAL_PAIRS = [
   pair("cell", ".k-f7-calendar-cell", ["height", "background-color", "border-top-color"]),
   pair("date", ".k-f7-calendar-date", ["width", "height", "font-size", "color"]),
   pair("item", ".k-f7-calendar-item", ["height", "font-size", "color"]),
-  pair("dot", ".k-f7-calendar-dot", ["width", "height", "background-color"]),
+  pair("dot", ".k-f7-calendar-item .k-color-tag-dot", ["width", "height", "background-color"]),
   pair("tray", ".k-f7-calendar-tray", ["width"]),
 ];
 const DAY_PAIRS = [
   pair("dialog", '[role="dialog"]', ["width", "background-color", "border-top-left-radius"]),
   pair("day-row", ".k-f7-calendar-day-row", ["height", "x"]),
-  pair("stage", ".k-f7-calendar-stage", ["height", "font-size", "color", "background-color"]),
+  // K-1624：行は種別のタグ・題名・状態のタグ。どちらも色のタグ（小）
+  pair("kind", ".k-f7-calendar-day-row > .k-color-tag:first-child", [
+    "height",
+    "font-size",
+    "color",
+    "background-color",
+  ]),
+  pair("stage", ".k-f7-calendar-day-row > a + .k-color-tag", ["height", "font-size", "color", "background-color"]),
   pair("move", ".k-f7-calendar-move", ["x", "width"]),
 ];
 // v1.0.4 K-1447：空の画面は上の検索条件の帯の下（帯と同じ本文の中）に出るので、置き場（x・幅）は前の見本 f7-view-empty と比べない。高さと面だけ
@@ -628,7 +648,11 @@ for (const w of MATCH_WIDTHS.filter((x) => x !== 768)) {
     });
     await run("f7-calendar-day", DAY_PAIRS, async (p) => {
       // 見本の最初の行（EG-126 更新の見積を作る・確認中）と同じ状態・題名の長さにする（状態の札の色と行の高さは中身で決まる）
-      const first = { title: "更新の見積を作る", stage: { id: "st-review", name: "確認中", key: "review" } };
+      const first = {
+        title: "更新の見積を作る",
+        kind: { id: "k-task", name: "タスク", color_key: "teal" },
+        stage: { id: "st-review", name: "確認中", key: "review", color_key: "violet" },
+      };
       await setup(p, { rows: MONTH_ROWS.map((r) => (r.number === "EG-101" ? { ...r, ...first } : r)) });
       await openCal(p, w);
       await dateBtn(p, "11月2日（月）").click();

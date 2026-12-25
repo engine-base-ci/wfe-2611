@@ -43,3 +43,22 @@ export function serverTiming(): MiddlewareHandler {
     }
   };
 }
+
+/** 組み立て（関数の実体が立った後の起動）を待ったとみなす下限（ms）。温まった実体の待ちは 0 に近い */
+const BOOT_WAIT_MIN_MS = 1;
+
+/** 組み立てを待った要求の答えに、待った時間を足す（boot;dur・K-1670）。db;dur は口の中の文だけを数えるので、起動の待ちはこれが無いと見えない。
+ *  Server-Timing が付いた答え（shouldTime が通した物）にだけ足す。付いていない答えには何も出さない */
+export function withBootTiming(res: Response, bootMs: number): Response {
+  const now = res.headers.get(SERVER_TIMING);
+  if (now === null || bootMs < BOOT_WAIT_MIN_MS) return res;
+  const value = `${now}, boot;dur=${bootMs.toFixed(1)}`;
+  try {
+    res.headers.set(SERVER_TIMING, value);
+    return res;
+  } catch {
+    const copy = new Response(res.body, res);
+    copy.headers.set(SERVER_TIMING, value);
+    return copy;
+  }
+}

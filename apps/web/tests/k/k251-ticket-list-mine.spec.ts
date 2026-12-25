@@ -194,7 +194,7 @@ test("K251-UI-009 もっと見るが失敗：読んだ 50 件は残り「もう�
   });
   await open(page);
   await page.getByRole("button", { name: "もっと見る" }).click();
-  const again = page.getByRole("button", { name: "もう一度" });
+  const again = page.getByRole("button", { name: "もう一度", exact: true });
   await expect(again).toBeVisible();
   await expect(rowsOf(page)).toHaveCount(50);
   fail = false;
@@ -256,11 +256,11 @@ for (const [status, msg] of [
     await expect(page.getByText("まだチケットはありません")).toHaveCount(0);
     if (status === 503) {
       // メンテナンス（E-PAGE-004）の一手は「いまの様子を見る」だけで、「もう一度」は出さない
-      await expect(page.getByRole("button", { name: "もう一度" })).toHaveCount(0);
+      await expect(page.getByRole("button", { name: "もう一度", exact: true })).toHaveCount(0);
       return;
     }
     fail = false;
-    await page.getByRole("button", { name: "もう一度" }).click();
+    await page.getByRole("button", { name: "もう一度", exact: true }).click();
     await expect(rowsOf(page)).toHaveCount(2);
   });
 }
@@ -866,8 +866,9 @@ test("K251-UI-039 一覧（?view=all）を直に開いて 0 件：会社に 0 �
   await page.waitForLoadState("networkidle");
   await expect.poll(() => m.listCalls).toHaveLength(1);
   await expect.poll(() => m.listCalls[0]?.get("view")).toBe("all");
-  // K-1594：一覧は親子の木が既定で、1 回 100 件ずつ読む（0 件なら 1 回で終わる）
-  await expect.poll(() => m.listCalls[0]?.get("limit")).toBe("100");
+  // K-1675：一覧は親子の木が既定で、最初の 50 行だけを読む（0 件なら 1 回で終わる）
+  await expect.poll(() => m.listCalls[0]?.get("limit")).toBe("50");
+  await expect.poll(() => m.listCalls[0]?.get("tree")).toBe("true");
 });
 
 test("K251-UI-040 一覧（?view=all）の表示設定の箱：名前は「一覧の見え方」で、表に出す列の 9 つのチェックだけ。自分に関わるものの項目（上の数字など）は無い", async ({

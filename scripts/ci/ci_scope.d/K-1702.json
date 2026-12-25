@@ -1,0 +1,6 @@
+{
+ "data_links": [
+  {"paths": ["apps/web/features/F10/member/**", "apps/web/features/F10/members/use-role-change.ts"], "tests": ["apps/web/tests/k/k1702-member-detail.spec.ts"]},
+  {"paths": ["apps/api/src/features/F10/admin/members/get.ts", "apps/api/src/features/F4/ticket-list/assignee-count.ts", "apps/api/src/features/F4/ticket-list/query.ts", "packages/db/migrations/20261225160000_member_detail_more.sql"], "tests": ["apps/api/test/features/F10/k1702-member-detail.test.ts", "apps/api/test/features/F10/k1702-member-photo.test.ts"]}
+ ]
+}

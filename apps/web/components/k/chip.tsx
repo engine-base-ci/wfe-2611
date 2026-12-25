@@ -1,21 +1,12 @@
-// 色の札と人の丸（v1.0.4・K-1434・D-128.190）。状態・種別・優先度・マイルストーン・人を、どこでも同じ形で出す（選ぶ欄の中・選んだ形・一覧の札）。
-//   色は正本の色の段（data-f7-tone → --k-f7-tone・--k-f7-tone-soft・--k-f7-tone-ink）だけ。字を必ず持ち、色だけで伝えない。
+// 選ぶ物の顔と人の丸（v1.0.4・K-1434・D-128.190）。状態・種別・優先度・マイルストーンは色のタグ（color-tag.tsx の ColorFace・K-1623・D-192.13）、
+//   人は丸、役割は色の札 RoleChip（role-chip.tsx・正本の色の段 data-f7-tone）、ほかは字だけ。字を必ず持ち、色だけで伝えない。
 //   大きさ・余白は正本の部品 chip・chip-dot・avatar・avatar-sm・person-tag・person-tag-x（chip.css）。口を呼ばない
-import { ArrowDown, ArrowUp, ChevronsUp, Flag, Minus } from "lucide-react";
-import type { ReactNode } from "react";
 import "@/features/F7/overview/tones.css";
 import "./chip.css";
-import { PRIORITY_LOOK, initialOf, kindTone, personTone, roleTone, stageTone, type Tone } from "./tone";
-
-/** 色の札（淡い面＋濃い字・左に濃い色の小さな丸） */
-export function Chip({ tone, children, dot = true }: { tone: Tone; children: ReactNode; dot?: boolean }) {
-  return (
-    <span className="k-chip" data-f7-tone={tone}>
-      {dot ? <span className="k-chip-dot" aria-hidden="true" /> : null}
-      <span className="k-chip-text">{children}</span>
-    </span>
-  );
-}
+import type { ColorKey } from "./color-of";
+import { ColorFace, type ColorLook } from "./color-tag";
+import { RoleChip } from "./role-chip";
+import { initialOf, personTone } from "./tone";
 
 /**
  * 人の丸（頭文字・人の色の塗り・白い字）。
@@ -47,21 +38,28 @@ export function Avatar({
   );
 }
 
-/** 選ぶ物の見え方 */
+/** 選ぶ物の見え方。色を持つ物（ColorLook）は color＝colorOf(参照) が要る */
 export type Look =
-  /** 状態：key（ticket_stages.key）を渡すと既定の鍵の決めが名前より勝つ（tone.ts の stageTone） */
-  | { kind: "stage"; name: string; key?: string | null }
+  | ColorLook
+  /** マイルストーンの期日つき（名前の右に添える字「MM/DD」） */
+  | (Extract<ColorLook, { kind: "milestone" }> & { due?: string })
   | { kind: "person"; id: string; name: string; sub?: string }
-  /** 種別：color（マスタの色の値 #RRGGBB）を渡すと、既定の 4 つの名前に無い種別はその色の段（tone.ts の kindTone） */
-  | { kind: "kind"; name: string; color?: string | null }
   | { kind: "role"; name: string }
-  /** 優先度：tone・dir を渡すとマスタの色と印（無ければ既定の高・中・低の決め） */
-  | { kind: "priority"; key: string; name: string; tone?: Tone; dir?: PriorityDir }
-  | { kind: "milestone"; name: string; due?: string }
   | { kind: "plain"; name: string; sub?: string };
 
-export type PriorityDir = "up2" | "up" | "flat" | "down";
-const ARROW = { up2: ChevronsUp, up: ArrowUp, flat: Minus, down: ArrowDown } as const;
+/** 色を持つ物の顔：色のタグ。マイルストーンの期日はタグの右に添える（選ぶ欄の行の中では読み上げない・K-1442） */
+function Colored({ look, inPick }: { look: Extract<Look, { color: ColorKey }>; inPick: boolean }) {
+  const due = "due" in look ? look.due : undefined;
+  if (!due) return <ColorFace look={look} />;
+  return (
+    <span className="k-face">
+      <ColorFace look={look} />
+      <span className="k-face-sub" aria-hidden={inPick ? "true" : undefined}>
+        {due}
+      </span>
+    </span>
+  );
+}
 
 /**
  * 選ぶ物 1 つの顔（選ぶ欄の行・選んだ形・札で同じ物を使う）。
@@ -70,37 +68,10 @@ const ARROW = { up2: ChevronsUp, up: ArrowUp, flat: Minus, down: ArrowDown } as 
  *   ほかの所（マスタの表 K-1493・選んだ形ほか）では今までどおり
  */
 export function Face({ look, inPick = false }: { look: Look; inPick?: boolean }) {
+  if ("color" in look) return <Colored look={look} inPick={inPick} />;
   switch (look.kind) {
-    case "stage":
-      return <Chip tone={stageTone(look.name, look.key)}>{look.name}</Chip>;
-    case "kind":
-      return <Chip tone={kindTone(look.name, look.color)}>{look.name}</Chip>;
     case "role":
-      return <Chip tone={roleTone(look.name)}>{look.name}</Chip>;
-    case "priority": {
-      const base = PRIORITY_LOOK[look.key] ?? { tone: "neutral" as const, dir: "flat" as const };
-      const tone = look.tone ?? base.tone;
-      const Icon = ARROW[look.dir ?? base.dir];
-      return (
-        <span className="k-face" data-f7-tone={tone}>
-          <Icon className="k-face-icon" size={14} aria-hidden="true" />
-          <span className="k-face-text">{look.name}</span>
-        </span>
-      );
-    }
-    case "milestone":
-      // 期日を読み上げから外すのは選ぶ欄の行の中だけ（inPick）。ほかでは今までどおり読み上げる
-      return (
-        <span className="k-face" data-f7-tone="indigo">
-          <Flag className="k-face-icon" size={14} aria-hidden="true" />
-          <span className="k-face-text">{look.name}</span>
-          {look.due ? (
-            <span className="k-face-sub" aria-hidden={inPick ? "true" : undefined}>
-              {look.due}
-            </span>
-          ) : null}
-        </span>
-      );
+      return <RoleChip name={look.name} />;
     case "person":
       return (
         <span className="k-face">
@@ -125,6 +96,19 @@ export function Face({ look, inPick = false }: { look: Look; inPick?: boolean })
         </span>
       );
   }
+}
+
+/**
+ * 文や行の中の人の名前（丸と、その人の色の名前・K-1690）。頭文字は字の中身に入れない（文がそのまま読める・写せる）。
+ * avatar=false：行の左にもう人の丸がある所（つないだ AI）で、名前の色だけを付ける
+ */
+export function PersonName({ id, name, avatar = true }: { id: string; name: string; avatar?: boolean }) {
+  return (
+    <span className="k-person-name" data-f7-tone={personTone(id)}>
+      {avatar ? <Avatar id={id} name={name} size="sm" inPick /> : null}
+      <span>{name}</span>
+    </span>
+  );
 }
 
 /** 人の札（選んだ人・外す「×」つき。地は人の色の淡い面） */

@@ -18,11 +18,37 @@ export interface MileA {
   description: string | null;
   position: number;
   ticket_count: number | null;
+  /** 色の鍵（K-1626・無い答えは灰に見える） */
+  color_key?: string;
 }
 export const milestonesTaka = (): MileA[] => [
-  { id: M_DEC, name: "12 月の締め", due_on: "2026-12-25", description: null, position: 10, ticket_count: 14 },
-  { id: M_HOSHU, name: "保守契約の更新", due_on: "2027-01-15", description: null, position: 20, ticket_count: 6 },
-  { id: M_NENDO, name: "新年度の準備", due_on: "2027-03-31", description: null, position: 30, ticket_count: 0 },
+  {
+    id: M_DEC,
+    name: "12 月の締め",
+    due_on: "2026-12-25",
+    description: null,
+    position: 10,
+    ticket_count: 14,
+    color_key: "indigo",
+  },
+  {
+    id: M_HOSHU,
+    name: "保守契約の更新",
+    due_on: "2027-01-15",
+    description: null,
+    position: 20,
+    ticket_count: 6,
+    color_key: "indigo",
+  },
+  {
+    id: M_NENDO,
+    name: "新年度の準備",
+    due_on: "2027-03-31",
+    description: null,
+    position: 30,
+    ticket_count: 0,
+    color_key: "indigo",
+  },
 ];
 
 export type MOp = "list" | "create" | "update" | "remove" | "reorder";
@@ -78,6 +104,7 @@ function answer(
         description: typeof body["description"] === "string" ? body["description"] : null,
         position: last + 10,
         ticket_count: 0,
+        color_key: typeof body["color_key"] === "string" ? body["color_key"] : "indigo",
       };
       mk.rows = [...mk.rows, row];
       return { status: 201, data: row };

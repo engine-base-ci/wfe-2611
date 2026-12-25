@@ -33,7 +33,7 @@ SCREEN_WORDS: list[tuple[str, str, str, str]] = [
     ("探すの箱", 'name: "探す", exact: true', 'aria-label="探す"', "apps/web/features/F7/search/search-panel.tsx"),
     ("探して 0 件", '"に合うものがありません"', "」に合うものがありません`", "apps/web/features/F7/search/search-panel.tsx"),
     ("状態の札「完了以外」", 'name: "完了以外", exact: true', 'STAGE_NOT_DONE = "完了以外"', "apps/web/features/F4/ticket-list/filter-bar.tsx"),
-    ("状態の札の押した印", '"aria-pressed", "true"', "aria-pressed={value.stage === s}", "apps/web/features/F4/ticket-list/filter-bar.tsx"),
+    ("状態の札の押した印", '"aria-pressed", "true"', "aria-pressed={value.stage === name}", "apps/web/features/F4/ticket-list/filter-bar.tsx"),
     ("保存の小窓の題", 'name: "検索条件を保存"', 'title="検索条件を保存"', "apps/web/features/F7/saved/save-view-dialog.tsx"),
     ("保存の小窓の名前の欄", 'name: "名前", exact: true', 'label="名前"', "apps/web/features/F7/saved/save-view-dialog.tsx"),
     ("保存の小窓のボタン", 'name: "保存する", exact: true', "保存する\n", "apps/web/features/F7/saved/save-view-dialog.tsx"),

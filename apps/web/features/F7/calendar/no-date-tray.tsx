@@ -5,6 +5,7 @@
 import { GripVertical } from "lucide-react";
 import type { DragEvent } from "react";
 import { Button } from "@/components/k";
+import { MoreRow, type MoreRowProps } from "./more-row";
 import "../../F4/ticket-list/ticket-list.css";
 import "../overview/tones.css";
 import "../overview/overview.css";
@@ -22,11 +23,13 @@ export interface NoDateTrayProps {
   more?: boolean;
   /** 読めなかった（字と「もう一度」・calendar だけ） */
   failed?: { text: string; onRetry: () => void } | undefined;
+  /** 続きを読む（「もっと見る」・読めなかったら「もう一度」・calendar だけ・K-1679） */
+  onMore?: MoreRowProps | undefined;
   /** 行をつかんだ（番号・calendar だけ） */
   onDragItem?: (number: string, e: DragEvent) => void;
 }
 
-export function NoDateTray({ variant, items, more, failed, onDragItem }: NoDateTrayProps) {
+export function NoDateTray({ variant, items, more, failed, onMore, onDragItem }: NoDateTrayProps) {
   if (variant === "calendar") {
     return (
       <aside className="k-list-side" aria-label="期限が決まっていないもの">
@@ -68,6 +71,7 @@ export function NoDateTray({ variant, items, more, failed, onDragItem }: NoDateT
               </li>
             ))}
           </ul>
+          {onMore ? <MoreRow {...onMore} /> : null}
         </section>
       </aside>
     );

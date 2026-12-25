@@ -210,32 +210,7 @@ button.k-ws-switch {
   overflow: hidden;
   white-space: nowrap;
   border-radius: var(--k-r-sm);
-  color: var(--k-card);
   font-size: var(--k-text-label-xs);
-}
-.k-group-mark[data-tone="indigo"] {
-  background: var(--k-d-indigo);
-}
-.k-group-mark[data-tone="teal"] {
-  background: var(--k-d-teal);
-}
-.k-group-mark[data-tone="amber"] {
-  background: var(--k-d-amber);
-}
-.k-group-mark[data-tone="coral"] {
-  background: var(--k-d-coral);
-}
-.k-group-mark[data-tone="sage"] {
-  background: var(--k-d-sage);
-}
-.k-group-mark[data-tone="plum"] {
-  background: var(--k-d-plum);
-}
-.k-group-mark[data-tone="lavender"] {
-  background: var(--k-d-lavender);
-}
-.k-group-mark[data-tone="teal-light"] {
-  background: var(--k-d-teal-light);
 }
 .k-nav-count {
   margin-left: auto;
@@ -484,11 +459,12 @@ button.k-ws-switch {
   width: 28px;
   height: 28px;
   border-radius: var(--k-r-full);
-  background: var(--k-d-lavender);
-  color: var(--k-card);
+  /* だれか分かる前は色の無い灰（前は薄紫で、答えが来ると本人の色に替わってちらついた・K-1690） */
+  background: var(--k-surface-variant);
+  color: var(--k-on-surface-variant);
   font-size: var(--k-text-body-sm);
 }
-/* 人の色（K-1438・D-128.189）：人の id から personTone の段で塗る。外枠の自分の丸（id があるときだけ）。一覧の担当者の丸は features/F4/ticket-list/list-avatar-tone.css */
+/* 人の色（K-1438・D-128.189）：人の id から personTone の段で塗る。外枠の自分の丸（id があるときだけ）。一覧の担当者の丸は共通の部品 Avatar（chip.css） */
 .k-avatar[data-f7-tone] {
   background: var(--k-f7-tone);
   color: var(--k-on-primary);
@@ -697,5 +673,80 @@ button.k-ws-switch {
   }
   .k-sheet .k-nav-item {
     min-height: 44px;
+  }
+}
+
+/* ---- 画面の固定（K-1880・T-55）：上の帯と左のバーに加えて、頁の題名・タブ・検索の段を動かさず、中身だけを流す ----
+   流れるのは頁全体でなく本文（.k-main）。背の低い窓（拡大 400%・横向きのスマホ）と 767 以下は、頁全体が流れる今の形のまま。
+   --shell-stick：本文の中で上に貼り付く物の上端。流れる箱が本文なら 0、頁全体なら上の帯の高さ。貼り付く物は必ずこれを読む
+   --shell-pane：上の帯を引いた本文の見える高さ
+   頁の型は 3 つ。
+     ① 何もしない頁：.k-main が流れ、見出しの帯（.k-page-head）が上に残る
+     ② 第 2 ナビのある頁（.k-me-wrap・me-sub.css）：上の会社の帯は動かさず、.k-me-wrap の中だけ流れる
+     ③ .k-fixed の頁：動かさない段と流れる箱を分ける（components/k/fixed.css）。頁の中のどこかに k-fixed があれば、本文は流れず高さを下へ渡す */
+:root {
+  --shell-stick: var(--k-c-shell-bar-height);
+  --shell-pane: calc(var(--k-c-kn-pane-height) - var(--k-c-shell-bar-height));
+}
+@media (min-width: 768px) and (min-height: 480px) {
+  .k-shell {
+    --shell-stick: 0px;
+    height: var(--k-c-kn-pane-height);
+    min-height: 0;
+    overflow: hidden;
+  }
+  .k-body,
+  .k-work {
+    min-height: 0;
+  }
+  /* 左のバーは外枠の高さに合わせる（外枠の上に帯があると、画面の高さより低い） */
+  .k-nav {
+    height: auto;
+  }
+  .k-main {
+    /* 中の sr-only（position: absolute）が箱の外へ出て、頁全体を伸ばさないように */
+    position: relative;
+    overflow-y: auto;
+    /* 上に残る見出しの帯に、焦点の当たった物や目次の行き先が隠れない */
+    scroll-padding-top: var(--k-s-2xl);
+  }
+  .k-main .k-page > .k-page-head {
+    position: sticky;
+    top: 0;
+    z-index: 10;
+  }
+  .k-main:has(:is(.k-fixed, .k-me-wrap)) {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .k-main:has(:is(.k-fixed, .k-me-wrap)) > :has(:is(.k-fixed, .k-me-wrap)) {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 0;
+    min-height: 0;
+    min-width: 0;
+  }
+}
+/* スマホ：頁全体が流れ、題名の帯だけ上の帯の下に残る。自分で流れる箱を持つ頁（.k-fixed）と、会話の画面で畳んだ頭は除く */
+@media (max-width: 767px) and (min-height: 480px) {
+  .k-main .k-page:not(.k-fixed) > .k-page-head:not([data-mchat]) {
+    position: sticky;
+    top: var(--shell-stick);
+    z-index: 10;
+  }
+}
+@media (min-width: 1024px) and (min-height: 480px) {
+  .k-work > .k-panel {
+    top: 0;
+    height: auto;
+  }
+}
+@media print {
+  .k-shell,
+  .k-main,
+  .k-main:has(:is(.k-fixed, .k-me-wrap)) {
+    height: auto;
+    overflow: visible;
   }
 }

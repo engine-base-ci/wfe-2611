@@ -1,6 +1,6 @@
 "use client";
 // svar-gantt（@svar-ui/react-gantt v2・MIT・D-079）の実体。ブラウザ専用なので SSR に載せない（gantt-chart.tsx が next/dynamic で読む。
-//   本線の components/views/gantt-inner.tsx と同じ作り）。左の表は 件名・担当者・状態、棒は状態の色（正本のトークン）、土日と今日は列の色で示す。
+//   本線の components/views/gantt-inner.tsx と同じ作り）。左の表は 件名・担当者（丸いアイコン＋名前・K-1677）・状態（色のタグ・小）、棒は状態の濃い色（K-1624）、土日と今日は列の色で示す。
 //   見た目は gantt.css が svar の変数（--wx-*）を正本のトークンに置き換える。棒の中身とマイルストーンの旗は taskTemplate で描く。
 //   棒を動かす（K-482）：つかんで離したときの update-task を api.intercept で取り、onMove（動かした端と日数）を呼んで false を返す（店の値は替えない）。
 //   つかんでいる間の drag-task は見た目（$x・$w）だけを替えるので、最初の位置を覚えておき、取り消したら drag-task で元の位置に戻す。
@@ -23,10 +23,11 @@ import {
 } from "@svar-ui/react-gantt";
 import "@svar-ui/react-gantt/all.css";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
-import { stageTone } from "@/components/k/tone";
+import { ColorTag, colorOf } from "@/components/k";
 import { GanttBar } from "./gantt-bar";
+import { LabelKitProvider } from "./label-kit";
+import { OwnerCell } from "./owner-cell";
 import { CELL_WIDTH_TOKEN, readLen } from "./read-len";
-import "../overview/tones.css";
 import "./gantt.css";
 
 export type GanttScale = "day" | "week" | "month";
@@ -70,34 +71,45 @@ registerScaleUnit("week", {
   },
 });
 
-/** 左の表の列の幅は週のセルと同じ名前を使う（値が同じ 72・名前を増やさない。セルの幅の名前は read-len.ts の CELL_WIDTH_TOKEN） */
-const COLUMN_WIDTH_TOKEN = "--k-c-gantt-cell-week-width";
+/** 状態の列の幅は月のセルと同じ名前を使う（96。色のタグの丸と余白の分だけ広い・「承認待ち」の 4 字が切れない・K-1624） */
+const STAGE_WIDTH_TOKEN = "--k-c-gantt-cell-month-width";
+/** 担当の列の幅（K-1677）：名前の分（月のセルと同じ名前・値が同じ 96）＋丸いアイコン＋その間。名前を増やさず、今ある名前を足す */
+const OWNER_WIDTH_TOKENS = ["--k-c-gantt-cell-month-width", "--k-c-avatar-sm-width", "--k-c-chip-gap"] as const;
+/** 全部読めた時だけ足す（1 つでも読めなければ svar の既定にまかせる） */
+function readOwnerWidth(): number | undefined {
+  const parts = OWNER_WIDTH_TOKENS.map((name) => readLen(name) ?? Number.NaN);
+  const sum = parts.reduce((a, b) => a + b, 0);
+  return Number.isNaN(sum) ? undefined : sum;
+}
 
 /** 正本から読んだ数（読めない物は入れない＝svar の既定） */
 interface GanttLens {
   cellWidth?: number;
   cellHeight?: number;
   scaleHeight?: number;
-  columnWidth?: number;
+  stageWidth?: number;
+  ownerWidth?: number;
 }
 function readLens(scale: GanttScale): GanttLens {
   const lens: [keyof GanttLens, number | undefined][] = [
     ["cellWidth", readLen(CELL_WIDTH_TOKEN[scale])],
     ["cellHeight", readLen("--k-c-gantt-row-height")],
     ["scaleHeight", readLen("--k-c-gantt-scale-height")],
-    ["columnWidth", readLen(COLUMN_WIDTH_TOKEN)],
+    ["stageWidth", readLen(STAGE_WIDTH_TOKEN)],
+    ["ownerWidth", readOwnerWidth()],
   ];
   return Object.fromEntries(lens.filter(([, v]) => v !== undefined)) as GanttLens;
 }
 
+/** 左の表の状態：色のタグ（小）。絞り込みの外の親は塗らず線だけの札（状態の色を付けない・K-1592） */
 function StageCell({ row }: { row: Record<string, unknown> }) {
   const name = typeof row["stage"] === "string" ? row["stage"] : "";
-  const key = typeof row["stageKey"] === "string" ? row["stageKey"] : "";
   if (!name) return null;
+  if (row["ctx"]) return <span className="k-f7-gantt-ctx-tag">{name}</span>;
   return (
-    <span className="k-f7-gantt-stage" data-f7-tone={stageTone(name, key)} data-ctx={row["ctx"] ? "true" : undefined}>
+    <ColorTag size="sm" color={colorOf({ color_key: typeof row["colorKey"] === "string" ? row["colorKey"] : null })}>
       {name}
-    </span>
+    </ColorTag>
   );
 }
 
@@ -113,10 +125,10 @@ function TextCell({ row }: { row: Record<string, unknown> }) {
   );
 }
 
-const columnsOf = (width: number | undefined): IColumnConfig[] => [
+const columnsOf = (ownerWidth: number | undefined, stageWidth: number | undefined): IColumnConfig[] => [
   { id: "text", header: "件名", flexgrow: 1, cell: TextCell },
-  { id: "owner", header: "担当者", ...(width ? { width } : {}) },
-  { id: "stage", header: "状態", ...(width ? { width } : {}), cell: StageCell },
+  { id: "owner", header: "担当者", ...(ownerWidth ? { width: ownerWidth } : {}), cell: OwnerCell },
+  { id: "stage", header: "状態", ...(stageWidth ? { width: stageWidth } : {}), cell: StageCell },
 ];
 
 /** 左の端に置く日（seq が替わるたびに置き直す） */
@@ -135,6 +147,10 @@ export interface GanttInnerProps {
   readonly: boolean;
   scrollTo?: GanttScroll;
   leftRef?: RefObject<(() => Date | null) | null>;
+  /** 期間を start・end のまま動かさない（棒が端に触れても svar が 1 目盛り広げない）。続きの行が届いても横の位置がずれない（K-1678） */
+  fixed?: boolean;
+  /** 左の表の印で親を開けた・閉じたとき（svar の id） */
+  onFold?: (id: number, open: boolean) => void;
   /** 棒を動かした（つかんで離した）とき。edge は動かした端（move＝棒ごと・start＝左の端・end＝右の端）、diff は目盛りの数（日・週・月） */
   onMove?: (id: number, move: GanttMove) => void;
 }
@@ -193,22 +209,28 @@ export default function GanttInner({
   readonly,
   scrollTo,
   leftRef,
+  fixed: fixedRange = false,
+  onFold,
   onMove,
 }: GanttInnerProps) {
   const scales = useMemo(() => SCALES[scale], [scale]);
   const [lens, setLens] = useState<GanttLens | null>(null);
   useLayoutEffect(() => setLens(readLens(scale)), [scale]);
-  const columns = useMemo(() => columnsOf(lens?.columnWidth), [lens]);
+  const columns = useMemo(() => columnsOf(lens?.ownerWidth, lens?.stageWidth), [lens]);
   // 絞り込みの外の親（動かせない行の svar の id）。intercept は最初の 1 回だけ置くので、今の行は ref で読む
   const fixedIds = useMemo(() => new Set(tasks.filter((t) => t["ctx"]).map((t) => Number(t.id))), [tasks]);
   const fixed = useRef<ReadonlySet<number>>(fixedIds);
   const apiRef = useRef<IApi | null>(null);
   // 最初の置き場は最初の描きの値（svar の init は子の effect なので、この部品の effect より先に走る）。後は effect で今の値に
   const target = useRef<GanttScroll | undefined>(scrollTo);
+  // svar の init は最初の 1 回だけ：口（動かした・開け閉めした）も ref に置き、いつも今の行を見る物を呼ぶ
+  const calls = useRef({ onMove, onFold });
   useEffect(() => {
     fixed.current = fixedIds;
     target.current = scrollTo;
-  }, [fixedIds, scrollTo]);
+    calls.current = { onMove, onFold };
+  }, [fixedIds, scrollTo, onMove, onFold]);
+  const movable = onMove !== undefined;
   const [placed, setPlaced] = useState(false);
   const frame = useRef<number | null>(null);
   /** 目盛りがまだで置けていない（本体が描いた知らせで置き直す） */
@@ -297,7 +319,8 @@ export default function GanttInner({
         api.on(action, () => {
           if (waiting.current) place();
         });
-      if (!onMove) {
+      api.on("open-task", (e) => calls.current.onFold?.(Number(e.id), e.mode));
+      if (!movable) {
         api.intercept("update-task", () => false);
         place();
         return;
@@ -319,35 +342,38 @@ export default function GanttInner({
         const back = first.get(id);
         first.delete(id);
         if (back) api.exec("drag-task", { id: e.id, left: back.left, width: back.width, inProgress: false });
-        onMove(id, { edge: edgeOf(e.task), diff: e.diff });
+        calls.current.onMove?.(id, { edge: edgeOf(e.task), diff: e.diff });
         return false;
       });
       place();
     },
-    [onMove, place],
+    [movable, place],
   );
   // 正本の数を読むまで描かない（読む前に既定の数で描くと、読んだ後に大きさが変わる）
   if (!lens) return null;
   return (
     <div className="k-f7-gantt-frame" data-placed={placed ? "true" : undefined}>
-      <Willow fonts={false}>
-        <Gantt
-          tasks={tasks}
-          links={[]}
-          scales={scales}
-          columns={columns}
-          start={start}
-          end={end}
-          lengthUnit={scale}
-          {...(lens.cellWidth ? { cellWidth: lens.cellWidth } : {})}
-          {...(lens.cellHeight ? { cellHeight: lens.cellHeight } : {})}
-          {...(lens.scaleHeight ? { scaleHeight: lens.scaleHeight } : {})}
-          readonly={readonly}
-          taskTemplate={GanttBar}
-          highlightTime={highlightTime}
-          init={init}
-        />
-      </Willow>
+      <LabelKitProvider>
+        <Willow fonts={false}>
+          <Gantt
+            tasks={tasks}
+            links={[]}
+            scales={scales}
+            columns={columns}
+            start={start}
+            end={end}
+            lengthUnit={scale}
+            autoScale={!fixedRange}
+            {...(lens.cellWidth ? { cellWidth: lens.cellWidth } : {})}
+            {...(lens.cellHeight ? { cellHeight: lens.cellHeight } : {})}
+            {...(lens.scaleHeight ? { scaleHeight: lens.scaleHeight } : {})}
+            readonly={readonly}
+            taskTemplate={GanttBar}
+            highlightTime={highlightTime}
+            init={init}
+          />
+        </Willow>
+      </LabelKitProvider>
     </div>
   );
 }

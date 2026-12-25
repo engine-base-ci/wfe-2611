@@ -15,8 +15,7 @@ import { useRef, useState, type ReactNode } from "react";
 import { LoadingBody, NoAccess, type Crumb } from "@/components/k";
 import { useMyRoles } from "@/lib/auth/role";
 import { ShellFrame } from "@/features/F4/create-ticket/shell-host";
-import { WsSub } from "@/features/F10/invite/views";
-import { AdminHead } from "./admin-head";
+import { AdminFrame } from "./admin-frame";
 import {
   cleanQ,
   countText,
@@ -154,11 +153,7 @@ function Assembled({ manager, page }: { manager: boolean; page: ReactNode }) {
   if (manager) return <Frame crumbs={CRUMBS_ONE}>{page}</Frame>;
   return (
     <Frame crumbs={CRUMBS_ALL}>
-      <AdminHead />
-      <div className="k-me-wrap">
-        <WsSub active="log" items={{ members: { href: "/members" } }} />
-        {page}
-      </div>
+      <AdminFrame active="log">{page}</AdminFrame>
     </Frame>
   );
 }

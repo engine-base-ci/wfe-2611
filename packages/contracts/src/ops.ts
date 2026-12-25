@@ -1,4 +1,4 @@
-// 生成物（scripts/ci/contract.mjs gen ← openapi.yaml）。手で直さない。openapi:66cc4f9b7dfb16b8
+// 生成物（scripts/ci/contract.mjs gen ← openapi.yaml）。手で直さない。openapi:e5cad56608750640
 import type * as T from "./types.js";
 
 /** 口ごとの型：path の値・問い合わせ・入力・成功の答えの data */
@@ -18,7 +18,7 @@ export interface Ops {
   withdrawApproval: { params: { id: string }; query: never; body: T.ApprovalWithdrawInput; data: T.ApprovalWithdrawn };
   bulkApprove: { params: never; query: never; body: T.BulkApproveInput; data: T.BulkResult };
   previewBulkApproval: { params: never; query: never; body: T.BulkApprovalPreviewInput; data: T.BulkApprovalPreview };
-  listApprovalHistory: { params: never; query: { "decision"?: string | number; "from"?: string | number; "to"?: string | number; "cursor"?: string | number; "limit"?: string | number }; body: never; data: T.ApprovalHistoryItem[] };
+  listApprovalHistory: { params: never; query: { "decision"?: string | number; "from"?: string | number; "to"?: string | number; "ticket_id"?: string | number; "cursor"?: string | number; "limit"?: string | number }; body: never; data: T.ApprovalHistoryItem[] };
   listApprovalQueue: { params: never; query: { "kind"?: string | number; "sort"?: string | number; "cursor"?: string | number; "limit"?: string | number }; body: never; data: T.ApprovalQueueItem[] };
   getArtifactVersion: { params: { id: string }; query: never; body: never; data: T.ArtifactVersions };
   restoreArtifactVersion: { params: { id: string }; query: never; body: T.ArtifactVersionsInput; data: T.ArtifactVersions };
@@ -180,7 +180,7 @@ export interface Ops {
   getMyUsage: { params: never; query: never; body: never; data: T.MyUsage };
   leaveWorkspace: { params: { id: string }; query: never; body: never; data: T.WorkspaceLeft };
   switchWorkspace: { params: { id: string }; query: never; body: T.WorkspaceSwitchInput; data: T.WorkspaceSwitched };
-  listMembers: { params: never; query: { "scope_id"?: string | number; "q"?: string | number; "cursor"?: string | number; "limit"?: string | number; "sort"?: string | number }; body: never; data: T.Members[] };
+  listMembers: { params: never; query: { "scope_id"?: string | number; "q"?: string | number; "usable"?: string | number; "cursor"?: string | number; "limit"?: string | number; "sort"?: string | number }; body: never; data: T.Members[] };
   getMember: { params: { id: string }; query: never; body: never; data: T.MemberDetail };
   updateMemberGroups: { params: { id: string }; query: never; body: T.MemberGroupsInput; data: T.MemberGroupsChanged };
   removeMember: { params: { id: string }; query: never; body: T.MemberRemoveInput; data: T.MemberRemoved };
@@ -313,7 +313,7 @@ export interface Ops {
   updateTicketStage: { params: { id: string }; query: never; body: T.TicketStageUpdateInput; data: T.TicketStageSetting };
   deleteTicketStage: { params: { id: string }; query: never; body: never; data: T.TicketStageDeleted };
   reorderTicketStages: { params: never; query: never; body: T.TicketStageOrderInput; data: T.TicketStageSetting[] };
-  listTickets: { params: never; query: { "view"?: string | number; "q"?: string | number; "scope_id"?: string | number; "kind_id"?: string | number; "stage_id"?: string | number; "assignee_id"?: string | number; "kind_ids"?: string | number; "assignee_ids"?: string | number; "done"?: string | number; "due"?: string | number; "delegated"?: string | number; "approving"?: string | number; "due_from"?: string | number; "due_to"?: string | number; "start_from"?: string | number; "start_to"?: string | number; "overdue"?: string | number; "fire"?: string | number; "parent"?: string | number; "fields"?: string | number; "milestone_id"?: string | number; "priority"?: string | number; "ids"?: string | number; "cf"?: string | number; "cf_fields"?: string | number; "cursor"?: string | number; "limit"?: string | number; "sort"?: string | number }; body: never; data: T.Tickets[] };
+  listTickets: { params: never; query: { "view"?: string | number; "q"?: string | number; "scope_id"?: string | number; "kind_id"?: string | number; "stage_id"?: string | number; "assignee_id"?: string | number; "kind_ids"?: string | number; "assignee_ids"?: string | number; "done"?: string | number; "due"?: string | number; "delegated"?: string | number; "approving"?: string | number; "due_from"?: string | number; "due_to"?: string | number; "start_from"?: string | number; "start_to"?: string | number; "overdue"?: string | number; "fire"?: string | number; "parent"?: string | number; "fields"?: string | number; "milestone_id"?: string | number; "priority"?: string | number; "ids"?: string | number; "cf"?: string | number; "cf_fields"?: string | number; "tree"?: string | number; "gantt"?: string | number; "days_from"?: string | number; "cursor"?: string | number; "limit"?: string | number; "sort"?: string | number }; body: never; data: T.Tickets[] };
   createTicket: { params: never; query: never; body: T.TicketCreateInput; data: T.Tickets };
   getTicket: { params: { id: string }; query: never; body: never; data: T.TicketDetail };
   updateTicket: { params: { id: string }; query: never; body: T.TicketUpdateInput; data: T.TicketUpdated };

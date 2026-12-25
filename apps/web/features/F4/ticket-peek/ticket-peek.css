@@ -15,6 +15,8 @@
   pointer-events: none;
 }
 .k-peek {
+  /* 窓の中で上に貼り付く物の上端は、窓の中の箱の上（外枠の上の帯は関係ない・K-1880） */
+  --shell-stick: 0px;
   position: fixed;
   z-index: 81;
   display: flex;
@@ -112,6 +114,8 @@
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
+  /* 上に残る段（番号の行・題名・1 行）に、焦点の当たった欄や行き先が隠れない（K-1880） */
+  scroll-padding-top: calc(var(--k-s-2xl) * 2);
   padding: var(--k-s-xs) 0 var(--k-s-xl);
 }
 /* 窓そのものが面なので、詳細のカードの縁と地は描かない（箱の中に箱を作らない）。本番は .k-detail-side の下に入るので子孫で当てる */

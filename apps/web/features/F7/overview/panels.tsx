@@ -3,16 +3,21 @@
 //   契約どおりに出すのは 状態の内訳・マイルストーンの進み・最近の更新。「残りの量」と「分類ごと」は契約にも決定にも無いので、空の枠をグレーで押せない形に置く（D-145.9）。
 //   マイルストーンは開始日・終わりの日の列が無い間は 0 件（空の一言を出す）。同じチケットはまとめて 1 行（D-128.10）
 import type { ReactNode } from "react";
-import type { Tone } from "./head";
+import { ColorTag, type ColorKey } from "@/components/k";
+import { personTone } from "@/components/k/tone";
+import { ColorRect } from "../gantt/gantt-bar";
+import "./tones.css";
 
 export interface UpdateItem {
   initial: string;
-  avatarTone: Tone;
+  /** した人の id（丸の色は personTone）。仕組みは null */
+  personId: string | null;
   who: string;
   /** 「チケットを」「チケットに」など、名前の次に続く言葉 */
   verb: string;
   tag: string;
-  tagTone: Tone;
+  /** 更新の種類（札の色は種類で決まる・overview.css） */
+  kind: "post" | "change" | "system";
   when: string;
   number: string;
   title: string;
@@ -102,13 +107,17 @@ export function UpdateFeed({ filters, days }: UpdateFeedProps) {
           <ul className="k-f7-overview-events">
             {d.items.map((e) => (
               <li key={`${e.number}-${e.tag}`} className="k-f7-overview-event">
-                <span className="k-f7-overview-avatar" data-f7-tone={e.avatarTone} aria-hidden="true">
+                <span
+                  className="k-f7-overview-avatar"
+                  data-f7-tone={e.personId ? personTone(e.personId) : "hold"}
+                  aria-hidden="true"
+                >
                   {e.initial}
                 </span>
                 <div className="k-f7-overview-event-body">
                   <div className="k-f7-overview-event-head">
                     <b>{e.who}</b> が {e.verb}
-                    <span className="k-f7-overview-tag" data-f7-tone={e.tagTone}>
+                    <span className="k-f7-overview-tag" data-event={e.kind}>
                       {e.tag}
                     </span>
                     <span className="k-list-dim k-f7-overview-event-when">{e.when}</span>
@@ -133,7 +142,8 @@ export function UpdateFeed({ filters, days }: UpdateFeedProps) {
 export interface StatusCount {
   label: string;
   count: number;
-  tone: Tone;
+  /** 状態の色の鍵（colorOf の答え） */
+  color: ColorKey;
 }
 export interface StatusBarProps {
   /** 「62% 完了（72 件中 45）」 */
@@ -144,11 +154,11 @@ export interface StatusBarProps {
 /** 棒の段（幅は合計を 100 とした割合・x は前の段の幅の和）。データで決まる幅は style でなく svg の rect の属性で書く */
 function barSegments(counts: readonly StatusCount[]) {
   const total = counts.reduce((sum, c) => sum + Math.max(0, c.count), 0);
-  return counts.reduce<{ label: string; tone: StatusCount["tone"]; x: number; width: number }[]>((acc, c) => {
+  return counts.reduce<{ label: string; color: ColorKey; x: number; width: number }[]>((acc, c) => {
     const last = acc[acc.length - 1];
     const x = last ? last.x + last.width : 0;
     const width = total > 0 ? (Math.max(0, c.count) / total) * 100 : 0;
-    return [...acc, { label: c.label, tone: c.tone, x, width }];
+    return [...acc, { label: c.label, color: c.color, x, width }];
   }, []);
 }
 
@@ -162,15 +172,19 @@ export function StatusBar({ summary, counts }: StatusBarProps) {
       <div className="k-f7-overview-bar" role="img" aria-label="状態の内訳">
         <svg className="k-f7-overview-svg" viewBox="0 0 100 1" preserveAspectRatio="none" aria-hidden="true">
           {barSegments(counts).map((c) => (
-            <rect key={c.label} x={c.x} y="0" width={c.width} height="1" data-f7-tone={c.tone} />
+            <ColorRect key={c.label} color={c.color} x={c.x} width={c.width} />
           ))}
         </svg>
       </div>
       <dl className="k-f7-overview-counts">
         {counts.map((c) => (
           <div key={c.label}>
-            <dt>{c.label}</dt>
-            <dd data-f7-tone={c.tone}>{c.count}</dd>
+            <dt>
+              <ColorTag color={c.color} size="sm">
+                {c.label}
+              </ColorTag>
+            </dt>
+            <dd>{c.count}</dd>
           </div>
         ))}
       </dl>
@@ -196,7 +210,8 @@ export interface MilestoneRow {
   percent: number;
   /** 「11/30 まで ・ 残り 13 件」「10/31 終了」 */
   end: string;
-  done?: boolean;
+  /** マイルストーンの色の鍵（colorOf の答え） */
+  color: ColorKey;
   href?: string;
 }
 
@@ -212,18 +227,15 @@ export function MilestoneList({ items }: { items: readonly MilestoneRow[] }) {
             <li key={m.name}>
               <div className="k-f7-overview-milestone-head">
                 <a className="k-list-link" href={m.href ?? "#"}>
-                  {m.name}
+                  <ColorTag color={m.color} size="sm" mark="flag">
+                    {m.name}
+                  </ColorTag>
                 </a>
                 <span className="k-list-dim">{m.percent}% 完了</span>
               </div>
-              <div
-                className="k-f7-overview-meter"
-                role="img"
-                aria-label={`${m.percent}% 完了`}
-                data-f7-tone={m.done ? "success" : "indigo"}
-              >
+              <div className="k-f7-overview-meter" role="img" aria-label={`${m.percent}% 完了`}>
                 <svg className="k-f7-overview-svg" viewBox="0 0 100 1" preserveAspectRatio="none" aria-hidden="true">
-                  <rect x="0" y="0" width={clampPercent(m.percent)} height="1" />
+                  <ColorRect color={m.color} width={clampPercent(m.percent)} />
                 </svg>
               </div>
               <div className="k-list-dim">{m.end}</div>
@@ -253,7 +265,7 @@ export interface OverviewPanelsProps {
 /** 概要の本文：左に最近の更新、右に 状態・残りの量・マイルストーン・分類ごと */
 export function OverviewPanels({ feed, status, milestones }: OverviewPanelsProps) {
   return (
-    <div className="k-list-body">
+    <div className="k-list-body k-fixed-scroll">
       <section className="k-list-main" aria-labelledby="tickets-title">
         <UpdateFeed {...feed} />
       </section>

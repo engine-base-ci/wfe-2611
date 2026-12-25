@@ -3336,7 +3336,7 @@
    "list_ignores_scope": false,
    "outward_side_effects": [],
    "side_effect_ordering": null,
-   "description": "取得（approvals）— 自分が決めた AI の成果物の承認を、決めた新しい順に読む（決めと期間で絞る・取り下げられるかの印）",
+   "description": "取得（approvals）— 自分が決めた AI の成果物の承認を、決めた新しい順に読む（決め・期間・チケットで絞る・取り下げられるかの印）",
    "implementation_path": "apps/api/src/routes/approvals.ts::listApprovalHistory",
    "permission": {
     "who": "self",
@@ -3352,6 +3352,7 @@
      "decision",
      "from",
      "to",
+     "ticket_id",
      "cursor",
      "limit"
     ]
@@ -48080,7 +48081,7 @@
       "E-GRP-005",
       "E-GRP-009"
      ],
-     "trigger": "名前が無い・空・101 文字（E-GRP-001）・短い名前の形（E-GRP-003）・色が 6 つの外（E-GRP-005）・人の数（E-GRP-009）・知らない欄（strict）",
+     "trigger": "名前が無い・空・101 文字（E-GRP-001）・短い名前の形（E-GRP-003）・色が 16 の鍵の外（E-GRP-005）・人の数（E-GRP-009）・知らない欄（strict）",
      "ears_form": "UNWANTED: IF 入力の形が決まりに合わないなら、Kaname は 422 と欄ごとの理由を返し、何も書かない"
     },
     {
@@ -48274,7 +48275,7 @@
       "E-GRP-008",
       "E-GRP-009"
      ],
-     "trigger": "名前が空・101 文字（E-GRP-001）・直す欄が無い（E-GRP-004）・色が 6 つの外（E-GRP-005）・並びが 0 以下（E-GRP-008）・人の数（E-GRP-009）・短い名前／上のグループ／層など知らない欄（strict）",
+     "trigger": "名前が空・101 文字（E-GRP-001）・直す欄が無い（E-GRP-004）・色が 16 の鍵の外（E-GRP-005）・並びが 0 以下（E-GRP-008）・人の数（E-GRP-009）・短い名前／上のグループ／層など知らない欄（strict）",
      "ears_form": "UNWANTED: IF 入力の形が決まりに合わないなら、Kaname は 422 と欄ごとの理由を返し、何も書かない"
     },
     {
@@ -49915,7 +49916,7 @@
       "details": []
      },
      "errors": [],
-     "trigger": "名前が無い・空白だけ・40 字を超える・型が 7 つの外・必須が真偽でない・種別が無い・空・uuid でない・選ぶ型に選ぶ物が無い・選ばない型に選ぶ物がある・選ぶ物の名前が空・知らない欄（strict）",
+     "trigger": "名前が無い・空白だけ・40 字を超える・型が 7 つの外・必須が真偽でない・種別が無い・空・uuid でない・選ぶ型に選ぶ物が無い・選ばない型に選ぶ物がある・選ぶ物の名前が空・選ぶ物の色が 16 の鍵の外・知らない欄（strict）",
      "ears_form": "UNWANTED: IF 入力が決まりに合わないなら、Kaname は 422 と欄ごとの理由を返し、項目を足さない"
     },
     {
@@ -50137,7 +50138,7 @@
       "details": []
      },
      "errors": [],
-     "trigger": "欄が 1 つも無い・名前が空白だけか 40 字を超える・型が 7 つの外・必須が真偽でない・種別が空か uuid でない・選ぶ物が空・選ぶ物の名前が空・選ばない型に選ぶ物・選ぶ型に変えるのに選ぶ物が無い・知らない欄（strict）",
+     "trigger": "欄が 1 つも無い・名前が空白だけか 40 字を超える・型が 7 つの外・必須が真偽でない・種別が空か uuid でない・選ぶ物が空・選ぶ物の名前が空・選ぶ物の色が 16 の鍵の外・選ばない型に選ぶ物・選ぶ型に変えるのに選ぶ物が無い・知らない欄（strict）",
      "ears_form": "UNWANTED: IF 入力が決まりに合わないなら、Kaname は 422 と欄ごとの理由を返し、何も変えない"
     },
     {
@@ -55318,7 +55319,7 @@
       "details": []
      },
      "errors": [],
-     "trigger": "名前が空白だけか 40 字を超える・NUL・期日が無いか日付でない・説明が 500 字を超えるか字でない・知らない欄（strict）",
+     "trigger": "名前が空白だけか 40 字を超える・NUL・期日が無いか日付でない・説明が 500 字を超えるか字でない・色が 16 の鍵の外・知らない欄（strict）",
      "ears_form": "UNWANTED: IF 入力が決まりに合わないなら、Kaname は 422 と欄ごとの理由を返し、何も変えない"
     },
     {
@@ -55422,7 +55423,7 @@
    "implementation_path": "apps/api/src/routes/ticket_milestones.ts::createTicketMilestone",
    "permission": {
     "who": "admin",
-    "scope": "チケットのマイルストーンを直せる人（ticket_milestones の edit・既定は管理者）。1 社 200 まで・最後に足す",
+    "scope": "チケットのマイルストーンを直せる人（ticket_milestones の edit・既定は管理者）。1 社 200 まで・最後に足す・色は無ければ indigo",
     "step_up": false
    },
    "path_params": [],
@@ -55520,7 +55521,7 @@
       "details": []
      },
      "errors": [],
-     "trigger": "名前が空白だけか 40 字を超える・期日が日付でない・説明が 500 字を超える・空の体・知らない欄（strict）・:id が uuid でない",
+     "trigger": "名前が空白だけか 40 字を超える・期日が日付でない・説明が 500 字を超える・色が 16 の鍵の外・空の体・知らない欄（strict）・:id が uuid でない",
      "ears_form": "UNWANTED: IF 入力が決まりに合わないなら、Kaname は 422 と欄ごとの理由を返し、何も変えない"
     },
     {
@@ -55624,7 +55625,7 @@
    "implementation_path": "apps/api/src/routes/ticket_milestones.ts::updateTicketMilestone",
    "permission": {
     "who": "admin",
-    "scope": "同上。名前・期日・説明を直す",
+    "scope": "同上。名前・期日・説明・色を直す",
     "step_up": false
    },
    "path_params": [
@@ -57266,7 +57267,7 @@
       "details": []
      },
      "errors": [],
-     "trigger": "名前が空白だけか 20 字を超える・NUL・色が 8 つの鍵のどれでもない・名前か色が無い・知らない欄（strict）",
+     "trigger": "名前が空白だけか 20 字を超える・NUL・色が 16 の鍵のどれでもない・名前か色が無い・知らない欄（strict）",
      "ears_form": "UNWANTED: IF 入力が決まりに合わないなら、Kaname は 422 と欄ごとの理由を返し、何も変えない"
     },
     {
@@ -57468,7 +57469,7 @@
       "details": []
      },
      "errors": [],
-     "trigger": "名前が空白だけか 20 字を超える・色が 8 つの鍵のどれでもない・空の体・知らない欄（strict）・:id が uuid でない",
+     "trigger": "名前が空白だけか 20 字を超える・色が 16 の鍵のどれでもない・空の体・知らない欄（strict）・:id が uuid でない",
      "ears_form": "UNWANTED: IF 入力が決まりに合わないなら、Kaname は 422 と欄ごとの理由を返し、何も変えない"
     },
     {
@@ -58119,7 +58120,7 @@
      "errors": [
       "E-LST-001"
      ],
-     "trigger": "続きの鍵が形（base64url の 1〜200 字）には合うが、今の状態では読めない（JSON でない・中身が合わない・古い形・別の view や並びの鍵）",
+     "trigger": "続きの鍵が形（base64url の 1〜200 字）には合うが、今の状態では読めない（JSON でない・中身が合わない・古い形・別の view や並びの鍵・木の並び〈tree=true〉・ガントの行〈gantt=true〉・平らな一覧の鍵の取り違え・日ごとの読み days_from に付けた鍵）",
      "ears_form": "UNWANTED: IF 続きの鍵が形に合うのに今の状態では読めないなら、Kaname は 409 と E-LST-001 を返し、最初から読み直すよう促す"
     },
     {
@@ -58182,7 +58183,7 @@
    "list_ignores_scope": false,
    "outward_side_effects": [],
    "side_effect_ordering": null,
-   "description": "取得（tickets）— チケットの一覧を見る（自分に関わるもの・すべて・グループ・題名か番号・担当者・段・種別・取引先・完了・期限と開始の範囲・期限切れ・炎・親・期限なし・AI に任せている・自分が承認で絞る・並べる・見せる欄を足す・id を並べて引く〈ids＝uuid をコンマでつないで 100 個まで〉・追加項目で絞る・追加項目の値を足す・期限切れの印）",
+   "description": "取得（tickets）— チケットの一覧を見る（自分に関わるもの・すべて・グループ・題名か番号・担当者・段・種別・取引先・完了・期限と開始の範囲・期限切れ・炎・親・期限なし・AI に任せている・自分が承認で絞る・並べる・見せる欄を足す・id を並べて引く〈ids＝uuid をコンマでつないで 100 個まで〉・追加項目で絞る・追加項目の値を足す・親の下に子を並べた木の順で返す〈tree＝true〉・ガントの行を棒の範囲と期間つきで返す〈gantt＝true〉・日ごとの先の2件と件数を引く〈days_from＝最初の日・件数はmeta.days〉・期限切れの印）",
    "implementation_path": "apps/api/src/routes/tickets.ts::listTickets",
    "permission": {
     "who": "read",
@@ -58220,6 +58221,9 @@
      "ids",
      "cf",
      "cf_fields",
+     "tree",
+     "gantt",
+     "days_from",
      "cursor",
      "limit",
      "sort"
@@ -58227,7 +58231,7 @@
    },
    "outputs_2xx": {
     "status": 200,
-    "body": "{ data: Tickets[], meta: { next_cursor, counts? } }"
+    "body": "{ data: Tickets[], meta: { next_cursor, counts?, tree?, period?, days? } }"
    },
    "id": "EP-311",
    "feature_id": "F-004"
@@ -64492,8 +64496,8 @@
      "errors": [
       "E-PAGE-001"
      ],
-     "trigger": "@ する人・知らせる人・引用元が選べない（そのチケットを見られない人・抜けた人・止められた人・別のチケットの書き込み・消した書き込み。DB の中身で決まるので 422 にしない・欄の名前も出さない）",
-     "ears_form": "UNWANTED: IF @ する人・知らせる人・引用元が選べないなら、Kaname は 404 と E-PAGE-001 を返し、在るかを漏らさず何も書かない"
+     "trigger": "@ する人・引用元が選べない（そのチケットを見られない人・抜けた人・止められた人・別のチケットの書き込み・消した書き込み。DB の中身で決まるので 422 にしない・欄の名前も出さない）",
+     "ears_form": "UNWANTED: IF @ する人・引用元が選べないなら、Kaname は 404 と E-PAGE-001 を返し、在るかを漏らさず何も書かない"
     },
     {
      "status": 409,
@@ -64695,7 +64699,7 @@
     "EVENT-DRIVEN: WHEN POST /api/v1/tickets/:id/messages が「スレッドに書く・@ を付ける」として呼ばれたとき THEN Kaname は「@ の相手に知らせる」を行い 2xx を返す",
     "UNWANTED: IF セッションが無いか失効しているなら、Kaname は 401 を返し入り直しを促す（発行済みトークンの期限に頼らない）",
     "UNWANTED: IF 段を変えられない人が段の欄を付けて書いたなら、Kaname は 403 を返し、書き込みも段も残さない",
-    "UNWANTED: IF @ する人・知らせる人・引用元が選べないなら、Kaname は 404 と E-PAGE-001 を返し、在るかを漏らさず何も書かない",
+    "UNWANTED: IF @ する人・引用元が選べないなら、Kaname は 404 と E-PAGE-001 を返し、在るかを漏らさず何も書かない",
     "UNWANTED: IF AI が動いている間か承認待ちの間に段を変えて書こうとしたら、Kaname は 409 と E-CONF-030 を返し、書き込みも残さない",
     "UNWANTED: IF 本文が無い・空・空白だけなら、Kaname は 422 と E-VAL-027 と欄 body の明細を返し、書き込みも受け箱の行も作らない",
     "UNWANTED: IF 指した段が無いか見えないなら、Kaname は 404 を返し、在るかを漏らさず何も書かない",

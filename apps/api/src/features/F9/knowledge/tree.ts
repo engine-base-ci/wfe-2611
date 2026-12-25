@@ -15,8 +15,6 @@ import { countReview } from "./tree-parts/review-count.js";
 
 /** 木で返すノード（フォルダとページの合計）の上限 */
 export const TREE_MAX = 5000;
-const TONES = ["teal", "plum", "amber"] as const;
-type Tone = (typeof TONES)[number];
 
 /** フォルダの読み行 */
 export interface FolderRow {
@@ -41,7 +39,8 @@ interface GroupInfo {
   readonly id: string;
   readonly name: string;
   readonly code: string | null;
-  readonly idx: number;
+  /** 色の鍵（色を選んでいなければ null） */
+  readonly color_key: string | null;
   readonly mine: boolean;
   readonly writable: boolean;
   readonly manager: boolean;
@@ -54,23 +53,22 @@ interface Basis {
   readonly groups: readonly GroupInfo[];
 }
 
-/** ① 今の人の棚の材料（1 文）。グループの番号は会社の中の作った順（消したグループも数える＝色が人やグループの消しで変わらない） */
+/** ① 今の人の棚の材料（1 文）。グループは会社の中の作った順。色は設定で選んだ鍵 scopes.color（K-1626） */
 const BASIS_SQL = `with gs as (
-  select s.id, s.name, nullif(s.ticket_prefix, '') as code, s.deleted_at,
-         (row_number() over (order by s.created_at, s.id) - 1)::int as idx
-    from scopes s where s.tenant_id = app.tenant_id() and s.parent_id is not null
+  select s.id, s.name, nullif(s.ticket_prefix, '') as code, s.color, s.created_at
+    from scopes s where s.tenant_id = app.tenant_id() and s.parent_id is not null and s.deleted_at is null
 ), mine as (select unnest(app.kn_my_groups()) as id)
 select (select t.name from tenants t where t.id = app.tenant_id()) as company_name,
        app.kn_company_scope() as company_scope,
        coalesce(app.kn_shelf_writable(app.kn_company_scope(), false, null), false) as company_writable,
        coalesce(app.is_admin(app.user_id()), false) as is_admin,
        coalesce((select json_agg(json_build_object(
-                  'id', g.id, 'name', g.name, 'code', g.code, 'idx', g.idx,
+                  'id', g.id, 'name', g.name, 'code', g.code, 'color_key', g.color,
                   'mine', g.id in (select id from mine),
                   'writable', g.id in (select id from mine) and app.kn_shelf_writable(g.id, false, null),
                   'manager', g.id in (select id from mine) and app.kn_group_manager(app.user_id(), g.id))
-                  order by g.idx)
-                 from gs g where g.deleted_at is null), '[]'::json) as groups`;
+                  order by g.created_at, g.id)
+                 from gs g), '[]'::json) as groups`;
 
 /** 棚の条件：会社の棚か入っているグループ（自分の棚でない）・または自分が持ち主の自分の棚 */
 const SHELF_WHERE = `x.tenant_id = app.tenant_id() and x.deleted_at is null
@@ -122,7 +120,6 @@ export function buildNodes(folders: readonly FolderRow[], pages: readonly PageRo
   return at(null);
 }
 
-const toneOf = (idx: number): Tone => TONES[((idx % 3) + 3) % 3]!;
 const kindOf = (e: unknown): string => (e instanceof Error ? e.name : typeof e);
 
 interface Loaded {
@@ -162,14 +159,14 @@ function toTree(l: Loaded): Record<string, unknown> {
   const { basis } = l;
   const pick = (f: (r: { scope_id: string; is_personal: boolean }) => boolean) =>
     buildNodes(l.folders.filter(f), l.pages.filter(f), l.marks);
-  const idxOf = new Map(basis.groups.map((g) => [g.id, g.idx]));
+  const colorKeyOf = new Map(basis.groups.map((g) => [g.id, g.color_key]));
   const mine = basis.groups
     .filter((g) => g.mine)
     .map((g) => ({
       id: g.id,
       name: g.name,
       code: g.code,
-      tone: toneOf(g.idx),
+      color_key: g.color_key,
       shared: false,
       nodes: pick((r) => !r.is_personal && r.scope_id === g.id),
     }));
@@ -177,7 +174,7 @@ function toTree(l: Loaded): Record<string, unknown> {
     id: s.group_id,
     name: s.group_name,
     code: s.group_code,
-    tone: toneOf(idxOf.get(s.group_id) ?? 0),
+    color_key: colorKeyOf.get(s.group_id) ?? null,
     shared: true,
     nodes: buildNodes(s.folders, s.pages, l.marks),
   }));

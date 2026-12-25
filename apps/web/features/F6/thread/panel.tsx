@@ -3,7 +3,7 @@
 //   口を呼ぶのは use-timeline.ts（器）だけ。ここは器の値を部品 views.tsx に渡して描く入れ物。
 //   頁（layout が page）はパネルのタブ「やり取り」（開いたときの今いるタブ）「〈名〉のAI」。窓（layout が side）はパネルが無く、
 //   本文の下の区画 TalkSection にやり取りを出す（先読みは詳細と同時・F6.usePrefetchTalk）。
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Loading } from "@/components/k";
 import type { SlotTicket } from "@/features/F4/create-ticket/detail-slots";
 import { makeChangeCtx } from "@/features/F4/thread-lines/change-ctx";
@@ -16,6 +16,7 @@ import { FromMessageAction } from "./from-message";
 import { MessageMenu } from "./message-menu";
 import { readOrder, writeOrder } from "./order";
 import { quoteOf, toItems, type QuoteRef } from "./to-items";
+import { useMeId } from "./use-post";
 import { useRunList, useTimeline } from "./use-timeline";
 import { Post, TalkJump, TalkTabs, ThreadEmpty, ThreadFailed, ThreadFilters, ThreadList, type Order } from "./views";
 
@@ -79,25 +80,36 @@ function TalkThread({
   active: boolean;
 }): ReactNode {
   const runs = useRunList(ticket.id);
+  const meId = useMeId();
   const [order, setOrder] = useState<Order>(readOrder);
   const [runLogOpen, setRunLogOpen] = useState(false);
   const openRun = useCallback(() => setRunLogOpen(true), []);
   // 追加項目の名前は詳細の答え（K-560）の fields から引く（文のために口を足さない・K-574）
   const fields = ticket.detail["fields"];
   const changeCtx = useMemo(() => makeChangeCtx(fields), [fields]);
-  const items = useMemo(() => toItems(tl.items ?? [], openRun, changeCtx), [tl.items, openRun, changeCtx]);
+  const items = useMemo(() => toItems(tl.items ?? [], openRun, changeCtx, meId), [tl.items, openRun, changeCtx, meId]);
   const rowById = useMemo(() => new Map((tl.items ?? []).map((r) => [r.id, r])), [tl.items]);
   const ready = tl.items !== null;
   const seen = tl.seen;
   useEffect(() => {
     if (active && ready) seen();
   }, [active, ready, seen]);
+  // 窓は時系列の箱に高さの上限がある（K-1720）。古い順では最初の 1 回だけ、いちばん下（新しい書き込み）を見せて開く
+  const boxRef = useRef<HTMLDivElement>(null);
+  const opened = useRef(false);
+  const windowed = ticket.layout !== "page";
+  useLayoutEffect(() => {
+    if (!windowed || !ready || opened.current) return;
+    opened.current = true;
+    const flow = boxRef.current?.querySelector(".k-talk-thread");
+    if (flow && order === "asc") flow.scrollTop = flow.scrollHeight;
+  }, [windowed, ready, order]);
   const pickOrder = (o: Order) => {
     setOrder(o);
     writeOrder(o);
   };
   return (
-    <div className="k-talk" id="ticket-talk">
+    <div className="k-talk" id="ticket-talk" ref={boxRef}>
       <ThreadFilters
         active={tl.filter}
         {...(tl.meta?.mine_count ? { mineCount: tl.meta.mine_count } : {})}

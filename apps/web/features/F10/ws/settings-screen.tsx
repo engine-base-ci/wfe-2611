@@ -1,5 +1,5 @@
 "use client";
-// 設定（K-831・画面 company-settings・道 /settings/company）。外枠（TicketShell）の中に、ワークスペースの管理の頭（WsHead）・第 2 ナビ（WsSub）・本文（SettingsPage）。
+// 設定（K-831・画面 company-settings・道 /settings/company）。外枠（TicketShell）の中に、ワークスペースの管理の枠（AdminFrame：頭と第 2 ナビ）・本文（SettingsPage）。
 //   口：getWorkspaceSettings（K-827）を 1 回読む。名前は updateWorkspace（K-827）・ロゴは uploadWorkspaceLogo（K-828・multipart）・
 //   誰ができるかは updateWorkspacePermissions（K-829・本人確認の取り直し）。書いた答えで差し替え、読み直さない。
 //   押せるかは口の答えの access で決める（役で決めない・D-154.83）。閲覧のみ（依頼する側）は役で先に止める（口 0 回）。口の 403 も同じ「権限なし」
@@ -12,10 +12,9 @@ import { call, type CallErr } from "@/lib/api/call";
 import { useMyRoles } from "@/lib/auth/role";
 import { StepUp } from "@/features/F1/security/step-up";
 import { ShellFrame } from "@/features/F4/create-ticket/shell-host";
-import { WsHead, WsSub } from "@/features/F10/invite/views";
 import { PlanRow } from "@/features/F12/billing/plan-row";
 import { usePlans } from "@/features/F12/billing/use-plans";
-import { AdminHead } from "./admin-head";
+import { AdminFrame } from "./admin-frame";
 import { SettingsLoading, SettingsPage } from "./settings";
 import { useCancelDeletion } from "./delete-flow";
 import { SETTINGS_DIALOGS, openable, useOpenDialog } from "./settings-dialogs";
@@ -24,7 +23,6 @@ import {
   LOGO_TOO_BIG,
   cleanName,
   clockText,
-  initialOf,
   nameProblem,
   noteText,
   toWhoRows,
@@ -36,6 +34,7 @@ import {
   type SettingsAnswer,
 } from "./settings-shape";
 import { deletingOf } from "./use-deletion";
+import { usePatchCompany } from "./use-company-name";
 import { SCREEN, SettingsLoadError, usePatchSettings, useSettings } from "./use-settings";
 
 const SAVE_FAILED = "保存できませんでした。もう一度、入れ直してください";
@@ -45,8 +44,6 @@ const CRUMBS = [{ label: "ワークスペースの管理", disabled: true }, { l
 const NO_SETTINGS_ROLE = "R4";
 /** 管理者の役。設定の答えの前に「あなたは管理者」と管理者の第 2 ナビを出してよい役（K-1405） */
 const ADMIN_ROLE = "R1";
-/** 第 2 ナビの項目（読み込み中も読み終わった後も同じ） */
-const SUB_ITEMS = { members: { href: "/members" } };
 const noop = () => undefined;
 
 type PermBody = Partial<Record<PermKey, PermValue>>;
@@ -81,11 +78,9 @@ function Denied() {
 function LoadingFrame({ admin }: { admin: boolean }) {
   return (
     <Frame>
-      <AdminHead known={admin} />
-      <div className="k-me-wrap">
-        {admin ? <WsSub active="settings" items={SUB_ITEMS} /> : null}
+      <AdminFrame active="settings" known={admin}>
         <SettingsLoading />
-      </div>
+      </AdminFrame>
     </Frame>
   );
 }
@@ -97,6 +92,7 @@ export function SettingsScreen() {
   // プランの読み（K-962）を設定の読みと同時に始める（同じ鍵を PlanRow が読む・閲覧のみの役では呼ばない）
   usePlans(roles !== undefined && !blocked);
   const patch = usePatchSettings();
+  const patchCompany = usePatchCompany();
   const dialogs = useOpenDialog();
   const [denied, setDenied] = useState(false);
   const [name, setName] = useState<NameView>({});
@@ -150,6 +146,7 @@ export function SettingsScreen() {
         const ws = (r.data as unknown as { workspace?: Partial<SettingsAnswer["workspace"]> }).workspace;
         savedName.current = { from: data.workspace.name, to: ws?.name ?? next };
         patch((a) => withWorkspace(a, ws ?? { name: next }));
+        patchCompany({ name: ws?.name ?? next });
         setName({ status: "saved", at: clockText(new Date()) });
       } else if (r.kind === "forbidden") setDenied(true);
       else if (r.kind === "invalid") setName({ error: r.fields["name"] ?? r.message ?? SAVE_FAILED });
@@ -173,7 +170,10 @@ export function SettingsScreen() {
       const r = await call("uploadWorkspaceLogo", { form, screenId: SCREEN });
       if (r.ok) {
         const logo = (r.data as unknown as { logo?: SettingsAnswer["workspace"]["logo"] }).logo;
-        if (logo) patch((a) => withLogo(a, logo));
+        if (logo) {
+          patch((a) => withLogo(a, logo));
+          if (logo.kind === "image" && logo.url) patchCompany({ logo_url: logo.url });
+        }
       } else if (r.kind === "forbidden") setDenied(true);
       else setLogoNotice(failText(r));
     } catch {
@@ -229,13 +229,10 @@ export function SettingsScreen() {
   const deleting = deletingOf(data);
   return (
     <Frame>
-      <WsHead name={company} initial={initialOf(company)} />
-      <div className="k-me-wrap">
-        <WsSub active="settings" items={SUB_ITEMS} />
+      <AdminFrame active="settings" company={company}>
         <SettingsPage
           s={{
             name: company,
-            initial: initialOf(company),
             logo: data.workspace.logo.kind,
             ...(name.status ? { nameStatus: name.status } : {}),
             ...(name.at ? { nameSavedAt: name.at } : {}),
@@ -261,7 +258,7 @@ export function SettingsScreen() {
           cancelBusy={cancelFlow.busy}
           {...(cancelFlow.notice ? { cancelNotice: cancelFlow.notice } : {})}
         />
-      </div>
+      </AdminFrame>
       {Dialog ? (
         <Dialog open onClose={dialogs.close} settings={data} reload={reload} onDenied={() => setDenied(true)} />
       ) : null}

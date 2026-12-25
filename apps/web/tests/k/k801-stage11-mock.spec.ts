@@ -46,7 +46,10 @@ const OWNER: Record<string, string> = {
   "md-self": "K-819",
   "md-suspended": "K-819",
   "md-failed": "K-819",
-  "md-move": "K-820",
+  "md-edit": "K-1702", // メンバーの詳細の作り直し（T-67）：「グループを移す」の小窓 md-move は、その場の編集に替えて外した
+  "md-out": "K-1702",
+  "md-out-main": "K-1702",
+  "md-company": "K-1702",
   "md-also": "K-820",
   "md-suspend": "K-821",
   "md-resume": "K-821",
@@ -168,10 +171,10 @@ const overflowX = (page: Page) =>
 
 // ---- ファイルの突き合わせ（ブラウザ不要） ----
 
-test("K801-MK-001 下絵の状態は 76 個（段 11 の 63＋K-1524 の 12＋K-1566 の 1）で、持ち主の表と余りも欠けも重なりも無く同じ。ticket と leaf は同じ K-番号で、K-0 の字が無い", () => {
+test("K801-MK-001 下絵の状態は 79 個（段 11 の 62＋K-1524 の 12＋K-1566 の 1＋K-1702 の 4）で、持ち主の表と余りも欠けも重なりも無く同じ。ticket と leaf は同じ K-番号で、K-0 の字が無い", () => {
   const got = entries();
   const ids = got.map((e) => e.id);
-  expect(ids.length).toBe(76);
+  expect(ids.length).toBe(79);
   expect(new Set(ids).size, "同じ id が 2 つある").toBe(ids.length);
   expect([...ids].sort()).toEqual([...IDS].sort());
   for (const e of got) {
@@ -362,12 +365,12 @@ test("K801-UI-005 メンバー（mb-role-menu）：役割の選ぶ欄は 管理�
   await expect(self.locator(".k-f10m-role-why")).toContainText("自分では変えられません");
 });
 
-test("K801-UI-006 メンバーの 1 人（md-view）：区画は グループと役割・担当しているもの・分身・ログイン・最近の記録 の 5 つで、「できること」の欄も「取引先」の行も無い。2 段階認証を戻す（md-2fa-reset）は押せない形で、確かめの小窓は開かない", async ({
+test("K801-UI-006 メンバーの 1 人（md-view）：区画は 所属しているグループ・担当しているチケット・分身・ログイン・最近の記録 の 5 つで、「できること」の欄も「取引先」の行も無い。2 段階認証を戻す（md-2fa-reset）は押せない形で、確かめの小窓は開かない", async ({
   page,
 }) => {
   await guard(page);
   await openState(page, "md-view", 1440);
-  for (const name of ["グループと役割", "担当しているもの", "分身", "ログイン", "最近の記録"]) {
+  for (const name of ["所属しているグループ", "担当しているチケット", "分身", "ログイン", "最近の記録"]) {
     await expect(page.getByRole("heading", { name, exact: true }), name).toBeVisible();
   }
   await expect(page.getByRole("heading", { name: "できること", exact: true })).toHaveCount(0);

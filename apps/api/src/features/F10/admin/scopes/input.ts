@@ -1,11 +1,9 @@
 // グループの口（K-802 createScope・K-804 updateScope）が共に使う入力の整えと答えの鍵。
 //   入口（contract/op.ts）が先に全角を半角にし前後の空白を落とし、契約の VALUE_RANGES で形を確かめる。ここは整えた後の値の後ろ盾。
+import { isColorKey, type ColorKey } from "@kaname/contracts";
 
-/** 色：画面のトークンの tone の鍵（--k-d-*）をそのまま保存する。画面の字は 青緑・赤紫・藍・黄土・朱・若草 */
-export const COLORS = ["teal", "plum", "indigo", "amber", "coral", "sage"] as const;
-export type ScopeColor = (typeof COLORS)[number];
 /** 色を送らないときの色（画面 K-805 の既定と同じ青緑） */
-export const DEFAULT_COLOR: ScopeColor = "teal";
+export const DEFAULT_COLOR: ColorKey = "teal";
 /** 名前の長さ・1 つの会社のグループの数（D-154.8）・一度に選べる人の数 */
 export const LIMITS = { nameMax: 100, groups: 200, managers: 10, members: 50 } as const;
 /** 短い名前（チケットの番号の頭）：英大文字で始まる英大文字と数字の 1〜8 文字。T だけは頭が空のグループのチケット T-n と重なるので使えない */
@@ -43,10 +41,10 @@ export function cleanPrefix(v: unknown): string | null {
   return PREFIX_PATTERN.test(s) && s !== RESERVED_PREFIX ? s : null;
 }
 
-/** 色：6 つのどれか。送らなければ既定。合わなければ null */
-export function cleanColor(v: unknown): ScopeColor | null {
+/** 色：選べる色 16 の鍵のどれか（契約の COLOR_KEYS・K-1626）。送らなければ既定。合わなければ null */
+export function cleanColor(v: unknown): ColorKey | null {
   if (v === undefined || v === null) return DEFAULT_COLOR;
-  return typeof v === "string" && (COLORS as readonly string[]).includes(v) ? (v as ScopeColor) : null;
+  return isColorKey(v) ? v : null;
 }
 
 /** 人の id の並び：送らなければ空。文字列の並びで上限の内でなければ null */

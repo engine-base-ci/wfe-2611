@@ -52,7 +52,7 @@ const tab = (page: Page, name: RegExp) =>
   panel(page).getByRole("navigation", { name: "パネルのタブ" }).getByRole("button", { name });
 /** 書く欄の「状態 ▾」のメニューの項目（書く欄の部品は前のまま） */
 const stageItem = (page: Page, key: string) =>
-  page.getByRole("menuitem").filter({ has: page.locator(`.k-detail-stage[data-stage="${key}"]`) });
+  page.getByRole("menuitem").filter({ has: page.locator(`[data-stage="${key}"]`) });
 const composer = (page: Page) => panel(page).getByRole("textbox", { name: "書き込み", exact: true });
 const sendBtn = (page: Page) => panel(page).getByRole("button", { name: "書き込む", exact: true });
 const logSec = (page: Page) => page.locator("section:has(#sec-decisions)").first();
@@ -153,19 +153,13 @@ test.describe.serial("通し：自分でやるチケットを進めて、話し�
     await expect(panel(page)).toContainText(MSG.stageLine);
   });
 
-  test("K399-T1-002 やり取りで @ して、知らせる人にも同僚を足して書く：一覧の下に出る・DB に kind post が 1 つ（mentions に同僚）・同僚の受け箱にちょうど 1 通（@ と知らせる人の両方でも 1 通）・自分には 0", async () => {
+  test("K399-T1-002 やり取りで同僚を @ して書く：一覧の下に出る・DB に kind post が 1 つ（mentions に同僚）・同僚の受け箱にちょうど 1 通・自分には 0", async () => {
     postAt = await dbNow();
     await openTalk(page);
     await composer(page).fill("宛名を確かめます @同僚");
     await panel(page)
       .getByRole("option", { name: /同僚 七/ })
       .click();
-    // 知らせる人にも同僚を足す（最初の知らせる人は担当者と承認する人＝本人なので外れている）
-    await panel(page).getByRole("button", { name: "知らせる人を足す" }).click();
-    const pick = page.getByRole("dialog", { name: "知らせる人を選ぶ" });
-    await pick.getByRole("checkbox", { name: /同僚 七/ }).check();
-    await pick.getByRole("button", { name: "閉じる" }).click();
-    await expect(panel(page).getByRole("list", { name: "知らせる人" })).toContainText("同僚 七");
     const res = page.waitForResponse(
       (r) => r.request().method() === "POST" && /\/api\/v1\/tickets\/[^/]+\/messages$/.test(new URL(r.url()).pathname),
     );
@@ -178,7 +172,7 @@ test.describe.serial("通し：自分でやるチケットを進めて、話し�
     expect(posts).toHaveLength(1);
     expect(posts[0]!.mentions).toEqual([mate.memberId]);
     expect(posts[0]!.author).toBe(me.memberId);
-    await expect.poll(() => noticesFor(mate.memberId, postAt), "@ と知らせる人の両方でも 1 通").toBe(1);
+    await expect.poll(() => noticesFor(mate.memberId, postAt), "@ した人に 1 通").toBe(1);
     expect(await noticesFor(me.memberId, postAt), "自分には知らせない").toBe(0);
   });
 

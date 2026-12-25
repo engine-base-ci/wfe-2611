@@ -1,0 +1,58 @@
+/* 色の選び（color-pick.tsx・K-1625・D-192.13）。丸そのものの色と大きさは color-tag.css の .k-color-swatch。
+   値は正本 04_design/DESIGN-kaname.md の部品 color-pick-list・color-swatch-ring・color-swatch-ring-gap だけ。
+   1 行 8 つの 2 段。狭い幅では折り返す */
+.k-color-pick {
+  display: grid;
+  gap: var(--k-s-sm);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.k-color-pick > legend {
+  padding: 0;
+  margin-bottom: var(--k-s-xs);
+}
+.k-color-pick-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--k-c-color-pick-list-gap);
+  max-width: var(--k-c-color-pick-list-max-width);
+}
+.k-color-pick-item {
+  position: relative;
+  display: grid;
+  cursor: pointer;
+}
+/* 押す的は丸いっぱいの本物のラジオ（見せるのは下の丸） */
+.k-color-pick-item input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.k-color-pick-item svg {
+  visibility: hidden;
+}
+.k-color-pick-item:has(input:checked) svg {
+  visibility: visible;
+}
+.k-color-pick-item:has(input:checked) .k-color-swatch,
+.k-color-pick-item:has(input:focus-visible) .k-color-swatch {
+  outline: var(--k-c-color-swatch-ring-border);
+  outline-offset: var(--k-c-color-swatch-ring-gap-width);
+}
+.k-color-pick-now {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--k-s-sm);
+  min-width: 0;
+  margin: 0;
+  font-size: var(--k-text-body-sm);
+  line-height: var(--k-lh-body);
+  color: var(--k-on-surface-variant);
+}

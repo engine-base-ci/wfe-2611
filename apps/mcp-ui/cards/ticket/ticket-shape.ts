@@ -1,6 +1,8 @@
 // K-1520 Claude の中のカード「1 本を確かめる」：道具の答え（get_ticket・run_get）→ カードの値・押せるか・会話に送る字。
 //   純粋な関数だけ（画面・器を持たない）。読み分けは K-1519 の outcomeOf だけを使い、ここでは data の取り出しと forbidden → error の寄せだけを足す。
 //   日付は日本の時刻（Asia/Tokyo）。字の正本は TICKET_TEXT の 1 か所。
+import { colorOf, type ColorKey } from "@/components/k/color-of";
+import { colorRef } from "../list/model";
 import { outcomeOf, type ToolResultLike } from "../../lib/outcome";
 
 export type ToolReply = ToolResultLike;
@@ -18,6 +20,8 @@ export interface TicketView {
   title: string;
   stageKey: string | null;
   stageName: string;
+  /** 状態の色の鍵（会社の状態のマスタの color_key・K-1623） */
+  stageColor: ColorKey;
   assignee: string;
   due: string;
   late: boolean;
@@ -160,6 +164,7 @@ export function shapeTicket(data: unknown, now: Date): TicketView | null {
     title,
     stageKey,
     stageName: (stage ? str(stage["name"]) : null) ?? TICKET_TEXT.noStage,
+    stageColor: colorOf(colorRef(stage)),
     assignee: assignee ?? TICKET_TEXT.noValue,
     due,
     late,

@@ -1,12 +1,12 @@
 "use client";
 // 段 7 のやり取り（右のパネルのタブ「やり取り」・キャンバス TdTalk）の見た目の部品。下絵（K-66 の切る段・/dev/mock/f6）で並べる。 口はまだつながない（読む・書く・直す・消す・☆ の口は K-383〜K-386、画面の結線は K-392〜K-394）。ここは値を受け取って描くだけ。
-//   代表の答え（2026-11-20）：⑧ 読める人は書ける（閲覧のみも書く欄が出る・段は変えられない）／⑨ 知らせる人の欄を残す（最初から担当者と承認する人・候補は見られる人だけ）／ ⑬「新しい」の印とタブの数を出す／⑩ 直した印／⑪ 消した跡の 1 行／⑫ ☆ は数を出す／⑭ 完了したチケットにも書ける／⑮ 小さな決めは勧めのとおり まだの物（担当 ▾・📎）は隠さず、押せない形で出す（D-145.9）
-import { Paperclip } from "lucide-react";
+//   代表の答え（2026-11-20）：⑧ 読める人は書ける（閲覧のみも書く欄が出る・段は変えられない）／⑨ @ の候補は見られる人だけ（知らせる人の欄は K-1710 で無くした・担当者と承認する人には自動で知らせる）／ ⑬「新しい」の印とタブの数を出す／⑩ 直した印／⑪ 消した跡の 1 行／⑫ ☆ は数を出す／⑭ 完了したチケットにも書ける／⑮ 小さな決めは勧めのとおり まだの物（担当 ▾・📎）は隠さず、押せない形で出す（D-145.9）
+import { ArrowUp, AtSign, Paperclip } from "lucide-react";
 import { Fragment, type ChangeEvent, type KeyboardEvent, type ReactNode, type Ref } from "react";
 import { Button, Callout, Confirm, Menu, MenuItem, MenuPopup, MenuTrigger, TextArea, TextField } from "@/components/k";
 import { InertButton } from "@/features/F4/create-ticket/detail-head";
 import { TicketAiTabButtonSlot } from "@/features/F5/more/slots";
-import { STAGES, StageTag, type StageView } from "@/features/F6/progress/views";
+import { STAGE_CHOICES, StageSelect, type StageChoice } from "./stage-select";
 import "./thread.css";
 
 export type Tone = "lavender" | "indigo" | "teal";
@@ -154,7 +154,8 @@ export type ThreadItem =
   | { kind: "day"; label: string }
   | { kind: "post"; post: PostView }
   | { kind: "editing"; post: PostView; text: string }
-  | { kind: "line"; who: Person; text: ReactNode; time: string }
+  /** own：見ている人がした更新（右に寄せる・K-1720） */
+  | { kind: "line"; who: Person; text: ReactNode; time: string; own?: boolean }
   | { kind: "run"; title: ReactNode; meta: string; result: string; onOpen?: () => void }
   /** 段 10 などが作った 1 行をそのまま描く（K-702） */
   | { kind: "node"; node: ReactNode };
@@ -367,13 +368,15 @@ export function EditingPost({
   );
 }
 
-/** 変更だけの記録・消した跡の小さな 1 行 */
-export function Line({ who, text, time }: { who: Person; text: ReactNode; time: string }) {
+/** 変更だけの記録・消した跡の小さな 1 行。書き込みと同じ寄せ方（own＝見ている人がした更新は右・ほかは左・K-1720） */
+export function Line({ who, text, time, own }: { who: Person; text: ReactNode; time: string; own?: boolean }) {
   return (
-    <div className="k-talk-line">
+    <div className="k-talk-line" data-own={own || undefined}>
       <Avatar who={who} small glyph="css" />
-      <span>{text}</span>
-      <time className="k-talk-sub">{time}</time>
+      <span className="k-talk-line-text">
+        <span>{text}</span>
+        <time className="k-talk-sub">{time}</time>
+      </span>
     </div>
   );
 }
@@ -485,7 +488,7 @@ export function ThreadList({
             case "editing":
               return <EditingPost key={i} post={it.post} text={it.text} />;
             case "line":
-              return <Line key={i} who={it.who} text={it.text} time={it.time} />;
+              return <Line key={i} who={it.who} text={it.text} time={it.time} own={it.own ?? false} />;
             case "run":
               return <RunCard key={i} title={it.title} meta={it.meta} result={it.result} onOpen={it.onOpen} />;
             case "node":
@@ -523,13 +526,10 @@ export function ThreadFailed({ onRetry }: { onRetry?: () => void }) {
   );
 }
 
-export const STAGE_CHOICES = ["変えない", "未着手", "作業中", "保留…"] as const;
-export type StageChoice = (typeof STAGE_CHOICES)[number];
+export { STAGE_CHOICES, StageSelect, type StageChoice };
 
 export interface ComposerProps {
   text?: string;
-  /** 知らせる人（最初から担当者と承認する人。自分は入れない）。名前の並びだけでも、id つきの並びでも受ける */
-  notify?: readonly (string | { id: string; name: string })[];
   /** 書き込みと一緒に変える段（「状態 ▾」）。保留…を選ぶと理由と再開の条件の欄が開く */
   stage?: StageChoice;
   /** 状態 ▾ を押せない（仕組みの段の間・完了・閲覧のみ） */
@@ -547,9 +547,9 @@ export interface ComposerProps {
   onText?: (s: string) => void;
   textareaRef?: Ref<HTMLTextAreaElement>;
   onKeyDown?: (e: KeyboardEvent<HTMLTextAreaElement>) => void;
-  onRemoveNotify?: (id: string) => void;
-  onAddNotify?: () => void;
   onSend?: () => void;
+  /** 「@」のボタンを押したとき（打つ所に @ を入れて候補を開く） */
+  onAt?: () => void;
   sendDisabled?: boolean;
   /** あれば「送れませんでした」の既定の字の代わりに出す */
   error?: string;
@@ -562,57 +562,6 @@ export interface ComposerProps {
   stageSlot?: ReactNode;
   /** あれば保留の 2 つの欄の代わりに置く */
   holdSlot?: ReactNode;
-}
-
-const STAGE_OF: Record<Exclude<StageChoice, "変えない">, StageView> = {
-  未着手: STAGES.todo,
-  作業中: STAGES.doing,
-  "保留…": STAGES.hold,
-};
-
-export function StageSelect({
-  stage,
-  locked,
-  open,
-  onPick,
-  disabledChoices,
-  busy,
-}: {
-  stage: StageChoice;
-  locked?: boolean;
-  open?: boolean;
-  onPick?: (c: StageChoice) => void;
-  /** 選べない項目（押せない形） */
-  disabledChoices?: readonly StageChoice[];
-  /** 送っている間（開く手を止める） */
-  busy?: boolean;
-}) {
-  if (locked)
-    return (
-      <InertButton size="sm" label="状態 変えない（変えられません）">
-        状態 変えない ▾
-      </InertButton>
-    );
-  // 選ぶ物は頭の段の札と同じ色つきの札（代表の直し 2026-11-20）。「変えない」だけは字
-  return (
-    <Menu defaultOpen={open ?? false}>
-      <MenuTrigger className="k-talk-stage-btn" label={`状態 ${stage}`} disabled={busy ?? false}>
-        状態 {stage === "変えない" ? <b>変えない</b> : <StageTag stage={STAGE_OF[stage]} />} ▾
-      </MenuTrigger>
-      <MenuPopup align="start" className="k-talk-menu">
-        {STAGE_CHOICES.map((c) => {
-          const off = disabledChoices?.includes(c) ?? false;
-          return (
-            <MenuItem key={c} className="k-talk-stage-item" disabled={off} onSelect={() => onPick?.(c)}>
-              {c === "変えない" ? "変えない" : <StageTag stage={STAGE_OF[c]} />}
-              {c === stage ? <span aria-label="選んでいる">✓</span> : null}
-              {c === "保留…" && !off ? <span className="k-talk-sub">理由を書く</span> : null}
-            </MenuItem>
-          );
-        })}
-      </MenuPopup>
-    </Menu>
-  );
 }
 
 /** 保留の 2 つの欄（理由・再開の条件） */
@@ -653,10 +602,10 @@ export function HoldFields({
   );
 }
 
-/** 下の書く欄。@ で人を呼ぶ・知らせる人・状態 ▾・担当 ▾ と 📎 は押せない形・書き込む */
+/** 下の書く欄（チャットの入力の形・K-1720）：角の丸い 1 つの箱に、打つ所と道具の行（クリップ・@・状態 ▾・担当 ▾）と丸い送信ボタン。
+ *  クリップと担当 ▾ は押せない形。Enter は改行のまま（送るのはボタンだけ）。字が増えると箱が伸び、上限の先は打つ所の中だけがスクロールする */
 export function Composer({
   text = "",
-  notify = [],
   stage = "変えない",
   stageLocked,
   stageOpen,
@@ -667,9 +616,8 @@ export function Composer({
   onText,
   textareaRef,
   onKeyDown,
-  onRemoveNotify,
-  onAddNotify,
   onSend,
+  onAt,
   sendDisabled,
   error,
   quote,
@@ -678,7 +626,6 @@ export function Composer({
   stageSlot,
   holdSlot,
 }: ComposerProps) {
-  const who = notify.map((n) => (typeof n === "string" ? { id: n, name: n } : n));
   const failText = error ?? (failed ? "送れませんでした。もう一度お試しください（書いた字は残っています）" : null);
   return (
     <div className="k-talk-composer">
@@ -697,46 +644,40 @@ export function Composer({
             ? { value, onChange: (e: ChangeEvent<HTMLTextAreaElement>) => onText?.(e.target.value) }
             : { defaultValue: text })}
         />
-        <div className="k-talk-tools">
-          {stageSlot ?? (
-            <StageSelect
-              stage={stage}
-              {...(stageLocked ? { locked: true } : {})}
-              {...(stageOpen ? { open: true } : {})}
-            />
-          )}
-          <InertButton size="sm" label="担当 変えない（まだ使えません）">
-            担当 変えない ▾
-          </InertButton>
-          <InertButton size="sm" label="ファイルを添える（まだ使えません）">
-            <Paperclip size={13} aria-hidden="true" />
-          </InertButton>
+        <div className="k-talk-bar">
+          <div className="k-talk-tools">
+            <InertButton size="sm" className="k-talk-icon" label="ファイルを添える（まだ使えません）">
+              <Paperclip size={18} aria-hidden="true" />
+            </InertButton>
+            <Button variant="ghost" size="sm" className="k-talk-icon" aria-label="人を呼ぶ" onClick={onAt}>
+              <AtSign size={18} aria-hidden="true" />
+            </Button>
+            {stageSlot ?? (
+              <StageSelect
+                stage={stage}
+                {...(stageLocked ? { locked: true } : {})}
+                {...(stageOpen ? { open: true } : {})}
+              />
+            )}
+            <InertButton size="sm" label="担当 変えない（まだ使えません）">
+              担当 変えない ▾
+            </InertButton>
+          </div>
+          <div className="k-talk-send">
+            <Button
+              size="sm"
+              loading={sending ?? false}
+              disabled={sendDisabled ?? false}
+              onClick={onSend}
+              icon={<ArrowUp size={18} />}
+            >
+              <span className="sr-only">{sending ? "送っています…" : "書き込む"}</span>
+            </Button>
+          </div>
         </div>
       </div>
       {stage === "保留…" ? (holdSlot ?? <HoldFields />) : holdSlot}
-      <div className="k-talk-send">
-        <span className="k-talk-sub">知らせる人</span>
-        <ul className="k-talk-notify" aria-label="知らせる人">
-          {who.map((n) => (
-            <li key={n.id} className="k-talk-notify-who">
-              <Avatar who={{ name: n.name, initial: n.name.slice(0, 1), tone: "teal" }} small />
-              {n.name}
-              <button type="button" aria-label={`${n.name} を外す`} onClick={() => onRemoveNotify?.(n.id)}>
-                ×
-              </button>
-            </li>
-          ))}
-          <li>
-            <button type="button" className="k-talk-notify-add" aria-label="知らせる人を足す" onClick={onAddNotify}>
-              ＋
-            </button>
-          </li>
-        </ul>
-        <Button size="sm" loading={sending ?? false} disabled={sendDisabled ?? false} onClick={onSend}>
-          {sending ? "送っています…" : "書き込む"}
-        </Button>
-      </div>
-      <p className="k-talk-sub">状態を変えると、この書き込みと一緒に残る ・ @ で呼ぶ</p>
+      <p className="k-talk-sub">担当者と承認する人には自動で届きます。ほかの人は @ で呼びます</p>
     </div>
   );
 }

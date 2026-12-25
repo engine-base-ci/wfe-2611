@@ -2,7 +2,7 @@
 //   口（hooks）が自分で答えを組む一覧（`kind: get` で答えが配列の口）が、契約の形から外れた問い合わせを素通りしないために呼ぶ。
 //   空の値（?sort=）は指定なしと同じ（K-35）
 import { isUuid } from "@kaname/contracts";
-import type { Repository, TableName } from "@kaname/db/repository";
+import type { ListFilter, Repository, TableName } from "@kaname/db/repository";
 
 export const LIST_LIMIT_MAX = 200;
 const CURSOR_FORM = /^[0-9]{1,9}$/;
@@ -32,4 +32,18 @@ export function listQueryIssues(
   if (sort !== undefined && (!SORT_FORM.test(sort) || (!ownSort && !ctx.repo.hasColumn(ctx.table, sort))))
     issues.push({ field: "sort", message: "列名" });
   return issues;
+}
+
+// 素の一覧の口が受ける決まった絞り（K-1676）：口の名前 → 問い合わせの名前・受ける値・関門 C2 の絞りの名前。
+//   今は listMembers の usable=true（担当に選べる人だけ）の 1 つ。値が違えば 422・空の値は指定なし。ほかの口には効かない
+const NAMED_FILTERS: Readonly<Record<string, { query: string; value: string; filter: ListFilter }>> = {
+  listMembers: { query: "usable", value: "true", filter: "usable_members" },
+};
+
+/** 決まった絞りを読む（q は空の値を外した問い合わせ） */
+export function namedFilter(op: string, q: Record<string, string>): { issue?: QueryIssue; filter?: ListFilter } {
+  const f = NAMED_FILTERS[op];
+  const v = f ? q[f.query] : undefined;
+  if (!f || v === undefined) return {};
+  return v === f.value ? { filter: f.filter } : { issue: { field: f.query, message: f.value } };
 }

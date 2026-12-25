@@ -52,6 +52,8 @@ export interface NearTicket {
   number: string;
   title: string;
   stage_name: string;
+  /** 段の色の鍵（K-1621）。言葉で当たった物と同じ形で返す */
+  stage_color_key: string | null;
 }
 
 const KEY_SHAPE = /^[a-z0-9][a-z0-9._-]{0,62}$/;
@@ -116,7 +118,7 @@ with best as (
    group by e.target_id
 )`;
   return `${best}
-select k.id, k.number, k.title, s.name as stage_name
+select k.id, k.number, k.title, s.name as stage_name, s.color_key as stage_color_key
   from best b
  cross join lateral (
    select t.id, t.number, t.title, t.stage_id, t.updated_at

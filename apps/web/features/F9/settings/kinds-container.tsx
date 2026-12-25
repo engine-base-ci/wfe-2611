@@ -6,7 +6,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { CATALOG } from "@kaname/errors/catalog";
 import type { Doc } from "@kaname/contracts";
-import { Button, ErrorState, PAGE_ERROR, errorCodeOf, useNotify } from "@/components/k";
+import { Button, ErrorState, PAGE_ERROR, errorCodeOf, useNotify, type ColorKey } from "@/components/k";
 import type { CallErr } from "@/lib/api/call";
 import {
   kindDraftOf,
@@ -18,7 +18,6 @@ import {
   type KindDraft,
   type KindAnswer,
   type TemplateDoc,
-  type ToneKey,
 } from "./kinds-shape";
 import { BandStack } from "./container-parts";
 import { DeleteConfirm, NameColorDialog } from "./settings-dialogs";
@@ -91,7 +90,7 @@ export function KindsContainer({ id, hrefOf, select, onForbidden }: SettingsPane
 
   const [addOpen, setAddOpen] = useState(false);
   const [addName, setAddName] = useState("");
-  const [addTone, setAddTone] = useState<ToneKey>("indigo");
+  const [addTone, setAddTone] = useState<ColorKey>("indigo");
   const [addError, setAddError] = useState<string | undefined>();
   const [addNotice, setAddNotice] = useState<string | undefined>();
   const [addBusy, setAddBusy] = useState(false);
@@ -240,6 +239,7 @@ export function KindsContainer({ id, hrefOf, select, onForbidden }: SettingsPane
         title="種別を足す"
         name={addName}
         tone={addTone}
+        lookKind="kind"
         toneName="new_kind_tone"
         nameError={addError}
         notice={addNotice}
