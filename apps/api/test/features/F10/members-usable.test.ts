@@ -3,6 +3,7 @@
 //   起きていたこと：画面が 200 人で切った答えから止めた人・ゲスト・人以外を外していたので、外した分だけ選べる人が減った（使える人が 200 人の外に落ちた）。
 // テストはチケットを作る人が書き、実装する人は変えない（D-128.125）。
 import { describe, expect, it } from "vitest";
+import { withTenant, type TenantContext } from "@kaname/db/context";
 import { setupAdmin, type P, type World } from "./admin.harness.js";
 
 const h = setupAdmin();
@@ -109,10 +110,18 @@ describe("K-1676 担当に選べる人だけを読む", () => {
     );
     expect(fn).toMatchObject({ definer: true, pub: false, app: true });
     expect(fn.cfg?.join(",") ?? "").toMatch(/search_path=.*pg_temp/);
-    const ask = async (p: P, id: string) =>
-      (await h.asOwner<{ ok: boolean }>(p, "select app.member_usable($1) as ok", [id]))[0]!.ok;
+    // 口と同じ役（kaname_app）と同じ文脈で呼ぶ
+    const ask = (p: P, id: string, role: TenantContext["role"] = "member") =>
+      withTenant(
+        h.f.pool,
+        { tenantId: p.tenantId, userId: p.id, role },
+        async (cl) => (await cl.query<{ ok: boolean }>("select app.member_usable($1::uuid) as ok", [id])).rows[0]!.ok,
+      );
     expect(await ask(w.member, w.mgr.id)).toBe(true);
+    for (const role of ["client", "device", "anonymous", "ops"] as const)
+      expect(await ask(w.member, w.mgr.id, role), role).toBe(false);
     expect(await ask(w.member, w.outsider.id)).toBe(false);
     expect(await ask(w.outsider, w.mgr.id)).toBe(false);
+    expect(await ask(w.outsider, w.outsider.id)).toBe(true); // 別の会社の人も、自分の会社の中では選べる
   });
 });
