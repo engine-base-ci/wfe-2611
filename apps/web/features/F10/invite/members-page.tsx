@@ -84,10 +84,8 @@ const PENDING: readonly PendingButton[] = [];
 /** 見られる役（管理者・R1・R2） */
 const CAN_SEE = ["R1", "R2"];
 /** 「⋯」の行き先（メンバーの 1 人の画面・小窓は K-819 の ?do=） */
-const DO_OF: Record<Exclude<MoreAction, "role">, string> = {
-  tickets: "",
-  move: "?do=move",
-  also: "?do=also",
+const DO_OF: Record<MoreAction, string> = {
+  detail: "",
   suspend: "?do=suspend",
   resume: "?do=resume",
   remove: "?do=remove",
@@ -254,9 +252,7 @@ function MembersScreen() {
         to,
       });
     },
-    onMore: (_g: GroupData, row: { id: string }, a: MoreAction) => {
-      if (a !== "role") router.push(`/members/${row.id}${DO_OF[a]}`);
-    },
+    onMore: (_g: GroupData, row: { id: string }, a: MoreAction) => router.push(`/members/${row.id}${DO_OF[a]}`),
   };
 
   const reset = () => {

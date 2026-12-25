@@ -105,7 +105,7 @@ function AvatarCard({ d }: { d: MemberDetailData }) {
         disabled
         actions={
           <RowButton variant="ghost" {...SOON}>
-            くわしく
+            詳しく
           </RowButton>
         }
       />
