@@ -31,6 +31,7 @@ const BASE: MemberDetailData = {
   self: false,
   suspended: false,
   company: null,
+  companyId: "top",
   groups: [EG],
   assigned: { tickets: 6, overdue: 0, handing: 0, hidden: 0 },
   pcLine: "PC つながっている（MacBook Air）",
@@ -180,7 +181,15 @@ export function renderMember(id: string, theme: Theme): ReactNode | null {
         />
       );
     case "md-out":
-      return <Page theme={theme} d={DUAL} dialog={<RemoveGroupConfirm open name="鈴木 一郎" group="受託開発" />} />;
+      return (
+        <Page
+          theme={theme}
+          d={DUAL}
+          dialog={
+            <RemoveGroupConfirm open name="鈴木 一郎" group="受託開発" effect="受託開発のチケットが見えなくなります" />
+          }
+        />
+      );
     case "md-out-main":
       return (
         <Page
@@ -191,6 +200,7 @@ export function renderMember(id: string, theme: Theme): ReactNode | null {
               open
               name="鈴木 一郎"
               group="営業"
+              effect="営業のチケットが見えなくなります"
               next="jd"
               options={[{ value: "jd", label: "受託開発" }]}
             />

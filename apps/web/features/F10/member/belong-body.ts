@@ -27,6 +27,24 @@ export function editBody(g: BelongGroup, to: string, main: boolean, all: readonl
   return moved ? { add_scope_ids: [to], remove_scope_ids: [g.id], ...role } : null;
 }
 
+/** 会社そのもののグループは、内部の名前でなく会社の名前で呼ぶ（所属していない人の選び肢・知らせ・兼ねる小窓でも同じ） */
+export const groupNamer =
+  (companyId: string | null | undefined, companyName: string) =>
+  (g: { id: string; name: string }): string =>
+    g.id === companyId ? companyName : g.name;
+
+/** 外した後に見える範囲の 1 文。会社の所属が残れば、どのグループの物も見られるまま（見える範囲＝所属ごとの「そのグループと下のグループ」の和） */
+export function removeEffect(
+  g: BelongGroup,
+  rest: readonly BelongGroup[],
+  companyId: string | null,
+  name: string,
+): string {
+  if (g.id === companyId) return "会社全体のチケットは見えなくなり、残るグループのチケットだけ見られます";
+  if (rest.some((x) => x.id === companyId)) return `${name}のチケットは、会社全体の所属で引き続き見られます`;
+  return `${name}のチケットが見えなくなります`;
+}
+
 /** 外す。主のグループは次の主（next）を一緒に送る */
 export const removeBody = (g: BelongGroup, next: string): GroupsBody =>
   g.primary ? { primary_scope_id: next } : { remove_scope_ids: [g.id] };

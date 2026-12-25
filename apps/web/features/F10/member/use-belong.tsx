@@ -11,7 +11,7 @@ import { MEMBERS_KEY } from "@/features/F10/invite/use-members";
 import type { RoleName } from "@/features/F10/members/person-row";
 import { useRoleChange, type RoleResult } from "@/features/F10/members/use-role-change";
 import { COMPANY_ROW, EditForm, PER_GROUP, editButtonId, type BelongActs } from "./belong";
-import { editBody, removeBody } from "./belong-body";
+import { editBody, groupNamer, removeBody, removeEffect } from "./belong-body";
 import { groupsSetter } from "./detail-dialogs";
 import { RemoveGroupConfirm, RemoveMainDialog } from "./dialogs-belong";
 import type { BelongGroup, MemberDetailData } from "./types";
@@ -35,7 +35,8 @@ function roleNotice(r: Extract<RoleResult, { ok: false }>): ReactNode {
   return <Callout tone="danger">{msgOf(r.error.code) || r.error.message || msgOf(errorCodeOf(r.error))}</Callout>;
 }
 
-type Job = { kind: "edit"; g: BelongGroup; to: string; main: boolean } | { kind: "remove"; g: BelongGroup; to: string };
+/** 開いている直し。行は id だけを持ち、描くときと送るときに今の所属から引く（開いたまま役割を変えても、古い役割を送らない） */
+type Job = { kind: "edit"; id: string; to: string; main: boolean } | { kind: "remove"; id: string; to: string };
 
 export interface UseBelongOpts {
   d: MemberDetailData;
@@ -48,10 +49,14 @@ export function useBelong({ d, companyName, onNotice }: UseBelongOpts): { acts: 
   const qc = useQueryClient();
   const notify = useNotify();
   const [job, setJob] = useState<Job | null>(null);
+  /** 役割を変えた後の読み直しの間（所属の役割がまだ古いので、編集は保存できない） */
+  const [syncing, setSyncing] = useState(false);
   /** 書けたときの知らせ（本人確認をはさんでも同じ字） */
   const doneText = useRef("");
   const all = d.company ? [d.company, ...d.groups] : d.groups;
-  const nameOf = (g: { id: string; name: string }) => (g.id === d.company?.id ? companyName : g.name);
+  const nameOf = groupNamer(d.companyId, companyName);
+  // 開いている間に所属が変わって行が無くなったら、欄も小窓も出さない
+  const current = job ? all.find((x) => x.id === job.id) : undefined;
 
   const mg = useMemberGroups(d.id, {
     onChanged: groupsSetter(qc, d.id),
@@ -68,7 +73,7 @@ export function useBelong({ d, companyName, onNotice }: UseBelongOpts): { acts: 
   const close = () => {
     // 断られた後にやめたら、いまの所属を読み直す（ほかの人が変えた後かもしれない）
     if (mg.error) void reloadMember(qc, d.id);
-    if (job?.kind === "edit") document.getElementById(editButtonId(job.g.id))?.focus();
+    if (job?.kind === "edit") document.getElementById(editButtonId(job.id))?.focus();
     setJob(null);
   };
   const settle = (done: boolean) => {
@@ -86,7 +91,8 @@ export function useBelong({ d, companyName, onNotice }: UseBelongOpts): { acts: 
     void qc.invalidateQueries({ queryKey: MEMBERS_KEY });
     if (r.ok) {
       notify(`${r.target.name}の役割を ${r.target.to} にしました`);
-      void reloadMember(qc, d.id);
+      setSyncing(true);
+      void reloadMember(qc, d.id).finally(() => setSyncing(false));
       return;
     }
     onNotice(roleNotice(r));
@@ -106,8 +112,9 @@ export function useBelong({ d, companyName, onNotice }: UseBelongOpts): { acts: 
   };
 
   let form: ReactNode = null;
-  if (job?.kind === "edit") {
-    const { g, to, main } = job;
+  if (job?.kind === "edit" && current) {
+    const g = current;
+    const { to, main } = job;
     const taken = new Set(all.map((x) => x.id));
     const others = (mg.choices ?? []).filter((c) => !taken.has(c.id));
     const options = [g, ...others].map((x) => ({ value: x.id, label: nameOf(x) }));
@@ -124,7 +131,7 @@ export function useBelong({ d, companyName, onNotice }: UseBelongOpts): { acts: 
         busy={mg.busy}
         loading={mg.choices === null}
         error={mg.error}
-        unchanged={body === null}
+        unchanged={body === null || syncing || role.busy !== null}
         onGroup={(id) => setJob({ ...job, to: id })}
         onMain={(v) => setJob({ ...job, main: v })}
         onSave={() =>
@@ -140,13 +147,17 @@ export function useBelong({ d, companyName, onNotice }: UseBelongOpts): { acts: 
     );
   }
 
-  const removing = job?.kind === "remove" ? job : null;
-  const rest = removing ? all.filter((x) => x.id !== removing.g.id) : [];
+  const rest = all.filter((x) => x.id !== current?.id);
+  const removing =
+    job?.kind === "remove" && current && rest.length > 0
+      ? { g: current, to: (rest.find((x) => x.id === job.to) ?? rest[0]!).id }
+      : null;
   const common = removing
     ? {
         open: !mg.stepUp,
         name: d.name,
         group: nameOf(removing.g),
+        effect: removeEffect(removing.g, rest, d.companyId, nameOf(removing.g)),
         busy: mg.busy,
         error: mg.error,
         onCancel: close,
@@ -156,16 +167,16 @@ export function useBelong({ d, companyName, onNotice }: UseBelongOpts): { acts: 
     : null;
 
   const acts: BelongActs = {
-    editing: job?.kind === "edit" ? job.g.id : null,
+    editing: job?.kind === "edit" && current ? job.id : null,
     form,
     roleBusy: role.busy,
     onEdit: (g) => {
       if (mg.busy) return;
-      if (job?.kind === "edit" && job.g.id === g.id) return close();
-      start({ kind: "edit", g, to: g.id, main: false });
+      if (job?.kind === "edit" && job.id === g.id) return close();
+      start({ kind: "edit", id: g.id, to: g.id, main: false });
     },
     onRemove: (g) => {
-      if (!mg.busy) start({ kind: "remove", g, to: all.find((x) => x.id !== g.id)?.id ?? "" });
+      if (!mg.busy) start({ kind: "remove", id: g.id, to: all.find((x) => x.id !== g.id)?.id ?? "" });
     },
     onRole: (g, to) => changeRole(g.id, g, g.role, to),
     onCompanyRole,
@@ -178,7 +189,7 @@ export function useBelong({ d, companyName, onNotice }: UseBelongOpts): { acts: 
             {...common}
             next={removing.to}
             options={rest.map((x) => ({ value: x.id, label: nameOf(x) }))}
-            onNext={(id) => setJob({ ...removing, to: id })}
+            onNext={(id) => setJob({ kind: "remove", id: removing.g.id, to: id })}
           />
         ) : (
           <RemoveGroupConfirm {...common} />

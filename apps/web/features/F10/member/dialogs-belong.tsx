@@ -11,18 +11,29 @@ interface CommonProps {
   name: string;
   /** 外すグループの名前 */
   group: string;
+  /** 外した後に見える範囲の 1 文（belong-body.ts の removeEffect） */
+  effect: string;
   busy?: boolean;
   error?: string | null;
   onCancel?: () => void;
   onSubmit?: () => void;
 }
 
-export function RemoveGroupConfirm({ open, name, group, busy = false, error, onCancel, onSubmit }: CommonProps) {
+export function RemoveGroupConfirm({
+  open,
+  name,
+  group,
+  effect,
+  busy = false,
+  error,
+  onCancel,
+  onSubmit,
+}: CommonProps) {
   return (
     <Confirm
       open={open}
       title={`${name} さんを ${group} から外しますか`}
-      description={`${group}のチケットが見えなくなります。${NOTE}。ほかのグループはそのままです`}
+      description={`${effect}。${NOTE}。ほかのグループはそのままです`}
       confirmLabel="本人確認して外す"
       busy={busy}
       onOpenChange={(o) => (o ? undefined : onCancel?.())}
@@ -37,6 +48,7 @@ export function RemoveMainDialog({
   open,
   name,
   group,
+  effect,
   busy = false,
   error,
   onCancel,
@@ -77,7 +89,7 @@ export function RemoveMainDialog({
           disabled={busy}
           onChange={(v) => (v ? onNext?.(v) : undefined)}
         />
-        <p className="k-f10d-sub">{`${group}のチケットが見えなくなります。${NOTE}`}</p>
+        <p className="k-f10d-sub">{`${effect}。${NOTE}`}</p>
       </div>
     </Dialog>
   );

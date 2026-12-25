@@ -125,6 +125,7 @@ export function toDetailData(a: MemberAnswer): MemberDetailData {
     self: m.self,
     suspended: m.suspended,
     company: top ? toGroup(top) : null,
+    companyId: m.company_scope_id ?? null,
     groups: a.groups.filter((g) => g !== top).map(toGroup),
     assigned,
     ...pcOf(a.clone),

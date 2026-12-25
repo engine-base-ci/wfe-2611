@@ -1,4 +1,4 @@
-// メンバーの 1 人を読む口（K-810）：getMember（GET /api/v1/members/:id）。読むだけ（DB に書かない・外も呼ばない・証跡を増やさない）。
+// メンバーの 1 人を読む口（K-810）：getMember（GET /api/v1/members/:id）。読むだけ（メンバーの物は書き換えない）。写真のある人では、期限つきの url を作った証跡 object.sign が 1 行付く（自分の情報の口と同じ avatarOf）。
 //   入口の権限（members の view・会社全体）は契約の入口（op.ts）が先に確かめる。中身は DB の関数 app.member_detail が
 //   同じ権限をもう一度見て（守りは入口と関数の 2 層）、相手（同じ会社の人・消していない・外していない）を読む。取引は 1 つ・文は 1 つ。
 //   答えの鍵はちょうど 6（member・groups・assigned・clone・login・recent_events）。人ごとの「できること」は返さない（D-154.10）

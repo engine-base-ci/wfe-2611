@@ -33,6 +33,8 @@ export interface MemberDetailData {
   suspended: boolean;
   /** 会社そのものへの所属（無い人は null。会社の行は出し、役割はグループごと） */
   company: BelongGroup | null;
+  /** 会社そのもののグループの id（所属していない人にもある。無い会社は null）。選び肢と知らせで会社の名前に替える */
+  companyId: string | null;
   groups: readonly BelongGroup[];
   /** 件数。hidden は、見ている人に見えないグループにある分（無ければ 0） */
   assigned: { tickets: number; overdue: number; handing: number; hidden: number };

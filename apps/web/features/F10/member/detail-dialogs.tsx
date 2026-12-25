@@ -15,9 +15,11 @@ import { Callout, PAGE_ERROR, errorCodeOf, useNotify } from "@/components/k";
 import type { CallErr } from "@/lib/api/call";
 import { StepUp } from "@/features/F1/security/step-up";
 import { MEMBERS_KEY } from "@/features/F10/invite/use-members";
+import { useCompanyName } from "@/features/F10/ws/use-company-name";
 import { RemoveDialog } from "./dialog-remove";
 import { ResumeConfirm, SuspendConfirm } from "./dialogs-confirm";
 import { AlsoDialog } from "./dialogs-group";
+import { groupNamer } from "./belong-body";
 import type { MemberAnswer } from "./member-shape";
 import { memberKey, reloadMember } from "./use-member";
 import { useMemberGroups, type MemberGroupRef } from "./use-member-groups";
@@ -120,9 +122,10 @@ function AlsoDialogBox({ id, answer, onClose }: DoDialogProps) {
   const [removed, setRemoved] = useState<string[]>([]);
   const g = useMemberGroups(id, { onChanged: groupsSetter(qc, id), onGone: goneOf(qc, id, onClose) });
   const { reset } = g;
-  const also = groups.filter((x) => !x.primary).map((x) => ({ value: x.id, label: x.name }));
+  const nameOf = groupNamer(answer.member.company_scope_id, useCompanyName());
+  const also = groups.filter((x) => !x.primary).map((x) => ({ value: x.id, label: nameOf(x) }));
   const taken = new Set(groups.map((x) => x.id));
-  const addable = (g.choices ?? []).filter((c) => !taken.has(c.id)).map((c) => ({ value: c.id, label: c.name }));
+  const addable = (g.choices ?? []).filter((c) => !taken.has(c.id)).map((c) => ({ value: c.id, label: nameOf(c) }));
   const adding = addable.some((o) => o.value === add) ? add : "";
   const body = {
     ...(adding ? { add_scope_ids: [adding] } : {}),

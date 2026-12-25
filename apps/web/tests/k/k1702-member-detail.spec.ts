@@ -314,3 +314,72 @@ test("K1702-UI-011 幅 320・375・768・1024・1440：長い名前の人・グ�
     expect(await overflowX(page), `幅 ${w}`).toBeLessThanOrEqual(0);
   }
 });
+
+/** 会社そのもののグループ（内部の名前は「会社」） */
+const COMPANY = g(TOP, "会社", null, false);
+const IN_COMPANY = member({ company_scope_id: TOP });
+
+test("K1702-UI-012 編集の欄を開いたまま同じ行の役割を下げてから別のグループに替える：role_key は変えた後の役割。読み直しが終わるまでは保存できない", async ({
+  page,
+}) => {
+  const mk = await openDetail(page, DUAL);
+  saved(mk, "role", [EG, { ...JD, role: "viewer" }]);
+  mk.set("groups", (c) => ok({ member_id: c.id, company_role: "member", groups: [EG] }));
+  const f = form(page, "受託開発");
+  await btn(page, "受託開発の所属を編集").click();
+  await pick(page, f.getByRole("combobox", { name: "グループ", exact: true }), "経理");
+  const release = mk.hold("getMember");
+  await pick(page, roleSel(page, "受託開発での役割"), "閲覧のみ");
+  await expect(toast(page)).toContainText("鈴木 一郎の役割を 閲覧のみ にしました");
+  await expectDisabled(btn(f, "本人確認して保存する"));
+  expect(mk.count("groups")).toBe(0);
+  release();
+  await expect(roleSel(page, "受託開発での役割")).toContainText("閲覧のみ");
+  await btn(f, "本人確認して保存する").click();
+  await expect
+    .poll(() => mk.last("groups")?.body)
+    .toEqual({ add_scope_ids: [ID.KR], remove_scope_ids: [ID.JD], role_key: "viewer" });
+});
+
+test("K1702-UI-013 外す小窓の「見える範囲」：会社の所属が残る人は「引き続き見られます」（主でない・主の両方）、会社の所属を外すときは残るグループの分だけ見られる", async ({
+  page,
+}) => {
+  const mk = await openDetail(page, { member: IN_COMPANY, groups: [EG, COMPANY, JD] });
+  const plain = page.getByRole("alertdialog");
+  await btn(page, "受託開発の所属を外す").click();
+  await expect(plain).toContainText("受託開発のチケットは、会社全体の所属で引き続き見られます");
+  await expect(plain).not.toContainText("見えなくな");
+  await btn(plain, "やめる").click();
+  await btn(page, `${WS_NAME}の所属を外す`).click();
+  await expect(plain).toContainText("会社全体のチケットは見えなくなり、残るグループのチケットだけ見られます");
+  await btn(plain, "やめる").click();
+  const main = page.getByRole("dialog", { name: "営業 から外す", exact: true });
+  await btn(page, "営業の所属を外す").click();
+  await expect(main).toContainText("営業のチケットは、会社全体の所属で引き続き見られます");
+  await expect(main).not.toContainText("見えなくな");
+  expect(mk.count("groups")).toBe(0);
+});
+
+test("K1702-UI-014 会社そのもののグループは、所属していない人の編集の選び肢と知らせ・兼ねる小窓の並びと選び肢でも会社の名前で出る（内部の名前「会社」は出ない）", async ({
+  page,
+}) => {
+  const mk = await openDetail(page, { ...DUAL, member: IN_COMPANY });
+  mk.w.groups.push({ id: TOP, code: "", name: "会社", members: [] });
+  mk.set("groups", (c) => ok({ member_id: c.id, company_role: "member", groups: [EG, COMPANY] }));
+  const names = () => page.getByRole("option").allInnerTexts();
+  await btn(page, "＋ 兼ねるグループを足す").click();
+  const also = page.getByRole("dialog", { name: "兼ねるグループを足す・外す", exact: true });
+  await also.getByRole("combobox", { name: "足すグループ", exact: true }).click();
+  await expect(page.getByRole("option", { name: WS_NAME, exact: true })).toBeVisible();
+  expect((await names()).map((x) => x.trim())).not.toContain("会社");
+  await page.keyboard.press("Escape");
+  await btn(also, "やめる").click();
+  const f = form(page, "受託開発");
+  await btn(page, "受託開発の所属を編集").click();
+  await pick(page, f.getByRole("combobox", { name: "グループ", exact: true }), WS_NAME);
+  await btn(f, "本人確認して保存する").click();
+  await expect(toast(page)).toContainText(`鈴木 一郎 を ${WS_NAME} に移しました`);
+  await btn(page, "＋ 兼ねるグループを足す").click();
+  await expect(btn(also, `${WS_NAME}を外す`)).toBeVisible();
+  await expect(btn(also, "会社を外す")).toHaveCount(0);
+});
