@@ -1,0 +1,160 @@
+/* チケットの見え方（自分に関わるもの・一覧・概要・カレンダー・ガント）の固定の割り方（K-1730・T-55）。
+   見出しとタブ（.k-list-head）は動かない。本文（.k-list-body）は、
+     ・印なし（概要・空・失敗・はじめて）…… 本文がまるごと流れる
+     ・data-panes="all"（一覧・ガント）…… 768 以上で、検索の段と道具は動かず、表の行・棒の行だけが流れる
+     ・data-panes="wide"（自分に関わるもの・カレンダー）…… 右の列が横に並ぶ 1024 以上で同じ形。それより狭ければ本文がまるごと流れる
+   窓が低くて表に数行ぶんも残らないときは、左の列（.k-list-main）が流れる（表をつぶさない）。
+   幅と高さの区切りは components/k/shell.css の「画面の固定」と同じ。値は正本のトークンだけ */
+@media (min-width: 768px) and (min-height: 480px) {
+  .k-list-page > .k-list-body {
+    align-content: flex-start;
+  }
+}
+
+/* ---- 768 以上：一覧・ガント ---- */
+@media (min-width: 768px) and (min-height: 480px) {
+  .k-list-page > .k-list-body[data-panes="all"] {
+    flex-wrap: nowrap;
+    align-items: stretch;
+    align-content: stretch;
+    overflow: hidden;
+  }
+  .k-list-body[data-panes="all"] > .k-list-main {
+    min-height: 0;
+    overflow-y: auto;
+  }
+  .k-list-body[data-panes="all"] > .k-list-main > * {
+    flex: none;
+  }
+  .k-list-body[data-panes="all"] > .k-list-main > .k-list-panel {
+    flex: 1 1 0;
+    display: flex;
+    flex-direction: column;
+    min-height: calc(var(--k-c-list-td-height) * 7);
+  }
+  /* ガントは中にもう 1 段の箱がある */
+  .k-list-body[data-panes="all"] > .k-list-main > .k-list-body:has(.k-f7-gantt-card) {
+    flex: 1 1 0;
+    align-items: stretch;
+    padding: 0;
+    min-height: calc(var(--k-c-gantt-scale-height) * 2 + var(--k-c-gantt-row-height) * 8);
+  }
+  .k-list-body[data-panes="all"] .k-f7-gantt-card {
+    flex: 1 1 0;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+  .k-list-body[data-panes="all"] .k-f7-gantt-card > * {
+    flex: none;
+  }
+  .k-list-body[data-panes="all"] .k-f7-gantt-card > .k-f7-gantt-body {
+    flex: 1 1 0;
+    height: auto;
+    min-height: 0;
+  }
+}
+
+/* ---- 1024 以上：自分に関わるもの・カレンダー（右の列つき） ---- */
+@media (min-width: 1024px) and (min-height: 480px) {
+  .k-list-page > .k-list-body[data-panes="wide"] {
+    flex-wrap: nowrap;
+    align-items: stretch;
+    align-content: stretch;
+    overflow: hidden;
+  }
+  .k-list-body[data-panes="wide"] > .k-list-main {
+    min-height: 0;
+    overflow-y: auto;
+  }
+  .k-list-body[data-panes="wide"] > .k-list-main > * {
+    flex: none;
+  }
+  .k-list-body[data-panes="wide"] > .k-list-main > .k-list-panel {
+    flex: 1 1 0;
+    display: flex;
+    flex-direction: column;
+    min-height: calc(var(--k-c-list-td-height) * 7);
+  }
+  .k-list-body[data-panes="wide"] > .k-list-main > .k-list-body:has(.k-f7-calendar-card) {
+    flex: 1 1 0;
+    flex-wrap: nowrap;
+    align-items: stretch;
+    padding: 0;
+    min-height: calc(var(--k-c-calendar-day-height) * 3);
+  }
+  .k-list-body[data-panes="wide"] .k-f7-calendar-card {
+    flex: 0 1 auto;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+  .k-list-body[data-panes="wide"] .k-f7-calendar-card > * {
+    flex: none;
+  }
+  .k-list-body[data-panes="wide"] .k-f7-calendar-card > .k-f7-calendar-scroll {
+    flex: 0 1 auto;
+  }
+  /* 右の列は、長いときだけ自分の中で流れる */
+  .k-list-body[data-panes="wide"] .k-list-side {
+    min-height: 0;
+    overflow-y: auto;
+  }
+  .k-list-body[data-panes="wide"] .k-list-side > * {
+    flex: none;
+  }
+}
+
+/* ---- 表の箱の中：道具は動かず、行だけが流れる。見出しは箱の上に残る ---- */
+@media (min-width: 768px) and (min-height: 480px) {
+  .k-list-panel > :not(.k-list-scroll) {
+    flex: none;
+  }
+  .k-list-panel > .k-list-scroll {
+    flex: 0 1 auto;
+    min-height: 0;
+    /* 見出しの下に、焦点の当たった行が隠れない */
+    scroll-padding-top: var(--k-c-list-th-height);
+  }
+  /* 線は border-collapse の表では見出しと一緒に動かないので、箱の内側の影で引く */
+  .k-list-scroll thead :is(th, td),
+  .k-f7-calendar-scroll thead th {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    box-shadow: inset 0 calc(var(--k-s-xs) / -4) 0 var(--k-line);
+  }
+}
+/* ---- 767 以下：見出しとタブは動かず、本文が流れる。閉じた検索の段は本文の上に残る（開いた段は高いので一緒に流れる） ----
+   高さの出し方は自分に関わるもののスマホの本文（features/F7/overview/overview.css）と同じ：上の帯と下のタブの間 */
+@media (max-width: 767px) and (min-height: 480px) {
+  .k-list-page.k-fixed {
+    display: flex;
+    flex-direction: column;
+    height: calc(var(--k-c-overview-phone-height) - var(--k-c-shell-bar-height) - var(--k-c-shell-tabs-height));
+  }
+  .k-list-page.k-fixed > .k-list-head {
+    flex: none;
+  }
+  .k-list-page.k-fixed > .k-list-body {
+    flex: 1 1 0;
+    align-content: flex-start;
+    min-height: 0;
+    overflow-y: auto;
+  }
+  .k-list-page.k-fixed .k-filter-bar[data-folded] {
+    position: sticky;
+    top: 0;
+    z-index: 5;
+  }
+}
+@media print {
+  .k-list-page.k-fixed {
+    height: auto;
+  }
+  .k-list-page > .k-list-body[data-panes],
+  .k-list-body[data-panes] > .k-list-main,
+  .k-list-body[data-panes] .k-list-side {
+    overflow: visible;
+  }
+}

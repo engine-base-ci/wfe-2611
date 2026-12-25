@@ -675,14 +675,13 @@ button.k-ws-switch {
   }
 }
 
-/* ---- 画面の固定（K-1690・T-55）：上の帯と左のバーに加えて、頁の題名・タブ・検索の段を動かさず、中身だけを流す ----
+/* ---- 画面の固定（K-1730・T-55）：上の帯と左のバーに加えて、頁の題名・タブ・検索の段を動かさず、中身だけを流す ----
    流れるのは頁全体でなく本文（.k-main）。背の低い窓（拡大 400%・横向きのスマホ）と 767 以下は、頁全体が流れる今の形のまま。
    --k-stick：本文の中で上に貼り付く物の上端。流れる箱が本文なら 0、頁全体なら上の帯の高さ。貼り付く物は必ずこれを読む
    --k-pane：上の帯を引いた本文の見える高さ
    頁の型は 2 つ。
      ① 何もしない頁：.k-main が流れ、見出しの帯（.k-page-head）が上に残る
-     ② .k-fixed の頁：頁の根に k-fixed、動かさない段はそのまま子に置き（縮まない）、流れる箱に k-fixed-scroll を付ける。
-        間に箱を挟むときは、その箱にも k-fixed を付ける（高さを下へ渡す） */
+     ② .k-fixed の頁：動かさない段と流れる箱を分ける（components/k/page.css）。頁の中のどこかに k-fixed があれば、本文は流れず高さを下へ渡す */
 .k-shell {
   --k-stick: var(--k-c-shell-bar-height);
   --k-pane: calc(var(--k-c-kn-pane-height) - var(--k-c-shell-bar-height));
@@ -715,27 +714,12 @@ button.k-ws-switch {
     flex-direction: column;
     overflow: hidden;
   }
-  .k-main:has(.k-fixed) > :has(.k-fixed),
-  .k-fixed {
+  .k-main:has(.k-fixed) > :has(.k-fixed) {
     display: flex;
     flex-direction: column;
     flex: 1 1 0;
     min-height: 0;
     min-width: 0;
-  }
-  .k-fixed > * {
-    flex: none;
-  }
-  .k-fixed > .k-fixed {
-    flex: 1 1 0;
-  }
-  .k-fixed-scroll,
-  .k-fixed > .k-fixed-scroll {
-    position: relative;
-    flex: 1 1 0;
-    min-height: 0;
-    min-width: 0;
-    overflow: auto;
   }
 }
 @media (min-width: 1024px) and (min-height: 480px) {
@@ -747,9 +731,7 @@ button.k-ws-switch {
 @media print {
   .k-shell,
   .k-main,
-  .k-main:has(.k-fixed),
-  .k-fixed-scroll,
-  .k-fixed > .k-fixed-scroll {
+  .k-main:has(.k-fixed) {
     height: auto;
     overflow: visible;
   }

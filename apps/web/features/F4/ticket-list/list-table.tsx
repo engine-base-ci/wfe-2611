@@ -302,7 +302,11 @@ export function ListTable({
 }: ListTableProps) {
   return (
     <>
-      <div className="k-list-scroll" data-stale={stale ? "" : undefined} aria-busy={stale ? "true" : undefined}>
+      <div
+        className="k-list-scroll k-fixed-scroll"
+        data-stale={stale ? "" : undefined}
+        aria-busy={stale ? "true" : undefined}
+      >
         <table className="k-list-table" aria-label="チケットの一覧" data-tree={tree ? "" : undefined}>
           <thead>
             <tr>

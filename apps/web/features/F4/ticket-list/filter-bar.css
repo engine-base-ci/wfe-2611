@@ -170,3 +170,86 @@
     grid-template-columns: var(--k-c-filter-label-narrow-width) minmax(0, 1fr);
   }
 }
+
+/* ---- 開け閉め（K-1730・T-55） ---- */
+.k-filter-fold {
+  flex: none;
+  gap: var(--k-s-xs);
+  margin-left: auto;
+}
+.k-filter-fold svg,
+.k-filter-chip svg {
+  flex: none;
+  width: var(--k-c-color-tag-icon-width);
+  height: var(--k-c-color-tag-icon-height);
+}
+/* 閉じた形：1 行（題・効いている条件・言葉の欄・開く）。条件が多ければ札だけが折り返す */
+.k-filter-bar[data-folded] {
+  flex-direction: row;
+  align-items: center;
+  gap: var(--k-s-sm);
+  padding-block: var(--k-s-sm);
+}
+.k-filter-folded-title {
+  flex: none;
+}
+.k-filter-chips {
+  flex: 1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--k-s-xs);
+  min-width: 0;
+}
+.k-filter-chips-none {
+  color: var(--k-on-surface-variant);
+  font-size: var(--k-text-body-sm);
+}
+.k-filter-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--k-s-xs);
+  box-sizing: border-box;
+  max-width: 100%;
+  height: var(--k-c-list-search-chip-height);
+  padding: var(--k-c-list-search-chip-pad);
+  border: var(--k-c-list-search-chip-border);
+  border-color: var(--k-primary);
+  border-radius: var(--k-c-list-search-chip-radius);
+  background: var(--k-primary-soft);
+  color: var(--k-primary);
+  font: inherit;
+  font-size: var(--k-c-list-search-chip-text);
+  cursor: pointer;
+}
+.k-filter-chip:hover {
+  background: var(--k-select);
+}
+.k-filter-chip-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.k-filter-bar[data-folded] > .k-filter-q {
+  flex: 0 1 var(--k-c-filter-fields-column-width);
+  min-width: 0;
+}
+/* 狭い幅：題は出さず（帯の名前は読み上げに残る）、札は条件があるときだけ 1 行上に置く */
+@media (max-width: 767px) {
+  .k-filter-bar[data-folded] {
+    flex-wrap: wrap;
+  }
+  .k-filter-folded-title,
+  .k-filter-chips-none {
+    display: none;
+  }
+  .k-filter-bar[data-folded] > .k-filter-chips {
+    flex: 1 0 100%;
+  }
+  .k-filter-bar[data-folded] > .k-filter-chips:not(:has(.k-filter-chip)) {
+    display: none;
+  }
+  .k-filter-bar[data-folded] > .k-filter-q {
+    flex: 1 1 0;
+  }
+}

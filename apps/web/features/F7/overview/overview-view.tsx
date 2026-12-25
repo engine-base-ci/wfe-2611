@@ -25,14 +25,14 @@ function PickGroup() {
     const r = (error as { result?: Parameters<typeof errorCodeOf>[0] }).result;
     const code = r ? errorCodeOf(r) : PAGE_ERROR.loadFailed;
     return (
-      <div className="k-list-body">
+      <div className="k-list-body k-fixed-scroll">
         <ErrorState code={code} acts={[() => void refetch()]} />
       </div>
     );
   }
   if (isPending)
     return (
-      <div className="k-list-body">
+      <div className="k-list-body k-fixed-scroll">
         <Loading shape="list" />
       </div>
     );
@@ -57,13 +57,13 @@ export function OverviewView({ scopeId }: { scopeId: string | null }) {
   if (read.state === "idle") return <PickGroup />;
   if (read.state === "loading")
     return (
-      <div className="k-list-body">
+      <div className="k-list-body k-fixed-scroll">
         <Loading shape="list" />
       </div>
     );
   if (read.state === "error")
     return (
-      <div className="k-list-body">
+      <div className="k-list-body k-fixed-scroll">
         <ErrorState code={read.code} acts={read.code === PAGE_ERROR.notFound ? ["/tickets"] : [retry]} />
       </div>
     );

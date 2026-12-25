@@ -8,8 +8,10 @@
 //   会社の追加項目（選ぶ型）は 1 つにつき選ぶ欄 1 つ（custom-field-filters.tsx・K-1596）。追加項目の無い会社では何も出さない
 //   言葉の欄は打ちながら絞る（useLiveQuery・K-1398・K-1400）。値を受けて描くだけで、口は呼ばない（URL と口は容れ物 filter-band.tsx）
 //   head（一覧の頭の行）と groups（一覧の親子の札）は一覧だけが渡す差し込み口。カレンダー・ガントは渡さない
-import type { ReactNode } from "react";
-import { Check, UserRound } from "lucide-react";
+//   開け閉め（K-1730・T-55）：右上の「畳む」で 1 行に閉じる。閉じた行は、効いている条件の札（押すと外れる・無ければ「条件なし」）・言葉の欄・「開く」。
+//     「畳む」は一覧では頭の行（head に渡す）、頭の無いカレンダー・ガントでは状態の札の行の右の端。押した後、焦点は入れ替わったボタンに残す
+import { useEffect, useRef, type ReactNode } from "react";
+import { Check, ChevronDown, ChevronUp, UserRound, X } from "lucide-react";
 import { Button, ColorTag, KSelect, SearchField, colorOf, type ColorTagDir, type KOption } from "@/components/k";
 import { useLiveQuery } from "@/components/k/use-live-query";
 import { CustomFieldFilters } from "./custom-field-filters";
@@ -93,10 +95,23 @@ export interface FilterBarProps {
   open?: FilterOpen;
   /** どの見え方の帯か（data-where に出す。読み上げの名前は 3 つとも「検索条件」） */
   where: "一覧" | "カレンダー" | "ガント";
-  /** 帯の頭の行（一覧の 検索条件・かんたん／詳しく・保存・畳む） */
-  head?: ReactNode;
+  /** 帯の頭の行（一覧の 検索条件・かんたん／詳しく・保存）。「畳む」のボタンを受けて並べる */
+  head?: (fold: ReactNode) => ReactNode;
   /** 状態の札の行の後ろに並べる札の行（一覧の親子） */
   groups?: ReactNode;
+  /** 閉じた形 */
+  folded?: boolean;
+  /** 渡さないとき（開け閉めの無い下絵）は「畳む」を出さない */
+  onFold?: (folded: boolean) => void;
+  /** 閉じた形に出す、効いている条件 */
+  chips?: readonly FilterChip[];
+}
+
+/** 閉じた帯に出す条件の札（押すと、その条件だけを外す） */
+export interface FilterChip {
+  id: string;
+  text: string;
+  onRemove: () => void;
 }
 
 /** 初めの状態 7 つ（未着手・作業中・保留・確認中・承認待ち・実行中・完了）の字の数 */
@@ -129,7 +144,28 @@ function StageFailed({ onRetry }: { onRetry: (() => void) | undefined }) {
   );
 }
 
-export function FilterBar({ value, choices, onChange, open = null, where, head, groups }: FilterBarProps) {
+const NO_CHIPS: readonly FilterChip[] = [];
+
+export function FilterBar({
+  value,
+  choices,
+  onChange,
+  open = null,
+  where,
+  head,
+  groups,
+  folded = false,
+  onFold,
+  chips = NO_CHIPS,
+}: FilterBarProps) {
+  const foldBtn = useRef<HTMLButtonElement>(null);
+  const pressed = useRef(false);
+  // 押すとボタンが入れ替わるので、焦点を新しいボタンに移す（キーで使う人が頁の頭に戻されない）
+  useEffect(() => {
+    if (!pressed.current) return;
+    pressed.current = false;
+    foldBtn.current?.focus();
+  }, [folded]);
   const set = (patch: Partial<FilterValue>) => onChange?.({ ...value, ...patch });
   const live = useLiveQuery((q) => set({ q }), undefined, value.q);
   const mine = value.assignees.length === 1 && value.assignees[0] === choices.me.id;
@@ -176,9 +212,51 @@ export function FilterBar({ value, choices, onChange, open = null, where, head, 
       {name}
     </button>
   );
+  const fold = onFold ? (
+    <button
+      ref={foldBtn}
+      type="button"
+      className="k-list-tool k-filter-fold"
+      aria-expanded={!folded}
+      aria-label={folded ? "検索条件を開く" : "検索条件を畳む"}
+      onClick={() => {
+        pressed.current = true;
+        onFold(!folded);
+      }}
+    >
+      {folded ? "開く" : "畳む"}
+      {folded ? <ChevronDown aria-hidden="true" /> : <ChevronUp aria-hidden="true" />}
+    </button>
+  ) : null;
+  const word = (
+    <SearchField label="題名か番号で絞る" placeholder="題名・番号で絞る" className="k-filter-q" {...live.input} />
+  );
+  if (folded)
+    return (
+      <section className="k-list-search k-filter-bar" aria-label="検索条件" data-where={where} data-folded="">
+        <b className="k-filter-folded-title">検索条件</b>
+        <span className="k-filter-chips" role="group" aria-label="効いている条件">
+          {chips.length === 0 ? <span className="k-filter-chips-none">条件なし</span> : null}
+          {chips.map((c) => (
+            <button
+              key={c.id}
+              type="button"
+              className="k-filter-chip"
+              aria-label={`${c.text} を外す`}
+              onClick={c.onRemove}
+            >
+              <span className="k-filter-chip-text">{c.text}</span>
+              <X aria-hidden="true" />
+            </button>
+          ))}
+        </span>
+        {word}
+        {fold}
+      </section>
+    );
   return (
     <section className="k-list-search k-filter-bar" aria-label="検索条件" data-where={where}>
-      {head}
+      {head?.(fold)}
       <div className="k-filter-stages" role="group" aria-label="状態">
         <span className="k-list-search-label">状態</span>
         {plainStage(STAGE_ALL)}
@@ -202,6 +280,7 @@ export function FilterBar({ value, choices, onChange, open = null, where, head, 
         ))}
         {plainStage(STAGE_NOT_DONE)}
         {choices.stagesState === "error" ? <StageFailed onRetry={choices.onStagesRetry} /> : null}
+        {head ? null : fold}
       </div>
       {groups}
       <div className="k-filter-fields">
@@ -291,7 +370,7 @@ export function FilterBar({ value, choices, onChange, open = null, where, head, 
           ]}
           onChange={(delegated) => set({ delegated })}
         />
-        <SearchField label="題名か番号で絞る" placeholder="題名・番号で絞る" className="k-filter-q" {...live.input} />
+        {word}
       </div>
     </section>
   );

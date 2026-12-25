@@ -267,7 +267,7 @@ export function GanttView({ scopeId, onOpen }: GanttViewProps) {
   const onToday = () => setAnchor((a) => ({ day: leftStartOf(scale, today), seq: a.seq + 1 }));
   /** 全部の形を下絵の入れ子で包み、帯を上に置く */
   const wrap = (body: ReactNode) => (
-    <div className="k-list-body">
+    <div className="k-list-body k-fixed-scroll" data-panes="all">
       <section className="k-list-main" aria-label={WHERE}>
         <FilterBand where={WHERE} extra={extra} onExtra={setExtra} query={typed} onQuery={setTyped} />
         {body}

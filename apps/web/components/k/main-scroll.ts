@@ -1,5 +1,5 @@
 "use client";
-// 本文（main#k-main）の流れの位置（K-1690・T-55）。外枠は道が替わっても残る（K-1341）ので、前の頁の位置が次の頁に残る。
+// 本文（main#k-main）の流れの位置（K-1730・T-55）。外枠は道が替わっても残る（K-1341）ので、前の頁の位置が次の頁に残る。
 //   移ったら一番上へ。戻る・進むのときは、その道の前の位置へ戻す（中身が届いて高さが足りるまで少し待つ）。
 //   頁全体は流れないので、焦点がどこにも無いとき（開いた直後）の Space・PageDown・Home・End・上下は本文に渡す
 import { useEffect, useRef, type RefObject } from "react";
@@ -32,8 +32,14 @@ export function scrollStep(key: string, shift: boolean, view: number, full: numb
   }
 }
 
-/** 流れる箱：頁が自分の箱を持てば（k-fixed-scroll）その最初の箱、無ければ本文 */
-const boxOf = (main: HTMLElement): HTMLElement => main.querySelector<HTMLElement>(".k-fixed-scroll") ?? main;
+const boxesOf = (main: HTMLElement): HTMLElement[] => [main, ...main.querySelectorAll<HTMLElement>(".k-fixed-scroll")];
+
+/** いま縦に流れている箱か（幅で流れる箱が替わるので、印だけでなく実際の形を見る） */
+const flows = (el: HTMLElement): boolean =>
+  el.scrollHeight > el.clientHeight && /auto|scroll/.test(getComputedStyle(el).overflowY);
+
+/** 流れる箱：本文か、頁が持つ箱（k-fixed-scroll）のうち、いま流れている最初の物。どれも流れていなければ本文 */
+const boxOf = (main: HTMLElement): HTMLElement => boxesOf(main).find(flows) ?? main;
 
 export function useMainScroll(ref: RefObject<HTMLElement | null>, path: string): void {
   const kept = useRef(new Map<string, number>());
@@ -74,7 +80,7 @@ export function useMainScroll(ref: RefObject<HTMLElement | null>, path: string):
     now.current = path;
     const want = back.current ? (kept.current.get(path) ?? 0) : 0;
     back.current = false;
-    if (ref.current) boxOf(ref.current).scrollTop = 0;
+    if (ref.current) for (const box of boxesOf(ref.current)) box.scrollTop = 0;
     if (want === 0) return;
     const until = performance.now() + RESTORE_LIMIT;
     let frame = 0;
