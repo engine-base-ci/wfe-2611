@@ -5,9 +5,9 @@
 //   招待中の行の「送り直す」「取り消す」は、関数を渡したときだけ押して動く（K-809・渡さない呼び方＝モックは今の見た目のまま）
 //   画面が口につながったあと（K-818）：押したときの関数（onRole・onMore）・名前のリンク（href）・止めている人（suspended）を任意の props で受ける。
 //   渡さない呼び方（モック）は今の見た目のまま
+//   K-1700：行の「⋯」は 止める（戻す）・外す・詳細を見る の 3 つ。人（印・名前・メール・状態・最後に使った日）を押すと 1 人の画面へ（名前のリンクの当たりを members.css で行に広げる）
 import type { Route } from "next";
 import Link from "next/link";
-import { useState } from "react";
 import { Lock } from "lucide-react";
 import { Badge, Button, Face, KSelect, Menu, MenuItem, MenuPopup, MenuTrigger } from "@/components/k";
 import { personTone, roleTone } from "@/components/k/tone";
@@ -42,8 +42,8 @@ export interface MemberRowData {
   invitedId?: string;
 }
 export type MenuKind = "role" | "more";
-/** 行の「⋯」の項目（role は同じ行の役割の ▾ を開く・ほかは呼ぶ側が行き先を決める） */
-export type MoreAction = "role" | "move" | "also" | "tickets" | "suspend" | "resume" | "remove";
+/** 行の「⋯」の項目（行き先は呼ぶ側が決める）。役割・グループを直すのは 1 人の画面（K-1700） */
+export type MoreAction = "suspend" | "resume" | "remove" | "detail";
 
 function RoleCell({
   r,
@@ -116,13 +116,10 @@ interface MoreProps {
   open: boolean;
   /** 押したときの関数（無ければモックの見た目だけ） */
   onMore?: ((action: MoreAction) => void) | undefined;
-  /** 押した行のグループの名前（「グループを移す」の「いま：」） */
-  group?: string | undefined;
   suspended?: boolean | undefined;
 }
 
-function MoreCell({ r, open, onMore, group, suspended = false }: MoreProps) {
-  const live = Boolean(onMore);
+function MoreCell({ r, open, onMore, suspended = false }: MoreProps) {
   const go = (a: MoreAction) => (onMore ? () => onMore(a) : undefined);
   return (
     <Menu defaultOpen={open}>
@@ -131,14 +128,6 @@ function MoreCell({ r, open, onMore, group, suspended = false }: MoreProps) {
       </MenuTrigger>
       <MenuPopup align="end" className="k-f10m-menu">
         <div className="k-f10m-menu-title">{r.name}</div>
-        <Item label="役割を変える" sub={`いま：${r.role}`} onSelect={go("role")} />
-        <Item
-          label="グループを移す"
-          sub={live ? (group ? `いま：${group}` : undefined) : "いま：営業"}
-          onSelect={go("move")}
-        />
-        <Item label="兼ねるグループを足す" onSelect={go("also")} />
-        <Item label="担当しているチケットを見る" sub={live ? undefined : "4 件"} onSelect={go("tickets")} />
         {suspended ? (
           <Item label="戻す" sub="また入れるようになる・分身も動く" onSelect={go("resume")} />
         ) : (
@@ -156,6 +145,7 @@ function MoreCell({ r, open, onMore, group, suspended = false }: MoreProps) {
           disabled={Boolean(r.self)}
           onSelect={go("remove")}
         />
+        <Item label="詳細を見る" onSelect={go("detail")} />
       </MenuPopup>
     </Menu>
   );
@@ -176,14 +166,12 @@ export interface PersonRowProps extends InvitedActs {
   onRole?: ((role: RoleName) => void) | undefined;
   /** 役割を変える口の答えを待っている（▾ を押せない） */
   roleBusy?: boolean | undefined;
-  /** 「⋯」の項目を選んだとき（role は部品の中で役割の ▾ を開く） */
+  /** 「⋯」の項目を選んだとき */
   onMore?: ((action: MoreAction) => void) | undefined;
   /** 名前のリンク先（メンバーの 1 人の画面） */
   href?: string | undefined;
   /** 一時的に止めている人（「一時的に止める」が「戻す」に替わる） */
   suspended?: boolean | undefined;
-  /** この行のグループの名前 */
-  group?: string | undefined;
 }
 
 /** 1 人 1 行。menu を渡すと、その行のそのメニューが開いた形で描かれる */
@@ -195,16 +183,12 @@ export function PersonRow({
   onMore,
   href,
   suspended,
-  group,
   onResend,
   onRevoke,
   busy = false,
 }: PersonRowProps) {
   const invited = Boolean(r.invitedLeft);
   const wait = busy ? { "aria-disabled": true as const } : {};
-  // 「⋯」の「役割を変える」で役割の ▾ を開く（メニューは開いた形で描き直す）
-  const [roleOpen, setRoleOpen] = useState(0);
-  const more = onMore ? (a: MoreAction) => (a === "role" ? setRoleOpen((n) => n + 1) : onMore(a)) : undefined;
   return (
     <li className="k-inv-row k-f10m-row" data-invited={invited || undefined}>
       {/* 人の丸は人の色（tone.ts の personTone・v1.0.4・K-1434）。招待中は「？」のまま色を持たない */}
@@ -233,13 +217,7 @@ export function PersonRow({
         {invited ? (
           <Badge tone="progress">招待中</Badge>
         ) : (
-          <RoleCell
-            key={roleOpen}
-            r={r}
-            open={menu === "role" || roleOpen > 0}
-            onRole={onRole}
-            busy={Boolean(roleBusy)}
-          />
+          <RoleCell r={r} open={menu === "role"} onRole={onRole} busy={Boolean(roleBusy)} />
         )}
       </span>
       <span className="k-inv-state" data-tone={r.stateTone}>
@@ -265,7 +243,7 @@ export function PersonRow({
             </Button>
           </>
         ) : (
-          <MoreCell r={r} open={menu === "more"} onMore={more} group={group} suspended={suspended} />
+          <MoreCell r={r} open={menu === "more"} onMore={onMore} suspended={suspended} />
         )}
       </span>
     </li>
