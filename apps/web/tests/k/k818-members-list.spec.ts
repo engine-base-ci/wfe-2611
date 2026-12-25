@@ -373,26 +373,18 @@ test("K818-UI-015 二度押し：答えを待つ間に別の役割を選んで�
 });
 
 // ---------------------------------------------------------------- 行の「⋯」
-test("K818-UI-016 「⋯」：役割を変える・グループを移す・兼ねるグループを足す・担当しているチケットを見る・一時的に止める・ワークスペースから外す の 6 つ。「役割を変える」は役割の選ぶ欄 と同じメニューを開く。止まっている人は「一時的に止める」が「戻す」に替わる。自分の行は止める・外すが aria-disabled", async ({
+test("K818-UI-016 「⋯」：一時的に止める・ワークスペースから外す・詳細を見る の 3 つだけ（K-1700）。止まっている人は「一時的に止める」が「戻す」に替わる。自分の行は止める・外すが aria-disabled", async ({
   page,
 }) => {
   const mk = await openList(page);
   await moreBtn(page, "営業", "鈴木 一郎").click();
-  await expect(page.getByRole("menuitem")).toHaveCount(6);
-  await expect(page.getByRole("menuitem")).toContainText([
-    "役割を変える",
-    "グループを移す",
-    "兼ねるグループを足す",
-    "担当しているチケットを見る",
-    "一時的に止める",
-    "ワークスペースから外す",
-  ]);
-  await pick(page, /^役割を変える/);
-  await expect(page.getByRole("option")).toHaveCount(4); // v1.0.4 K-1428：役割は選ぶ欄（option）
+  await expect(page.getByRole("menuitem")).toHaveCount(3);
+  await expect(page.getByRole("menuitem")).toContainText(["一時的に止める", "ワークスペースから外す", "詳細を見る"]);
   await page.keyboard.press("Escape");
   await moreBtn(page, "営業", "高本 聖斗").click();
   await expect(page.getByRole("menuitem", { name: /一時的に止める/ })).toHaveAttribute("aria-disabled", "true");
   await expect(page.getByRole("menuitem", { name: /ワークスペースから外す/ })).toHaveAttribute("aria-disabled", "true");
+  await expect(page.getByRole("menuitem", { name: "詳細を見る" })).not.toHaveAttribute("aria-disabled", "true");
   await page.keyboard.press("Escape");
   mk.w.groups[1]!.members[1]!.suspended = true;
   await page.reload();
@@ -403,7 +395,7 @@ test("K818-UI-016 「⋯」：役割を変える・グループを移す・兼�
   await expect(row(page, "受託開発", "山口 健")).toContainText("一時的に止まっている");
 });
 
-test("K818-UI-017 「⋯」の行き先：名前・担当しているチケットを見る → /members/<id>／グループを移す → ?do=move／兼ねる → ?do=also／止める → ?do=suspend／戻す → ?do=resume／外す → ?do=remove。どれも書く口を呼ばない", async ({
+test("K818-UI-017 「⋯」の行き先：名前・詳細を見る → /members/<id>／止める → ?do=suspend／戻す → ?do=resume／外す → ?do=remove。どれも書く口を呼ばない", async ({
   page,
 }) => {
   const mk = await openList(page);
@@ -422,9 +414,7 @@ test("K818-UI-017 「⋯」の行き先：名前・担当しているチケッ�
     await expect(page.locator(".k-f10m-group")).toHaveCount(3);
   };
   const base = `/members/${ID.suzuki}`;
-  await go("営業", "鈴木 一郎", /担当しているチケットを見る/, base);
-  await go("営業", "鈴木 一郎", /グループを移す/, `${base}?do=move`);
-  await go("営業", "鈴木 一郎", /兼ねるグループを足す/, `${base}?do=also`);
+  await go("営業", "鈴木 一郎", /詳細を見る/, base);
   await go("営業", "鈴木 一郎", /一時的に止める/, `${base}?do=suspend`);
   await go("営業", "鈴木 一郎", /ワークスペースから外す/, `${base}?do=remove`);
   await row(page, "営業", "鈴木 一郎").getByRole("link", { name: "鈴木 一郎" }).click();
