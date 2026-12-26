@@ -11,6 +11,7 @@ import { TextLink } from "@/components/k";
 import { type RespColumn } from "@/features/F12/shared/resp-table";
 import { OpsList, type OpsFilter } from "@/features/V2/ops-list";
 import { Note, Stack } from "@/features/V2/parts";
+import { TabsScroll } from "@/features/V2/tabs-scroll";
 
 export type CatalogTab = "staff" | "duties" | "rules" | "templates" | "skills" | "plans";
 export type PlanKey = "free" | "team" | "business";
@@ -375,135 +376,137 @@ export function OpsCatalogView(p: OpsCatalogViewProps) {
           : {})}
       />
       <Stack>
-        <Tabs
-          label="配るものの種類"
-          value={p.tab}
-          onValueChange={(v) => p.onTab?.(v as CatalogTab)}
-          items={[
-            {
-              value: "staff",
-              label: `AI社員 ${p.staff.length}`,
-              panel: (
-                <TablePanel
-                  caption="運営が配る AI社員"
-                  name="staff"
-                  empty="まだ配る AI社員がありません"
-                  lead={
-                    p.staff.length === 0
-                      ? "作ると、選んだプランのワークスペースに既定で入ります。"
-                      : "既定で入ります。ワークスペースごとに使わない形にできます。中身を直せるのは運営だけです（ワークスペースは写して自分用にします）。"
-                  }
-                  columns={staffColumns(acts)}
-                  rows={p.staff}
-                  rowKey={(r) => r.id}
-                  filters={planFilters<CatalogStaff>()}
-                  find="AI社員の名前・することで探す"
-                  text={(r) => `${r.name} ${r.summary} ${r.version}`}
-                />
-              ),
-            },
-            {
-              value: "duties",
-              label: `担当業務 ${p.duties.length}`,
-              panel: (
-                <TablePanel
-                  caption="運営が配る担当業務"
-                  name="duties"
-                  filters={planFilters<CatalogDuty>()}
-                  find="担当業務・AI社員で探す"
-                  text={(r) => `${r.name} ${r.staff} ${r.version}`}
-                  empty="まだ配る担当業務がありません"
-                  lead="AI社員にぶら下がります。ワークスペースは「使う・使わない」だけを選びます。写せば自分用に直せます。"
-                  columns={dutyColumns(acts)}
-                  rows={p.duties}
-                  rowKey={(r) => r.id}
-                />
-              ),
-            },
-            {
-              value: "rules",
-              label: `ルール ${p.rules.length}`,
-              panel: (
-                <TablePanel
-                  caption="運営のルール"
-                  name="rules"
-                  filters={RULE_FILTERS}
-                  filtersLabel="変え方"
-                  find="ルール・理由で探す"
-                  text={(r) => `${r.name} ${r.reason} ${r.version}`}
-                  empty="運営のルールがありません"
-                  lead="全部のワークスペースに同じく効き、誰も上書きできません。変えると全部に効くので、版と理由を残します。"
-                  foot="運営のルールは、ワークスペースのルールの画面では鍵つきで出ます（運営の札）。"
-                  columns={RULE_COLUMNS}
-                  rows={p.rules}
-                  rowKey={(r) => r.id}
-                />
-              ),
-            },
-            {
-              value: "templates",
-              label: `テンプレ ${p.templates.length}`,
-              panel: (
-                <TablePanel
-                  caption="運営が配るテンプレ"
-                  name="templates"
-                  filters={planFilters<CatalogTemplate>()}
-                  find="テンプレ・使いみちで探す"
-                  text={(r) => `${r.name} ${r.use} ${r.version}`}
-                  empty="まだ配るテンプレがありません"
-                  lead="AI社員が作るものの書式です。ワークスペースは写して自分用にできます。"
-                  foot="ほかのワークスペースが作ったものは、自動では配りません。そのワークスペースが「公開する」と決めたものだけが、匿名化と運営の審査を通ってここに入ります。"
-                  columns={templateColumns(acts)}
-                  rows={p.templates}
-                  rowKey={(r) => r.id}
-                />
-              ),
-            },
-            {
-              value: "skills",
-              label: `目標スキル ${p.skills.length}`,
-              panel: (
-                <TablePanel
-                  caption="目標スキル"
-                  name="skills"
-                  filters={planFilters<CatalogSkill>()}
-                  find="目標スキル・業種・何を決めるかで探す"
-                  text={(r) => `${r.name} ${r.industry} ${r.decides} ${r.version}`}
-                  empty="まだ配る目標スキルがありません"
-                  lead="目標の立て方・工程・数・ふりかえりの観点の型です。"
-                  foot="ワークスペースの目標の画面には「どの目標スキルで組んだか」が出ます。目標スキルを直しても、ワークスペースの目標は版を上げるまで変わりません。"
-                  columns={skillColumns(acts)}
-                  rows={p.skills}
-                  rowKey={(r) => r.id}
-                />
-              ),
-            },
-            {
-              value: "plans",
-              label: `プランの定義 ${p.plans.length}`,
-              panel: (
-                <TablePanel
-                  caption="プランの定義"
-                  name="plans"
-                  find="プラン・配るもので探す"
-                  text={(r) => `${PLAN_LABEL[r.key]} ${r.price} ${r.gives}`}
-                  empty="プランがありません"
-                  lead={
-                    <>
-                      {`${p.planVersion}。値段と上限と配るもの。変えるときは `}
-                      <TextLink href={p.plansHref}>プランを変える案を作る</TextLink>
-                      {" から（案を作る人と決める人を分けます）。"}
-                    </>
-                  }
-                  foot="プランは運営が決めます。ワークスペースの中の決まり（誰が作れるか・承認が要るか）は、そのワークスペースの管理者が決めます。"
-                  columns={PLAN_COLUMNS}
-                  rows={p.plans}
-                  rowKey={(r) => r.key}
-                />
-              ),
-            },
-          ]}
-        />
+        <TabsScroll>
+          <Tabs
+            label="配るものの種類"
+            value={p.tab}
+            onValueChange={(v) => p.onTab?.(v as CatalogTab)}
+            items={[
+              {
+                value: "staff",
+                label: `AI社員 ${p.staff.length}`,
+                panel: (
+                  <TablePanel
+                    caption="運営が配る AI社員"
+                    name="staff"
+                    empty="まだ配る AI社員がありません"
+                    lead={
+                      p.staff.length === 0
+                        ? "作ると、選んだプランのワークスペースに既定で入ります。"
+                        : "既定で入ります。ワークスペースごとに使わない形にできます。中身を直せるのは運営だけです（ワークスペースは写して自分用にします）。"
+                    }
+                    columns={staffColumns(acts)}
+                    rows={p.staff}
+                    rowKey={(r) => r.id}
+                    filters={planFilters<CatalogStaff>()}
+                    find="AI社員の名前・することで探す"
+                    text={(r) => `${r.name} ${r.summary} ${r.version}`}
+                  />
+                ),
+              },
+              {
+                value: "duties",
+                label: `担当業務 ${p.duties.length}`,
+                panel: (
+                  <TablePanel
+                    caption="運営が配る担当業務"
+                    name="duties"
+                    filters={planFilters<CatalogDuty>()}
+                    find="担当業務・AI社員で探す"
+                    text={(r) => `${r.name} ${r.staff} ${r.version}`}
+                    empty="まだ配る担当業務がありません"
+                    lead="AI社員にぶら下がります。ワークスペースは「使う・使わない」だけを選びます。写せば自分用に直せます。"
+                    columns={dutyColumns(acts)}
+                    rows={p.duties}
+                    rowKey={(r) => r.id}
+                  />
+                ),
+              },
+              {
+                value: "rules",
+                label: `ルール ${p.rules.length}`,
+                panel: (
+                  <TablePanel
+                    caption="運営のルール"
+                    name="rules"
+                    filters={RULE_FILTERS}
+                    filtersLabel="変え方"
+                    find="ルール・理由で探す"
+                    text={(r) => `${r.name} ${r.reason} ${r.version}`}
+                    empty="運営のルールがありません"
+                    lead="全部のワークスペースに同じく効き、誰も上書きできません。変えると全部に効くので、版と理由を残します。"
+                    foot="運営のルールは、ワークスペースのルールの画面では鍵つきで出ます（運営の札）。"
+                    columns={RULE_COLUMNS}
+                    rows={p.rules}
+                    rowKey={(r) => r.id}
+                  />
+                ),
+              },
+              {
+                value: "templates",
+                label: `テンプレ ${p.templates.length}`,
+                panel: (
+                  <TablePanel
+                    caption="運営が配るテンプレ"
+                    name="templates"
+                    filters={planFilters<CatalogTemplate>()}
+                    find="テンプレ・使いみちで探す"
+                    text={(r) => `${r.name} ${r.use} ${r.version}`}
+                    empty="まだ配るテンプレがありません"
+                    lead="AI社員が作るものの書式です。ワークスペースは写して自分用にできます。"
+                    foot="ほかのワークスペースが作ったものは、自動では配りません。そのワークスペースが「公開する」と決めたものだけが、匿名化と運営の審査を通ってここに入ります。"
+                    columns={templateColumns(acts)}
+                    rows={p.templates}
+                    rowKey={(r) => r.id}
+                  />
+                ),
+              },
+              {
+                value: "skills",
+                label: `目標スキル ${p.skills.length}`,
+                panel: (
+                  <TablePanel
+                    caption="目標スキル"
+                    name="skills"
+                    filters={planFilters<CatalogSkill>()}
+                    find="目標スキル・業種・何を決めるかで探す"
+                    text={(r) => `${r.name} ${r.industry} ${r.decides} ${r.version}`}
+                    empty="まだ配る目標スキルがありません"
+                    lead="目標の立て方・工程・数・ふりかえりの観点の型です。"
+                    foot="ワークスペースの目標の画面には「どの目標スキルで組んだか」が出ます。目標スキルを直しても、ワークスペースの目標は版を上げるまで変わりません。"
+                    columns={skillColumns(acts)}
+                    rows={p.skills}
+                    rowKey={(r) => r.id}
+                  />
+                ),
+              },
+              {
+                value: "plans",
+                label: `プランの定義 ${p.plans.length}`,
+                panel: (
+                  <TablePanel
+                    caption="プランの定義"
+                    name="plans"
+                    find="プラン・配るもので探す"
+                    text={(r) => `${PLAN_LABEL[r.key]} ${r.price} ${r.gives}`}
+                    empty="プランがありません"
+                    lead={
+                      <>
+                        {`${p.planVersion}。値段と上限と配るもの。変えるときは `}
+                        <TextLink href={p.plansHref}>プランを変える案を作る</TextLink>
+                        {" から（案を作る人と決める人を分けます）。"}
+                      </>
+                    }
+                    foot="プランは運営が決めます。ワークスペースの中の決まり（誰が作れるか・承認が要るか）は、そのワークスペースの管理者が決めます。"
+                    columns={PLAN_COLUMNS}
+                    rows={p.plans}
+                    rowKey={(r) => r.key}
+                  />
+                ),
+              },
+            ]}
+          />
+        </TabsScroll>
       </Stack>
       <ReleaseConfirm p={p} />
     </PageBody>

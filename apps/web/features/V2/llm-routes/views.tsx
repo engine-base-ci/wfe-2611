@@ -1,12 +1,14 @@
 "use client";
 // AI の経路 /settings/llm（K-2009・下絵）。値を受け取って描くだけ（口は呼ばない）。
 //   区画は 5 つ：既定の経路・PC が閉じているとき・API キー・使える機能（3 社で同じ）・使用量。キーは預けるだけで、画面には出ない。
+//   「保存する」はスマホ幅（767 以下）で下のタブの上に残る（llm-routes.css）
 //   表はチケットの一覧と同じ表（ListTable）。API キーは提供者の数だけ・使える機能は決まった数行なので、絞り込みと検索は付けない
 import { Badge, Button, Callout, Dialog, PageBody } from "@/components/k";
 import { PageHeader, PasswordField, Radio, RadioGroup } from "@/components/k";
 import { Row, Section, TextLink, type BadgeTone } from "@/components/k";
 import { ListTable, type ListColumn } from "@/features/V2/list-table";
 import { Bar, Card, KV, Meter, Note, Stack, Text } from "@/features/V2/parts";
+import "./llm-routes.css";
 
 export interface RouteOption {
   value: string;
@@ -188,9 +190,11 @@ export function LlmRoutesView(p: LlmRoutesViewProps) {
         <Stack gap="sm">
           <Note>Bridge が止まっている間、溜まった仕事をどこで動かすか</Note>
           <RouteChoice legend="PC が閉じているとき" name="llm-offline" options={p.offline} value={p.offlineValue} />
-          <Row>
-            <Button>保存する</Button>
-          </Row>
+          <div className="k-v2llm-save">
+            <Row>
+              <Button>保存する</Button>
+            </Row>
+          </div>
         </Stack>
       </Section>
       <Section title="API キー">

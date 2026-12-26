@@ -1,0 +1,13 @@
+/* AI の経路（K-2009・llm-routes）。値は --k-* だけ。
+   スマホ幅（767 以下）：経路を選ぶ区画を見ている間、「保存する」を下のタブ（メニュー）のすぐ上に残す
+   （選んだすぐ下の押す物が、下のタブの後ろに入って見えない、を無くす。考えは features/V2/detail.css の押す物の帯と同じ） */
+@media (max-width: 767px) {
+  .k-v2llm-save {
+    position: sticky;
+    bottom: var(--k-c-shell-tabs-height);
+    z-index: 1;
+    padding: var(--k-s-sm) 0;
+    border-top: var(--k-c-dialog-group-border);
+    background: var(--k-page);
+  }
+}

@@ -1,11 +1,12 @@
 "use client";
 // 支払い方法を登録する（K-2010・billing-setup・/billing-setup）。見た目だけの部品（入力は props だけ・口を呼ばない）。
 //   プランを選び、カードは Stripe の画面で登録する。カード番号はここを通らない。請求書払いなら何もしなくてよい（D-082）。
-//   外枠なしの画面（ログインの外と同じ細い箱）。その場で持つのは「どちらの支払い方法を選んでいるか」だけ（主ボタンの字が変わる）
+//   外枠なしの画面（ログインの外と同じ細い箱）。地の色は画面いっぱいに同じ色（真ん中の列だけ色が違う、を作らない）。進みは棒（Meter）と手順の字。
+//   その場で持つのは「どちらの支払い方法を選んでいるか」だけ（主ボタンの字が変わる）
 import { useState } from "react";
 import { ArrowRight, CreditCard, FileText } from "lucide-react";
 import { Button, Callout, PageBody, PageHeader, Radio, RadioGroup } from "@/components/k";
-import { Center, KV, Note, Stack, Steps } from "@/features/V2/parts";
+import { Center, KV, Meter, Note, Stack, Steps } from "@/features/V2/parts";
 import "./billing-setup.css";
 
 export type BillingMethod = "card" | "invoice";
@@ -133,21 +134,26 @@ function Declined({ phase }: { phase: BillingDeclined }) {
 }
 
 export function BillingSetupView(p: BillingSetupViewProps) {
+  // 進みの棒：いまの手順までを塗る（全部済んだら端まで）
+  const at = Math.min(p.now + 1, p.steps.length);
   return (
-    <Center>
-      <Stack gap="sm">
-        <Note>{p.brand}</Note>
-        <Steps items={p.steps} now={p.now} />
-      </Stack>
-      <div className="k-v2bs-box">
-        {p.phase.kind === "choose" ? (
-          <Choose lead={p.lead} phase={p.phase} />
-        ) : p.phase.kind === "done" ? (
-          <Done phase={p.phase} />
-        ) : (
-          <Declined phase={p.phase} />
-        )}
-      </div>
-    </Center>
+    <div className="k-root k-v2bs-page">
+      <Center>
+        <Stack gap="sm">
+          <Note>{p.brand}</Note>
+          <Meter label="登録の進み" value={at} max={p.steps.length} text={`${at} / ${p.steps.length}`} />
+          <Steps items={p.steps} now={p.now} />
+        </Stack>
+        <div className="k-v2bs-box">
+          {p.phase.kind === "choose" ? (
+            <Choose lead={p.lead} phase={p.phase} />
+          ) : p.phase.kind === "done" ? (
+            <Done phase={p.phase} />
+          ) : (
+            <Declined phase={p.phase} />
+          )}
+        </div>
+      </Center>
+    </div>
   );
 }

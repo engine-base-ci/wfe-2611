@@ -2,13 +2,14 @@
 // 目標の配分 /goals/:id/allocation（K-2003）。見た目だけ（入力は props・口を呼ばない）。
 //   区画：配る・未配分・見せる範囲・単位の変換・配り方（タブ）。小窓：層を足す・単位を作る
 //   表はチケットの一覧と同じ表（ListTable）。配る先は状態で絞り込み・名前で検索。見せる範囲・配り方は層の数だけの設定の表なので検索なし
-import { Layers, Plus } from "lucide-react";
+import { ArrowRightLeft, Layers, Plus, TriangleAlert } from "lucide-react";
 import { Badge, Band, Button, Callout, Dialog, Empty } from "@/components/k";
 import { PageBody, PageHeader, Row, Tabs } from "@/components/k";
 import { TextField, TextLink, type BadgeTone } from "@/components/k";
 import { ListTable, type ListColumn } from "@/features/V2/list-table";
 import { ToneBadge } from "@/features/V2/parts";
 import { Card, Grid, Item, List, Meter, Note, Stack, Stat, Text } from "@/features/V2/parts";
+import { TabsScroll } from "@/features/V2/tabs-scroll";
 
 export type AllocTab = "alloc" | "unassigned" | "visibility" | "units" | "mode";
 export type AllocDialog = "layer" | "unit";
@@ -202,7 +203,14 @@ function UnassignedPanel(p: GoalAllocationViewProps) {
       </Callout>
       <List label="未配分">
         {p.unassigned.map((u) => (
-          <Item key={u.id} tone="danger" title={u.title} note={u.note} side={<Badge tone="danger">{u.amount}</Badge>} />
+          <Item
+            key={u.id}
+            lead={<TriangleAlert size={16} aria-hidden="true" />}
+            tone="danger"
+            title={u.title}
+            note={u.note}
+            side={<Badge tone="danger">{u.amount}</Badge>}
+          />
         ))}
       </List>
     </Stack>
@@ -313,7 +321,12 @@ export function GoalAllocationView(p: GoalAllocationViewProps) {
           <Note>上と下で単位が違うところ</Note>
           <List label="単位の変換">
             {p.conversions.map((c) => (
-              <Item key={c.id} title={`${c.from} → ${c.to}`} note={c.how} />
+              <Item
+                key={c.id}
+                lead={<ArrowRightLeft size={16} aria-hidden="true" />}
+                title={`${c.from} → ${c.to}`}
+                note={c.how}
+              />
             ))}
           </List>
         </Stack>
@@ -353,7 +366,9 @@ export function GoalAllocationView(p: GoalAllocationViewProps) {
           acts={<TextLink href={p.repairHref}>止まっているものを直す</TextLink>}
         />
       ) : null}
-      <Tabs label="配分の区画" items={items} defaultValue={p.tab ?? "alloc"} />
+      <TabsScroll>
+        <Tabs label="配分の区画" items={items} defaultValue={p.tab ?? "alloc"} />
+      </TabsScroll>
       <AllocDialogs dialog={p.dialog} draft={p.layerDraft} />
     </PageBody>
   );

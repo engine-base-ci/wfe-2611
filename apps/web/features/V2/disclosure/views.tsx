@@ -8,6 +8,7 @@ import { Badge, Button, Callout, type BadgeTone } from "@/components/k";
 import { ListTable, type ListColumn } from "@/features/V2/list-table";
 import { Note, Stack } from "@/features/V2/parts";
 import "./disclosure.css";
+import { TabsScroll } from "@/features/V2/tabs-scroll";
 
 export type DisclosureDocKind = "operations" | "data" | "subprocessors" | "dpa" | "uninstall" | "audit-log";
 export interface DisclosureDoc {
@@ -125,18 +126,20 @@ export function DisclosureView(p: DisclosureViewProps) {
             止まっている間も、資料の中身は同じです。PDF もそのまま出せます。
           </Callout>
         ) : null}
-        <Tabs
-          label="開示資料の中身"
-          defaultValue={p.tab ?? "docs"}
-          items={[
-            { value: "docs", label: `資料（${p.docs.length}）`, panel: <Docs docs={p.docs} /> },
-            {
-              value: "history",
-              label: `版の履歴（${p.versions.length}）`,
-              panel: <History versions={p.versions} noticesHref={p.noticesHref} />,
-            },
-          ]}
-        />
+        <TabsScroll>
+          <Tabs
+            label="開示資料の中身"
+            defaultValue={p.tab ?? "docs"}
+            items={[
+              { value: "docs", label: `資料（${p.docs.length}）`, panel: <Docs docs={p.docs} /> },
+              {
+                value: "history",
+                label: `版の履歴（${p.versions.length}）`,
+                panel: <History versions={p.versions} noticesHref={p.noticesHref} />,
+              },
+            ]}
+          />
+        </TabsScroll>
       </Stack>
     </PageBody>
   );

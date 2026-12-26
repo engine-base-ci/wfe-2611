@@ -10,6 +10,7 @@ import { PageHeader, TextLink, Tabs } from "@/components/k";
 import { type BadgeTone } from "@/components/k";
 import { Card, Grid, Item, KV, List, Meter, Note, Split, Stack, Text } from "@/features/V2/parts";
 import { ListTable, type ListColumn } from "@/features/V2/list-table";
+import { TabsScroll } from "@/features/V2/tabs-scroll";
 
 export type ModelTab = "all" | "versions" | "templates";
 export type ModelIcon = "goal" | "ledger" | "duty" | "staff" | "org" | "rule" | "memory" | "screen" | "auto";
@@ -292,7 +293,9 @@ export function CompanyModelView(p: CompanyModelViewProps) {
           acts={<TextLink href={p.repairHref}>止まっているものを直す</TextLink>}
         />
       ) : null}
-      <Tabs label="会社モデルの区画" items={items} defaultValue={p.tab ?? "all"} />
+      <TabsScroll>
+        <Tabs label="会社モデルの区画" items={items} defaultValue={p.tab ?? "all"} />
+      </TabsScroll>
     </PageBody>
   );
 }

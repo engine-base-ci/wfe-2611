@@ -2,6 +2,7 @@
 // アプリと通知 /settings/app（K-2009・下絵）。値を受け取って描くだけ（口は呼ばない）。
 //   区画は 3 つ：PC（Bridge の窓）・スマホ（ストアのアプリと端末）・通知（どの端末に何を届けるか）。
 //   通知の表はチケットの一覧と同じ表（ListTable）。出来事は決まった数行なので、絞り込みと検索は付けない
+import { Smartphone } from "lucide-react";
 import { Badge, Button, Callout, Checkbox, PageBody } from "@/components/k";
 import { PageHeader, Row, Section } from "@/components/k";
 import { type BadgeTone } from "@/components/k";
@@ -103,6 +104,7 @@ export function AppSetupView(p: AppSetupViewProps) {
             {p.devices.map((d) => (
               <Item
                 key={d.id}
+                lead={<Smartphone size={16} aria-hidden="true" />}
                 title={d.name}
                 note={d.note}
                 side={<Badge tone={DEVICE_TONE[d.state]}>{d.state}</Badge>}

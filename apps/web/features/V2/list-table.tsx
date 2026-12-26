@@ -26,6 +26,8 @@ export interface ListColumn<R> {
   wrap?: boolean;
   /** 題名の升（チケットの一覧の題名の升と同じクラス k-list-title-cell） */
   title?: boolean;
+  /** 狭い幅（767 以下）の行ごとの箱で、値の左に出す項目名。無ければ header が字の時だけその字（字でない見出しの列はここに書く） */
+  label?: string;
   /** 升に付ける印（期限切れ data-late など） */
   cellAttrs?: (row: R) => ListAttrs;
 }
@@ -224,16 +226,22 @@ export interface ListTableProps<R> {
   className?: string;
 }
 
-/** 表（チケットの一覧と同じ見た目）。search・groups・acts のどれかを渡すと、上に検索条件の帯が付く。
- *  表は箱の中で横に流れる（頁は横にはみ出さない）。行が 0 なら表の代わりに字を出す */
-/** 1 行の升の並び（題名の升・薄い字の升・数字の升の印を付ける） */
+/** 狭い幅の行ごとの箱で、値の左に出す項目名（label → 字の header の順。どちらも無ければ出さない） */
+const cardLabel = <R,>(c: ListColumn<R>): string | undefined =>
+  c.label ?? (typeof c.header === "string" ? c.header : undefined);
+
+/** 1 行の升の並び（題名の升・薄い字の升・数字の升の印を付ける）。
+ *  狭い幅（767 以下）は行ごとの箱に変わる（list-table.css）：箱の頭＝題名の升（無ければ最初の列・data-head）、残りは「項目名（data-label）：値」 */
 function ListCells<R>({ columns, row }: { columns: readonly ListColumn<R>[]; row: R }) {
+  const head = columns.find((c) => c.title) ?? columns[0];
   return (
     <>
       {columns.map((c) => (
         <td
           key={c.key}
           className={c.title ? "k-list-title-cell" : c.dim ? "k-list-dim" : undefined}
+          data-head={c === head ? "" : undefined}
+          data-label={c === head ? undefined : cardLabel(c)}
           data-num={c.num || undefined}
           data-wrap={c.wrap || undefined}
           {...(c.cellAttrs?.(row) ?? {})}
@@ -245,6 +253,9 @@ function ListCells<R>({ columns, row }: { columns: readonly ListColumn<R>[]; row
   );
 }
 
+/** 表（チケットの一覧と同じ見た目）。search・groups・acts のどれかを渡すと、上に検索条件の帯が付く。
+ *  広い幅は表（箱の中で横に流れる・頁は横にはみ出さない）。狭い幅（767 以下）は行ごとの箱（項目名と値を縦に並べる・右の列が箱の端で切れない）。
+ *  親子の木の表（tree）だけは狭い幅でも表のまま（字下げとつまみの形を保つ）。行が 0 なら表の代わりに字を出す */
 export function ListTable<R>(p: ListTableProps<R>) {
   const { shown, band } = useListFilter(p.rows, { search: p.search, groups: p.groups, init: p.init });
   const { columns, lead } = p;

@@ -7,6 +7,7 @@ import { Badge, Band, Button, Callout, PageBody } from "@/components/k";
 import { PageHeader, TextField, TextLink, Row, Tabs } from "@/components/k";
 import { ListTable, type ListColumn } from "@/features/V2/list-table";
 import { Card, Grid, Note, Stack, Text } from "@/features/V2/parts";
+import { TabsScroll } from "@/features/V2/tabs-scroll";
 
 export type EditTab = "revise" | "end" | "impact" | "history";
 
@@ -269,7 +270,9 @@ export function GoalEditView(p: GoalEditViewProps) {
           acts={<TextLink href={p.repairHref}>止まっているものを直す</TextLink>}
         />
       ) : null}
-      <Tabs label="改訂の区画" items={items} defaultValue={p.tab ?? "revise"} />
+      <TabsScroll>
+        <Tabs label="改訂の区画" items={items} defaultValue={p.tab ?? "revise"} />
+      </TabsScroll>
     </PageBody>
   );
 }

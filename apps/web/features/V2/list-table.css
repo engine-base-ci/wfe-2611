@@ -73,3 +73,100 @@
   gap: var(--k-s-xs);
   align-items: center;
 }
+
+/* 絞り込みの札の組の名前（「AI の触り方」「どうなる」など）：決まった幅で 2 行に折らない（名前の長さの幅で 1 行に出す） */
+.k-v2lt-band .k-list-search-group .k-list-search-label,
+.k-v2lt-band .k-list-search-group:first-child .k-list-search-label {
+  flex: none;
+  width: auto;
+  white-space: nowrap;
+}
+/* 表の下の空の帯をそろえる：下絵の表は箱ごと頁の中で流れる（箱の中だけが流れる形ではない）ので、
+   本番の「流れる箱の最後の余白」（components/k/fixed.css）は付けない。最後の行の線は箱の枠と重なるので引かない */
+.k-v2lt .k-list-panel > .k-list-scroll.k-v2lt-scroll {
+  padding-bottom: 0;
+}
+.k-v2lt .k-list-panel .k-v2lt-table tbody tr:last-child > td {
+  border-bottom: 0;
+}
+
+/* ---- 狭い幅（767 以下）：表をやめて、行ごとの箱にする（運営の表 OpsList の狭い幅と同じ形）----
+   箱の頭＝題名の升（無ければ最初の列）・残りは「項目名：値」。長い文の列（wrap）は項目名の下に値を置く。
+   右の列が箱の端で切れて見えない、を無くす（横に流さない）。親子の木の表（data-tree）は表のまま */
+@media (max-width: 767px) {
+  .k-v2lt .k-list-panel .k-v2lt-table:not([data-tree]),
+  .k-v2lt .k-list-panel .k-v2lt-table:not([data-tree]) > tbody {
+    display: block;
+  }
+  .k-v2lt .k-list-panel .k-v2lt-table:not([data-tree]) > thead {
+    display: none;
+  }
+  .k-v2lt .k-list-panel .k-v2lt-table:not([data-tree]) > tbody > tr {
+    display: flex;
+    flex-direction: column;
+    gap: var(--k-s-xs);
+    min-width: 0;
+    padding: var(--k-s-sm) var(--k-s-md);
+    border-bottom: var(--k-c-list-td-border-bottom);
+  }
+  .k-v2lt .k-list-panel .k-v2lt-table:not([data-tree]) > tbody > tr:last-child {
+    border-bottom: 0;
+  }
+  .k-v2lt .k-list-panel .k-v2lt-table:not([data-tree]) > tbody > tr[data-open] {
+    background: var(--k-select);
+  }
+  .k-v2lt .k-list-panel .k-v2lt-table:not([data-tree]) > tbody > tr[data-ticket] > td {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--k-s-xs) var(--k-s-md);
+    min-width: 0;
+    max-width: 100%;
+    height: auto;
+    padding: 0;
+    border-bottom: 0;
+    background: transparent;
+    box-shadow: none;
+    overflow: visible;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    text-align: right;
+  }
+  /* 項目名（値の左・淡い小さい字） */
+  .k-v2lt .k-list-panel .k-v2lt-table:not([data-tree]) > tbody > tr[data-ticket] > td[data-label]::before {
+    content: attr(data-label);
+    flex: none;
+    color: var(--k-on-surface-variant);
+    font-size: var(--k-text-body-sm);
+    font-weight: var(--k-fw-label-xs);
+    text-align: left;
+  }
+  /* 箱の頭（題名の升・無ければ最初の列）：いちばん上に、太い字で */
+  .k-v2lt .k-list-panel .k-v2lt-table:not([data-tree]) > tbody > tr[data-ticket] > td[data-head] {
+    order: -1;
+    justify-content: flex-start;
+    font-weight: var(--k-fw-label-md);
+    text-align: left;
+  }
+  /* 長い文の列：項目名の下に値（左に寄せる） */
+  .k-v2lt .k-list-panel .k-v2lt-table:not([data-tree]) > tbody > tr[data-ticket] > td[data-wrap] {
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: flex-start;
+    text-align: left;
+  }
+  /* 行の頭の印の升（終わりの印・顔 など）：箱の頭のさらに上に、左に寄せて */
+  .k-v2lt .k-list-panel .k-v2lt-table:not([data-tree]) > tbody > tr[data-ticket] > td.k-list-pick {
+    order: -2;
+    justify-content: flex-start;
+    width: auto;
+  }
+  /* 升の中の進みの棒・入力の欄：項目名の下に幅いっぱい */
+  .k-v2lt .k-list-panel .k-v2lt-table:not([data-tree]) > tbody > tr[data-ticket] > td > .k-v2-meter,
+  .k-v2lt .k-list-panel .k-v2lt-table:not([data-tree]) > tbody > tr[data-ticket] > td > .k-field {
+    flex: 1 1 100%;
+    min-width: 0;
+    text-align: left;
+  }
+}

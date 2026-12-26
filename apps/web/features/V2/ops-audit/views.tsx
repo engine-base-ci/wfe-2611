@@ -8,6 +8,7 @@ import { Badge, Button, Empty, PageBody, PageHeader, Tabs, TextLink, type BadgeT
 import { type RespColumn } from "@/features/F12/shared/resp-table";
 import { Note, Stack } from "@/features/V2/parts";
 import { OpsList, type OpsFilter } from "@/features/V2/ops-list";
+import { TabsScroll } from "@/features/V2/tabs-scroll";
 
 export type OpsAuditTab = "log" | "security" | "people";
 
@@ -69,7 +70,7 @@ function Place({ place }: { place: AuditPlace }) {
 const LOG_COLUMNS: RespColumn<AuditLogRow>[] = [
   { key: "at", header: "いつ", nowrap: true, cell: (r) => r.at },
   { key: "who", header: "運営の誰が", nowrap: true, cell: (r) => r.who },
-  { key: "place", header: "ワークスペース", cell: (r) => <Place place={r.place} /> },
+  { key: "place", header: "ワークスペース", nowrap: true, cell: (r) => <Place place={r.place} /> },
   { key: "what", header: "何をした", card: "title", cell: (r) => r.what },
   { key: "reason", header: "理由", cell: (r) => r.reason },
 ];
@@ -77,7 +78,7 @@ const LOG_COLUMNS: RespColumn<AuditLogRow>[] = [
 const SECURITY_COLUMNS: RespColumn<SecurityRow>[] = [
   { key: "at", header: "いつ", nowrap: true, cell: (r) => r.at },
   { key: "what", header: "出来事", card: "title", cell: (r) => r.what },
-  { key: "place", header: "ワークスペース", cell: (r) => <Place place={r.place} /> },
+  { key: "place", header: "ワークスペース", nowrap: true, cell: (r) => <Place place={r.place} /> },
   { key: "person", header: "人", nowrap: true, cell: (r) => r.person },
   { key: "handled", header: "手当て", cell: (r) => r.handled },
   {
@@ -198,24 +199,26 @@ export function OpsAuditView(p: OpsAuditViewProps) {
         }
       />
       <Stack>
-        <Tabs
-          label="運営の記録の中"
-          value={p.tab}
-          onValueChange={(v) => p.onTab?.(v as OpsAuditTab)}
-          items={[
-            { value: "log", label: `運営の記録 ${p.logs.length}`, panel: <LogPanel logs={p.logs} /> },
-            {
-              value: "security",
-              label: waiting > 0 ? `セキュリティの出来事 ${waiting}` : "セキュリティの出来事",
-              panel: <SecurityPanel security={p.security} />,
-            },
-            {
-              value: "people",
-              label: `運営の人 ${p.people.length}`,
-              panel: <PeoplePanel people={p.people} teamHref={p.teamHref} />,
-            },
-          ]}
-        />
+        <TabsScroll>
+          <Tabs
+            label="運営の記録の中"
+            value={p.tab}
+            onValueChange={(v) => p.onTab?.(v as OpsAuditTab)}
+            items={[
+              { value: "log", label: `運営の記録 ${p.logs.length}`, panel: <LogPanel logs={p.logs} /> },
+              {
+                value: "security",
+                label: waiting > 0 ? `セキュリティの出来事 ${waiting}` : "セキュリティの出来事",
+                panel: <SecurityPanel security={p.security} />,
+              },
+              {
+                value: "people",
+                label: `運営の人 ${p.people.length}`,
+                panel: <PeoplePanel people={p.people} teamHref={p.teamHref} />,
+              },
+            ]}
+          />
+        </TabsScroll>
       </Stack>
     </PageBody>
   );

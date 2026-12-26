@@ -206,6 +206,18 @@
   border-top: var(--k-c-dialog-group-border);
   background: var(--k-card);
 }
+/* 押す物の帯のすぐ上：流れる中身が帯の線でぷつりと切れて見えないよう、帯の上に地の色のぼかしを重ねる（下に続きが在ると分かる）。
+   いちばん下まで送ると、最後の区画と帯の間は .k-v2d の間（lg）が空く（ぼかしはその間に収まり、中身には掛からない） */
+.k-v2d-acts::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 100%;
+  height: var(--k-s-lg);
+  background: linear-gradient(to bottom, transparent, var(--k-card));
+  pointer-events: none;
+}
 
 /* この件の動き：レーンの流れ図（行＝誰・列＝いつ・箱＝何を）。箱の中で横に流す */
 .k-v2d-lanes {
@@ -266,5 +278,18 @@
 @media (max-width: 767px) {
   .k-v2d-acts {
     bottom: var(--k-c-shell-tabs-height);
+  }
+  /* レーンの流れ図は箱の中で横に流れる。送れる側にだけ影を出して「横に続きが在る」と分かる形にする
+     （本文の道具の帯 features/F4/doc/doc.css と同じやり方：local の覆いが端で影を隠す） */
+  .k-v2d-lanes {
+    overscroll-behavior-x: contain;
+    background:
+      linear-gradient(to right, var(--k-card), transparent) left / var(--k-s-lg) 100% no-repeat local,
+      linear-gradient(to left, var(--k-card), transparent) right / var(--k-s-lg) 100% no-repeat local,
+      linear-gradient(to right, color-mix(in srgb, var(--k-on-surface) 22%, transparent), transparent) left /
+        var(--k-s-md) 100% no-repeat scroll,
+      linear-gradient(to left, color-mix(in srgb, var(--k-on-surface) 22%, transparent), transparent) right /
+        var(--k-s-md) 100% no-repeat scroll;
+    background-color: var(--k-card);
   }
 }
