@@ -1,13 +1,16 @@
+"use client";
 // ワークスペースを消す /settings/close の見た目だけの部品（K-2005）。入力は props だけ（口を呼ばない）。仮の値は sample.ts
 //   元の下絵 06_mockup/v1/v1-account-close.html：依存の確認 → 休止 → 退会 → 退会した。今の決め（14 日は取り消せる・手続き中もいつもどおり使える）に合わせた
 //   消す手続き中の帯は、本体の設定（features/F10/ws/settings.tsx）と同じ部品 Band・同じ字
+//   「何が起きるか」はチケットの一覧と同じ表（ListTable）：どうなるか（消える・止まる・移る・残る）で絞り込み・名前で検索。「このあと起きること」は数行なので検索なし
 import { Ban, Check, FileText, Pause, Trash2 } from "lucide-react";
 import type { ReactNode } from "react";
 import { Badge, Band, BandLine, Button, Callout, Checkbox, NoAccess } from "@/components/k";
-import { PageBody, PageHeader, Row, Section, Table, TextField } from "@/components/k";
-import type { BadgeTone, Column } from "@/components/k";
+import { PageBody, PageHeader, Row, Section, TextField } from "@/components/k";
+import type { BadgeTone } from "@/components/k";
+import { ListTable, type ListColumn } from "@/features/V2/company-model/list-table";
 import { DeleteWsDialog } from "@/features/F10/ws/delete-dialog";
-import { Card, Grid, Item, List, Note, Split, Stack, Text } from "@/features/V2/parts";
+import { Card, Note, Split, Stack, Text } from "@/features/V2/parts";
 import "./account-close.css";
 
 export type Fate = "delete" | "keep" | "move" | "stop";
@@ -84,9 +87,9 @@ const FATE: Record<Fate, { label: string; tone: BadgeTone }> = {
 };
 const FATES: readonly Fate[] = ["delete", "stop", "move", "keep"];
 
-const TIMELINE_COLUMNS: Column<TimelineRow>[] = [
+const TIMELINE_COLUMNS: ListColumn<TimelineRow>[] = [
   { key: "when", header: "日", cell: (r) => r.when },
-  { key: "what", header: "起きること", cell: (r) => r.what },
+  { key: "what", header: "起きること", cell: (r) => r.what, wrap: true },
 ];
 
 /** ボタンの形のリンク（行き先が別の画面 /export のとき。形は components/k/states.tsx のリンクと同じ） */
@@ -98,35 +101,36 @@ function ExportLink({ variant, children }: { variant: "primary" | "outlined"; ch
   );
 }
 
-/** 「何が起きるか」：種類ごとの数と、まとまりごとの行 */
-function FateTable({ groups }: { groups: readonly FateGroup[] }) {
-  const rows = groups.flatMap((g) => g.rows);
+/** 「何が起きるか」の表の 1 行（まとまりの名前つき） */
+interface FateLine extends FateRow {
+  key: string;
+  group: string;
+}
+const FATE_COLUMNS: ListColumn<FateLine>[] = [
+  { key: "group", header: "まとまり", cell: (r) => r.group },
+  { key: "name", header: "何が", cell: (r) => r.name },
+  { key: "fate", header: "どうなる", cell: (r) => <Badge tone={FATE[r.fate].tone}>{FATE[r.fate].label}</Badge> },
+  { key: "detail", header: "詳しく", cell: (r) => r.detail, wrap: true },
+];
+
+/** 「何が起きるか」：どうなるか（数つき）で絞り込み・名前で探せる表 */
+function FateTable({ label, groups }: { label: string; groups: readonly FateGroup[] }) {
+  const rows: readonly FateLine[] = groups.flatMap((g) =>
+    g.rows.map((r) => ({ ...r, key: `${g.key}-${r.name}`, group: g.title })),
+  );
   return (
-    <Stack>
-      <Row>
-        {FATES.map((f) => {
-          const n = rows.filter((r) => r.fate === f).length;
-          return n > 0 ? <Badge key={f} tone={FATE[f].tone}>{`${FATE[f].label} ${n}`}</Badge> : null;
-        })}
-        <Badge>{`全 ${rows.length} 種類`}</Badge>
-      </Row>
-      <Grid cols={2}>
-        {groups.map((g) => (
-          <Card key={g.key} title={g.title}>
-            <List label={g.title}>
-              {g.rows.map((r) => (
-                <Item
-                  key={r.name}
-                  title={r.name}
-                  note={r.detail}
-                  side={<Badge tone={FATE[r.fate].tone}>{FATE[r.fate].label}</Badge>}
-                />
-              ))}
-            </List>
-          </Card>
-        ))}
-      </Grid>
-    </Stack>
+    <ListTable
+      label={label}
+      columns={FATE_COLUMNS}
+      rows={rows}
+      rowKey={(r) => r.key}
+      filter={{
+        label: "どうなる",
+        options: FATES.filter((f) => rows.some((r) => r.fate === f)).map((f) => ({ value: f, label: FATE[f].label })),
+        of: (r) => r.fate,
+      }}
+      search={{ label: "名前で探す", text: (r) => `${r.group} ${r.name} ${r.detail}` }}
+    />
   );
 }
 
@@ -151,7 +155,7 @@ function CheckBody(p: AccountCloseViewProps) {
   return (
     <>
       <Section title="消すと何が起きるか">
-        <FateTable groups={p.groups} />
+        <FateTable label="消すと何が起きるか" groups={p.groups} />
       </Section>
       <Section title="消す前に済ませること">
         <Split
@@ -204,7 +208,7 @@ function PauseBody(p: AccountCloseViewProps) {
         <Text>
           使わない期間があるだけなら、休止にできます。AI社員と自動の仕事だけが止まり、データと設定は全部残ります。
         </Text>
-        <FateTable groups={p.pauseGroups} />
+        <FateTable label="休止すると何が起きるか" groups={p.pauseGroups} />
         <Row>
           <Button icon={<Pause size={16} />}>休止する</Button>
           <Button variant="ghost">やめる</Button>
@@ -250,12 +254,7 @@ function CloseBody(p: AccountCloseViewProps) {
         }
         side={
           <Card title={`消す手続きのあとの ${p.graceDays} 日`}>
-            <Table
-              caption="消す手続きのあと"
-              columns={TIMELINE_COLUMNS}
-              rows={[...p.timeline]}
-              rowKey={(r) => r.when}
-            />
+            <ListTable label="消す手続きのあと" columns={TIMELINE_COLUMNS} rows={p.timeline} rowKey={(r) => r.when} />
             <Callout tone="warn">
               先に「消す前に済ませること」を見て、承認待ち・自動の仕事・メンバーへの連絡を済ませてください。
             </Callout>
@@ -284,12 +283,7 @@ function ClosingBody(p: AccountCloseViewProps) {
       <Section title="このあと起きること">
         <Stack>
           <Text>{`手続きのあいだも、全員いつもどおり使えます。メンバー全員に知らせが届き、どの画面にも「あと ${c.daysLeft} 日で消えます」と出ます。`}</Text>
-          <Table
-            caption="このあと起きること"
-            columns={TIMELINE_COLUMNS}
-            rows={[...p.timeline]}
-            rowKey={(r) => r.when}
-          />
+          <ListTable label="このあと起きること" columns={TIMELINE_COLUMNS} rows={p.timeline} rowKey={(r) => r.when} />
         </Stack>
       </Section>
     </>

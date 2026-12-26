@@ -1,11 +1,12 @@
 "use client";
 // 目標の配分 /goals/:id/allocation（K-2003）。見た目だけ（入力は props・口を呼ばない）。
 //   区画：配る・未配分・見せる範囲・単位の変換・配り方（タブ）。小窓：層を足す・単位を作る
+//   表はチケットの一覧と同じ表（ListTable）。配る先は状態で絞り込み・名前で検索。見せる範囲・配り方は層の数だけの設定の表なので検索なし
 import { Layers, Plus } from "lucide-react";
 import { Badge, Band, Button, Callout, Dialog, Empty } from "@/components/k";
-import { PageBody, PageHeader, Row, Table, Tabs } from "@/components/k";
+import { PageBody, PageHeader, Row, Tabs } from "@/components/k";
 import { TextField, TextLink, type BadgeTone } from "@/components/k";
-import { type Column } from "@/components/k";
+import { ListTable, type ListColumn } from "@/features/V2/company-model/list-table";
 import { ToneBadge } from "@/features/V2/parts";
 import { Card, Grid, Item, List, Meter, Note, Stack, Stat, Text } from "@/features/V2/parts";
 
@@ -103,20 +104,39 @@ export interface GoalAllocationViewProps {
   empty?: boolean;
 }
 
-const VIS_COLUMNS: Column<VisibilityRow>[] = [
+const ALLOC_COLUMNS: ListColumn<AllocRow>[] = [
+  { key: "who", header: "誰に", cell: (r) => r.who },
+  { key: "layer", header: "層", cell: (r) => r.layer, wrap: true },
+  {
+    key: "amount",
+    header: "配る数",
+    cell: (r) => (
+      <TextField
+        label={r.unit}
+        name={`amount-${r.id}`}
+        defaultValue={r.amount}
+        inputMode="numeric"
+        aria-label={`${r.who} に配る数（${r.unit}）`}
+      />
+    ),
+  },
+  { key: "done", header: "積み上がり", cell: (r) => <Meter label={r.doneText} value={r.done} max={r.target} /> },
+  { key: "status", header: "状態", cell: (r) => <ToneBadge of={r.status} /> },
+];
+const VIS_COLUMNS: ListColumn<VisibilityRow>[] = [
   { key: "layer", header: "層", cell: (r) => <Badge>{r.layer}</Badge> },
-  { key: "showTo", header: "この層の目標を見せる相手", cell: (r) => r.showTo },
+  { key: "showTo", header: "この層の目標を見せる相手", cell: (r) => r.showTo, wrap: true },
   { key: "down", header: "下をどこまで見るか", cell: (r) => r.down },
   { key: "side", header: "横（同じ層のほかの人）", cell: (r) => r.side },
 ];
-const MODE_COLUMNS: Column<ModeRow>[] = [
+const MODE_COLUMNS: ListColumn<ModeRow>[] = [
   { key: "path", header: "層", cell: (r) => r.path },
   {
     key: "base",
     header: "いつもの配り方",
     cell: (r) => <Badge tone={r.agree ? "success" : "neutral"}>{r.base}</Badge>,
   },
-  { key: "thisGoal", header: "この目標", cell: (r) => r.thisGoal },
+  { key: "thisGoal", header: "この目標", cell: (r) => r.thisGoal, wrap: true },
   {
     key: "act",
     header: "操作",
@@ -136,20 +156,18 @@ function AllocPanel(p: GoalAllocationViewProps) {
           <Stat key={t.label} label={t.label} value={t.value} note={t.note} {...(t.tone ? { tone: t.tone } : {})} />
         ))}
       </Grid>
-      <Grid cols={3}>
-        {p.rows.map((r) => (
-          <Card key={r.id} title={r.who} acts={<ToneBadge of={r.status} />}>
-            <Note>{r.layer}</Note>
-            <TextField
-              label={`配る数（${r.unit}）`}
-              name={`amount-${r.id}`}
-              defaultValue={r.amount}
-              inputMode="numeric"
-            />
-            <Meter label="積み上がり" value={r.done} max={r.target} text={r.doneText} />
-          </Card>
-        ))}
-      </Grid>
+      <ListTable
+        label="配る先"
+        columns={ALLOC_COLUMNS}
+        rows={p.rows}
+        rowKey={(r) => r.id}
+        filter={{
+          label: "状態",
+          options: [...new Set(p.rows.map((r) => r.status.label))].map((l) => ({ value: l, label: l })),
+          of: (r) => r.status.label,
+        }}
+        search={{ label: "配る先を探す", text: (r) => `${r.who} ${r.layer}` }}
+      />
       {p.ai ? (
         <Card tone="ai" title={p.ai.name}>
           <Text>{p.ai.text}</Text>
@@ -241,7 +259,11 @@ export function GoalAllocationView(p: GoalAllocationViewProps) {
     <PageHeader
       id="goal-allocation-title"
       title="目標の配分"
-      sub={p.empty ? "層ごとに、誰に・どれだけ降ろすかと、どこまで見せるかを決めます" : `${p.goal} を配る · ${p.sub}`}
+      sub={
+        p.empty
+          ? "層ごとに、誰に・どれだけ降ろすかと、どこまで見せるかを決めます"
+          : `${p.goal} を、誰に・どれだけ降ろすか決めます · ${p.sub}`
+      }
       actions={
         p.empty ? undefined : (
           <>
@@ -273,7 +295,7 @@ export function GoalAllocationView(p: GoalAllocationViewProps) {
             panel: (
               <Stack>
                 <Note>層ごとに決めます。決めていない層は、上の層と同じになります。</Note>
-                <Table caption="見せる範囲" columns={VIS_COLUMNS} rows={[...p.visibility]} rowKey={(r) => r.id} />
+                <ListTable label="見せる範囲" columns={VIS_COLUMNS} rows={p.visibility} rowKey={(r) => r.id} />
                 <Callout>
                   「会社の売上の目標はグループに見せない。グループに降ろした受注の目標は、そのグループが見る」をここで決めます。
                 </Callout>
@@ -306,7 +328,7 @@ export function GoalAllocationView(p: GoalAllocationViewProps) {
                 <Note>
                   合意を取るか、そのまま指示するか。層ごとにいつもの配り方を持ち、目標 1 本ごとに変えられます。
                 </Note>
-                <Table caption="配り方" columns={MODE_COLUMNS} rows={[...p.modes]} rowKey={(r) => r.id} />
+                <ListTable label="配り方" columns={MODE_COLUMNS} rows={p.modes} rowKey={(r) => r.id} />
                 <Callout>
                   「合意を取る」は、相手が受けるまで「合意待ち」になり、その分は未配分と同じく赤で見えます。「そのまま指示」はすぐ成立します。
                 </Callout>

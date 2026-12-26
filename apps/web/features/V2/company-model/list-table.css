@@ -1,0 +1,31 @@
+/* 設定まわりの下絵の表（K-2000）。見た目はチケットの一覧の CSS（features/F4/ticket-list の k-list-*）をそのまま読む。ここは足す分だけ。値は --k-* だけ */
+
+/* 長い字の列：折り返す（付けない列は 1 行で出て、箱の中で横に流れる） */
+.k-list-table td.k-v2lt-wrap {
+  min-width: var(--k-c-create-pick-width);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+/* 数の列：右に寄せ、桁をそろえる */
+.k-v2lt th[data-num],
+.k-v2lt td[data-num] {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+/* 表の中の進みの棒・入力の欄：列の幅を持たせる */
+.k-v2lt td > .k-v2-meter,
+.k-v2lt td > .k-field {
+  min-width: var(--k-c-create-pick-width);
+}
+/* 絞り込みの押す物の並び（狭い幅は折り返す） */
+.k-v2lt-press {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--k-s-xs);
+  align-items: center;
+  min-width: 0;
+}
+/* 表が流れる箱：中の見えない字（印の入力など・位置が absolute）を箱の中に留める */
+.k-v2lt-scroll {
+  position: relative;
+}

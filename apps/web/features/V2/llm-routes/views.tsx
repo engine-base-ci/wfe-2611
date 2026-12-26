@@ -1,10 +1,11 @@
 "use client";
 // AI の経路 /settings/llm（K-2009・下絵）。値を受け取って描くだけ（口は呼ばない）。
 //   区画は 5 つ：既定の経路・PC が閉じているとき・API キー・使える機能（3 社で同じ）・使用量。キーは預けるだけで、画面には出ない。
+//   表はチケットの一覧と同じ表（ListTable）。API キーは提供者の数だけ・使える機能は決まった数行なので、絞り込みと検索は付けない
 import { Badge, Button, Callout, Dialog, PageBody } from "@/components/k";
 import { PageHeader, PasswordField, Radio, RadioGroup } from "@/components/k";
-import { Row, Section, Table, TextLink, type BadgeTone } from "@/components/k";
-import { type Column } from "@/components/k";
+import { Row, Section, TextLink, type BadgeTone } from "@/components/k";
+import { ListTable, type ListColumn } from "@/features/V2/company-model/list-table";
 import { Bar, Card, KV, Meter, Note, Stack, Text } from "@/features/V2/parts";
 
 export interface RouteOption {
@@ -69,7 +70,7 @@ export interface LlmRoutesViewProps {
   keyDialogFor?: string;
 }
 
-const KEY_COLUMNS: Column<KeyView>[] = [
+const KEY_COLUMNS: ListColumn<KeyView>[] = [
   { key: "provider", header: "提供者", cell: (r) => r.provider },
   { key: "state", header: "状態", cell: (r) => <Badge tone={KEY_TONE[r.state]}>{r.state}</Badge> },
   { key: "since", header: "預けた", cell: (r) => r.since ?? "—" },
@@ -85,10 +86,10 @@ const KEY_COLUMNS: Column<KeyView>[] = [
   },
 ];
 
-function capabilityColumns(providers: readonly string[]): Column<CapabilityView>[] {
+function capabilityColumns(providers: readonly string[]): ListColumn<CapabilityView>[] {
   return [
     { key: "name", header: "機能", cell: (r) => r.name },
-    ...providers.map((name): Column<CapabilityView> => ({
+    ...providers.map((name): ListColumn<CapabilityView> => ({
       key: name,
       header: name,
       cell: (r) => (r.available ? <Badge tone="success">使える</Badge> : <Badge>出さない</Badge>),
@@ -198,16 +199,16 @@ export function LlmRoutesView(p: LlmRoutesViewProps) {
             left={<Note>預けるだけです。中身は画面にも記録にも出ません。</Note>}
             right={<Button variant="outlined">キーを預ける</Button>}
           />
-          <Table caption="提供者ごとの API キー" columns={KEY_COLUMNS} rows={[...p.keys]} rowKey={(r) => r.provider} />
+          <ListTable label="提供者ごとの API キー" columns={KEY_COLUMNS} rows={p.keys} rowKey={(r) => r.provider} />
           <Note>預けたときに 1 回だけ提供者に確かめます。失効はすぐに効き、そのキーで動いている仕事は止まります。</Note>
         </Stack>
       </Section>
       <Section title={`使える機能は ${p.providers.length} 社で同じ`}>
         <Stack gap="sm">
-          <Table
-            caption="提供者ごとの使える機能"
+          <ListTable
+            label="提供者ごとの使える機能"
             columns={capabilityColumns(p.providers)}
-            rows={[...p.capabilities]}
+            rows={p.capabilities}
             rowKey={(r) => r.name}
           />
           <Note>1 社でも使えない機能は、どの経路でも出しません。経路を変えても、できることは変わりません。</Note>

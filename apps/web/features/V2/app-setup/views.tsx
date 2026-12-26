@@ -1,8 +1,11 @@
+"use client";
 // アプリと通知 /settings/app（K-2009・下絵）。値を受け取って描くだけ（口は呼ばない）。
 //   区画は 3 つ：PC（Bridge の窓）・スマホ（ストアのアプリと端末）・通知（どの端末に何を届けるか）。
+//   通知の表はチケットの一覧と同じ表（ListTable）。出来事は決まった数行なので、絞り込みと検索は付けない
 import { Badge, Button, Callout, Checkbox, PageBody } from "@/components/k";
-import { PageHeader, Row, Section, Table } from "@/components/k";
-import { type BadgeTone, type Column } from "@/components/k";
+import { PageHeader, Row, Section } from "@/components/k";
+import { type BadgeTone } from "@/components/k";
+import { ListTable, type ListColumn } from "@/features/V2/company-model/list-table";
 import { Card, Item, KV, List, Note, Stack, Text } from "@/features/V2/parts";
 
 export type DeviceState = "許可あり" | "許可待ち" | "許可なし" | "まだ入れていない";
@@ -48,7 +51,7 @@ export interface AppSetupViewProps {
   offline?: boolean;
 }
 
-function notifyColumns(phoneName: string, readOnly: boolean): Column<NotifyRow>[] {
+function notifyColumns(phoneName: string, readOnly: boolean): ListColumn<NotifyRow>[] {
   const box = (row: NotifyRow, where: string, on: boolean) => (
     <Checkbox aria-label={`${row.event}：${where}`} defaultChecked={on} disabled={readOnly} />
   );
@@ -115,11 +118,11 @@ export function AppSetupView(p: AppSetupViewProps) {
       </Section>
       <Section title="通知">
         <Stack gap="sm">
-          <Note>どの端末に何を届けるか</Note>
-          <Table
-            caption="出来事ごとの通知の届け先"
+          <Note>出来事ごとに、届ける端末に印を付けて保存します。</Note>
+          <ListTable
+            label="出来事ごとの通知の届け先"
             columns={notifyColumns(p.phoneName, offline)}
-            rows={[...p.notify]}
+            rows={p.notify}
             rowKey={(r) => r.id}
           />
           <Row>

@@ -1,11 +1,12 @@
 "use client";
 // 目標を改訂する /goals/:id/edit（K-2003）。見た目だけ（入力は props・口を呼ばない）。
 //   区画：改訂（欄と逆算の案）・無くす／終える・下への影響・版の履歴（タブ）
+//   表はチケットの一覧と同じ表（ListTable）。紐づいているものは種類で絞り込み・内容で検索。逆算の案・下への影響・版の履歴は数行を通して読む表なので検索なし
 import { Ban, Check } from "lucide-react";
 import { Badge, Band, Button, Callout, PageBody } from "@/components/k";
 import { PageHeader, TextField, TextLink, Row, Tabs } from "@/components/k";
-import { Table, type Column } from "@/components/k";
-import { Card, Grid, Item, List, Note, Stack, Text } from "@/features/V2/parts";
+import { ListTable, type ListColumn } from "@/features/V2/company-model/list-table";
+import { Card, Grid, Note, Stack, Text } from "@/features/V2/parts";
 
 export type EditTab = "revise" | "end" | "impact" | "history";
 
@@ -95,18 +96,23 @@ const MOVE_LABEL: Record<LinkedMove, string> = {
   keep: "残す（効かなかった）",
 };
 
-const ALLOC_COLUMNS: Column<ImpactAllocRow>[] = [
+const CASCADE_COLUMNS: ListColumn<CascadeRow>[] = [
+  { key: "layer", header: "層", cell: (r) => <Badge>{r.layer}</Badge> },
+  { key: "changes", header: "変わる中身", cell: (r) => r.changes.join(" ／ "), wrap: true },
+  { key: "who", header: "誰が決めるか", cell: (r) => r.who, wrap: true },
+];
+const ALLOC_COLUMNS: ListColumn<ImpactAllocRow>[] = [
   { key: "layer", header: "層", cell: (r) => <Badge>{r.layer}</Badge> },
   { key: "who", header: "誰の", cell: (r) => r.who },
   { key: "now", header: "今", cell: (r) => r.now, num: true },
   { key: "next", header: "改訂後", cell: (r) => r.next, num: true },
 ];
-const TASK_COLUMNS: Column<ImpactTaskRow>[] = [
+const TASK_COLUMNS: ListColumn<ImpactTaskRow>[] = [
   { key: "title", header: "やること", cell: (r) => r.title },
   { key: "owner", header: "担当", cell: (r) => r.owner },
   { key: "mark", header: "印", cell: (r) => <Badge tone="warning">{r.mark}</Badge> },
 ];
-const LINKED_COLUMNS: Column<LinkedRow>[] = [
+const LINKED_COLUMNS: ListColumn<LinkedRow>[] = [
   { key: "kind", header: "種類", cell: (r) => <Badge>{r.kind}</Badge> },
   { key: "title", header: "内容", cell: (r) => r.title },
   { key: "owner", header: "担当", cell: (r) => r.owner },
@@ -132,12 +138,12 @@ const LINKED_COLUMNS: Column<LinkedRow>[] = [
       ),
   },
 ];
-const HISTORY_COLUMNS: Column<HistoryRow>[] = [
+const HISTORY_COLUMNS: ListColumn<HistoryRow>[] = [
   { key: "version", header: "版", cell: (r) => r.version },
   { key: "at", header: "いつ", cell: (r) => r.at },
   { key: "what", header: "何を", cell: (r) => r.what },
   { key: "by", header: "誰が", cell: (r) => r.by },
-  { key: "tasks", header: "タスクへの反映", cell: (r) => r.tasks },
+  { key: "tasks", header: "タスクへの反映", cell: (r) => r.tasks, wrap: true },
 ];
 
 function RevisePanel(p: GoalEditViewProps) {
@@ -169,11 +175,7 @@ function RevisePanel(p: GoalEditViewProps) {
         }
       >
         <Note>{p.cascadeNote}</Note>
-        <List label="逆算の案">
-          {p.cascade.map((c) => (
-            <Item key={c.id} lead={<Badge>{c.layer}</Badge>} title={c.changes.join(" ／ ")} note={c.who} />
-          ))}
-        </List>
+        <ListTable label="逆算の案" columns={CASCADE_COLUMNS} rows={p.cascade} rowKey={(r) => r.id} />
         <Row>
           <TextLink href={p.allocationHref}>自分で配り直す</TextLink>
         </Row>
@@ -189,11 +191,17 @@ function EndPanel(p: GoalEditViewProps) {
         <Text>{p.end.note}</Text>
         <Note>消しません。終了日を付けて残します。</Note>
       </Card>
-      <Table
-        caption="紐づいているもの（行き先を決めるまで赤で残る）"
+      <ListTable
+        label="紐づいているもの（行き先を決めるまで赤で残る）"
         columns={LINKED_COLUMNS}
-        rows={[...p.linked]}
+        rows={p.linked}
         rowKey={(r) => r.id}
+        filter={{
+          label: "種類",
+          options: [...new Set(p.linked.map((r) => r.kind))].map((k) => ({ value: k, label: k })),
+          of: (r) => r.kind,
+        }}
+        search={{ label: "内容・担当で探す", text: (r) => `${r.title} ${r.owner}` }}
       />
       {p.end.orphans > 0 ? (
         <Callout tone="danger" title={`行き先のないもの ${p.end.orphans} 件`}>
@@ -216,8 +224,8 @@ function ImpactPanel(p: GoalEditViewProps) {
   return (
     <Stack>
       <Note>直すと、誰の配分と、どのタスクが変わるか</Note>
-      <Table caption="配分" columns={ALLOC_COLUMNS} rows={[...p.impactAllocs]} rowKey={(r) => r.id} />
-      <Table caption="紐づくタスク（印が付く）" columns={TASK_COLUMNS} rows={[...p.impactTasks]} rowKey={(r) => r.id} />
+      <ListTable label="配分" columns={ALLOC_COLUMNS} rows={p.impactAllocs} rowKey={(r) => r.id} />
+      <ListTable label="紐づくタスク（印が付く）" columns={TASK_COLUMNS} rows={p.impactTasks} rowKey={(r) => r.id} />
       <Callout tone="warn">{p.impactNote}</Callout>
     </Stack>
   );
@@ -235,7 +243,12 @@ export function GoalEditView(p: GoalEditViewProps) {
     {
       value: "history",
       label: `版の履歴 ${p.history.length}`,
-      panel: <Table caption="版の履歴" columns={HISTORY_COLUMNS} rows={[...p.history]} rowKey={(r) => r.id} />,
+      panel: (
+        <Stack gap="sm">
+          <Note>この目標が、いつ・誰の手で・どう変わり、タスクにどう反映されたかを版ごとに見ます。</Note>
+          <ListTable label="版の履歴" columns={HISTORY_COLUMNS} rows={p.history} rowKey={(r) => r.id} />
+        </Stack>
+      ),
     },
   ];
   return (
@@ -243,7 +256,7 @@ export function GoalEditView(p: GoalEditViewProps) {
       <PageHeader
         id="goal-edit-title"
         title="目標を改訂する"
-        sub={`${p.goal} · ${p.sub}`}
+        sub={`${p.goal} の数字を直し、下への配り直しを決めます · ${p.sub}`}
         actions={<TextLink href={p.goalsHref}>目標に戻る</TextLink>}
       />
       {p.aiStopped ? (

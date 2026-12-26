@@ -1,9 +1,11 @@
+"use client";
 // この製品でできること・できないこと（K-2010・security-brief・/security）。見た目だけの部品（入力は props だけ・口を呼ばない）。
 //   情シス・コンプラに、Bridge が何をして何をしないかをそのまま見せる（D-042・D-085）。主な操作は「PDFで出す」1 つ
+//   「送るもの・送らないもの」はチケットの一覧と同じ表（ListTable）：AI モデルへ送るかで絞り込み・データの名前と根拠で検索
 import { ArrowRight, Building2, Check, Download, Laptop, Sparkles, X } from "lucide-react";
 import { Badge, Button, Callout, PageBody, PageHeader } from "@/components/k";
-import { Row, Section, Table, TextLink, type BadgeTone } from "@/components/k";
-import { type Column } from "@/components/k";
+import { Row, Section, TextLink, type BadgeTone } from "@/components/k";
+import { ListTable, type ListColumn } from "@/features/V2/company-model/list-table";
 import { ToneBadge } from "@/features/V2/parts";
 import { Card, Grid, Item, List, Note, Stack, Stat, Text } from "@/features/V2/parts";
 import "./security-brief.css";
@@ -71,11 +73,12 @@ const PLACE_ICON = { pc: Laptop, kaname: Building2, model: Sparkles } as const;
 
 const cell = (c: BriefCell) =>
   c.kind === "none" ? c.text : <ToneBadge of={{ tone: SEND_TONE[c.kind], label: c.text }} />;
-const COLUMNS: Column<BriefDataRow>[] = [
-  { key: "data", header: "データ", cell: (r) => r.data },
+const SEND_LABEL: Record<BriefSend, string> = { yes: "送る", partial: "一部だけ", no: "送らない", none: "対象なし" };
+const COLUMNS: ListColumn<BriefDataRow>[] = [
+  { key: "data", header: "データ", cell: (r) => r.data, wrap: true },
   { key: "server", header: "Kaname のサーバーへ", cell: (r) => cell(r.server) },
   { key: "model", header: "AI モデルへ", cell: (r) => cell(r.model) },
-  { key: "reason", header: "根拠", cell: (r) => r.reason },
+  { key: "reason", header: "根拠", cell: (r) => r.reason, wrap: true },
 ];
 
 function Marks({ kind, items, label }: { kind: "ok" | "no"; items: readonly BriefItem[]; label: string }) {
@@ -199,7 +202,20 @@ export function SecurityBriefView(p: SecurityBriefViewProps) {
 
         <Section title="送るもの・送らないもの">
           <Stack>
-            <Table caption="送るもの・送らないもの" columns={COLUMNS} rows={[...p.rows]} rowKey={(r) => r.key} />
+            <ListTable
+              label="送るもの・送らないもの"
+              columns={COLUMNS}
+              rows={p.rows}
+              rowKey={(r) => r.key}
+              filter={{
+                label: "AI モデルへ",
+                options: (["yes", "partial", "no", "none"] as const)
+                  .filter((k) => p.rows.some((r) => r.model.kind === k))
+                  .map((k) => ({ value: k, label: SEND_LABEL[k] })),
+                of: (r) => r.model.kind,
+              }}
+              search={{ label: "データ・根拠で探す", text: (r) => `${r.data} ${r.reason}` }}
+            />
             <Note>
               {p.footnote} データはいつでも<TextLink href={p.exportHref}>持ち出せます</TextLink>。
             </Note>

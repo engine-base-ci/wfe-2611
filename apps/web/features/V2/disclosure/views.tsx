@@ -1,10 +1,13 @@
+"use client";
 // 開示資料（K-2010・disclosure・/security/disclosure）。見た目だけの部品（入力は props だけ・口を呼ばない）。
 //   情シス・コンプラに渡す資料を版つきで見て PDF で出す（D-085）。主な操作は「まとめて PDF で出す」1 つ
+//   資料の一覧も版の履歴も、チケットの一覧と同じ表（ListTable）。資料は決まった 6 つ・版は数行なので、絞り込みと検索は付けない
 import { Building2, Clock, Download, FileText, ListChecks, ShieldCheck, Trash2 } from "lucide-react";
-import { Table, Tabs, TextLink, PageBody, PageHeader } from "@/components/k";
+import { Tabs, TextLink, PageBody, PageHeader } from "@/components/k";
 import { Badge, Button, Callout, type BadgeTone } from "@/components/k";
-import { type Column } from "@/components/k";
-import { Item, List, Note, Stack } from "@/features/V2/parts";
+import { ListTable, type ListColumn } from "@/features/V2/company-model/list-table";
+import { Note, Stack } from "@/features/V2/parts";
+import "./disclosure.css";
 
 export type DisclosureDocKind = "operations" | "data" | "subprocessors" | "dpa" | "uninstall" | "audit-log";
 export interface DisclosureDoc {
@@ -44,45 +47,52 @@ const DOC_ICON = {
   "audit-log": Clock,
 } as const;
 
+const DOC_COLUMNS: ListColumn<DisclosureDoc>[] = [
+  {
+    key: "title",
+    header: "資料",
+    cell: (d) => {
+      const Icon = DOC_ICON[d.kind];
+      return (
+        <span className="k-v2dis-doc">
+          <Icon size={16} aria-hidden="true" />
+          {d.title}
+        </span>
+      );
+    },
+  },
+  { key: "note", header: "中身", cell: (d) => d.note, wrap: true },
+  { key: "badge", header: "状態", cell: (d) => <Badge tone={d.badge.tone}>{d.badge.label}</Badge> },
+  {
+    key: "screen",
+    header: "つながる画面",
+    cell: (d) => (d.screen ? <TextLink href={d.screen.href}>{d.screen.label}</TextLink> : "—"),
+  },
+  {
+    key: "pdf",
+    header: "操作",
+    cell: (d) => (
+      <Button variant="ghost" size="sm" icon={<Download size={16} />} aria-label={`${d.title}を PDF で出す`}>
+        PDF
+      </Button>
+    ),
+  },
+];
+
 function Docs({ docs }: { docs: readonly DisclosureDoc[] }) {
   return (
-    <List label="資料の一覧">
-      {docs.map((d) => {
-        const Icon = DOC_ICON[d.kind];
-        return (
-          <Item
-            key={d.kind}
-            lead={<Icon size={16} aria-hidden="true" />}
-            title={d.title}
-            note={
-              d.screen ? (
-                <>
-                  {d.note} ・ <TextLink href={d.screen.href}>{d.screen.label}</TextLink>
-                </>
-              ) : (
-                d.note
-              )
-            }
-            side={
-              <>
-                <Badge tone={d.badge.tone}>{d.badge.label}</Badge>
-                <Button variant="ghost" size="sm" icon={<Download size={16} />} aria-label={`${d.title}を PDF で出す`}>
-                  PDF
-                </Button>
-              </>
-            }
-          />
-        );
-      })}
-    </List>
+    <Stack gap="sm">
+      <Note>資料ごとに、中身・いまの版の状態を見て、1 つずつ PDF で出せます。</Note>
+      <ListTable label="資料の一覧" columns={DOC_COLUMNS} rows={docs} rowKey={(d) => d.kind} />
+    </Stack>
   );
 }
 
 function History({ versions, noticesHref }: { versions: readonly DisclosureVersion[]; noticesHref: string }) {
-  const columns: Column<DisclosureVersion>[] = [
+  const columns: ListColumn<DisclosureVersion>[] = [
     { key: "version", header: "版", cell: (v) => v.version },
     { key: "at", header: "いつ", cell: (v) => v.at },
-    { key: "change", header: "何が変わった", cell: (v) => v.change },
+    { key: "change", header: "何が変わった", cell: (v) => v.change, wrap: true },
     { key: "notice", header: "お知らせ", cell: (v) => <Badge tone="success">{v.notice}</Badge> },
   ];
   return (
@@ -90,7 +100,7 @@ function History({ versions, noticesHref }: { versions: readonly DisclosureVersi
       <Note>
         中身が変わると新しい版になり、<TextLink href={noticesHref}>お知らせ</TextLink>で届きます。
       </Note>
-      <Table caption="版の履歴" columns={columns} rows={[...versions]} rowKey={(v) => v.version} />
+      <ListTable label="版の履歴" columns={columns} rows={versions} rowKey={(v) => v.version} />
     </Stack>
   );
 }
