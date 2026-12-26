@@ -253,10 +253,18 @@ const ALL: readonly TreeNode[] = [
 ];
 const HYP_IDS = ROWS.map((h) => h.id);
 /** 仮説を持つ枝だけ：仮説とその下（施策・タスク・検証）と、その上（課題・目標） */
+/** 候補（まだ採っていない）の仮説の下は「案」：採ると何が作られるかを先に見せる（採るまで動かない） */
+const DRAFT = { label: "案（採ると作られます）", tone: "neutral" } as const;
+const CANDIDATE_IDS = ROWS.filter((r) => r.status === "candidate").map((r) => r.id);
+const DRAFT_IDS = new Set(
+  withChildren(ALL, CANDIDATE_IDS)
+    .map((n) => n.id)
+    .filter((id) => !CANDIDATE_IDS.includes(id)),
+);
 const NODES: readonly TreeNode[] = keepWithParents(
   ALL,
   withChildren(ALL, HYP_IDS).map((n) => n.id),
-);
+).map((n): TreeNode => (DRAFT_IDS.has(n.id) ? { ...n, status: DRAFT } : n));
 
 // ---- 右の面の中身：共通の値に、この画面の分を重ねる ----
 /** 仮説の行は、値の並びを右の面の「仮説の中身」が出すので、共通の値の並び（同じ物）を外す */

@@ -163,7 +163,7 @@ export function TablePanel(p: HypTableProps) {
     { key: "status", header: "状態", cell: (h) => <ToneBadge of={STATUS[h.status]} /> },
     {
       key: "metric",
-      header: "見る数字 · 今 → 目標",
+      header: "見る数字",
       cell: (h) => (
         <span className="k-v2hyp-cell">
           <span className="k-v2hyp-sub">{h.metric}</span>
@@ -171,7 +171,7 @@ export function TablePanel(p: HypTableProps) {
         </span>
       ),
     },
-    { key: "effect", header: "効き目（右が効いた）· 確度", cell: (h) => <Effect h={h} /> },
+    { key: "effect", header: "効き目 · 確度", cell: (h) => <Effect h={h} /> },
     {
       key: "cost",
       header: (

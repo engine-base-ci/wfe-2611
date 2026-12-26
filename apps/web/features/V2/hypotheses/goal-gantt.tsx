@@ -32,7 +32,7 @@ export interface GoalGanttProps {
 }
 
 export function GoalGantt(p: GoalGanttProps) {
-  const [scale, setScale] = useState<GanttScale>("week");
+  const [scale, setScale] = useState<GanttScale>("month");
   const [closed, setClosed] = useState<ReadonlySet<string>>(() => new Set<string>());
   const [picked, setPicked] = useState(p.selectedId);
   const known = useMemo(() => new Set(p.nodes.map((n) => n.id)), [p.nodes]);
