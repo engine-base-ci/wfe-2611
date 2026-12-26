@@ -129,10 +129,7 @@
   }
 }
 
-/* 「見せる相手」の表：升の字を 1 行で読む（768 から。狭い幅は折り返す） */
-@media (min-width: 768px) {
-  .k-v2rev-share th,
-  .k-v2rev-share td {
-    white-space: nowrap;
-  }
+/* 「見せる相手」の表：升の中のチェックの字を縮めない（表が狭いと字とチェックが重なるため。表は箱の中で横に流れる） */
+.k-v2rev-share td .k-choice-text {
+  min-width: max-content;
 }
