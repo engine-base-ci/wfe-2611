@@ -122,6 +122,8 @@ export interface CreateSeed {
   parent?: string;
   /** グループの行の「…」から開いた（K-1914）。書けるグループに無い id は無視する */
   scope?: string;
+  /** カレンダーの日の小窓から開いた（K-1961）。今日以降の YYYY-MM-DD（seedDue が確かめた物） */
+  due?: string;
 }
 /** 誤りの欄にキーボードの場所を移す順（画面の上から：題名 → 属性の並びの行の順・K-1460） */
 const FOCUS_ORDER = ["title", "assignee_member_id", "priority_reason", "kind_id", "due_on", "start_on", "scope_id"];
@@ -225,14 +227,12 @@ export function CreateTicket({ choices, seed, onCreated, onClose, onExpired }: C
       const seedTitle = seed?.title?.normalize("NFKC").trim();
       const titled = seedTitle && !(merged.title ?? "").trim() ? { ...merged, title: seedTitle } : merged;
       const parented = seed?.parent ? { ...titled, parent_ticket_id: seed.parent } : titled;
-      const next = {
-        ...parented,
-        body: parented.body ?? initialBody(choices.kinds.find((k) => k.id === parented.kind_id)),
-      };
+      const dued = seed?.due && !parented.due_on ? { ...parented, due_on: seed.due } : parented;
+      const next = { ...dued, body: dued.body ?? initialBody(choices.kinds.find((k) => k.id === dued.kind_id)) };
       setD(next);
       setBase(next);
     },
-    [choices.kinds, choices.scopes, seed?.title, seed?.parent, seed?.scope],
+    [choices.kinds, choices.scopes, seed?.title, seed?.parent, seed?.scope, seed?.due],
   );
   /** 下書きを読んだ答えで開く。ok はその id で、ほかは新しい id で（見つからなければ知らせつきの空・読めなければ欄を出さない） */
   const settle = useCallback(
