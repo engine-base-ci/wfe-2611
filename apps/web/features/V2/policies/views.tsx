@@ -7,8 +7,7 @@ import { Badge, Button, Callout, ColorTag, Dialog, PageBody, PageHeader } from "
 import { Section, Select, TextArea, TextField, TextLink } from "@/components/k";
 import type { BadgeTone, ColorKey, SelectOption } from "@/components/k";
 import { RowLead, optionsOf } from "@/features/V2/ai-staff/rows";
-import { ListTable, type ListColumn } from "@/features/V2/company-model/list-table";
-import { type ListFilter, type ListSearch } from "@/features/V2/company-model/list-table";
+import { ListTable, type ListColumn, type ListFilter, type ListSearch } from "@/features/V2/company-model/list-table";
 import { ToneBadge } from "@/features/V2/parts";
 import { Bar, Card, KV, Note, Stack, Text } from "@/features/V2/parts";
 import "./policies.css";

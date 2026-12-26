@@ -11,8 +11,7 @@ import { RadioGroup, Radio, Row, Select } from "@/components/k";
 import { TextArea, TextField, TextLink } from "@/components/k";
 import { type SelectOption } from "@/components/k";
 import { RowLead, RowTitle, optionsOf } from "@/features/V2/ai-staff/rows";
-import { ListTable, type ListColumn } from "@/features/V2/company-model/list-table";
-import { type ListFilter, type ListSearch } from "@/features/V2/company-model/list-table";
+import { ListTable, type ListColumn, type ListFilter, type ListSearch } from "@/features/V2/company-model/list-table";
 import { Detail, DetailSection, Facts, Panes } from "@/features/V2/detail";
 import { Card, Item, KV, List, Note, Stack, Steps, Text } from "@/features/V2/parts";
 

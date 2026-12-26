@@ -6,8 +6,7 @@ import { Badge, Button, Callout, Dialog, Empty, type BadgeTone } from "@/compone
 import { PageBody, PageHeader, Section, TextLink } from "@/components/k";
 import { Radio, RadioGroup, Select, TextField, type SelectOption } from "@/components/k";
 import { Card, Item, List, Meter, Note, Stack, Text } from "@/features/V2/parts";
-import { ListTable, type ListColumn } from "@/features/V2/company-model/list-table";
-import { type ListFilter, type ListSearch } from "@/features/V2/company-model/list-table";
+import { ListTable, type ListColumn, type ListFilter, type ListSearch } from "@/features/V2/company-model/list-table";
 import { RowLead, RowTitle, optionsOf } from "./rows";
 
 export interface AiStaffCard {

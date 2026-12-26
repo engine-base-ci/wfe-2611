@@ -8,8 +8,7 @@ import { PageBody, PageHeader, Row, TextLink } from "@/components/k";
 import { Detail, DetailSection, Facts, Lanes, Panes, type StepData } from "@/features/V2/detail";
 import { Card, Item, List, Meter, Note, Stack, Text } from "@/features/V2/parts";
 import { optionsOf } from "@/features/V2/ai-staff/rows";
-import { ListTable, type ListColumn } from "@/features/V2/company-model/list-table";
-import { type ListFilter, type ListSearch } from "@/features/V2/company-model/list-table";
+import { ListTable, type ListColumn, type ListFilter, type ListSearch } from "@/features/V2/company-model/list-table";
 import { StaffName } from "@/features/V2/ai-staff/views";
 
 interface Mark {

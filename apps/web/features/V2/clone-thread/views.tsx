@@ -8,8 +8,7 @@ import { Badge, Button, Callout, Empty, Row, TextLink, type BadgeTone } from "@/
 import { PageBody, PageHeader } from "@/components/k";
 import { ChatComposer, Thread, type Entry } from "@/features/F5/room/talk";
 import { RowLead, RowTitle, optionsOf } from "@/features/V2/ai-staff/rows";
-import { ListTable, type ListColumn } from "@/features/V2/company-model/list-table";
-import { type ListFilter, type ListSearch } from "@/features/V2/company-model/list-table";
+import { ListTable, type ListColumn, type ListFilter, type ListSearch } from "@/features/V2/company-model/list-table";
 import { Detail, DetailSection, Facts, Lanes, Panes, Paper, type StepData } from "@/features/V2/detail";
 import { Card, Note, Text } from "@/features/V2/parts";
 

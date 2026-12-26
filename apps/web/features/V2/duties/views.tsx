@@ -8,8 +8,7 @@ import { Badge, Button, Callout, ColorTag, Empty, PageBody, PageHeader, Row } fr
 import { Select, Tabs, TextArea, TextField, TextLink } from "@/components/k";
 import type { BadgeTone, ColorKey, SelectOption } from "@/components/k";
 import { RowLead, RowTitle, optionsOf } from "@/features/V2/ai-staff/rows";
-import { ListTable, type ListColumn } from "@/features/V2/company-model/list-table";
-import { type ListFilter, type ListSearch } from "@/features/V2/company-model/list-table";
+import { ListTable, type ListColumn, type ListFilter, type ListSearch } from "@/features/V2/company-model/list-table";
 import { Detail, DetailSection, Facts, Panes } from "@/features/V2/detail";
 import { Kanban, type KanbanCardData, type KanbanLaneData } from "@/features/V2/kanban";
 import { Card, Item, List, Note, Stack, Text } from "@/features/V2/parts";
