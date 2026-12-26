@@ -92,8 +92,8 @@ test("K1961-UI-002 押した結果まで：今日（11/2）の小窓で題名を
   await page.getByRole("option").filter({ hasText: "高本" }).click();
   await page.getByRole("button", { name: "作る", exact: true }).click();
   await expect.poll(() => posts.length).toBe(1);
-  expect(posts[0]?.["title"]).toBe("請求書を送る");
-  expect(posts[0]?.["due_on"]).toBe("2026-11-02");
+  await expect.poll(() => posts[0]?.["title"]).toBe("請求書を送る");
+  await expect.poll(() => posts[0]?.["due_on"]).toBe("2026-11-02");
 });
 
 test("K1961-UI-003 入力：題名が空のまま「作る」を押しても作る面が開き、題名は空・期限だけその日が入る（道に title は付かない）", async ({

@@ -31,7 +31,8 @@ async function sameLoginIn(p: P, w: { tenantId: string; eg: string }) {
   const login = (
     await h.one<{ a: string }>("select auth_user_id as a from tenant_memberships where member_id = $1", [p.id])
   ).a;
-  const q = await h.f.person(w.tenantId, w.eg, { name: p.name, authUserId: login });
+  // members.auth_user_id は 1 人 1 行（unique）。2 つ目の会社の人の行はログインを持たず、所属（tenant_memberships.auth_user_id）でつなぐ（D-125.150）
+  const q = await h.f.person(w.tenantId, w.eg, { name: p.name });
   await h.f.admin.query(
     "insert into tenant_memberships (tenant_id, member_id, auth_user_id, role, status) values ($1, $2, $3, 'member', 'active')",
     [w.tenantId, q.id, login],

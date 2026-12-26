@@ -1,6 +1,7 @@
 "use client";
 // 日の小窓の本番の入れ物（K-1679）：開いている間だけ載り、その日の一覧を読んで DayDialog に渡す。
 //   期限を動かす editor の状態は画面（calendar-view.tsx）が持つ。つかんで落とした行（extra）は、読み終わる前でも editor を出せるように足す
+import type { Route } from "next";
 import { useRouter } from "next/navigation";
 import type { ListItem } from "@/features/F4/ticket-list/use-ticket-list";
 import type { CalendarQuery } from "./calendar-read";
@@ -65,7 +66,7 @@ export function DayPanel({ query, day, extra, toItem, move, onClose, onMoveOpen,
         : {})}
       create={{
         off: dayCreateOff(day, jstToday(new Date())),
-        onCreate: (t) => router.push(dayCreatePath(window.location.href, day, t)),
+        onCreate: (t) => router.push(dayCreatePath(window.location.href, day, t) as Route),
       }}
       acts={{
         onMoveOpen: (number) => pick(number, onMoveOpen),

@@ -19,10 +19,12 @@ async function usageApi(page: Page, reply: () => Reply) {
   return calls;
 }
 const inMin = (min: number) => new Date(Date.now() + min * 60_000).toISOString();
+// 見た時刻は 1 回だけ読む（1 つの文で時刻を 2 回読まない・K-1358）
+const SEEN = new Date().toISOString();
 const win = (percent: number | null, resets_at: string | null) => ({
   percent,
   resets_at,
-  observed_at: percent === null ? null : new Date().toISOString(),
+  observed_at: percent === null ? null : SEEN,
 });
 const answer = (five: ReturnType<typeof win>, week = win(null, null)): Reply => ({
   status: 200,
@@ -67,7 +69,7 @@ test("K1960-UI-001 5 時間の枠に値が在る：「いま 32% ・ HH:MM に�
   expect(Math.round((await month.locator(".k-pc-bar > span").boundingBox())?.width ?? 0)).toBe(0);
   // 週の枠の値は箱に出さない（枠の呼び方は決める人の決め待ち）
   await expect(usage(page)).not.toContainText("41%");
-  expect(calls.n).toBe(1);
+  await expect.poll(() => calls.n).toBe(1);
 });
 
 test("K1960-UI-002 値が無い人（percent が null）：今までどおり数も帯の長さも出さない・誤りの文も出さない", async ({
