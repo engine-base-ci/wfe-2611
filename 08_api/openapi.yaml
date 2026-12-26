@@ -21258,6 +21258,11 @@ components:
       properties: {}
       additionalProperties: false
       x-operation: setScopeFavorite
+    BackupCodesRegenerateInput:
+      type: object
+      properties: {}
+      additionalProperties: false
+      x-operation: regenerateBackupCodes
     ScopeOverview:
       type: object
       properties:
@@ -21722,7 +21727,7 @@ components:
         codes:
           type: array
           items:
-            type: object
+            type: string
       x-operation: regenerateBackupCodes
     StepUp:
       type: object
@@ -25491,6 +25496,18 @@ components:
         favorite:
           type: boolean
       x-operation: unsetScopeFavorite
+    TwoFactorDisabled:
+      type: object
+      properties:
+        two_factor:
+          type: boolean
+      x-operation: disableTwoFactor
+    EmailChangeCancelled:
+      type: object
+      properties:
+        cancelled:
+          type: boolean
+      x-operation: cancelEmailChange
     TicketKindRef:
       type: object
       properties:
@@ -40461,7 +40478,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/SecurityEventsInput'
+              $ref: '#/components/schemas/BackupCodesRegenerateInput'
       responses:
         '201':
           description: 成功
@@ -40498,6 +40515,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '503':
+          description: E-PAGE-003
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
         '413':
           description: PAYLOAD_TOO_LARGE
           content:
@@ -40506,12 +40529,6 @@ paths:
                 $ref: '#/components/schemas/Error'
         '429':
           description: RATE_LIMITED
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-        '503':
-          description: E-PAGE-003
           content:
             application/json:
               schema:
@@ -40603,6 +40620,66 @@ paths:
                 $ref: '#/components/schemas/Error'
         '503':
           description: E-PAGE-003
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    delete:
+      operationId: cancelEmailChange
+      summary: 削除（me）— 自分のアカウント・端末・テナント・使用量を整える
+      tags:
+      - security_events
+      x-acts:
+      - A74
+      x-screens:
+      - tickets
+      x-choke-points:
+      - C2
+      x-source:
+      - D-042
+      - D-042.8
+      - D-076.1
+      - D-125.140
+      - D-125.150
+      - D-125.158
+      - D-125.167
+      x-permission: self
+      x-permission-scope: 本人（自分のログインの、確かめ待ちの変更だけ。届いたリンクは使えなくなる）
+      x-step-up: false
+      security:
+      - session: []
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/EmailChangeCancelled'
+                  meta:
+                    type: object
+        '401':
+          description: UNAUTHENTICATED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: FORBIDDEN／E-AUTH-010／MFA_REQUIRED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: E-PAGE-003
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: RATE_LIMITED
           content:
             application/json:
               schema:
@@ -42290,7 +42367,7 @@ paths:
                 type: object
                 properties:
                   data:
-                    $ref: '#/components/schemas/SecurityEvents'
+                    $ref: '#/components/schemas/TwoFactorDisabled'
                   meta:
                     type: object
         '401':
@@ -42305,14 +42382,20 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
-        '429':
-          description: RATE_LIMITED
+        '409':
+          description: E-AUTH-026／CONFLICT
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
         '503':
           description: E-PAGE-003
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: RATE_LIMITED
           content:
             application/json:
               schema:

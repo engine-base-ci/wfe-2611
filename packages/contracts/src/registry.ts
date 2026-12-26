@@ -1,4 +1,4 @@
-// 生成物（scripts/ci/contract.mjs gen ← openapi.yaml＋endpoints.json）。手で直さない。openapi:b52f3af11ea00f54
+// 生成物（scripts/ci/contract.mjs gen ← openapi.yaml＋endpoints.json）。手で直さない。openapi:781d0c747c0838f0
 export type EndpointKind = "list" | "get" | "create" | "update" | "delete";
 export interface EndpointDef {
   method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
@@ -8209,7 +8209,7 @@ export const ENDPOINTS: readonly EndpointDef[] = [
     "operationId": "regenerateBackupCodes",
     "table": "security_events",
     "kind": "create",
-    "input": "SecurityEventsInput",
+    "input": "BackupCodesRegenerateInput",
     "success": 201,
     "output": "BackupCodes",
     "outputList": false,
@@ -8229,6 +8229,7 @@ export const ENDPOINTS: readonly EndpointDef[] = [
       403,
       409,
       422,
+      503,
       413,
       429,
       403,
@@ -8302,6 +8303,55 @@ export const ENDPOINTS: readonly EndpointDef[] = [
       "adminOnly": false,
       "cap": null,
       "stepUp": "always",
+      "row": null
+    },
+    "termsOpen": false,
+    "mfaOpen": false,
+    "ignoresScope": false
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/v1/me/email-change",
+    "operationId": "cancelEmailChange",
+    "table": "security_events",
+    "kind": "delete",
+    "input": null,
+    "success": 200,
+    "output": "EmailChangeCancelled",
+    "outputList": false,
+    "generic": false,
+    "auth": "member",
+    "rateLimit": {
+      "perMinute": 60,
+      "key": "user"
+    },
+    "uuidParams": [],
+    "chokePoints": [
+      "C2"
+    ],
+    "errors": [
+      401,
+      403,
+      503,
+      429,
+      403,
+      403,
+      503
+    ],
+    "acts": [
+      "A74"
+    ],
+    "screens": [
+      "tickets"
+    ],
+    "perm": {
+      "word": "self",
+      "target": null,
+      "ability": null,
+      "scope": "workspace",
+      "adminOnly": false,
+      "cap": null,
+      "stepUp": null,
       "row": null
     },
     "termsOpen": false,
@@ -9234,7 +9284,7 @@ export const ENDPOINTS: readonly EndpointDef[] = [
     "kind": "delete",
     "input": null,
     "success": 200,
-    "output": "SecurityEvents",
+    "output": "TwoFactorDisabled",
     "outputList": false,
     "generic": false,
     "auth": "member",
@@ -9250,6 +9300,9 @@ export const ENDPOINTS: readonly EndpointDef[] = [
     "errors": [
       401,
       403,
+      409,
+      409,
+      503,
       429,
       403,
       403,
@@ -19778,4 +19831,4 @@ export const ENDPOINTS: readonly EndpointDef[] = [
     "ignoresScope": false
   }
 ];
-export const OPENAPI_HASH = "b52f3af11ea00f54";
+export const OPENAPI_HASH = "781d0c747c0838f0";

@@ -1,4 +1,4 @@
-// 生成物（scripts/ci/contract.mjs gen ← openapi.yaml）。手で直さない。openapi:b52f3af11ea00f54
+// 生成物（scripts/ci/contract.mjs gen ← openapi.yaml）。手で直さない。openapi:781d0c747c0838f0
 import type * as T from "./types.js";
 
 /** 口ごとの型：path の値・問い合わせ・入力・成功の答えの data */
@@ -155,8 +155,9 @@ export interface Ops {
   listMyAiConnections: { params: never; query: { "cursor"?: string | number; "limit"?: string | number; "sort"?: string | number }; body: never; data: T.MyAiConnections };
   revokeMyAiConnection: { params: { id: string }; query: never; body: never; data: T.AiConnectionRevoked };
   uploadAvatar: { params: never; query: never; body: T.AvatarUploadInput; data: T.Avatar };
-  regenerateBackupCodes: { params: never; query: never; body: T.SecurityEventsInput; data: T.BackupCodes };
+  regenerateBackupCodes: { params: never; query: never; body: T.BackupCodesRegenerateInput; data: T.BackupCodes };
   requestEmailChange: { params: never; query: never; body: T.EmailChangeInput; data: T.EmailChangeRequested };
+  cancelEmailChange: { params: never; query: never; body: never; data: T.EmailChangeCancelled };
   verifyEmailChange: { params: never; query: never; body: T.EmailChangeVerifyInput; data: T.EmailChanged };
   listMyInvitations: { params: never; query: { "cursor"?: string | number; "limit"?: string | number; "sort"?: string | number }; body: never; data: T.MyInvitations[] };
   acceptMyInvitation: { params: { id: string }; query: never; body: T.MyInvitationAcceptInput; data: T.MyInvitationAccepted };
@@ -175,7 +176,7 @@ export interface Ops {
   dismissSetupTasks: { params: never; query: never; body: T.DismissSetupTasksInput; data: T.SetupTasksDismissed };
   listMyTicketDrafts: { params: never; query: { "cursor"?: string | number; "limit"?: string | number; "sort"?: string | number }; body: never; data: T.TicketDraft[] };
   saveMyTicketDraft: { params: never; query: never; body: T.TicketDraftInput; data: T.TicketDraft };
-  disableTwoFactor: { params: never; query: never; body: never; data: T.SecurityEvents };
+  disableTwoFactor: { params: never; query: never; body: never; data: T.TwoFactorDisabled };
   confirmTwoFactor: { params: never; query: never; body: T.TwoFactorConfirmInput; data: T.TwoFactorEnabled };
   startTwoFactor: { params: never; query: never; body: T.TwoFactorStartInput; data: T.TwoFactorSetup };
   getMyUsage: { params: never; query: never; body: never; data: T.MyUsage };

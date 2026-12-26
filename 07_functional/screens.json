@@ -40658,6 +40658,30 @@
       "D-068.9",
       "D-125.49"
      ]
+    },
+    {
+     "act": "A74",
+     "role": "action",
+     "method": "DELETE",
+     "path_draft": "/api/me/email-change",
+     "table": "security_events",
+     "operation_id": "cancelEmailChange",
+     "auth": "session（会社・層・権限）",
+     "related_entities": [
+      "E-073"
+     ],
+     "choke_points": [
+      "C2"
+     ],
+     "source": [
+      "D-125.140",
+      "D-125.150",
+      "D-125.158",
+      "D-125.167",
+      "D-076.1",
+      "D-042",
+      "D-042.8"
+     ]
     }
    ],
    "required_apis": [
@@ -43159,6 +43183,30 @@
       "D-064",
       "D-068.9",
       "D-125.49"
+     ]
+    },
+    {
+     "act": "A74",
+     "role": "action",
+     "method": "DELETE",
+     "path_draft": "/api/me/email-change",
+     "table": "security_events",
+     "operation_id": "cancelEmailChange",
+     "auth": "session（会社・層・権限）",
+     "related_entities": [
+      "E-073"
+     ],
+     "choke_points": [
+      "C2"
+     ],
+     "source": [
+      "D-125.140",
+      "D-125.150",
+      "D-125.158",
+      "D-125.167",
+      "D-076.1",
+      "D-042",
+      "D-042.8"
      ]
     }
    ],

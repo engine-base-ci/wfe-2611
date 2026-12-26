@@ -4,7 +4,7 @@
  "frozen_at": "2026-12-11",
  "summary": {
   "total_screens": 34,
-  "total_apis": 367,
+  "total_apis": 368,
   "coverage_rate": 1.0,
   "uncovered_screens": [],
   "static_screens": [
@@ -2779,6 +2779,11 @@
      "role": "action",
      "endpoint": "DELETE /api/v1/scopes/:id/favorite",
      "act": "A58"
+    },
+    {
+     "role": "action",
+     "endpoint": "DELETE /api/v1/me/email-change",
+     "act": "A74"
     }
    ],
    "transitions": [],

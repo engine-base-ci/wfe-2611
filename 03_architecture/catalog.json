@@ -5,8 +5,8 @@
   "D-128.129"
  ],
  "counts": {
-  "api": 367,
-  "api_built": 325,
+  "api": 368,
+  "api_built": 328,
   "api_only_later_phase": 20,
   "legacy_routes": 16,
   "db": 172,
@@ -2626,7 +2626,7 @@
    "tables": [
     "security_events"
    ],
-   "status": "契約だけ（501）",
+   "status": "作った",
    "owner_tickets": [
     "K-73"
    ]
@@ -2647,6 +2647,23 @@
    "owner_tickets": [
     "K-70",
     "K-835"
+   ]
+  },
+  {
+   "op": "cancelEmailChange",
+   "method": "DELETE",
+   "path": "/api/v1/me/email-change",
+   "what": "削除（me）— 自分のアカウント・端末・テナント・使用量を整える",
+   "flows": [
+    "F10"
+   ],
+   "only_later_phase": false,
+   "tables": [
+    "security_events"
+   ],
+   "status": "作った",
+   "owner_tickets": [
+    "K-1941"
    ]
   },
   {
@@ -2698,7 +2715,9 @@
     "invitations"
    ],
    "status": "作った",
-   "owner_tickets": []
+   "owner_tickets": [
+    "K-1916"
+   ]
   },
   {
    "op": "getNotificationSettings",
@@ -2971,7 +2990,7 @@
    "tables": [
     "security_events"
    ],
-   "status": "契約だけ（501）",
+   "status": "作った",
    "owner_tickets": [
     "K-73"
    ]
@@ -3034,7 +3053,9 @@
     "tenants"
    ],
    "status": "作った",
-   "owner_tickets": []
+   "owner_tickets": [
+    "K-1917"
+   ]
   },
   {
    "op": "leaveWorkspace",
@@ -4535,7 +4556,9 @@
     "scopes"
    ],
    "status": "作った",
-   "owner_tickets": []
+   "owner_tickets": [
+    "K-1918"
+   ]
   },
   {
    "op": "unsetScopeFavorite",
@@ -4550,7 +4573,9 @@
     "scopes"
    ],
    "status": "作った",
-   "owner_tickets": []
+   "owner_tickets": [
+    "K-1918"
+   ]
   },
   {
    "op": "getScopeOverview",

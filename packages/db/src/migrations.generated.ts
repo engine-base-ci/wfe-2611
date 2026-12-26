@@ -394,4 +394,5 @@ export const MIGRATIONS = [
   "20261226000100_me_accept_invitation.sql",
   "20261226000200_me_create_workspace.sql",
   "20261226000300_scope_favorites.sql",
+  "20261226010000_me_email_change_cancel.sql",
 ] as const;

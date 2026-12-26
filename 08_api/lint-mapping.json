@@ -1706,6 +1706,17 @@
    ]
   },
   {
+   "method": "DELETE",
+   "path": "/api/v1/me/email-change",
+   "implementation_path": "apps/api/src/routes/security_events.ts::cancelEmailChange",
+   "screen_ids_referencing": [
+    "tickets"
+   ],
+   "acts": [
+    "A74"
+   ]
+  },
+  {
    "method": "POST",
    "path": "/api/v1/me/email-change/verify",
    "implementation_path": "apps/api/src/routes/security_events.ts::verifyEmailChange",

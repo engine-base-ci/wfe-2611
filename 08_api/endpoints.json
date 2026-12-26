@@ -28968,10 +28968,11 @@
      "status": 409,
      "code": "CONFLICT",
      "body": {
-      "error": "conflict"
+      "error": "conflict",
+      "code": "CONFLICT"
      },
-     "trigger": "二重送信・同時編集・既に登録済み（冪等キーで防ぐ）",
-     "ears_form": "UNWANTED: IF 同じ冪等キーで二度来たら、Kaname は最初の結果を返し副作用を繰り返さない"
+     "trigger": "2 段階認証が付いていない・同じ人の 2 段階の操作がほかで進んでいる",
+     "ears_form": "UNWANTED: IF 2 段階認証が付いていないなら、Kaname は 409 と CONFLICT を返し、コードを作らない"
     },
     {
      "status": 422,
@@ -28982,6 +28983,19 @@
      },
      "trigger": "必須・形式・値域・表記ゆらぎ（全角半角・空白・記号）。id・一覧の limit・cursor・sort・scope_id の形",
      "ears_form": "UNWANTED: IF 入力が受け付けられないなら、Kaname は 422 と項目ごとの理由を返す（表記ゆらぎはサーバーで正規化してから判定）"
+    },
+    {
+     "status": 503,
+     "code": "E-PAGE-003",
+     "body": {
+      "error": "unavailable",
+      "code": "E-PAGE-003"
+     },
+     "errors": [
+      "E-PAGE-003"
+     ],
+     "trigger": "DB が落ちた（前のコードはそのまま）",
+     "ears_form": "UNWANTED: IF 作り直す処理で例外になったなら、Kaname は 503 と E-PAGE-003 を返し、前のコードをそのままにする"
     },
     {
      "status": 413,
@@ -29038,8 +29052,9 @@
     "EVENT-DRIVEN: WHEN POST /api/v1/me/backup-codes が「認証アプリを登録する」として呼ばれたとき THEN Kaname は「TOTPシークレットを暗号化保管」を行い 2xx を返す",
     "UNWANTED: IF セッションが無いか失効しているなら、Kaname は 401 を返し入り直しを促す（発行済みトークンの期限に頼らない）",
     "UNWANTED: IF 権限が無いなら、Kaname は 403 を返し副作用を一切起こさない（認可 → ポリシー → 承認 → 副作用 → 記録の順）",
-    "UNWANTED: IF 同じ冪等キーで二度来たら、Kaname は最初の結果を返し副作用を繰り返さない",
+    "UNWANTED: IF 2 段階認証が付いていないなら、Kaname は 409 と CONFLICT を返し、コードを作らない",
     "UNWANTED: IF 入力が受け付けられないなら、Kaname は 422 と項目ごとの理由を返す（表記ゆらぎはサーバーで正規化してから判定）",
+    "UNWANTED: IF 作り直す処理で例外になったなら、Kaname は 503 と E-PAGE-003 を返し、前のコードをそのままにする",
     "UNWANTED: IF 1 回に送る内容が 1MB（1,048,576 バイト）を超えたなら、Kaname は 413 と PAYLOAD_TOO_LARGE を返し、振る舞いに届かず何も書かない",
     "UNWANTED: IF 60/min/user を超えたら、Kaname は 429 と retry_after_sec を返す",
     "UNWANTED: IF 同意し直しが要るセッションなら、Kaname は 403 と E-AUTH-010 を返し、副作用を起こさない",
@@ -29278,6 +29293,152 @@
    "feature_id": "F-017"
   },
   {
+   "method": "DELETE",
+   "path": "/api/v1/me/email-change",
+   "acts": [
+    "A74"
+   ],
+   "screens": [
+    "tickets"
+   ],
+   "related_entities": [
+    "E-073"
+   ],
+   "choke_points": [
+    "C2"
+   ],
+   "source": [
+    "D-042",
+    "D-042.8",
+    "D-076.1",
+    "D-125.140",
+    "D-125.150",
+    "D-125.158",
+    "D-125.167"
+   ],
+   "features": [
+    "F-017"
+   ],
+   "table": "security_events",
+   "operation_id": "cancelEmailChange",
+   "auth": {
+    "role": "member",
+    "scheme": "session（Better Auth・sessions 表を見る。app.tenant_id / app.user_id / app.role を SET LOCAL）"
+   },
+   "rate_limit": "60/min/user",
+   "access_control_policies": [],
+   "outputs_4xx": [
+    {
+     "status": 401,
+     "code": "UNAUTHENTICATED",
+     "body": {
+      "error": "unauthenticated"
+     },
+     "trigger": "セッションが無い・失効している（退会・停止・権限変更・パスワード変更で即失効）",
+     "ears_form": "UNWANTED: IF セッションが無いか失効しているなら、Kaname は 401 を返し入り直しを促す（発行済みトークンの期限に頼らない）"
+    },
+    {
+     "status": 403,
+     "code": "FORBIDDEN",
+     "body": {
+      "error": "forbidden"
+     },
+     "trigger": "権限（誰に×何に×どの層で×できること）が無い、または運営が許可の無い会社を読もうとした",
+     "ears_form": "UNWANTED: IF 権限が無いなら、Kaname は 403 を返し副作用を一切起こさない（認可 → ポリシー → 承認 → 副作用 → 記録の順）"
+    },
+    {
+     "status": 503,
+     "code": "E-PAGE-003",
+     "body": {
+      "error": "unavailable",
+      "code": "E-PAGE-003"
+     },
+     "errors": [
+      "E-PAGE-003"
+     ],
+     "trigger": "DB が落ちた（待っている変更はそのまま）",
+     "ears_form": "UNWANTED: IF やめる処理で例外になったなら、Kaname は 503 と E-PAGE-003 を返し、待っている変更をそのままにする"
+    },
+    {
+     "status": 429,
+     "code": "RATE_LIMITED",
+     "body": {
+      "error": "rate_limited",
+      "retry_after_sec": 60
+     },
+     "trigger": "60/min/user",
+     "ears_form": "UNWANTED: IF 60/min/user を超えたら、Kaname は 429 と retry_after_sec を返す"
+    },
+    {
+     "status": 403,
+     "code": "E-AUTH-010",
+     "body": {
+      "error": "forbidden",
+      "code": "E-AUTH-010"
+     },
+     "trigger": "ログインしたときに今の版の利用規約かプライバシーポリシーに同意していない（同意し直しの印が立ったセッション）",
+     "ears_form": "UNWANTED: IF 同意し直しが要るセッションなら、Kaname は 403 と E-AUTH-010 を返し、副作用を起こさない"
+    },
+    {
+     "status": 403,
+     "code": "MFA_REQUIRED",
+     "body": {
+      "error": "forbidden",
+      "code": "MFA_REQUIRED"
+     },
+     "trigger": "パスキーも 2 段階認証も無い人のセッション（付けるまで進めないの印が立ったセッション・E-AUTH-019）",
+     "ears_form": "UNWANTED: IF 付けるまで進めないの印が立ったセッションなら、Kaname は 403 と MFA_REQUIRED を返し、副作用を起こさない"
+    },
+    {
+     "status": 503,
+     "code": "E-PAGE-003",
+     "body": {
+      "error": "unavailable",
+      "code": "E-PAGE-003"
+     },
+     "trigger": "入口でセッションを解く所が落ちた（止める側に倒す・K-53）",
+     "ears_form": "UNWANTED: IF 入口でセッションを解く所が落ちたなら、Kaname は 503 と E-PAGE-003 を返し、止める側に倒して副作用を起こさない"
+    }
+   ],
+   "ears_ac_seed": [
+    "EVENT-DRIVEN: WHEN DELETE /api/v1/me/email-change が「名前・ログインと安全・端末・所属するテナントを見る」として呼ばれたとき THEN Kaname は「—」を行い 2xx を返す",
+    "UNWANTED: IF セッションが無いか失効しているなら、Kaname は 401 を返し入り直しを促す（発行済みトークンの期限に頼らない）",
+    "UNWANTED: IF 権限が無いなら、Kaname は 403 を返し副作用を一切起こさない（認可 → ポリシー → 承認 → 副作用 → 記録の順）",
+    "UNWANTED: IF やめる処理で例外になったなら、Kaname は 503 と E-PAGE-003 を返し、待っている変更をそのままにする",
+    "UNWANTED: IF 60/min/user を超えたら、Kaname は 429 と retry_after_sec を返す",
+    "UNWANTED: IF 同意し直しが要るセッションなら、Kaname は 403 と E-AUTH-010 を返し、副作用を起こさない",
+    "UNWANTED: IF 付けるまで進めないの印が立ったセッションなら、Kaname は 403 と MFA_REQUIRED を返し、副作用を起こさない",
+    "UNWANTED: IF 入口でセッションを解く所が落ちたなら、Kaname は 503 と E-PAGE-003 を返し、止める側に倒して副作用を起こさない",
+    "UNWANTED: IF 名前・メール・パスワード・2 段階認証の保存に失敗した、または変更後に他の端末と Bridge の失効が実行されなかった THEN Kaname は「保存できませんでした。もう一度お試しください。パスワードを変えた場合は他の端末で入り直しが必要です」を返し、もう一度保存する／端末の一覧で失効を確認する（E-ACT-040）",
+    "UBIQUITOUS: DELETE /api/v1/me/email-change の副作用は関門 C2 を経由し、認可 → ポリシー → 承認 → 副作用 → 記録 の順で行う"
+   ],
+   "terms_open": false,
+   "mfa_open": false,
+   "list_ignores_scope": false,
+   "outward_side_effects": [],
+   "side_effect_ordering": "認可判定 → ポリシー判定 → 承認確認 → 副作用 → 記録",
+   "description": "削除（me）— 自分のアカウント・端末・テナント・使用量を整える",
+   "implementation_path": "apps/api/src/routes/security_events.ts::cancelEmailChange",
+   "permission": {
+    "who": "self",
+    "scope": "本人（自分のログインの、確かめ待ちの変更だけ。届いたリンクは使えなくなる）",
+    "step_up": false
+   },
+   "path_params": [],
+   "returns_list": false,
+   "inputs": {
+    "path": [],
+    "body": null,
+    "query": []
+   },
+   "outputs_2xx": {
+    "status": 200,
+    "body": "{ data: SecurityEvents, meta?: { cursor, limit, total } }"
+   },
+   "id": "EP-155",
+   "feature_id": "F-017"
+  },
+  {
    "method": "POST",
    "path": "/api/v1/me/email-change/verify",
    "acts": [
@@ -29450,7 +29611,7 @@
     "status": 201,
     "body": "{ data: SecurityEvents, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-155",
+   "id": "EP-156",
    "feature_id": "F-017"
   },
   {
@@ -29602,7 +29763,7 @@
     "status": 200,
     "body": "{ data: Invitations[], meta?: { cursor, limit, total } }"
    },
-   "id": "EP-156",
+   "id": "EP-157",
    "feature_id": "F-017"
   },
   {
@@ -29820,7 +29981,7 @@
     "status": 200,
     "body": "{ data: Invitations, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-157",
+   "id": "EP-158",
    "feature_id": "F-001"
   },
   {
@@ -29982,7 +30143,7 @@
     "status": 200,
     "body": "{ data: NotificationSettings, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-158",
+   "id": "EP-159",
    "feature_id": "F-017"
   },
   {
@@ -30167,7 +30328,7 @@
     "status": 200,
     "body": "{ data: NotificationSettings, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-159",
+   "id": "EP-160",
    "feature_id": "F-017"
   },
   {
@@ -30352,7 +30513,7 @@
     "status": 201,
     "body": "{ data: NotificationSettings, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-160",
+   "id": "EP-161",
    "feature_id": "F-017"
   },
   {
@@ -30519,7 +30680,7 @@
     "status": 200,
     "body": "{ data: Passkeys, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-161",
+   "id": "EP-162",
    "feature_id": "F-012"
   },
   {
@@ -30691,7 +30852,7 @@
     "status": 200,
     "body": "{ data: Passkeys, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-162",
+   "id": "EP-163",
    "feature_id": "F-012"
   },
   {
@@ -30863,7 +31024,7 @@
     "status": 201,
     "body": "{ data: SecurityEvents, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-163",
+   "id": "EP-164",
    "feature_id": "F-012"
   },
   {
@@ -31038,7 +31199,7 @@
     "status": 200,
     "body": "{ data: SecurityEvents, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-164",
+   "id": "EP-165",
    "feature_id": "F-012"
   },
   {
@@ -31183,7 +31344,7 @@
     "status": 200,
     "body": "{ data: Passkeys, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-165",
+   "id": "EP-166",
    "feature_id": "F-012"
   },
   {
@@ -31332,7 +31493,7 @@
     "status": 200,
     "body": "{ data: Sessions[], meta?: { cursor, limit, total } }"
    },
-   "id": "EP-166",
+   "id": "EP-167",
    "feature_id": "F-017"
   },
   {
@@ -31508,7 +31669,7 @@
     "status": 200,
     "body": "{ data: Sessions, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-167",
+   "id": "EP-168",
    "feature_id": "F-017"
   },
   {
@@ -31676,7 +31837,7 @@
     "status": 201,
     "body": "{ data: Sessions, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-168",
+   "id": "EP-169",
    "feature_id": "F-017"
   },
   {
@@ -31832,7 +31993,7 @@
     "status": 200,
     "body": "{ data: Members[], meta?: { cursor, limit, total } }"
    },
-   "id": "EP-169",
+   "id": "EP-170",
    "feature_id": "F-017"
   },
   {
@@ -31998,7 +32159,7 @@
     "status": 201,
     "body": "{ data: Members, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-170",
+   "id": "EP-171",
    "feature_id": "F-017"
   },
   {
@@ -32143,7 +32304,7 @@
     "status": 200,
     "body": "{ data: TenantMemberships[], meta?: { cursor, limit, total } }"
    },
-   "id": "EP-171",
+   "id": "EP-172",
    "feature_id": "F-004"
   },
   {
@@ -32305,7 +32466,7 @@
     "status": 201,
     "body": "{ data: TenantMemberships, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-172",
+   "id": "EP-173",
    "feature_id": "F-004"
   },
   {
@@ -32358,6 +32519,42 @@
      "ears_form": "UNWANTED: IF 権限が無いなら、Kaname は 403 を返し副作用を一切起こさない（認可 → ポリシー → 承認 → 副作用 → 記録の順）"
     },
     {
+     "status": 409,
+     "code": "E-AUTH-026",
+     "body": {
+      "error": "conflict",
+      "code": "E-AUTH-026"
+     },
+     "errors": [
+      "E-AUTH-026"
+     ],
+     "trigger": "パスキーを 1 つも持たない人（パスワードだけで入る人）が外そうとした",
+     "ears_form": "UNWANTED: IF パスキーを持たない人が 2 段階認証を外そうとしたなら、Kaname は 409 と E-AUTH-026 を返し、2 段階認証を付けたままにする"
+    },
+    {
+     "status": 409,
+     "code": "CONFLICT",
+     "body": {
+      "error": "conflict",
+      "code": "CONFLICT"
+     },
+     "trigger": "2 段階認証が付いていない・同じ人の 2 段階の操作がほかで進んでいる",
+     "ears_form": "UNWANTED: IF 2 段階認証が付いていないなら、Kaname は 409 と CONFLICT を返し、何も変えない"
+    },
+    {
+     "status": 503,
+     "code": "E-PAGE-003",
+     "body": {
+      "error": "unavailable",
+      "code": "E-PAGE-003"
+     },
+     "errors": [
+      "E-PAGE-003"
+     ],
+     "trigger": "DB が落ちた（1 つの取引なので何も変わらない）",
+     "ears_form": "UNWANTED: IF 外す処理で例外になったなら、Kaname は 503 と E-PAGE-003 を返し、2 段階認証を付けたままにする"
+    },
+    {
      "status": 429,
      "code": "RATE_LIMITED",
      "body": {
@@ -32402,6 +32599,9 @@
     "EVENT-DRIVEN: WHEN DELETE /api/v1/me/two-factor が「認証アプリを登録する」として呼ばれたとき THEN Kaname は「TOTPシークレットを暗号化保管」を行い 2xx を返す",
     "UNWANTED: IF セッションが無いか失効しているなら、Kaname は 401 を返し入り直しを促す（発行済みトークンの期限に頼らない）",
     "UNWANTED: IF 権限が無いなら、Kaname は 403 を返し副作用を一切起こさない（認可 → ポリシー → 承認 → 副作用 → 記録の順）",
+    "UNWANTED: IF パスキーを持たない人が 2 段階認証を外そうとしたなら、Kaname は 409 と E-AUTH-026 を返し、2 段階認証を付けたままにする",
+    "UNWANTED: IF 2 段階認証が付いていないなら、Kaname は 409 と CONFLICT を返し、何も変えない",
+    "UNWANTED: IF 外す処理で例外になったなら、Kaname は 503 と E-PAGE-003 を返し、2 段階認証を付けたままにする",
     "UNWANTED: IF 60/min/user を超えたら、Kaname は 429 と retry_after_sec を返す",
     "UNWANTED: IF 同意し直しが要るセッションなら、Kaname は 403 と E-AUTH-010 を返し、副作用を起こさない",
     "UNWANTED: IF 付けるまで進めないの印が立ったセッションなら、Kaname は 403 と MFA_REQUIRED を返し、副作用を起こさない",
@@ -32433,7 +32633,7 @@
     "status": 200,
     "body": "{ data: SecurityEvents, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-173",
+   "id": "EP-174",
    "feature_id": "F-012"
   },
   {
@@ -32582,7 +32782,7 @@
     "status": 201,
     "body": "{ data: SecurityEvents, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-174",
+   "id": "EP-175",
    "feature_id": "F-012"
   },
   {
@@ -32731,7 +32931,7 @@
     "status": 201,
     "body": "{ data: SecurityEvents, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-175",
+   "id": "EP-176",
    "feature_id": "F-012"
   },
   {
@@ -32875,7 +33075,7 @@
     "status": 200,
     "body": "{ data: AgentUsageSnapshots, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-176",
+   "id": "EP-177",
    "feature_id": "F-004"
   },
   {
@@ -33066,7 +33266,7 @@
     "status": 201,
     "body": "{ data: Tenants, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-177",
+   "id": "EP-178",
    "feature_id": "F-001"
   },
   {
@@ -33259,7 +33459,7 @@
     "status": 200,
     "body": "{ data: TenantMemberships, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-178",
+   "id": "EP-179",
    "feature_id": "F-017"
   },
   {
@@ -33442,7 +33642,7 @@
     "status": 200,
     "body": "{ data: Sessions, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-179",
+   "id": "EP-180",
    "feature_id": "F-017"
   },
   {
@@ -33586,7 +33786,7 @@
     "status": 200,
     "body": "{ data: Members[], meta?: { cursor, limit, total } }"
    },
-   "id": "EP-180",
+   "id": "EP-181",
    "feature_id": "F-004"
   },
   {
@@ -33778,7 +33978,7 @@
     "status": 200,
     "body": "{ data: Members, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-181",
+   "id": "EP-182",
    "feature_id": "F-010"
   },
   {
@@ -34040,7 +34240,7 @@
     "status": 200,
     "body": "{ data: ScopeMemberships, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-182",
+   "id": "EP-183",
    "feature_id": "F-010"
   },
   {
@@ -34326,7 +34526,7 @@
     "status": 200,
     "body": "{ data: Members, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-183",
+   "id": "EP-184",
    "feature_id": "F-010"
   },
   {
@@ -34509,7 +34709,7 @@
     "status": 200,
     "body": "{ data: Members, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-184",
+   "id": "EP-185",
    "feature_id": "F-010"
   },
   {
@@ -34730,7 +34930,7 @@
     "status": 200,
     "body": "{ data: Members, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-185",
+   "id": "EP-186",
    "feature_id": "F-010"
   },
   {
@@ -34996,7 +35196,7 @@
     "status": 200,
     "body": "{ data: Members, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-186",
+   "id": "EP-187",
    "feature_id": "F-010"
   },
   {
@@ -35249,7 +35449,7 @@
     "status": 200,
     "body": "{ data: Members, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-187",
+   "id": "EP-188",
    "feature_id": "F-010"
   },
   {
@@ -35430,7 +35630,7 @@
     "status": 201,
     "body": "{ data: SecurityEvents, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-188",
+   "id": "EP-189",
    "feature_id": "F-012"
   },
   {
@@ -35617,7 +35817,7 @@
     "status": 201,
     "body": "{ data: Artifacts, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-189",
+   "id": "EP-190",
    "feature_id": "F-004"
   },
   {
@@ -35768,7 +35968,7 @@
     "status": 200,
     "body": "{ data: Notices[] }"
    },
-   "id": "EP-190",
+   "id": "EP-191",
    "feature_id": "F-015"
   },
   {
@@ -35950,7 +36150,7 @@
     "status": 200,
     "body": "{ data: NoticeDeliveries, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-191",
+   "id": "EP-192",
    "feature_id": "F-015"
   },
   {
@@ -36107,7 +36307,7 @@
     "status": 200,
     "body": "{ data: Notifications[], meta: { next_cursor, actors } }"
    },
-   "id": "EP-192",
+   "id": "EP-193",
    "feature_id": "F-004"
   },
   {
@@ -36276,7 +36476,7 @@
     "status": 200,
     "body": "{ data: Notifications, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-193",
+   "id": "EP-194",
    "feature_id": "F-004"
   },
   {
@@ -36437,7 +36637,7 @@
     "status": 201,
     "body": "{ data: Notifications, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-194",
+   "id": "EP-195",
    "feature_id": "F-004"
   },
   {
@@ -36603,7 +36803,7 @@
     "status": 200,
     "body": "{ data: Inquiries[] }"
    },
-   "id": "EP-195",
+   "id": "EP-196",
    "feature_id": "F-016"
   },
   {
@@ -36777,7 +36977,7 @@
     "status": 200,
     "body": "{ data: Inquiries, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-196",
+   "id": "EP-197",
    "feature_id": "F-016"
   },
   {
@@ -36975,7 +37175,7 @@
     "status": 200,
     "body": "{ data: Inquiries, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-197",
+   "id": "EP-198",
    "feature_id": "F-016"
   },
   {
@@ -37157,7 +37357,7 @@
     "status": 201,
     "body": "{ data: Messages, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-198",
+   "id": "EP-199",
    "feature_id": "F-016"
   },
   {
@@ -37346,7 +37546,7 @@
     "status": 201,
     "body": "{ data: Messages, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-199",
+   "id": "EP-200",
    "feature_id": "F-016"
   },
   {
@@ -37508,7 +37708,7 @@
     "status": 200,
     "body": "{ data: OpsInvoiceTemplates, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-200",
+   "id": "EP-201",
    "feature_id": "F-016"
   },
   {
@@ -37689,7 +37889,7 @@
     "status": 200,
     "body": "{ data: OpsInvoiceTemplates, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-201",
+   "id": "EP-202",
    "feature_id": "F-016"
   },
   {
@@ -37859,7 +38059,7 @@
     "status": 200,
     "body": "{ data: Invoices[] }"
    },
-   "id": "EP-202",
+   "id": "EP-203",
    "feature_id": "F-016"
   },
   {
@@ -38050,7 +38250,7 @@
     "status": 201,
     "body": "{ data: Payments, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-203",
+   "id": "EP-204",
    "feature_id": "F-016"
   },
   {
@@ -38258,7 +38458,7 @@
     "status": 201,
     "body": "{ data: Invoices, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-204",
+   "id": "EP-205",
    "feature_id": "F-016"
   },
   {
@@ -38422,7 +38622,7 @@
     "status": 200,
     "body": "{ data: OpsMcpPlanCaps, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-205",
+   "id": "EP-206",
    "feature_id": "F-016"
   },
   {
@@ -38606,7 +38806,7 @@
     "status": 200,
     "body": "{ data: OpsMcpPlanCaps, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-206",
+   "id": "EP-207",
    "feature_id": "F-016"
   },
   {
@@ -38787,7 +38987,7 @@
     "status": 200,
     "body": "{ data: OpsMcpPlanCaps, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-207",
+   "id": "EP-208",
    "feature_id": "F-016"
   },
   {
@@ -38930,7 +39130,7 @@
     "status": 200,
     "body": "{ data: OpsMembers[] }"
    },
-   "id": "EP-208",
+   "id": "EP-209",
    "feature_id": "F-016"
   },
   {
@@ -39124,7 +39324,7 @@
     "status": 201,
     "body": "{ data: OpsMembers, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-209",
+   "id": "EP-210",
    "feature_id": "F-016"
   },
   {
@@ -39319,7 +39519,7 @@
     "status": 200,
     "body": "{ data: OpsMembers, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-210",
+   "id": "EP-211",
    "feature_id": "F-016"
   },
   {
@@ -39506,7 +39706,7 @@
     "status": 200,
     "body": "{ data: OpsMembers, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-211",
+   "id": "EP-212",
    "feature_id": "F-016"
   },
   {
@@ -39653,7 +39853,7 @@
     "status": 200,
     "body": "{ data: Notices[] }"
    },
-   "id": "EP-212",
+   "id": "EP-213",
    "feature_id": "F-016"
   },
   {
@@ -39835,7 +40035,7 @@
     "status": 201,
     "body": "{ data: Notices, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-213",
+   "id": "EP-214",
    "feature_id": "F-016"
   },
   {
@@ -39997,7 +40197,7 @@
     "status": 200,
     "body": "{ data: Notices, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-214",
+   "id": "EP-215",
    "feature_id": "F-016"
   },
   {
@@ -40196,7 +40396,7 @@
     "status": 200,
     "body": "{ data: Notices, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-215",
+   "id": "EP-216",
    "feature_id": "F-016"
   },
   {
@@ -40399,7 +40599,7 @@
     "status": 201,
     "body": "{ data: Notices, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-216",
+   "id": "EP-217",
    "feature_id": "F-016"
   },
   {
@@ -40602,7 +40802,7 @@
     "status": 201,
     "body": "{ data: StatusIncidents, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-217",
+   "id": "EP-218",
    "feature_id": "F-016"
   },
   {
@@ -40768,7 +40968,7 @@
     "status": 200,
     "body": "{ data: Operations[], meta?: { cursor, limit, total } }"
    },
-   "id": "EP-218",
+   "id": "EP-219",
    "feature_id": "F-020"
   },
   {
@@ -40947,7 +41147,7 @@
     "status": 200,
     "body": "{ data: SupportAccessGrants, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-219",
+   "id": "EP-220",
    "feature_id": "F-016"
   },
   {
@@ -41093,7 +41293,7 @@
     "status": 200,
     "body": "{ data: OpsAuditEvents[], meta?: { cursor, limit, total } }"
    },
-   "id": "EP-220",
+   "id": "EP-221",
    "feature_id": "F-016"
   },
   {
@@ -41238,7 +41438,7 @@
     "status": 200,
     "body": "{ data: OpsPlanProposals[], meta?: { cursor, limit, total } }"
    },
-   "id": "EP-221",
+   "id": "EP-222",
    "feature_id": "F-016"
   },
   {
@@ -41420,7 +41620,7 @@
     "status": 201,
     "body": "{ data: OpsPlanProposals, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-222",
+   "id": "EP-223",
    "feature_id": "F-016"
   },
   {
@@ -41619,7 +41819,7 @@
     "status": 200,
     "body": "{ data: OpsPlanProposals, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-223",
+   "id": "EP-224",
    "feature_id": "F-016"
   },
   {
@@ -41820,7 +42020,7 @@
     "status": 200,
     "body": "{ data: OpsPlanProposals, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-224",
+   "id": "EP-225",
    "feature_id": "F-016"
   },
   {
@@ -41982,7 +42182,7 @@
     "status": 200,
     "body": "{ data: OpsPlanProposals, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-225",
+   "id": "EP-226",
    "feature_id": "F-016"
   },
   {
@@ -42179,7 +42379,7 @@
     "status": 200,
     "body": "{ data: OpsPlanProposals, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-226",
+   "id": "EP-227",
    "feature_id": "F-016"
   },
   {
@@ -42364,7 +42564,7 @@
     "status": 201,
     "body": "{ data: OpsPlanProposals, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-227",
+   "id": "EP-228",
    "feature_id": "F-016"
   },
   {
@@ -42515,7 +42715,7 @@
     "status": 200,
     "body": "{ data: Plans[], meta?: { cursor, limit, total } }"
    },
-   "id": "EP-228",
+   "id": "EP-229",
    "feature_id": "F-016"
   },
   {
@@ -42676,7 +42876,7 @@
     "status": 200,
     "body": "{ data: SecurityEvents[] }"
    },
-   "id": "EP-229",
+   "id": "EP-230",
    "feature_id": "F-016"
   },
   {
@@ -42868,7 +43068,7 @@
     "status": 200,
     "body": "{ data: PendingSignup, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-230",
+   "id": "EP-231",
    "feature_id": "F-016"
   },
   {
@@ -43030,7 +43230,7 @@
     "status": 200,
     "body": "{ data: Inquiries, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-231",
+   "id": "EP-232",
    "feature_id": "F-016"
   },
   {
@@ -43174,7 +43374,7 @@
     "status": 200,
     "body": "{ data: Distributions[] }"
    },
-   "id": "EP-232",
+   "id": "EP-233",
    "feature_id": "F-020"
   },
   {
@@ -43330,7 +43530,7 @@
     "status": 200,
     "body": "{ data: Distributions, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-233",
+   "id": "EP-234",
    "feature_id": "F-020"
   },
   {
@@ -43531,7 +43731,7 @@
     "status": 201,
     "body": "{ data: Distributions, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-234",
+   "id": "EP-235",
    "feature_id": "F-020"
   },
   {
@@ -43707,7 +43907,7 @@
     "status": 200,
     "body": "{ data: Tenants[] }"
    },
-   "id": "EP-235",
+   "id": "EP-236",
    "feature_id": "F-016"
   },
   {
@@ -43884,7 +44084,7 @@
     "status": 200,
     "body": "{ data: Tenants, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-236",
+   "id": "EP-237",
    "feature_id": "F-016"
   },
   {
@@ -44050,7 +44250,7 @@
     "status": 200,
     "body": "{ data: OpsAuditEvents[] }"
    },
-   "id": "EP-237",
+   "id": "EP-238",
    "feature_id": "F-016"
   },
   {
@@ -44222,7 +44422,7 @@
     "status": 200,
     "body": "{ data: Invoices, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-238",
+   "id": "EP-239",
    "feature_id": "F-016"
   },
   {
@@ -44386,7 +44586,7 @@
     "status": 200,
     "body": "{ data: Inquiries[], meta?: { cursor, limit, total } }"
    },
-   "id": "EP-239",
+   "id": "EP-240",
    "feature_id": "F-016"
   },
   {
@@ -44557,7 +44757,7 @@
     "status": 200,
     "body": "{ data: Members[], meta?: { cursor, limit, total } }"
    },
-   "id": "EP-240",
+   "id": "EP-241",
    "feature_id": "F-016"
   },
   {
@@ -44752,7 +44952,7 @@
     "status": 201,
     "body": "{ data: SecurityEvents, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-241",
+   "id": "EP-242",
    "feature_id": "F-016"
   },
   {
@@ -44940,7 +45140,7 @@
     "status": 201,
     "body": "{ data: Notices, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-242",
+   "id": "EP-243",
    "feature_id": "F-016"
   },
   {
@@ -45131,7 +45331,7 @@
     "status": 201,
     "body": "{ data: SupportAccessGrants, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-243",
+   "id": "EP-244",
    "feature_id": "F-016"
   },
   {
@@ -45330,7 +45530,7 @@
     "status": 201,
     "body": "{ data: Subscriptions, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-244",
+   "id": "EP-245",
    "feature_id": "F-016"
   },
   {
@@ -45525,7 +45725,7 @@
     "status": 200,
     "body": "{ data: SecurityEvents, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-245",
+   "id": "EP-246",
    "feature_id": "F-016"
   },
   {
@@ -45711,7 +45911,7 @@
     "status": 201,
     "body": "{ data: AccountEvents, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-246",
+   "id": "EP-247",
    "feature_id": "F-016"
   },
   {
@@ -45913,7 +46113,7 @@
     "status": 201,
     "body": "{ data: AccountEvents, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-247",
+   "id": "EP-248",
    "feature_id": "F-016"
   },
   {
@@ -46077,7 +46277,7 @@
     "status": 200,
     "body": "{ data: ClientRequests, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-248",
+   "id": "EP-249",
    "feature_id": "F-022"
   },
   {
@@ -46275,7 +46475,7 @@
     "status": 201,
     "body": "{ data: Attachments, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-249",
+   "id": "EP-250",
    "feature_id": "F-022"
   },
   {
@@ -46428,7 +46628,7 @@
     "status": 200,
     "body": "{ data: Notices[], meta?: { cursor, limit, total } }"
    },
-   "id": "EP-250",
+   "id": "EP-251",
    "feature_id": "F-022"
   },
   {
@@ -46614,7 +46814,7 @@
     "status": 201,
     "body": "{ data: ClientRequests, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-251",
+   "id": "EP-252",
    "feature_id": "F-022"
   },
   {
@@ -46777,7 +46977,7 @@
     "status": 200,
     "body": "{ data: ClientRequests, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-252",
+   "id": "EP-253",
    "feature_id": "F-022"
   },
   {
@@ -46968,7 +47168,7 @@
     "status": 201,
     "body": "{ data: Messages, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-253",
+   "id": "EP-254",
    "feature_id": "F-022"
   },
   {
@@ -47136,7 +47336,7 @@
     "status": 200,
     "body": "{ data: ClientRequests, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-254",
+   "id": "EP-255",
    "feature_id": "F-022"
   },
   {
@@ -47298,7 +47498,7 @@
     "status": 200,
     "body": "{ data: Tickets, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-255",
+   "id": "EP-256",
    "feature_id": "F-022"
   },
   {
@@ -47482,7 +47682,7 @@
     "status": 201,
     "body": "{ data: TicketMessages, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-256",
+   "id": "EP-257",
    "feature_id": "F-022"
   },
   {
@@ -47642,7 +47842,7 @@
     "status": 200,
     "body": "{ data: SavedViews[] }"
    },
-   "id": "EP-257",
+   "id": "EP-258",
    "feature_id": "F-004"
   },
   {
@@ -47870,7 +48070,7 @@
     "status": 201,
     "body": "{ data: SavedViews, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-258",
+   "id": "EP-259",
    "feature_id": "F-004"
   },
   {
@@ -48092,7 +48292,7 @@
     "status": 200,
     "body": "{ data: SavedViews, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-259",
+   "id": "EP-260",
    "feature_id": "F-004"
   },
   {
@@ -48248,7 +48448,7 @@
     "status": 200,
     "body": "{ data: SavedViews, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-260",
+   "id": "EP-261",
    "feature_id": "F-004"
   },
   {
@@ -48398,7 +48598,7 @@
     "status": 200,
     "body": "{ data: Scopes[], meta?: { cursor, limit, total } }"
    },
-   "id": "EP-261",
+   "id": "EP-262",
    "feature_id": "F-011"
   },
   {
@@ -48596,7 +48796,7 @@
     "status": 201,
     "body": "{ data: Scopes, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-262",
+   "id": "EP-263",
    "feature_id": "F-011"
   },
   {
@@ -48808,7 +49008,7 @@
     "status": 200,
     "body": "{ data: Scopes, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-263",
+   "id": "EP-264",
    "feature_id": "F-011"
   },
   {
@@ -48978,7 +49178,7 @@
     "status": 200,
     "body": "{ data: Scopes, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-264",
+   "id": "EP-265",
    "feature_id": "F-004"
   },
   {
@@ -49137,7 +49337,7 @@
     "status": 200,
     "body": "{ data: Scopes, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-265",
+   "id": "EP-266",
    "feature_id": "F-004"
   },
   {
@@ -49301,7 +49501,7 @@
     "status": 200,
     "body": "{ data: Tickets, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-266",
+   "id": "EP-267",
    "feature_id": "F-004"
   },
   {
@@ -49457,7 +49657,7 @@
     "status": 200,
     "body": "{ data: Tickets[], meta: { mode } }"
    },
-   "id": "EP-267",
+   "id": "EP-268",
    "feature_id": "F-004"
   },
   {
@@ -49604,7 +49804,7 @@
     "status": 200,
     "body": "{ data: StatusIncidents, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-268",
+   "id": "EP-269",
    "feature_id": "F-015"
   },
   {
@@ -49764,7 +49964,7 @@
     "status": 200,
     "body": "{ data: Notifications, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-269",
+   "id": "EP-270",
    "feature_id": "F-004"
   },
   {
@@ -50019,7 +50219,7 @@
     "status": 200,
     "body": "{ data: TestSpecs, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-270",
+   "id": "EP-271",
    "feature_id": "F-006"
   },
   {
@@ -50234,7 +50434,7 @@
     "status": 200,
     "body": "{ data: TestSpecs, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-271",
+   "id": "EP-272",
    "feature_id": "F-006"
   },
   {
@@ -50406,7 +50606,7 @@
     "status": 200,
     "body": "{ data: CustomFields[] }"
    },
-   "id": "EP-272",
+   "id": "EP-273",
    "feature_id": "F-011"
   },
   {
@@ -50566,7 +50766,7 @@
     "status": 200,
     "body": "{ data: CustomFields[] }"
    },
-   "id": "EP-273",
+   "id": "EP-274",
    "feature_id": "F-004"
   },
   {
@@ -50786,7 +50986,7 @@
     "status": 201,
     "body": "{ data: CustomFields, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-274",
+   "id": "EP-275",
    "feature_id": "F-011"
   },
   {
@@ -51040,7 +51240,7 @@
     "status": 200,
     "body": "{ data: CustomFields, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-275",
+   "id": "EP-276",
    "feature_id": "F-011"
   },
   {
@@ -51220,7 +51420,7 @@
     "status": 200,
     "body": "{ data: CustomFields, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-276",
+   "id": "EP-277",
    "feature_id": "F-011"
   },
   {
@@ -51408,7 +51608,7 @@
     "status": 200,
     "body": "{ data: CustomFields[], meta?: { cursor, limit, total } }"
    },
-   "id": "EP-277",
+   "id": "EP-278",
    "feature_id": "F-011"
   },
   {
@@ -51608,7 +51808,7 @@
     "status": 200,
     "body": "{ data: TicketDecisions, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-278",
+   "id": "EP-279",
    "feature_id": "F-023"
   },
   {
@@ -51862,7 +52062,7 @@
     "status": 201,
     "body": "{ data: Conversations, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-279",
+   "id": "EP-280",
    "feature_id": "F-004"
   },
   {
@@ -52141,7 +52341,7 @@
     "status": 201,
     "body": "{ data: Conversations, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-280",
+   "id": "EP-281",
    "feature_id": "F-004"
   },
   {
@@ -52447,7 +52647,7 @@
     "status": 201,
     "body": "{ data: Messages, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-281",
+   "id": "EP-282",
    "feature_id": "F-004"
   },
   {
@@ -52648,7 +52848,7 @@
     "status": 200,
     "body": "{ data: TicketHandovers, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-282",
+   "id": "EP-283",
    "feature_id": "F-010"
   },
   {
@@ -52843,7 +53043,7 @@
     "status": 200,
     "body": "{ data: TicketHandovers, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-283",
+   "id": "EP-284",
    "feature_id": "F-010"
   },
   {
@@ -53051,7 +53251,7 @@
     "status": 201,
     "body": "{ data: TicketHandovers, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-284",
+   "id": "EP-285",
    "feature_id": "F-010"
   },
   {
@@ -53264,7 +53464,7 @@
     "status": 201,
     "body": "{ data: TicketHandovers, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-285",
+   "id": "EP-286",
    "feature_id": "F-010"
   },
   {
@@ -53427,7 +53627,7 @@
     "status": 201,
     "body": "{ data: TicketImports, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-286",
+   "id": "EP-287",
    "feature_id": "F-004"
   },
   {
@@ -53581,7 +53781,7 @@
     "status": 200,
     "body": "{ data: TicketImports, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-287",
+   "id": "EP-288",
    "feature_id": "F-004"
   },
   {
@@ -53756,7 +53956,7 @@
     "status": 201,
     "body": "{ data: TicketImports, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-288",
+   "id": "EP-289",
    "feature_id": "F-004"
   },
   {
@@ -53900,7 +54100,7 @@
     "status": 200,
     "body": "{ data: TicketKinds[], meta?: { cursor, limit, total } }"
    },
-   "id": "EP-289",
+   "id": "EP-290",
    "feature_id": "F-004"
   },
   {
@@ -54101,7 +54301,7 @@
     "status": 201,
     "body": "{ data: TicketKinds, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-290",
+   "id": "EP-291",
    "feature_id": "F-011"
   },
   {
@@ -54306,7 +54506,7 @@
     "status": 200,
     "body": "{ data: TicketKinds, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-291",
+   "id": "EP-292",
    "feature_id": "F-011"
   },
   {
@@ -54514,7 +54714,7 @@
     "status": 200,
     "body": "{ data: TicketKinds, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-292",
+   "id": "EP-293",
    "feature_id": "F-011"
   },
   {
@@ -54701,7 +54901,7 @@
     "status": 200,
     "body": "{ data: TicketKinds, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-293",
+   "id": "EP-294",
    "feature_id": "F-011"
   },
   {
@@ -54855,7 +55055,7 @@
     "status": 200,
     "body": "{ data: TenantDistributions[] }"
    },
-   "id": "EP-294",
+   "id": "EP-295",
    "feature_id": "F-011"
   },
   {
@@ -55042,7 +55242,7 @@
     "status": 200,
     "body": "{ data: TenantDistributions, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-295",
+   "id": "EP-296",
    "feature_id": "F-011"
   },
   {
@@ -55215,7 +55415,7 @@
     "status": 200,
     "body": "{ data: TicketLinks, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-296",
+   "id": "EP-297",
    "feature_id": "F-004"
   },
   {
@@ -55427,7 +55627,7 @@
     "status": 200,
     "body": "{ data: TicketMessages, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-297",
+   "id": "EP-298",
    "feature_id": "F-010"
   },
   {
@@ -55612,7 +55812,7 @@
     "status": 200,
     "body": "{ data: TicketMessages, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-298",
+   "id": "EP-299",
    "feature_id": "F-010"
   },
   {
@@ -55817,7 +56017,7 @@
     "status": 200,
     "body": "{ data: TicketMessages, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-299",
+   "id": "EP-300",
    "feature_id": "F-010"
   },
   {
@@ -55973,7 +56173,7 @@
     "status": 200,
     "body": "{ data: TicketMilestones[], meta?: { cursor, limit, total } }"
    },
-   "id": "EP-300",
+   "id": "EP-301",
    "feature_id": "F-011"
   },
   {
@@ -56175,7 +56375,7 @@
     "status": 201,
     "body": "{ data: TicketMilestones, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-301",
+   "id": "EP-302",
    "feature_id": "F-011"
   },
   {
@@ -56381,7 +56581,7 @@
     "status": 200,
     "body": "{ data: TicketMilestones, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-302",
+   "id": "EP-303",
    "feature_id": "F-011"
   },
   {
@@ -56595,7 +56795,7 @@
     "status": 200,
     "body": "{ data: TicketMilestones, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-303",
+   "id": "EP-304",
    "feature_id": "F-011"
   },
   {
@@ -56783,7 +56983,7 @@
     "status": 200,
     "body": "{ data: TicketMilestones[], meta?: { cursor, limit, total } }"
    },
-   "id": "EP-304",
+   "id": "EP-305",
    "feature_id": "F-011"
   },
   {
@@ -56939,7 +57139,7 @@
     "status": 200,
     "body": "{ data: TicketPriorities[], meta?: { cursor, limit, total } }"
    },
-   "id": "EP-305",
+   "id": "EP-306",
    "feature_id": "F-011"
   },
   {
@@ -57141,7 +57341,7 @@
     "status": 201,
     "body": "{ data: TicketPriorities, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-306",
+   "id": "EP-307",
    "feature_id": "F-011"
   },
   {
@@ -57361,7 +57561,7 @@
     "status": 200,
     "body": "{ data: TicketPriorities, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-307",
+   "id": "EP-308",
    "feature_id": "F-011"
   },
   {
@@ -57589,7 +57789,7 @@
     "status": 200,
     "body": "{ data: TicketPriorities, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-308",
+   "id": "EP-309",
    "feature_id": "F-011"
   },
   {
@@ -57777,7 +57977,7 @@
     "status": 200,
     "body": "{ data: TicketPriorities[], meta?: { cursor, limit, total } }"
    },
-   "id": "EP-309",
+   "id": "EP-310",
    "feature_id": "F-011"
   },
   {
@@ -57921,7 +58121,7 @@
     "status": 200,
     "body": "{ data: TicketStages[], meta?: { cursor, limit, total } }"
    },
-   "id": "EP-310",
+   "id": "EP-311",
    "feature_id": "F-004"
   },
   {
@@ -58123,7 +58323,7 @@
     "status": 201,
     "body": "{ data: TicketStages, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-311",
+   "id": "EP-312",
    "feature_id": "F-011"
   },
   {
@@ -58343,7 +58543,7 @@
     "status": 200,
     "body": "{ data: TicketStages, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-312",
+   "id": "EP-313",
    "feature_id": "F-011"
   },
   {
@@ -58556,7 +58756,7 @@
     "status": 200,
     "body": "{ data: TicketStages, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-313",
+   "id": "EP-314",
    "feature_id": "F-011"
   },
   {
@@ -58758,7 +58958,7 @@
     "status": 200,
     "body": "{ data: TicketStages[], meta?: { cursor, limit, total } }"
    },
-   "id": "EP-314",
+   "id": "EP-315",
    "feature_id": "F-011"
   },
   {
@@ -58971,7 +59171,7 @@
     "status": 200,
     "body": "{ data: Tickets[], meta: { next_cursor, counts?, tree?, period?, days? } }"
    },
-   "id": "EP-315",
+   "id": "EP-316",
    "feature_id": "F-004"
   },
   {
@@ -59332,7 +59532,7 @@
     "status": 201,
     "body": "{ data: Tickets, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-316",
+   "id": "EP-317",
    "feature_id": "F-001"
   },
   {
@@ -59507,7 +59707,7 @@
     "status": 200,
     "body": "{ data: Tickets, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-317",
+   "id": "EP-318",
    "feature_id": "F-004"
   },
   {
@@ -60099,7 +60299,7 @@
     "status": 200,
     "body": "{ data: Tickets, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-318",
+   "id": "EP-319",
    "feature_id": "F-004"
   },
   {
@@ -60290,7 +60490,7 @@
     "status": 200,
     "body": "{ data: Tickets, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-319",
+   "id": "EP-320",
    "feature_id": "F-004"
   },
   {
@@ -60519,7 +60719,7 @@
     "status": 200,
     "body": "{ data: Conversations, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-320",
+   "id": "EP-321",
    "feature_id": "F-024"
   },
   {
@@ -60696,7 +60896,7 @@
     "status": 201,
     "body": "{ data: TicketSections, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-321",
+   "id": "EP-322",
    "feature_id": "F-004"
   },
   {
@@ -60975,7 +61175,7 @@
     "status": 201,
     "body": "{ data: Messages, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-322",
+   "id": "EP-323",
    "feature_id": "F-006"
   },
   {
@@ -61131,7 +61331,7 @@
     "status": 200,
     "body": "{ data: Artifacts[], meta?: { cursor, limit, total } }"
    },
-   "id": "EP-323",
+   "id": "EP-324",
    "feature_id": "F-004"
   },
   {
@@ -61309,7 +61509,7 @@
     "status": 201,
     "body": "{ data: Attachments, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-324",
+   "id": "EP-325",
    "feature_id": "F-004"
   },
   {
@@ -61520,7 +61720,7 @@
     "status": 200,
     "body": "{ data: TicketSections, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-325",
+   "id": "EP-326",
    "feature_id": "F-004"
   },
   {
@@ -61720,7 +61920,7 @@
     "status": 200,
     "body": "{ data: ActionRuns, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-326",
+   "id": "EP-327",
    "feature_id": "F-005"
   },
   {
@@ -61972,7 +62172,7 @@
     "status": 201,
     "body": "{ data: ActionRuns, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-327",
+   "id": "EP-328",
    "feature_id": "F-005"
   },
   {
@@ -62208,7 +62408,7 @@
     "status": 201,
     "body": "{ data: Tickets, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-328",
+   "id": "EP-329",
    "feature_id": "F-013"
   },
   {
@@ -62365,7 +62565,7 @@
     "status": 200,
     "body": "{ data: TicketDecisions[], meta: { can_write } }"
    },
-   "id": "EP-329",
+   "id": "EP-330",
    "feature_id": "F-023"
   },
   {
@@ -62561,7 +62761,7 @@
     "status": 201,
     "body": "{ data: TicketDecisions, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-330",
+   "id": "EP-331",
    "feature_id": "F-023"
   },
   {
@@ -62779,7 +62979,7 @@
     "status": 201,
     "body": "{ data: ActionRuns, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-331",
+   "id": "EP-332",
    "feature_id": "F-005"
   },
   {
@@ -62958,7 +63158,7 @@
     "status": 200,
     "body": "{ data: Tickets, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-332",
+   "id": "EP-333",
    "feature_id": "F-004"
   },
   {
@@ -63211,7 +63411,7 @@
     "status": 201,
     "body": "{ data: ActionRuns, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-333",
+   "id": "EP-334",
    "feature_id": "F-006"
   },
   {
@@ -63371,7 +63571,7 @@
     "status": 200,
     "body": "{ data: TicketGuestShares[], meta?: { cursor, limit, total } }"
    },
-   "id": "EP-334",
+   "id": "EP-335",
    "feature_id": "F-021"
   },
   {
@@ -63562,7 +63762,7 @@
     "status": 200,
     "body": "{ data: TicketGuestShares, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-335",
+   "id": "EP-336",
    "feature_id": "F-021"
   },
   {
@@ -63763,7 +63963,7 @@
     "status": 200,
     "body": "{ data: Tickets, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-336",
+   "id": "EP-337",
    "feature_id": "F-010"
   },
   {
@@ -63946,7 +64146,7 @@
     "status": 200,
     "body": "{ data: TicketHandovers[] }"
    },
-   "id": "EP-337",
+   "id": "EP-338",
    "feature_id": "F-010"
   },
   {
@@ -64180,7 +64380,7 @@
     "status": 201,
     "body": "{ data: TicketHandovers, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-338",
+   "id": "EP-339",
    "feature_id": "F-010"
   },
   {
@@ -64367,7 +64567,7 @@
     "status": 200,
     "body": "{ data: TicketMessages[], meta: { limit, truncated } }"
    },
-   "id": "EP-339",
+   "id": "EP-340",
    "feature_id": "F-004"
   },
   {
@@ -64606,7 +64806,7 @@
     "status": 200,
     "body": "{ data: TicketMessages, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-340",
+   "id": "EP-341",
    "feature_id": "F-004"
   },
   {
@@ -64767,7 +64967,7 @@
     "status": 200,
     "body": "{ data: Tickets, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-341",
+   "id": "EP-342",
    "feature_id": "F-004"
   },
   {
@@ -64953,7 +65153,7 @@
     "status": 200,
     "body": "{ data: TicketLinks[], meta: { limit, children } }"
    },
-   "id": "EP-342",
+   "id": "EP-343",
    "feature_id": "F-004"
   },
   {
@@ -65165,7 +65365,7 @@
     "status": 201,
     "body": "{ data: TicketLinks, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-343",
+   "id": "EP-344",
    "feature_id": "F-004"
   },
   {
@@ -65485,7 +65685,7 @@
     "status": 201,
     "body": "{ data: TicketMessages, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-344",
+   "id": "EP-345",
    "feature_id": "F-010"
   },
   {
@@ -65638,7 +65838,7 @@
     "status": 200,
     "body": "{ data: ReferenceLogs[], meta?: { cursor, limit, total } }"
    },
-   "id": "EP-345",
+   "id": "EP-346",
    "feature_id": "F-004"
   },
   {
@@ -65837,7 +66037,7 @@
     "status": 201,
     "body": "{ data: Tickets, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-346",
+   "id": "EP-347",
    "feature_id": "F-004"
   },
   {
@@ -66008,7 +66208,7 @@
     "status": 200,
     "body": "{ data: ActionRuns[], meta?: { cursor, limit, total } }"
    },
-   "id": "EP-347",
+   "id": "EP-348",
    "feature_id": "F-005"
   },
   {
@@ -66178,7 +66378,7 @@
     "status": 200,
     "body": "{ data: TestSpecs[], meta: { count, limit, can_edit } }"
    },
-   "id": "EP-348",
+   "id": "EP-349",
    "feature_id": "F-006"
   },
   {
@@ -66391,7 +66591,7 @@
     "status": 201,
     "body": "{ data: TestSpecs, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-349",
+   "id": "EP-350",
    "feature_id": "F-006"
   },
   {
@@ -66581,7 +66781,7 @@
     "status": 201,
     "body": "{ data: TestSpecs, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-350",
+   "id": "EP-351",
    "feature_id": "F-006"
   },
   {
@@ -66773,7 +66973,7 @@
     "status": 201,
     "body": "{ data: TestSpecs, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-351",
+   "id": "EP-352",
    "feature_id": "F-006"
   },
   {
@@ -66937,7 +67137,7 @@
     "status": 200,
     "body": "{ data: TicketMessages[], meta: { limit, older_count, new_count, mine_count, post_count, people? } }"
    },
-   "id": "EP-352",
+   "id": "EP-353",
    "feature_id": "F-010"
   },
   {
@@ -67127,7 +67327,7 @@
     "status": 201,
     "body": "{ data: TicketMessages, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-353",
+   "id": "EP-354",
    "feature_id": "F-010"
   },
   {
@@ -67314,7 +67514,7 @@
     "status": 200,
     "body": "{ data: TicketSectionVersions[], meta: { limit, truncated, can_restore } }"
    },
-   "id": "EP-354",
+   "id": "EP-355",
    "feature_id": "F-004"
   },
   {
@@ -67555,7 +67755,7 @@
     "status": 201,
     "body": "{ data: TicketSections, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-355",
+   "id": "EP-356",
    "feature_id": "F-004"
   },
   {
@@ -67719,7 +67919,7 @@
     "status": 201,
     "body": "{ data: Tickets, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-356",
+   "id": "EP-357",
    "feature_id": "F-004"
   },
   {
@@ -67878,7 +68078,7 @@
     "status": 200,
     "body": "{ data: Tenants, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-357",
+   "id": "EP-358",
    "feature_id": "F-011"
   },
   {
@@ -68039,7 +68239,7 @@
     "status": 200,
     "body": "{ data: Tenants, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-358",
+   "id": "EP-359",
    "feature_id": "F-011"
   },
   {
@@ -68195,7 +68395,7 @@
     "status": 200,
     "body": "{ data: Invoices, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-359",
+   "id": "EP-360",
    "feature_id": "F-015"
   },
   {
@@ -68354,7 +68554,7 @@
     "status": 200,
     "body": "{ data: Subscriptions, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-360",
+   "id": "EP-361",
    "feature_id": "F-015"
   },
   {
@@ -68553,7 +68753,7 @@
     "status": 200,
     "body": "{ data: AccountEvents, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-361",
+   "id": "EP-362",
    "feature_id": "F-011"
   },
   {
@@ -68728,7 +68928,7 @@
     "status": 200,
     "body": "{ data: AccountEvents, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-362",
+   "id": "EP-363",
    "feature_id": "F-011"
   },
   {
@@ -68952,7 +69152,7 @@
     "status": 201,
     "body": "{ data: Tenants, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-363",
+   "id": "EP-364",
    "feature_id": "F-011"
   },
   {
@@ -69121,7 +69321,7 @@
     "status": 200,
     "body": "{ data: Members, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-364",
+   "id": "EP-365",
    "feature_id": "F-010"
   },
   {
@@ -69304,7 +69504,7 @@
     "status": 200,
     "body": "{ data: Permissions, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-365",
+   "id": "EP-366",
    "feature_id": "F-011"
   },
   {
@@ -69498,7 +69698,7 @@
     "status": 200,
     "body": "{ data: Subscriptions, meta?: { cursor, limit, total } }"
    },
-   "id": "EP-366",
+   "id": "EP-367",
    "feature_id": "F-015"
   },
   {
@@ -69652,7 +69852,7 @@
     "status": 200,
     "body": "{ data: Plans[], meta?: { cursor, limit, total } }"
    },
-   "id": "EP-367",
+   "id": "EP-368",
    "feature_id": "F-015"
   }
  ],
