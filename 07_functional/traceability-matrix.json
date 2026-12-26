@@ -2164,6 +2164,7 @@
     "GET /api/ops/mcp_plan_caps",
     "POST /api/ops/mcp_plan_caps/impact",
     "PUT /api/ops/mcp_plan_caps",
+    "POST /api/ops/plans",
     "navigate /account",
     "navigate /settings/close",
     "navigate /ai",
@@ -2668,7 +2669,10 @@
     "E-074 inquiries",
     "E-059 account_events",
     "E-075 notices",
-    "E-076 notice_deliveries"
+    "E-076 notice_deliveries",
+    "E-106 tickets",
+    "E-038 approvals",
+    "E-107 ticket_sections"
    ],
    "related_apis": [
     "GET /api/ops/workspaces/:id",
@@ -2683,6 +2687,8 @@
     "POST /api/ops/workspaces/:id/stop",
     "POST /api/ops/workspaces/:id/resume",
     "POST /api/ops/workspaces/:id/notices",
+    "GET /api/ops/workspaces/:id/peek_items",
+    "GET /api/ops/peek_items/:id",
     "navigate /account",
     "navigate /settings/close",
     "navigate /ai",
@@ -2945,7 +2951,10 @@
     "E-145 custom_field_kinds",
     "E-146 ticket_field_values",
     "E-115 handover_rules",
-    "E-091 invitations"
+    "E-091 invitations",
+    "E-058 permissions",
+    "E-006 clones",
+    "E-073 security_events"
    ],
    "related_apis": [
     "GET /api/tickets",
@@ -3045,7 +3054,12 @@
     "GET /api/tickets/:id/claude-run",
     "POST /api/tickets/:id/claude-run",
     "POST /api/action_runs/:id/progress",
-    "POST /api/action_runs/:id/result"
+    "POST /api/action_runs/:id/result",
+    "POST /api/me/invitations/:id/accept",
+    "POST /api/me/workspaces",
+    "PUT /api/scopes/:id/favorite",
+    "DELETE /api/scopes/:id/favorite",
+    "DELETE /api/me/email-change"
    ],
    "access_roles": [
     "R1",
@@ -8114,6 +8128,12 @@
      "path_draft": "/api/ops/mcp_plan_caps"
     },
     {
+     "act": "A133",
+     "role": "action",
+     "method": "POST",
+     "path_draft": "/api/ops/plans"
+    },
+    {
      "role": "transition",
      "method": "navigate",
      "path_draft": "/account",
@@ -10004,6 +10024,18 @@
      "path_draft": "/api/ops/workspaces/:id/notices"
     },
     {
+     "act": "A64",
+     "role": "data_fetch",
+     "method": "GET",
+     "path_draft": "/api/ops/workspaces/:id/peek_items"
+    },
+    {
+     "act": "A64",
+     "role": "data_fetch",
+     "method": "GET",
+     "path_draft": "/api/ops/peek_items/:id"
+    },
+    {
      "role": "transition",
      "method": "navigate",
      "path_draft": "/account",
@@ -11214,6 +11246,36 @@
      "role": "action",
      "method": "POST",
      "path_draft": "/api/action_runs/:id/result"
+    },
+    {
+     "act": "A03",
+     "role": "action",
+     "method": "POST",
+     "path_draft": "/api/me/invitations/:id/accept"
+    },
+    {
+     "act": "A01",
+     "role": "action",
+     "method": "POST",
+     "path_draft": "/api/me/workspaces"
+    },
+    {
+     "act": "A58",
+     "role": "action",
+     "method": "PUT",
+     "path_draft": "/api/scopes/:id/favorite"
+    },
+    {
+     "act": "A58",
+     "role": "action",
+     "method": "DELETE",
+     "path_draft": "/api/scopes/:id/favorite"
+    },
+    {
+     "act": "A74",
+     "role": "action",
+     "method": "DELETE",
+     "path_draft": "/api/me/email-change"
     }
    ]
   },
@@ -11910,16 +11972,20 @@
     "today",
     "clone-thread",
     "clone-chat",
-    "import"
+    "import",
+    "tickets"
    ],
    "used_by_features": [
     "F-001",
     "F-004",
+    "F-005",
     "F-006",
     "F-010",
     "F-011",
     "F-013",
     "F-017",
+    "F-021",
+    "F-023",
     "F-024"
    ]
   },
@@ -12405,6 +12471,7 @@
     "clone-thread",
     "ai-activity",
     "account",
+    "ops-tenant",
     "member-detail",
     "tickets"
    ],
@@ -12415,6 +12482,7 @@
     "F-006",
     "F-010",
     "F-013",
+    "F-016",
     "F-017",
     "F-021",
     "F-023",
@@ -12821,6 +12889,7 @@
     "ops-tenant",
     "ops-audit",
     "member-detail",
+    "tickets",
     "layers"
    ],
    "used_by_features": [
@@ -12828,15 +12897,19 @@
     "F-002",
     "F-003",
     "F-004",
+    "F-005",
     "F-006",
     "F-008",
     "F-010",
     "F-011",
     "F-012",
+    "F-013",
     "F-016",
     "F-017",
     "F-019",
-    "F-023"
+    "F-021",
+    "F-023",
+    "F-024"
    ]
   },
   {
@@ -13108,9 +13181,11 @@
     "ops-tenant",
     "ops-review",
     "ops-audit",
-    "member-detail"
+    "member-detail",
+    "tickets"
    ],
    "used_by_features": [
+    "F-001",
     "F-003",
     "F-004",
     "F-005",
@@ -13118,10 +13193,13 @@
     "F-007",
     "F-010",
     "F-012",
+    "F-013",
     "F-016",
     "F-017",
     "F-019",
-    "F-023"
+    "F-021",
+    "F-023",
+    "F-024"
    ]
   },
   {
@@ -13797,6 +13875,7 @@
     "ai-activity",
     "audit",
     "account",
+    "ops-tenant",
     "member-detail",
     "tickets",
     "masters",
@@ -13812,6 +13891,7 @@
     "F-011",
     "F-012",
     "F-013",
+    "F-016",
     "F-017",
     "F-021",
     "F-022",
@@ -13823,6 +13903,7 @@
    "entity_id": "E-107",
    "entity_name": "ticket_sections",
    "used_by_screens": [
+    "ops-tenant",
     "tickets",
     "requests",
     "portal"
@@ -13834,6 +13915,7 @@
     "F-006",
     "F-010",
     "F-013",
+    "F-016",
     "F-021",
     "F-022",
     "F-023",
@@ -14759,6 +14841,7 @@
     "E-055",
     "E-058",
     "E-061",
+    "E-073",
     "E-075",
     "E-080",
     "E-081",
@@ -14982,6 +15065,7 @@
     "E-001",
     "E-002",
     "E-004",
+    "E-006",
     "E-007",
     "E-011",
     "E-018",
@@ -15002,6 +15086,7 @@
     "E-050",
     "E-051",
     "E-052",
+    "E-058",
     "E-061",
     "E-073",
     "E-075",
@@ -15566,7 +15651,9 @@
     "E-051",
     "E-052",
     "E-055",
+    "E-058",
     "E-061",
+    "E-073",
     "E-075",
     "E-080",
     "E-091",
@@ -15705,6 +15792,7 @@
    "entities": [
     "E-001",
     "E-004",
+    "E-038",
     "E-039",
     "E-042",
     "E-043",
@@ -15738,6 +15826,8 @@
     "E-101",
     "E-104",
     "E-105",
+    "E-106",
+    "E-107",
     "E-129",
     "E-132",
     "E-133",
@@ -15925,6 +16015,7 @@
     "E-001",
     "E-002",
     "E-004",
+    "E-006",
     "E-037",
     "E-038",
     "E-039",
@@ -15934,7 +16025,9 @@
     "E-050",
     "E-051",
     "E-052",
+    "E-058",
     "E-061",
+    "E-073",
     "E-075",
     "E-080",
     "E-091",
@@ -16029,6 +16122,7 @@
     "E-001",
     "E-002",
     "E-004",
+    "E-006",
     "E-037",
     "E-038",
     "E-039",
@@ -16108,7 +16202,9 @@
     "E-050",
     "E-051",
     "E-052",
+    "E-058",
     "E-061",
+    "E-073",
     "E-075",
     "E-080",
     "E-091",

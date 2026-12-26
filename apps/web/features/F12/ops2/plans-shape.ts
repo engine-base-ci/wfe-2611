@@ -271,14 +271,17 @@ const ACTION_TEXT: Record<string, (plan: string) => string> = {
   "plan.submit": (x) => `が ${x} の案を直して、決める人に回した`,
   "plan.return": (x) => `が ${x} の案を差し戻した`,
   "plan.decide": (x) => `が ${x} を決めた`,
+  "plan.add": (x) => `が 新しいプラン ${x} の案を出した`,
 };
+/** 前の値が在って後と違うか。新しいプランの案（K-1935）は前の値が無い（plan.add は from が null・その plan.decide は from と to が同じ） */
+const hasFrom = (v: FromTo): boolean => typeof (v.from as number | null) === "number" && v.from !== v.to;
 /** 値段の記録の 1 行（部品 Feed） */
 export function historyItem(r: PlanHistoryRow): HistoryItemView {
   const plan = `${r.plan_name} v${r.to_version}`;
   const text = (ACTION_TEXT[r.action] ?? ((x: string) => `が ${x} を変えた`))(plan);
   const parts = [
-    r.price ? `値段 ${yen(r.price.from)} → ${yen(r.price.to)}` : null,
-    r.members ? `人数 ${r.members.from} → ${r.members.to} 人` : null,
+    r.price ? (hasFrom(r.price) ? `値段 ${yen(r.price.from)} → ${yen(r.price.to)}` : `値段 ${yen(r.price.to)}`) : null,
+    r.members ? (hasFrom(r.members) ? `人数 ${r.members.from} → ${r.members.to} 人` : `人数 ${r.members.to} 人`) : null,
     r.reason ? `理由：${r.reason}` : null,
   ].filter((s): s is string => s !== null);
   return {

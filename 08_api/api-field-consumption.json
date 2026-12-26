@@ -835,7 +835,8 @@
     "today",
     "clone-thread",
     "clone-chat",
-    "import"
+    "import",
+    "tickets"
    ],
    "internal": false,
    "reason": null
@@ -849,7 +850,8 @@
     "today",
     "clone-thread",
     "clone-chat",
-    "import"
+    "import",
+    "tickets"
    ],
    "internal": false,
    "reason": null
@@ -3120,6 +3122,7 @@
     "clone-thread",
     "ai-activity",
     "account",
+    "ops-tenant",
     "member-detail",
     "tickets"
    ],
@@ -3134,6 +3137,7 @@
     "clone-thread",
     "ai-activity",
     "account",
+    "ops-tenant",
     "member-detail",
     "tickets"
    ],
@@ -3148,6 +3152,7 @@
     "clone-thread",
     "ai-activity",
     "account",
+    "ops-tenant",
     "member-detail",
     "tickets"
    ],
@@ -3162,6 +3167,7 @@
     "clone-thread",
     "ai-activity",
     "account",
+    "ops-tenant",
     "member-detail",
     "tickets"
    ],
@@ -3176,6 +3182,7 @@
     "clone-thread",
     "ai-activity",
     "account",
+    "ops-tenant",
     "member-detail",
     "tickets"
    ],
@@ -3190,6 +3197,7 @@
     "clone-thread",
     "ai-activity",
     "account",
+    "ops-tenant",
     "member-detail",
     "tickets"
    ],
@@ -5397,6 +5405,7 @@
     "ops-tenant",
     "ops-audit",
     "member-detail",
+    "tickets",
     "layers"
    ],
    "internal": false,
@@ -5423,6 +5432,7 @@
     "ops-tenant",
     "ops-audit",
     "member-detail",
+    "tickets",
     "layers"
    ],
    "internal": false,
@@ -5456,6 +5466,7 @@
     "ops-tenant",
     "ops-audit",
     "member-detail",
+    "tickets",
     "layers"
    ],
    "internal": false,
@@ -5482,6 +5493,7 @@
     "ops-tenant",
     "ops-audit",
     "member-detail",
+    "tickets",
     "layers"
    ],
    "internal": false,
@@ -5508,6 +5520,7 @@
     "ops-tenant",
     "ops-audit",
     "member-detail",
+    "tickets",
     "layers"
    ],
    "internal": false,
@@ -6894,7 +6907,8 @@
     "ops-tenant",
     "ops-review",
     "ops-audit",
-    "member-detail"
+    "member-detail",
+    "tickets"
    ],
    "internal": false,
    "reason": null
@@ -6921,7 +6935,8 @@
     "ops-tenant",
     "ops-review",
     "ops-audit",
-    "member-detail"
+    "member-detail",
+    "tickets"
    ],
    "internal": false,
    "reason": null
@@ -6948,7 +6963,8 @@
     "ops-tenant",
     "ops-review",
     "ops-audit",
-    "member-detail"
+    "member-detail",
+    "tickets"
    ],
    "internal": false,
    "reason": null
@@ -6975,7 +6991,8 @@
     "ops-tenant",
     "ops-review",
     "ops-audit",
-    "member-detail"
+    "member-detail",
+    "tickets"
    ],
    "internal": false,
    "reason": null
@@ -7002,7 +7019,8 @@
     "ops-tenant",
     "ops-review",
     "ops-audit",
-    "member-detail"
+    "member-detail",
+    "tickets"
    ],
    "internal": false,
    "reason": null
@@ -7029,7 +7047,8 @@
     "ops-tenant",
     "ops-review",
     "ops-audit",
-    "member-detail"
+    "member-detail",
+    "tickets"
    ],
    "internal": false,
    "reason": null
@@ -7056,7 +7075,8 @@
     "ops-tenant",
     "ops-review",
     "ops-audit",
-    "member-detail"
+    "member-detail",
+    "tickets"
    ],
    "internal": false,
    "reason": null
@@ -10364,6 +10384,7 @@
     "ai-activity",
     "audit",
     "account",
+    "ops-tenant",
     "member-detail",
     "tickets",
     "masters",
@@ -10383,6 +10404,7 @@
     "ai-activity",
     "audit",
     "account",
+    "ops-tenant",
     "member-detail",
     "tickets",
     "masters",
@@ -10402,6 +10424,7 @@
     "ai-activity",
     "audit",
     "account",
+    "ops-tenant",
     "member-detail",
     "tickets",
     "masters",
@@ -10421,6 +10444,7 @@
     "ai-activity",
     "audit",
     "account",
+    "ops-tenant",
     "member-detail",
     "tickets",
     "masters",
@@ -10440,6 +10464,7 @@
     "ai-activity",
     "audit",
     "account",
+    "ops-tenant",
     "member-detail",
     "tickets",
     "masters",
@@ -10459,6 +10484,7 @@
     "ai-activity",
     "audit",
     "account",
+    "ops-tenant",
     "member-detail",
     "tickets",
     "masters",
@@ -10478,6 +10504,7 @@
     "ai-activity",
     "audit",
     "account",
+    "ops-tenant",
     "member-detail",
     "tickets",
     "masters",
@@ -10497,6 +10524,7 @@
     "ai-activity",
     "audit",
     "account",
+    "ops-tenant",
     "member-detail",
     "tickets",
     "masters",
@@ -10516,6 +10544,7 @@
     "ai-activity",
     "audit",
     "account",
+    "ops-tenant",
     "member-detail",
     "tickets",
     "masters",
@@ -10535,6 +10564,7 @@
     "ai-activity",
     "audit",
     "account",
+    "ops-tenant",
     "member-detail",
     "tickets",
     "masters",
@@ -10554,6 +10584,7 @@
     "ai-activity",
     "audit",
     "account",
+    "ops-tenant",
     "member-detail",
     "tickets",
     "masters",
@@ -10573,6 +10604,7 @@
     "ai-activity",
     "audit",
     "account",
+    "ops-tenant",
     "member-detail",
     "tickets",
     "masters",
@@ -10592,6 +10624,7 @@
     "ai-activity",
     "audit",
     "account",
+    "ops-tenant",
     "member-detail",
     "tickets",
     "masters",
@@ -10611,6 +10644,7 @@
     "ai-activity",
     "audit",
     "account",
+    "ops-tenant",
     "member-detail",
     "tickets",
     "masters",
@@ -10630,6 +10664,7 @@
     "ai-activity",
     "audit",
     "account",
+    "ops-tenant",
     "member-detail",
     "tickets",
     "masters",
@@ -10649,6 +10684,7 @@
     "ai-activity",
     "audit",
     "account",
+    "ops-tenant",
     "member-detail",
     "tickets",
     "masters",
@@ -10668,6 +10704,7 @@
     "ai-activity",
     "audit",
     "account",
+    "ops-tenant",
     "member-detail",
     "tickets",
     "masters",
@@ -10687,6 +10724,7 @@
     "ai-activity",
     "audit",
     "account",
+    "ops-tenant",
     "member-detail",
     "tickets",
     "masters",
@@ -10706,6 +10744,7 @@
     "ai-activity",
     "audit",
     "account",
+    "ops-tenant",
     "member-detail",
     "tickets",
     "masters",
@@ -10725,6 +10764,7 @@
     "ai-activity",
     "audit",
     "account",
+    "ops-tenant",
     "member-detail",
     "tickets",
     "masters",
@@ -10744,6 +10784,7 @@
     "ai-activity",
     "audit",
     "account",
+    "ops-tenant",
     "member-detail",
     "tickets",
     "masters",
@@ -10763,6 +10804,7 @@
     "ai-activity",
     "audit",
     "account",
+    "ops-tenant",
     "member-detail",
     "tickets",
     "masters",
@@ -10782,6 +10824,7 @@
     "ai-activity",
     "audit",
     "account",
+    "ops-tenant",
     "member-detail",
     "tickets",
     "masters",
@@ -10808,6 +10851,7 @@
     "ai-activity",
     "audit",
     "account",
+    "ops-tenant",
     "member-detail",
     "tickets",
     "masters",
@@ -10827,6 +10871,7 @@
     "ai-activity",
     "audit",
     "account",
+    "ops-tenant",
     "member-detail",
     "tickets",
     "masters",
@@ -10847,6 +10892,7 @@
    "entity": "ticket_sections",
    "field": "ticket_id",
    "consumed_by_screens": [
+    "ops-tenant",
     "tickets",
     "requests",
     "portal"
@@ -10858,6 +10904,7 @@
    "entity": "ticket_sections",
    "field": "section_key",
    "consumed_by_screens": [
+    "ops-tenant",
     "tickets",
     "requests",
     "portal"
@@ -10869,6 +10916,7 @@
    "entity": "ticket_sections",
    "field": "position",
    "consumed_by_screens": [
+    "ops-tenant",
     "tickets",
     "requests",
     "portal"
@@ -10880,6 +10928,7 @@
    "entity": "ticket_sections",
    "field": "body",
    "consumed_by_screens": [
+    "ops-tenant",
     "tickets",
     "requests",
     "portal"

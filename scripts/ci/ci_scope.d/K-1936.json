@@ -1,0 +1,27 @@
+{
+ "data_links": [
+  {
+   "paths": [
+    "packages/db/migrations/20261226003000_ops_plan_keys.sql",
+    "apps/api/src/features/F12/ops/workspaces.ts",
+    "apps/api/src/features/F12/ops/notices/write.ts"
+   ],
+   "tests": [
+    "apps/api/test/features/F12/ops-plan-keys.test.ts"
+   ]
+  },
+  {
+   "paths": [
+    "apps/web/features/F12/ops/ws-dialogs.tsx",
+    "apps/web/features/F12/ops/ws-dialogs-shape.ts"
+   ],
+   "tests": [
+    "apps/web/test/k1936-plan-choices.test.ts",
+    "apps/web/tests/k/k1936-ops-plan-choices.spec.ts"
+   ]
+  }
+ ],
+ "reads_ok": {
+  "apps/web/tests/k/k1936-ops-plan-choices.spec.ts": "答えの見本 ops-mock.ts・ops-ws-mock.ts・ops-ws-answers.ts を読む（実ブラウザの試験は web の組が流す）・K-1936"
+ }
+}

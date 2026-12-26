@@ -133,7 +133,7 @@ EXPECTED_EXCLUDED: dict[str, tuple[str, ...]] = {
         "listOpsTemplates", "getOpsTemplate", "releaseOpsTemplate", "listOpsWorkspaces", "getOpsWorkspace",
         "listOpsWorkspaceAudit", "getOpsWorkspaceBilling", "listOpsWorkspaceInquiries", "listOpsWorkspaceMembers",
         "resendOpsVerification", "sendWorkspaceNotice", "openPeek", "changeOpsWorkspacePlan", "ackOpsPwned",
-        "resumeWorkspace", "stopWorkspace",
+        "resumeWorkspace", "stopWorkspace", "listOpsPeekItems", "getOpsPeekItem",
     ),
     "ログイン・認証（範囲の外。MCP は OAuth で入る）": (
         "getInvitation", "acceptInvitation", "requestInvitationResend", "confirmInvitationJoin", "startOpsSetup",
@@ -188,12 +188,15 @@ EXPECTED_EXCLUDED: dict[str, tuple[str, ...]] = {
         "suggestTestSpecs",
     ),
     "ログイン・認証・本人確認（範囲の外）": (
-        "regenerateBackupCodes", "requestEmailChange", "verifyEmailChange", "renamePasskey", "deletePasskey",
+        "regenerateBackupCodes", "requestEmailChange", "verifyEmailChange", "cancelEmailChange", "renamePasskey", "deletePasskey",
         "setMyPassword", "changePassword", "getMySecurity", "listMySessions", "revokeMySession",
         "revokeOtherSessions", "disableTwoFactor", "confirmTwoFactor", "startTwoFactor",
     ),
     "ワークスペースの出入り・切り替え（つなぎはワークスペースごと・入る抜けるは認証の側）": (
-        "leaveWorkspace", "switchWorkspace", "listMyInvitations",
+        "leaveWorkspace", "switchWorkspace", "listMyInvitations", "acceptMyInvitation", "createMyWorkspace",
+    ),
+    "外枠の自分だけの印（左のメニューのお気に入り）。Claude から変える用が無い（K-1918）": (
+        "setScopeFavorite", "unsetScopeFavorite",
     ),
     "画像の見た目（顔・会社の印）。Claude から変える用が薄い・画像を Claude の中で確かめられない": (
         "uploadAvatar", "uploadWorkspaceLogo",
@@ -400,7 +403,7 @@ class Constants(unittest.TestCase):
         self.assertEqual(set(m.IN_SCOPE), set(EXPECTED_IN_SCOPE))
         self.assertEqual(len(m.IN_SCOPE), 158)
         want_ex = {op: reason for reason, ops in EXPECTED_EXCLUDED.items() for op in ops}
-        self.assertEqual(len(want_ex), 189)
+        self.assertEqual(len(want_ex), 196)
         self.assertEqual(dict(m.EXCLUDED), want_ex)
         self.assertEqual(set(m.IN_SCOPE) & set(m.EXCLUDED), set())
         self.assertEqual(tuple(m.AUTO_EXCLUDED_PATHS), ("/api/v1/me/ai-connections", "/api/v1/ai-connections"))

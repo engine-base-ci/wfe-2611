@@ -252,6 +252,8 @@ export type OpName =
   | "avatar"
   | "emailChange"
   | "emailVerify"
+  | "emailCancel"
+  | "ticketRestore"
   | "leave"
   | "security"
   | "stepUp";
@@ -268,13 +270,15 @@ const TABLE: readonly [OpName, string, RegExp][] = [
   ["avatar", "POST", /\/api\/v1\/me\/avatar$/],
   ["emailChange", "POST", /\/api\/v1\/me\/email-change$/],
   ["emailVerify", "POST", /\/api\/v1\/me\/email-change\/verify$/],
+  ["emailCancel", "DELETE", /\/api\/v1\/me\/email-change$/],
+  ["ticketRestore", "POST", /\/api\/v1\/tickets\/[^/]+\/restore$/],
   ["leave", "DELETE", /\/api\/v1\/me\/workspaces\/[^/]+$/],
   ["security", "GET", /\/api\/v1\/me\/security$/],
   ["stepUp", "POST", /\/api\/v1\/auth\/step-up$/],
 ];
 export interface OpCall {
   op: OpName;
-  /** 道の最後の id（抜ける会社） */
+  /** 道の最後の id（抜ける会社）。戻す口は戻すチケットの id */
   id: string;
   body: Record<string, unknown> | null;
   query: Record<string, string>;
@@ -389,6 +393,12 @@ export async function mockOps(page: Page, o: OpsOpts = {}): Promise<OpApi> {
       st.me = { ...st.me, member: { ...st.me.member, email, email_pending: null } };
       return ok({ changed: true, email }, 201);
     },
+    emailCancel: () => {
+      const cancelled = st.me.member.email_pending !== null;
+      st.me = { ...st.me, member: { ...st.me.member, email_pending: null } };
+      return ok({ cancelled });
+    },
+    ticketRestore: (c) => ok({ id: c.id, restored_count: 1 }, 201),
     leave: (c) => {
       st.me = { ...st.me, workspaces: st.me.workspaces.filter((w) => w.tenant_id !== c.id) };
       return ok({ tenant_id: c.id, left: true, restorable_until: iso(new Date(Date.now() + 30 * 864e5)) });
@@ -426,7 +436,11 @@ export async function mockOps(page: Page, o: OpsOpts = {}): Promise<OpApi> {
     const form = formOf(req);
     const call: OpCall = {
       op: hit[0],
-      id: url.pathname.split("/").filter(Boolean).at(-1)!,
+      // 戻す口（/tickets/<id>/restore）だけは、最後の 1 つ前がチケットの id
+      id: url.pathname
+        .split("/")
+        .filter(Boolean)
+        .at(hit[0] === "ticketRestore" ? -2 : -1)!,
       body: form ? null : ((req.postDataJSON() as Record<string, unknown> | null) ?? null),
       query: Object.fromEntries(url.searchParams.entries()),
       form,

@@ -125,7 +125,7 @@ test("K220-UI-001 幅 1440：外枠（左のメニュー 216px）の中に入り
   await expect(page.locator("h1")).toHaveCount(1);
 });
 
-test("K220-UI-002 上の帯のいまの場所：「自分の設定 › PC と使った量」。自分の設定の画面はまだ無いので「自分の設定」は出すが押せない（role=link・aria-disabled・href なし・薄さ 0.55・押しても移らない）", async ({
+test("K220-UI-002 上の帯のいまの場所：「自分の設定 › PC と使った量」。「自分の設定」は押せるリンク（href /account・aria-disabled なし・薄くない・title に準備中が無い）で、押すとプロフィールへ移る（K-1910・2026-12-26 決める人）", async ({
   page,
 }) => {
   await mockApi(page, { devices: [{ state: "live" }] });
@@ -133,11 +133,12 @@ test("K220-UI-002 上の帯のいまの場所：「自分の設定 › PC と使
   const crumbs = page.getByRole("navigation", { name: "いまの場所" });
   await expect(crumbs).toHaveText(/自分の設定\s*›\s*PC と使った量/);
   const top = crumbs.getByRole("link", { name: "自分の設定" });
-  await expect(top).toHaveAttribute("aria-disabled", "true");
-  expect(await top.getAttribute("href")).toBeNull();
-  expect(Number(await top.evaluate((e) => getComputedStyle(e).opacity))).toBeCloseTo(0.55, 2);
-  await top.click({ force: true });
-  await expectArrived(page, /\/setup\/bridge$/);
+  await expect(top).toHaveAttribute("href", "/account");
+  await expect(top).not.toHaveAttribute("aria-disabled", "true");
+  expect((await top.getAttribute("title")) ?? "").not.toContain("準備中");
+  expect(Number(await top.evaluate((e) => getComputedStyle(e).opacity))).toBe(1);
+  await top.click();
+  await expectArrived(page, /\/account$/);
 });
 
 test("K220-UI-003 第 2 ナビ：見出し アカウント・分身・ワークスペースごと。項目は プロフィール・ログインと安全・つないだ AI（v1.0.5 K-1524）・PC と使った量・預けたログイン情報・お知らせ の順で、PC と使った量 が今いる項目（aria-current=page・白い地・600）", async ({

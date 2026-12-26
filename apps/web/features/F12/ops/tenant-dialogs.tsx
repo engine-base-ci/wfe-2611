@@ -4,7 +4,7 @@
 import { Fingerprint } from "lucide-react";
 import type { ChangeEvent, FormEvent } from "react";
 import { Band, Button, Callout, Dialog, Select, TextArea, TextField } from "@/components/k";
-import { Bullets, Card, Note, RadioChoice } from "./ops-parts";
+import { Bullets, Note, RadioChoice } from "./ops-parts";
 import { STOP_REASONS } from "./ops-sample";
 
 const noop = () => undefined;
@@ -128,6 +128,102 @@ export function PeekDialog({
   );
 }
 
+export interface PlanChangeValue {
+  plan: string;
+  inquiry: string;
+}
+export interface PlanChangeDialogProps {
+  onClose?: () => void;
+  /** 頭の下の対象（会社の名前） */
+  target?: string;
+  /** いまのプランの名前 */
+  current?: string;
+  /** 変える先の選び肢 */
+  plans?: readonly { value: string; label: string }[];
+  /** 頼まれた問い合わせの選び肢（その会社の済みでない問い合わせ）。0 件なら変えられない */
+  inquiries?: readonly { value: string; label: string }[];
+  value?: PlanChangeValue;
+  onChange?: (v: PlanChangeValue) => void;
+  onSubmit?: () => void;
+  ready?: boolean;
+  busy?: boolean;
+  error?: string | null;
+}
+const PLAN_SAMPLE = [
+  { value: "free", label: "無料" },
+  { value: "team", label: "チーム" },
+  { value: "business", label: "ビジネス" },
+] as const;
+const PLAN_SAMPLE_INQUIRIES = [
+  { value: "inq-1", label: "問い合わせ「ビジネスに変えたい」（湊 さくら・11/02）" },
+] as const;
+
+/** 代わりにプランを変える小窓（K-1931）：変える先・頼まれた問い合わせ・本人確認。管理者に頼まれたときだけ変える */
+export function PlanChangeDialog({
+  onClose = noop,
+  target = "合同会社ミナト企画",
+  current = "チーム",
+  plans = PLAN_SAMPLE,
+  inquiries = PLAN_SAMPLE_INQUIRIES,
+  value,
+  onChange = noop,
+  onSubmit = noop,
+  ready = true,
+  busy = false,
+  error,
+}: PlanChangeDialogProps) {
+  const controlled = value !== undefined;
+  const none = inquiries.length === 0;
+  return (
+    <Dialog
+      open
+      onOpenChange={(o) => !o && onClose()}
+      size="connect"
+      title="代わりにプランを変える"
+      target={target}
+      actions={
+        <>
+          <Button variant="outlined" onClick={onClose}>
+            やめる
+          </Button>
+          <Button icon={<Fingerprint size={14} />} loading={busy} disabled={!ready || none} onClick={onSubmit}>
+            プランを変える
+          </Button>
+        </>
+      }
+    >
+      <div className="k-op-form">
+        <p className="k-op-hint">いまのプラン：{current}</p>
+        <Select
+          label="変える先"
+          name="plan"
+          {...(controlled
+            ? { value: value.plan, onValueChange: (v) => onChange({ ...value, plan: v ?? value.plan }) }
+            : { defaultValue: "business" })}
+          options={[...plans]}
+        />
+        {none ? (
+          <Callout tone="warn">
+            このワークスペースからの問い合わせがありません。管理者に頼まれた問い合わせがあるときだけ、代わりに変えられます
+          </Callout>
+        ) : (
+          <Select
+            label="頼まれた問い合わせ"
+            name="inquiry"
+            {...(controlled
+              ? { value: value.inquiry, onValueChange: (v) => onChange({ ...value, inquiry: v ?? value.inquiry }) }
+              : { defaultValue: inquiries[0]?.value ?? "" })}
+            description="管理者に頼まれた問い合わせを選ぶ。運営の記録と顧客のワークスペースの記録に残る"
+            options={[...inquiries]}
+          />
+        )}
+        <Callout tone="info">変える前に本人確認を取り直します（パスキー）</Callout>
+        <DialogError error={error} />
+      </div>
+    </Dialog>
+  );
+}
+
 export interface PeekBandProps {
   title?: string;
   /** 「残り 38 分」 */
@@ -157,32 +253,6 @@ export function PeekBand({
         </Button>
       }
     />
-  );
-}
-
-/** 中を見ている間に見られる物（見るだけ。開く行は押せない形） */
-export function PeekPanel() {
-  const rows = [
-    ["チケット", "4 件（承認待ちの 1 件を含む）"],
-    ["承認待ち", "「請求書の送付先を変えて送る」湊さんの分身が待っている"],
-    ["分身の実行の記録", "湊さんの分身 ・ 11/02 09:12 の実行が止まった"],
-  ] as const;
-  return (
-    <Card title="いま見られる物（見るだけ）" aside="預けたログイン情報の値は運営にも見えない">
-      <ul className="k-op-reasons">
-        {rows.map(([k, v]) => (
-          <li key={k}>
-            <span className="k-op-reason-text">
-              <b>{k}</b>
-              <span>{v}</span>
-            </span>
-            <Button size="sm" variant="outlined" aria-disabled="true" tabIndex={-1} title="まだ使えません">
-              開く（見るだけ）
-            </Button>
-          </li>
-        ))}
-      </ul>
-    </Card>
   );
 }
 

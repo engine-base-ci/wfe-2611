@@ -8,7 +8,8 @@
 //   どの役も口を 1 回呼び、403 なら「この画面を見る権限がありません」（閲覧のみも self を読める・K-1524）。続きの 403 も同じ画面に替える
 //   絞りは URL が状態（?kind・q・member・ticket）。札は push（戻るで 1 つ前の絞り）・1 人の絞りを外すのは replace。
 //   ことばは打ちながら絞り（K-1399）、URL は history.replaceState で置き換える（頁を読み直さない）。新しい答えを待つ間は前の答えを薄く出す
-//   書き出し・消す・直すは作らない（D-154.4・D-154.25）。消した行の「戻す」は押せない形（D-145.9）
+//   書き出し・消す・直すは作らない（D-154.4・D-154.25）。消した行の「戻す」は、消したチケットを口 restoreTicket で戻す（K-1943）
+import { WS_CRUMB } from "@/components/k/crumb-parents";
 import type { Route } from "next";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useRef, useState, type ReactNode } from "react";
@@ -28,6 +29,7 @@ import {
 } from "./audit-shape";
 import { LogPage, type LogTab } from "./log";
 import { SCREEN, isForbidden, useAudit } from "./use-audit";
+import { useRestore } from "./use-restore";
 
 /** 管理者の役（ワークスペース全体の記録を読む）。最初の答えの前の形を決める */
 const ADMIN_ROLE = "R1";
@@ -37,7 +39,7 @@ const MEMBER_NOTE = "1 人に絞っています";
 const MEMBER_CLEAR = "1 人に絞っているのを外す";
 const TICKET_NOTE = "1 つのチケットに絞っています";
 const TICKET_CLEAR = "1 つのチケットに絞っているのを外す";
-const CRUMBS_ALL: Crumb[] = [{ label: "ワークスペースの管理", disabled: true }, { label: "記録" }];
+const CRUMBS_ALL: Crumb[] = [WS_CRUMB, { label: "記録" }];
 const CRUMBS_ONE: Crumb[] = [{ label: "記録" }];
 
 function Frame({ crumbs, children }: { crumbs: Crumb[]; children: ReactNode }) {
@@ -78,6 +80,7 @@ export function AuditScreen() {
   const q = useAudit(f, roles !== undefined);
   const navigate = useNavigate();
   const fetchingMore = useRef(false);
+  const restore = useRestore(() => void q.refetch());
   // 最後に placeholder でない答えを読んだときの絞り（待つ間の件数の字は、出している前の答えの絞りで決める）
   const [shownF, setShownF] = useState(f);
   if (q.data && !q.isPlaceholderData && !sameFilters(shownF, f)) setShownF(f);
@@ -135,6 +138,9 @@ export function AuditScreen() {
       self={self}
       onSearch={search}
       onRetry={() => void q.refetch()}
+      onRestore={restore.onRestore}
+      restoring={restore.restoring}
+      restoreNote={restore.note}
       {...(narrow ? {} : { onTab: pickTab })}
       stale={stale}
       {...(isFiltered(labelF) ? { searchLabel: countText(entries.length, hasMore) } : {})}

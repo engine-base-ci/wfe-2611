@@ -151,9 +151,30 @@ export interface PlansPageProps {
   status?: string | null;
   /** 読めない・見えないときの中身（箱の代わり） */
   fallback?: ReactNode;
+  /** ［プランを足す］を押したとき（K-1935・小窓を開く）。値段の案を作れるかは口が見る（［変える案を作る］と同じ） */
+  onAdd?: () => void;
+  /** 決める人を待っている新しいプランの案（K-1935）。あるときだけ箱を出す */
+  adds?: readonly PlanAddCard[];
+}
+/** 新しいプランの案の箱の 1 つ（href は案を見る・決める頁） */
+export interface PlanAddCard {
+  id: string;
+  name: string;
+  facts: string;
+  by: string;
+  href?: string;
 }
 /** プラン：版・使っている会社の数・変える案 */
-export function PlansPage({ plans = PLAN_BOXES, onPropose, hrefs, proposals, status, fallback }: PlansPageProps) {
+export function PlansPage({
+  plans = PLAN_BOXES,
+  onPropose,
+  hrefs,
+  proposals,
+  status,
+  fallback,
+  onAdd,
+  adds = [],
+}: PlansPageProps) {
   return (
     <PageBody labelledBy="oq-plans-title">
       <PageHeader
@@ -161,7 +182,7 @@ export function PlansPage({ plans = PLAN_BOXES, onPropose, hrefs, proposals, sta
         title="プラン"
         sub="値段と中身。変えるときは新しい版の案を作り、別の人が決める"
         actions={
-          <Button icon={<Plus size={14} />} aria-disabled="true" tabIndex={-1} title="まだ使えません">
+          <Button icon={<Plus size={14} />} {...(onAdd ? { onClick: onAdd } : {})}>
             プランを足す
           </Button>
         }
@@ -178,6 +199,32 @@ export function PlansPage({ plans = PLAN_BOXES, onPropose, hrefs, proposals, sta
             値段はまだ仮です。決めたら新しい版として出します（顧客の「プランを変える」と請求書に出る値段もここから）
           </Callout>
         )}
+        {!fallback && adds.length > 0 ? (
+          <Card title="新しいプランの案" aside={`${adds.length} 件 ・ 決めるまで顧客には出ない`}>
+            <ul className="k-op-reasons">
+              {adds.map((a) => (
+                <li key={a.id}>
+                  <span className="k-op-reason-text">
+                    <b>{a.name}</b>
+                    <span>{a.facts}</span>
+                    <span>{a.by}</span>
+                  </span>
+                  {a.href ? (
+                    <a
+                      className="k-btn"
+                      data-variant="outlined"
+                      data-size="sm"
+                      href={a.href}
+                      aria-label={`${a.name} の案を見る`}
+                    >
+                      案を見る
+                    </a>
+                  ) : null}
+                </li>
+              ))}
+            </ul>
+          </Card>
+        ) : null}
         {fallback ?? (
           <div className="k-oq-plans">
             {plans.map((p) => (
@@ -514,6 +561,8 @@ export interface PlanReviewPageProps {
   alert?: string | null;
   hrefs?: PlansHrefs;
   proposals?: number;
+  /** 新しいプランの案（K-1935）：「変わること」の行をこの並びにし、お知らせの文の欄を出さない（顧客が居ないのでお知らせは出ない） */
+  added?: readonly (readonly [string, string])[];
 }
 
 /** 決める人の画面：影響を見て決める／差し戻す。self を渡すと自分の案（決められない・押せない形） */
@@ -531,6 +580,7 @@ export function PlanReviewPage({
   alert,
   hrefs,
   proposals,
+  added,
 }: PlanReviewPageProps) {
   const blocked = self
     ? { "aria-disabled": true, tabIndex: -1, title: "自分の案は自分で決められません" }
@@ -545,7 +595,7 @@ export function PlanReviewPage({
       ? "自分が作った案 ・ 佐野 ・ 11/04 16:40 に回した"
       : "決める人を待っている ・ 佐野 ・ 11/04 16:40 に回した";
   const act = (f: (() => void) | undefined) => (self || locked || !f ? {} : { onClick: f, disabled: busy });
-  const rows: (readonly [string, ReactNode])[] = [
+  const rows: readonly (readonly [string, ReactNode])[] = added ?? [
     ...(p.price ? [["値段（月・税別）", fromTo("p", p.price)] as const] : []),
     ...(p.members ? [["人数", fromTo("n", p.members)] as const] : []),
     ["無料期間", p.trial],
@@ -566,7 +616,7 @@ export function PlanReviewPage({
           />
         ) : null}
         {alert ? <Callout tone="danger">{alert}</Callout> : null}
-        <Card title="変わること">
+        <Card title={added ? "足すプラン" : "変わること"}>
           <Facts rows={rows} />
           <Note>理由：{p.reason}</Note>
         </Card>
@@ -577,15 +627,19 @@ export function PlanReviewPage({
             ))}
           </ol>
         </Card>
-        <TextArea
-          label="お知らせの文（決めたら出る）"
-          name="notice"
-          rows={4}
-          {...(onNotice && !self
-            ? { value: notice ?? "", onChange: (e: ChangeEvent<HTMLTextAreaElement>) => onNotice(e.target.value) }
-            : { readOnly: true, defaultValue: notice ?? NOTICE_MOCK })}
-        />
-        <Impact {...(impact !== undefined ? { data: impact } : {})} {...(impactNote ? { note: impactNote } : {})} />
+        {added ? null : (
+          <>
+            <TextArea
+              label="お知らせの文（決めたら出る）"
+              name="notice"
+              rows={4}
+              {...(onNotice && !self
+                ? { value: notice ?? "", onChange: (e: ChangeEvent<HTMLTextAreaElement>) => onNotice(e.target.value) }
+                : { readOnly: true, defaultValue: notice ?? NOTICE_MOCK })}
+            />
+            <Impact {...(impact !== undefined ? { data: impact } : {})} {...(impactNote ? { note: impactNote } : {})} />
+          </>
+        )}
         <div className="k-oq-bar">
           <Note>
             決める前に本人確認を取り直す（パスキー）。決めた人・時刻・理由・前後の値段は「記録」に残り、消せない
@@ -654,6 +708,8 @@ export interface PlanLogPageProps {
   proposals?: number;
   /** 読めない・見えないときの中身 */
   fallback?: ReactNode;
+  /** プランの札（鍵と名前）。渡さなければ見本の 3 つ。運営が足したプランも並ぶ（K-1935） */
+  plans?: readonly (readonly [string, string])[];
 }
 
 /** プランの記録（値段・中身・Claude から使える物）：消せない・直せない */
@@ -666,7 +722,9 @@ export function PlanLogPage({
   hrefs,
   proposals,
   fallback,
+  plans,
 }: PlanLogPageProps) {
+  const chips: readonly (readonly [string | null, string])[] = plans ? [[null, "すべて"], ...plans] : LOG_PLANS;
   return (
     <PageBody labelledBy="oq-plan-log-title">
       <PageHeader
@@ -678,8 +736,8 @@ export function PlanLogPage({
         <SkillsNav on="plans" {...(hrefs?.nav ? { hrefs: hrefs.nav } : {})} />
         <PlansChips on="log" {...(hrefs?.chips ? { hrefs: hrefs.chips } : {})} count={proposals ?? 1} />
         <div className="k-op-chips" role="group" aria-label="プラン">
-          {LOG_PLANS.map(([key, label]) => (
-            <Chip key={label} on={plan === key} {...(onPlan ? { onClick: () => onPlan(key) } : {})}>
+          {chips.map(([key, label]) => (
+            <Chip key={key ?? "all"} on={plan === key} {...(onPlan ? { onClick: () => onPlan(key) } : {})}>
               {label}
             </Chip>
           ))}

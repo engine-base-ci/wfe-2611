@@ -43,7 +43,7 @@ import remarkGfm from "remark-gfm";
 import remarkMath from "remark-math";
 // 日本語の隣の太字（**「受託の作業」**なので）は CommonMark の決まりでは太字にならず ** がそのまま出る。日本語に合わせた読み方にする（2026-09-30 user「生成の内容がくっついている」）
 import remarkCjkFriendly from "remark-cjk-friendly";
-import { isBuilt } from "@/lib/built-routes";
+import { kanameLinkView } from "./kaname-link-view";
 import { copyText } from "./copy";
 
 /** 返事の中の表・csv を成果物に書き出す口（D-106.1）。会話の返事の中でだけ渡される（見本や他の画面では出さない） */
@@ -513,13 +513,9 @@ function makeComponents(streaming: boolean): Components {
       ),
     a: ({ href = "", children }) => {
       const k = kanameLink(href);
-      // まだ無い画面へは押させない（押すと 404 の行き止まり・G-04）
+      // まだ無い画面へは押させない（押すと 404 の行き止まり・G-04）。v2 までは普通の文字で出す（K-1912）
       if (k)
-        return isBuilt(k.to) ? (
-          <Link href={k.to as Route}>{children}</Link>
-        ) : (
-          <span title={`${k.label}の画面は準備中です`}>{children}</span>
-        );
+        return kanameLinkView(k.to) === "link" ? <Link href={k.to as Route}>{children}</Link> : <span>{children}</span>;
       if (href.startsWith("#")) return <a href={href}>{children}</a>;
       return (
         <a href={href} target="_blank" rel="noopener noreferrer">
@@ -534,27 +530,18 @@ function makeComponents(streaming: boolean): Components {
       );
       const only = kids.length === 1 && isEl(kids[0]) && kids[0].tagName === "a" ? kids[0] : null;
       const k = only ? kanameLink(String(only.properties["href"] ?? "")) : null;
-      if (only && k) {
-        const inner = (
-          <>
+      // 行き先がまだ無い画面はカードにしない（下の普通の段落で、文字だけを出す・K-1912）
+      if (only && k && kanameLinkView(k.to) === "link")
+        return (
+          <Link className="ecard" href={k.to as Route} data-entity>
             <span className="et">
               {k.icon}
               {k.label}
             </span>
             <b>{textOf(only)}</b>
-            <span className="em">{isBuilt(k.to) ? "押すと開きます" : `${k.label}の画面は準備中です`}</span>
-          </>
-        );
-        return isBuilt(k.to) ? (
-          <Link className="ecard" href={k.to as Route} data-entity>
-            {inner}
+            <span className="em">押すと開きます</span>
           </Link>
-        ) : (
-          <div className="ecard" data-entity>
-            {inner}
-          </div>
         );
-      }
       return <p className="mp">{children}</p>;
     },
     div: ({ className, children, ...rest }) => {

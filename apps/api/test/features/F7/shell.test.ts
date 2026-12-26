@@ -170,7 +170,15 @@ describe("K-465 外枠の数と帯を 1 本で返す", () => {
     expect(Object.keys(s.member).sort()).toEqual(["id", "name", "role_id"]);
     expect(Object.keys(s.workspace).sort()).toEqual(["id", "name"]);
     for (const g of s.groups)
-      expect(Object.keys(g).sort()).toEqual(["color_key", "id", "name", "open_count", "ticket_prefix", "writable"]);
+      expect(Object.keys(g).sort()).toEqual([
+        "color_key",
+        "favorite",
+        "id",
+        "name",
+        "open_count",
+        "ticket_prefix",
+        "writable",
+      ]);
     expect(Array.isArray(s.saved_views)).toBe(true);
     expect(s.saved_views).toHaveLength(1);
     expect(Array.isArray((s as unknown as { service_status: { bands: unknown } }).service_status.bands)).toBe(true);

@@ -383,3 +383,73 @@ describe("K-835 メールを変える（requestEmailChange・verifyEmailChange�
     expect(mailsTo(to).length).toBe(0);
   });
 });
+
+// ---- K-1941「メールの変更をやめる」（cancelEmailChange DELETE /me/email-change・体なし・本人確認の取り直しは要らない）。行 ID は 11_tickets/K-1941.md の表と 1 対 1
+const cancel = (p: P) => h.call(p, "DELETE", "/me/email-change");
+const pendingOfMe = async (p: P) =>
+  ((await h.json(await h.call(p, "GET", "/me"))).data!["member"] as Record<string, unknown>).email_pending;
+
+describe("K-1941 メールの変更をやめる（cancelEmailChange）", () => {
+  it("K1941-API-001 やめる：200・cancelled true・待っている行に revoked_at が入る（行は消さない）・email_pending は空・届いていたリンクは 409・E-PAGE-006・ログインのメールは今のまま", async () => {
+    await h.ready();
+    const w = await h.world();
+    const to = fresh();
+    expect((await ask(w.member, to)).status).toBe(201);
+    const tok = tokenOf(to);
+    const r = await cancel(w.member);
+    expect(r.status, await r.clone().text()).toBe(200);
+    expect((await h.json(r)).data).toEqual({ cancelled: true });
+    const rows = await pending(w.member);
+    expect(rows.length).toBe(1);
+    expect(rows[0]!["revoked_at"]).not.toBeNull();
+    expect(rows[0]!["used_at"]).toBeNull();
+    expect(await pendingOfMe(w.member)).toBeNull();
+    const v = await verify(w.member, tok);
+    expect(v.status).toBe(409);
+    expect((await h.json(v)).code).toBe("E-PAGE-006");
+    expect(await loginEmail(w.member)).toBe(w.member.email);
+  });
+
+  it("K1941-API-002 待っている変更が無い・もう一度やめる：どちらも 200・cancelled false（何度押しても同じ）・行を作らない", async () => {
+    await h.ready();
+    const w = await h.world();
+    const r0 = await cancel(w.member);
+    expect(r0.status, await r0.clone().text()).toBe(200);
+    expect((await h.json(r0)).data).toEqual({ cancelled: false });
+    expect((await pending(w.member)).length).toBe(0);
+    expect((await ask(w.member, fresh())).status).toBe(201);
+    expect((await h.json(await cancel(w.member))).data).toEqual({ cancelled: true });
+    expect((await h.json(await cancel(w.member))).data).toEqual({ cancelled: false });
+    expect((await pending(w.member)).length).toBe(1);
+  });
+
+  it("K1941-API-003 本人の物だけ：ほかの人がやめても自分の待ちは残る（email_pending はそのまま・リンクで変えられる）", async () => {
+    await h.ready();
+    const w = await h.world();
+    const to = fresh();
+    expect((await ask(w.member, to)).status).toBe(201);
+    expect((await h.json(await cancel(w.admin))).data).toEqual({ cancelled: false });
+    expect(await pendingOfMe(w.member)).toBe(to);
+    expect((await verify(w.member, tokenOf(to))).status).toBe(201);
+  });
+
+  it("K1941-API-004 やめた後にもう一度頼める：201・新しい待ちが 1 つ・email_pending は新しい宛て", async () => {
+    await h.ready();
+    const w = await h.world();
+    expect((await ask(w.member, fresh())).status).toBe(201);
+    expect((await cancel(w.member)).status).toBe(200);
+    const to = fresh();
+    expect((await ask(w.member, to)).status).toBe(201);
+    expect(await pendingOfMe(w.member)).toBe(to);
+  });
+
+  it("K1941-API-005 守り：ログインなしは 401・止めた人は 401／403・どちらも待っている変更に触らない", async () => {
+    await h.ready();
+    const w = await h.world();
+    const to = fresh();
+    expect((await ask(w.member, to)).status).toBe(201);
+    expect((await h.call(w.member, "DELETE", "/me/email-change", { headers: { authorization: "" } })).status).toBe(401);
+    expect([401, 403]).toContain((await cancel(w.stopped)).status);
+    expect(await pendingOfMe(w.member)).toBe(to);
+  });
+});

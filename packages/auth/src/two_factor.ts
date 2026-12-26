@@ -2,7 +2,7 @@
 //   「この端末を信頼する」（30 日 6 けたを省く）は使わない（D-128.60：入るたびに 6 けた）
 import { randomInt } from "node:crypto";
 import type pg from "pg";
-import { symmetricDecrypt } from "better-auth/crypto";
+import { symmetricDecrypt, symmetricEncrypt } from "better-auth/crypto";
 import { base32 } from "@better-auth/utils/base32";
 import { createOTP } from "@better-auth/utils/otp";
 import { uuidv7 } from "@kaname/db/id";
@@ -563,6 +563,57 @@ export async function confirmTotpSetup(
         ...(replaced ? { replacedSessionId: before.session.id } : {}),
         ...(newSessionId ? { newSessionId } : {}),
       };
+    },
+  );
+  return out ?? { ok: false, reason: "busy" };
+}
+
+export type ManageTotpOutcome<T> = ({ ok: true } & T) | { ok: false; reason: "not_enabled" | "busy" };
+
+/** 2 段階を外す（K-1940）：部品の表の行（鍵とバックアップコード）を消し、利用者の印を下ろす（1 つの取引）。
+ *  本人か（取り直し）と外してよいか（パスキーを持つか）は呼ぶ側が先に確かめる。付いていなければ何も変えない */
+export async function removeTotp(authPool: pg.Pool, userId: string): Promise<ManageTotpOutcome<object>> {
+  const out = await underSetupLock(authPool, userId, async (): Promise<ManageTotpOutcome<object>> => {
+    if ((await setupState(authPool, userId)) !== "enabled") return { ok: false, reason: "not_enabled" };
+    const c = await authPool.connect();
+    try {
+      await c.query("begin");
+      await c.query('delete from kaname_auth."twoFactor" where "userId" = $1', [userId]);
+      await c.query('update kaname_auth."user" set "twoFactorEnabled" = false, "updatedAt" = now() where id = $1', [
+        userId,
+      ]);
+      await c.query("commit");
+    } catch (e) {
+      await c.query("rollback").catch(() => undefined);
+      throw e;
+    } finally {
+      c.release();
+    }
+    return { ok: true };
+  });
+  return out ?? { ok: false, reason: "busy" };
+}
+
+/** バックアップコードを作り直す（K-1940）：新しい 10 個を部品と同じ形（鍵で包んだ JSON の並び）で置き換える。前のコードは使えなくなる。
+ *  答えのコードは区切りの無い 10 文字（付けた時と同じ見せ方・この 1 回だけ渡す） */
+export async function renewBackupCodes(
+  auth: Auth,
+  authPool: pg.Pool,
+  userId: string,
+): Promise<ManageTotpOutcome<{ backupCodes: string[] }>> {
+  const out = await underSetupLock(
+    authPool,
+    userId,
+    async (): Promise<ManageTotpOutcome<{ backupCodes: string[] }>> => {
+      if ((await setupState(authPool, userId)) !== "enabled") return { ok: false, reason: "not_enabled" };
+      const codes = generateBackupCodes();
+      const sealed = await symmetricEncrypt({ key: await secretConfig(auth), data: JSON.stringify(codes) });
+      const r = await authPool.query('update kaname_auth."twoFactor" set "backupCodes" = $2 where "userId" = $1', [
+        userId,
+        sealed,
+      ]);
+      if (r.rowCount !== 1) return { ok: false, reason: "not_enabled" };
+      return { ok: true, backupCodes: codes.map(showBackupCode) };
     },
   );
   return out ?? { ok: false, reason: "busy" };

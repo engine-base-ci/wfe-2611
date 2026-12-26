@@ -64,6 +64,9 @@ export function textOf(e: Pick<AuditEntryAnswer, "text" | "action">): string {
   return text;
 }
 
+/** チケットを消した記録の action（app.record_audit・相手の id が消したチケット） */
+const TICKET_DELETE = "tickets.delete";
+
 export function toLogEntry(e: AuditEntryAnswer): LogEntry {
   const who = e.actor?.name.trim() ?? "";
   return {
@@ -76,6 +79,7 @@ export function toLogEntry(e: AuditEntryAnswer): LogEntry {
     ...(e.device ? { device: e.device } : {}),
     ...(e.step_up ? { stepUp: true } : {}),
     ...(e.deleted ? { deleted: true } : {}),
+    ...(e.deleted && e.action === TICKET_DELETE && e.target?.id ? { restoreId: e.target.id } : {}),
   };
 }
 

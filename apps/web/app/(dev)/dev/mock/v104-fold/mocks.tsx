@@ -4,6 +4,7 @@
 //   v104-fold-group：グループを足す小窓の「＋ 名前で探す」に半角カナで打っても候補が出る（候補は入れ物 use-group-add が作るので、ここでは決めた 1 人を渡す）。
 //   v104-fold-pick：担当者を選ぶ小窓に空白なしで打っても 1 行（本番の部品 PickDialog が自分で絞る）。
 //   1 つの id ＝ 1 つの状態。状態の並びは { id, screen, label, ticket, leaf } の順と引用符を崩さない（機械が読む）
+import { WS_CRUMB } from "@/components/k/crumb-parents";
 import type { ReactNode } from "react";
 import { Shell, Toaster, type Crumb, type ShellProps } from "@/components/k";
 import { PickDialog, type PickMember } from "@/features/F8/handover/views";
@@ -98,7 +99,7 @@ export function MockView({ id, theme }: { id: string; theme: Theme }) {
         <Frame
           theme={theme}
           screen="members"
-          crumbs={[{ label: "ワークスペースの管理", disabled: true }, { label: "メンバー" }]}
+          crumbs={[WS_CRUMB, { label: "メンバー" }]}
           title="メンバー"
           dialog={
             <GroupDialog

@@ -87,7 +87,8 @@ function Face({ face, id }: { face: MeFace; id?: string | undefined }) {
   );
 }
 
-/** 自分のメニュー：誰か・PC・分身の部屋・自分の設定・自分の使った量・見た目・キーボード・困ったとき・ログアウト */
+/** 自分のメニュー：誰か・PC・分身の部屋（/ai）・自分の設定・見た目・困ったとき（/notices）・ログアウト。
+ *  画面の無い項目（自分の使った量・キーボードの操作）は、作るまで出さない（K-1911・2026-12-26 決める人） */
 export function MeMenuPanel(p: MeMenuProps = {}) {
   const who = p.who ?? SAMPLE_WHO;
   const pc = p.pc ?? SAMPLE_PC;
@@ -107,13 +108,12 @@ export function MeMenuPanel(p: MeMenuProps = {}) {
         </span>
       </div>
       <div className="k-f10a-sep" />
-      <Item name="分身の部屋" hint={p.aiHint ?? "高本のAI"} />
+      <Item name="分身の部屋" hint={p.aiHint ?? "高本のAI"} href="/ai" />
       <Item
         name="自分の設定"
         hint="名前・ログイン・PC・預けたログイン情報・知らせ"
         href={p.settingsHref ?? "/account"}
       />
-      <Item name="自分の使った量" hint="使った量は、あとで見られるようになります" />
       <div className="k-f10a-sep" />
       <div className="k-f10a-pop-item">
         <b>見た目</b>
@@ -139,8 +139,7 @@ export function MeMenuPanel(p: MeMenuProps = {}) {
           )}
         </fieldset>
       </div>
-      <Item name="キーボードの操作" hint="? で一覧" />
-      <Item name="困ったとき・お知らせ" hint="いまの様子・連絡先" />
+      <Item name="困ったとき・お知らせ" hint="いまの様子・連絡先" href="/notices" />
       <div className="k-f10a-sep" />
       {p.onSignOut ? (
         <button type="button" className="k-f10a-pop-item k-f10a-pop-btn" role="menuitem" onClick={p.onSignOut}>
@@ -172,13 +171,17 @@ export interface OrgPanelProps {
   onPick?: (id: string) => void;
   /** 答えを待つ間：どの行も押せない（二度押しで 1 回） */
   busy?: boolean;
-  /** 届いた招待の行の字（押せない形のまま・押した先は代表の答え待ち・D-154.81） */
+  /** 届いた招待の行の字 */
   invites?: ReactNode;
+  /** 届いた招待の行を押した時（K-1916）。無ければ押せない形 */
+  onInvites?: () => void;
+  /** 「＋ 新しいワークスペースを作る」を押した時（K-1917）。無ければ押せない形 */
+  onNew?: () => void;
   /** 箱の中の知らせ（断り・読めない・もう一度読む） */
   notice?: ReactNode;
 }
 
-/** ワークスペースを切り替える：入っている場所の一覧と切り替え・届いた招待。新しいワークスペースを作るは押せない形（D-154.14・段 14） */
+/** ワークスペースを切り替える：入っている場所の一覧と切り替え・届いた招待・新しいワークスペースを作る（押した時の動きを渡さなければ押せない形・K-1916・K-1917） */
 export function OrgPanel(p: OrgPanelProps = {}) {
   const rows = p.rows ?? ORGS;
   return (
@@ -215,12 +218,24 @@ export function OrgPanel(p: OrgPanelProps = {}) {
       })}
       {p.notice ?? null}
       <div className="k-f10a-sep" />
-      <div className="k-f10a-pop-line" {...inert}>
-        <span className="k-f10a-grow">{p.invites ?? "届いた招待 1 ›"}</span>
-      </div>
-      <div className="k-f10a-pop-line" {...inert}>
-        <span className="k-f10a-grow">＋ 新しいワークスペースを作る</span>
-      </div>
+      {p.onInvites ? (
+        <button type="button" className="k-f10a-pop-line k-f10a-pop-btn" role="menuitem" onClick={p.onInvites}>
+          <span className="k-f10a-grow">{p.invites ?? "届いた招待 ›"}</span>
+        </button>
+      ) : (
+        <div className="k-f10a-pop-line" {...inert}>
+          <span className="k-f10a-grow">{p.invites ?? "届いた招待 1 ›"}</span>
+        </div>
+      )}
+      {p.onNew ? (
+        <button type="button" className="k-f10a-pop-line k-f10a-pop-btn" role="menuitem" onClick={p.onNew}>
+          <span className="k-f10a-grow">＋ 新しいワークスペースを作る</span>
+        </button>
+      ) : (
+        <div className="k-f10a-pop-line" {...inert}>
+          <span className="k-f10a-grow">＋ 新しいワークスペースを作る</span>
+        </div>
+      )}
     </Pop>
   );
 }

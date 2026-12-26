@@ -9710,6 +9710,90 @@
    "tests": [
     "apps/web/tests/k/k2000-v2-screens.spec.ts"
    ]
+  },
+  {
+   "paths": [
+    "packages/db/migrations/20261226001000_ops_peek_items.sql",
+    "apps/api/src/features/F12/ops/peek-items.ts",
+    "apps/api/src/hooks/ops-peek-items.ts",
+    "05_flow/screen_api.d/K-1934.py"
+   ],
+   "tests": [
+    "apps/api/test/features/F12/ops-peek-items.test.ts"
+   ]
+  },
+  {
+   "paths": [
+    "apps/api/test/features/F12/ops-peek-items.test.ts",
+    "apps/api/test/features/contract/k144-contract.test.ts"
+   ],
+   "tests": [
+    "apps/api/test/generated/get_ops_workspaces_id_peek_items.test.ts",
+    "apps/api/test/generated/get_ops_peek_items_id.test.ts"
+   ]
+  },
+  {
+   "paths": [
+    "apps/web/features/F12/ops/peek-shape.ts",
+    "apps/web/features/F12/ops/peek-views.tsx",
+    "apps/web/features/F12/ops/use-ops-peek-items.ts",
+    "apps/web/features/F12/ops/ws-peek.tsx"
+   ],
+   "tests": [
+    "apps/web/test/k1934-peek-shape.test.ts",
+    "apps/web/tests/k/k1934-ops-peek-items.spec.ts"
+   ]
+  },
+  {
+   "paths": [
+    "packages/db/migrations/20261226002000_ops_plan_add.sql",
+    "apps/api/src/features/F12/ops/plans/add.ts",
+    "apps/api/src/hooks/ops-plans-add.ts",
+    "05_flow/screen_api.d/K-1935.py",
+    "scripts/ci/contract_shape.d/K-1935.py"
+   ],
+   "tests": [
+    "apps/api/test/features/F12/ops-plans-add.test.ts"
+   ]
+  },
+  {
+   "paths": [
+    "apps/api/test/features/F12/ops-plans-add.test.ts",
+    "apps/api/test/features/contract/k144-contract.test.ts"
+   ],
+   "tests": [
+    "apps/api/test/generated/post_ops_plans.test.ts"
+   ]
+  },
+  {
+   "paths": [
+    "apps/web/features/F12/ops2/plan-add-shape.ts",
+    "apps/web/features/F12/ops2/views-add.tsx"
+   ],
+   "tests": [
+    "apps/web/test/k1935-plan-add-shape.test.ts",
+    "apps/web/tests/k/k1935-ops-plan-add.spec.ts"
+   ]
+  },
+  {
+   "paths": [
+    "packages/db/migrations/20261226003000_ops_plan_keys.sql",
+    "apps/api/src/features/F12/ops/workspaces.ts",
+    "apps/api/src/features/F12/ops/notices/write.ts"
+   ],
+   "tests": [
+    "apps/api/test/features/F12/ops-plan-keys.test.ts"
+   ]
+  },
+  {
+   "paths": [
+    "apps/web/features/F12/ops/ws-dialogs.tsx",
+    "apps/web/features/F12/ops/ws-dialogs-shape.ts"
+   ],
+   "tests": [
+    "apps/web/test/k1936-plan-choices.test.ts",
+    "apps/web/tests/k/k1936-ops-plan-choices.spec.ts"
+   ]
   }
  ],
  "reads_ok": {
@@ -10327,7 +10411,10 @@
   "apps/api/test/mcp/k1608-tickets-batch-db.test.ts": "道具の本体 apps/api/src/mcp/tools/tickets_batch.ts を試験の本体で動的 import で読む（k1526.kit.ts の道具の読み方と同じ形）・K-1608",
   "apps/api/test/mcp/k1609-markdown-body.test.ts": "MCP の土台 apps/api/src/mcp/{route,gate}.ts とこの葉の道具 apps/api/src/mcp/tools/{tickets,find}.ts を試験の本体で動的 import で読む（k1526.kit.ts・準備で読まない形・K-1600 と同じ形）・K-1609",
   "apps/api/test/features/F7/search-hybrid.test.ts": "MCP の道具 apps/api/src/mcp/tools/find.ts を試験の本体で動的 import で読み（K-1610 の K1610-API-010 と同じ形）、契約 08_api/openapi.yaml の search の 200 の形を字で読む（data_links で結ぶ）・K-1614",
-  "packages/db/test/k1632_order_free.test.ts": "packages/db/migrations の全部（運営の会社に行を置く文を拾う）・packages と apps の src と test の全部（会社を直に全部消す文が無いか）・.github/workflows/ci.yml（関わる単体の試験を組に分けているか）・vitest.config.ts（直列で流すか）・apps/api/test と packages/db/test の試験の全部（外枠の口を呼ぶ試験が準備で片付けを通すか）を読む。DB を使う試験なので db の組で流れ、2 段目の単体の全部では必ず流れる・K-1632"
+  "packages/db/test/k1632_order_free.test.ts": "packages/db/migrations の全部（運営の会社に行を置く文を拾う）・packages と apps の src と test の全部（会社を直に全部消す文が無いか）・.github/workflows/ci.yml（関わる単体の試験を組に分けているか）・vitest.config.ts（直列で流すか）・apps/api/test と packages/db/test の試験の全部（外枠の口を呼ぶ試験が準備で片付けを通すか）を読む。DB を使う試験なので db の組で流れ、2 段目の単体の全部では必ず流れる・K-1632",
+  "apps/api/test/features/contract/k144.d/K-1934.ts": "口の振る舞いの hooks のファイルを動的 import で読む（試験の土台・最初の要求の前に 1 回・運営の口の入口の uuid の行）・K-1934",
+  "apps/web/tests/k/k1935-ops-plan-add.spec.ts": "答えの見本 ops-plans-mock.ts・ops-mock.ts・ops-answers.ts を読む（実ブラウザの試験は web の組が流す）・K-1935",
+  "apps/web/tests/k/k1936-ops-plan-choices.spec.ts": "答えの見本 ops-mock.ts・ops-ws-mock.ts・ops-ws-answers.ts を読む（実ブラウザの試験は web の組が流す）・K-1936"
  },
  "web_select": {
   "_doc": "web の組でチケットの範囲の回に流す画面の試験の選び方（K-177・scripts/ci/web_select.py）。registry：みんなが書き足す一覧のファイル（作った人で選ばない）。all_on：変えたら全部の物。web_own：画面ごとのコード（作ったチケットの試験・当たらなければ全部）。web_tests：試験の置き場。gates：専用の段の画面の試験（G48・G59 の一覧に無く、その段が流す。tests が試験・on が変えたらその段を起こすファイル・K-238）。always_when_enrolled：突き合わせに入れた組が在るとき、画面の組が起きる回には必ず選ぶ段（K-379）",

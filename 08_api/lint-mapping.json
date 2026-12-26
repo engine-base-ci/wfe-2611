@@ -1706,6 +1706,17 @@
    ]
   },
   {
+   "method": "DELETE",
+   "path": "/api/v1/me/email-change",
+   "implementation_path": "apps/api/src/routes/security_events.ts::cancelEmailChange",
+   "screen_ids_referencing": [
+    "tickets"
+   ],
+   "acts": [
+    "A74"
+   ]
+  },
+  {
    "method": "POST",
    "path": "/api/v1/me/email-change/verify",
    "implementation_path": "apps/api/src/routes/security_events.ts::verifyEmailChange",
@@ -1725,6 +1736,17 @@
    ],
    "acts": [
     "A74"
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/v1/me/invitations/:id/accept",
+   "implementation_path": "apps/api/src/routes/invitations.ts::acceptMyInvitation",
+   "screen_ids_referencing": [
+    "tickets"
+   ],
+   "acts": [
+    "A03"
    ]
   },
   {
@@ -1935,6 +1957,17 @@
    ],
    "acts": [
     "A94"
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/v1/me/workspaces",
+   "implementation_path": "apps/api/src/routes/tenants.ts::createMyWorkspace",
+   "screen_ids_referencing": [
+    "tickets"
+   ],
+   "acts": [
+    "A01"
    ]
   },
   {
@@ -2390,6 +2423,17 @@
    ]
   },
   {
+   "method": "GET",
+   "path": "/api/v1/ops/peek_items/:id",
+   "implementation_path": "apps/api/src/routes/support_access_grants.ts::getOpsPeekItem",
+   "screen_ids_referencing": [
+    "ops-tenant"
+   ],
+   "acts": [
+    "A64"
+   ]
+  },
+  {
    "method": "DELETE",
    "path": "/api/v1/ops/peeks/:id",
    "implementation_path": "apps/api/src/routes/support_access_grants.ts::closePeek",
@@ -2492,6 +2536,17 @@
    "method": "GET",
    "path": "/api/v1/ops/plans",
    "implementation_path": "apps/api/src/routes/plans.ts::listOpsPlans",
+   "screen_ids_referencing": [
+    "ops-skills"
+   ],
+   "acts": [
+    "A133"
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/v1/ops/plans",
+   "implementation_path": "apps/api/src/routes/ops_plan_proposals.ts::proposeOpsPlanAdd",
    "screen_ids_referencing": [
     "ops-skills"
    ],
@@ -2646,6 +2701,17 @@
    "method": "POST",
    "path": "/api/v1/ops/workspaces/:id/notices",
    "implementation_path": "apps/api/src/routes/notices.ts::sendWorkspaceNotice",
+   "screen_ids_referencing": [
+    "ops-tenant"
+   ],
+   "acts": [
+    "A64"
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/v1/ops/workspaces/:id/peek_items",
+   "implementation_path": "apps/api/src/routes/support_access_grants.ts::listOpsPeekItems",
    "screen_ids_referencing": [
     "ops-tenant"
    ],
@@ -2882,6 +2948,28 @@
    ],
    "acts": [
     "A117"
+   ]
+  },
+  {
+   "method": "PUT",
+   "path": "/api/v1/scopes/:id/favorite",
+   "implementation_path": "apps/api/src/routes/scopes.ts::setScopeFavorite",
+   "screen_ids_referencing": [
+    "tickets"
+   ],
+   "acts": [
+    "A58"
+   ]
+  },
+  {
+   "method": "DELETE",
+   "path": "/api/v1/scopes/:id/favorite",
+   "implementation_path": "apps/api/src/routes/scopes.ts::unsetScopeFavorite",
+   "screen_ids_referencing": [
+    "tickets"
+   ],
+   "acts": [
+    "A58"
    ]
   },
   {

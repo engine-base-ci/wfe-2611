@@ -1,4 +1,4 @@
-// 生成物（scripts/ci/contract.mjs gen ← openapi.yaml）。手で直さない。openapi:e5cad56608750640
+// 生成物（scripts/ci/contract.mjs gen ← openapi.yaml）。手で直さない。openapi:61b48745815b5c74
 import type * as T from "./types.js";
 
 /** 口ごとの型：path の値・問い合わせ・入力・成功の答えの data */
@@ -155,10 +155,12 @@ export interface Ops {
   listMyAiConnections: { params: never; query: { "cursor"?: string | number; "limit"?: string | number; "sort"?: string | number }; body: never; data: T.MyAiConnections };
   revokeMyAiConnection: { params: { id: string }; query: never; body: never; data: T.AiConnectionRevoked };
   uploadAvatar: { params: never; query: never; body: T.AvatarUploadInput; data: T.Avatar };
-  regenerateBackupCodes: { params: never; query: never; body: T.SecurityEventsInput; data: T.BackupCodes };
+  regenerateBackupCodes: { params: never; query: never; body: T.BackupCodesRegenerateInput; data: T.BackupCodes };
   requestEmailChange: { params: never; query: never; body: T.EmailChangeInput; data: T.EmailChangeRequested };
+  cancelEmailChange: { params: never; query: never; body: never; data: T.EmailChangeCancelled };
   verifyEmailChange: { params: never; query: never; body: T.EmailChangeVerifyInput; data: T.EmailChanged };
   listMyInvitations: { params: never; query: { "cursor"?: string | number; "limit"?: string | number; "sort"?: string | number }; body: never; data: T.MyInvitations[] };
+  acceptMyInvitation: { params: { id: string }; query: never; body: T.MyInvitationAcceptInput; data: T.MyInvitationAccepted };
   getNotificationSettings: { params: never; query: { "workspace_id"?: string | number }; body: never; data: T.NotificationSettings };
   updateNotificationSettings: { params: never; query: never; body: T.NotificationSettingsUpdateInput; data: T.NotificationSettings };
   copyNotificationSettings: { params: never; query: never; body: T.NotificationSettingsCopyInput; data: T.NotificationSettingsCopied };
@@ -174,10 +176,11 @@ export interface Ops {
   dismissSetupTasks: { params: never; query: never; body: T.DismissSetupTasksInput; data: T.SetupTasksDismissed };
   listMyTicketDrafts: { params: never; query: { "cursor"?: string | number; "limit"?: string | number; "sort"?: string | number }; body: never; data: T.TicketDraft[] };
   saveMyTicketDraft: { params: never; query: never; body: T.TicketDraftInput; data: T.TicketDraft };
-  disableTwoFactor: { params: never; query: never; body: never; data: T.SecurityEvents };
+  disableTwoFactor: { params: never; query: never; body: never; data: T.TwoFactorDisabled };
   confirmTwoFactor: { params: never; query: never; body: T.TwoFactorConfirmInput; data: T.TwoFactorEnabled };
   startTwoFactor: { params: never; query: never; body: T.TwoFactorStartInput; data: T.TwoFactorSetup };
   getMyUsage: { params: never; query: never; body: never; data: T.MyUsage };
+  createMyWorkspace: { params: never; query: never; body: T.MyWorkspaceCreateInput; data: T.MyWorkspaceCreated };
   leaveWorkspace: { params: { id: string }; query: never; body: never; data: T.WorkspaceLeft };
   switchWorkspace: { params: { id: string }; query: never; body: T.WorkspaceSwitchInput; data: T.WorkspaceSwitched };
   listMembers: { params: never; query: { "scope_id"?: string | number; "q"?: string | number; "usable"?: string | number; "cursor"?: string | number; "limit"?: string | number; "sort"?: string | number }; body: never; data: T.Members[] };
@@ -219,6 +222,7 @@ export interface Ops {
   publishOpsNotice: { params: { id: string }; query: never; body: T.OpsNoticePublishInput; data: T.OpsNoticeDetail };
   addIncidentUpdate: { params: { id: string }; query: never; body: T.IncidentUpdateInput; data: T.OpsNoticeDetail };
   listOperations: { params: never; query: { "cursor"?: string | number; "limit"?: string | number; "sort"?: string | number }; body: never; data: T.OpsOperation[] };
+  getOpsPeekItem: { params: { id: string }; query: never; body: never; data: T.OpsPeekItem };
   closePeek: { params: { id: string }; query: never; body: never; data: T.OpsPeek };
   listPlanHistory: { params: never; query: { "plan_key"?: string | number; "cursor"?: string | number; "limit"?: string | number; "sort"?: string | number }; body: never; data: T.PlanHistoryRow[] };
   listPlanProposals: { params: never; query: { "state"?: string | number; "cursor"?: string | number; "limit"?: string | number; "sort"?: string | number }; body: never; data: T.PlanProposal[] };
@@ -229,6 +233,7 @@ export interface Ops {
   returnPlanProposal: { params: { id: string }; query: never; body: T.PlanProposalReturnInput; data: T.PlanProposal };
   submitPlanProposal: { params: { id: string }; query: never; body: T.OpsPlanProposalsInput; data: T.PlanProposal };
   listOpsPlans: { params: never; query: { "cursor"?: string | number; "limit"?: string | number; "sort"?: string | number }; body: never; data: T.PlanOps[] };
+  proposeOpsPlanAdd: { params: never; query: never; body: T.OpsPlanAddInput; data: T.PlanProposal };
   listOpsPwned: { params: never; query: { "cursor"?: string | number; "limit"?: string | number }; body: never; data: T.OpsPwnedRow[] };
   ackOpsPwnedPending: { params: never; query: never; body: T.OpsPwnedPendingAckInput; data: T.OpsPwnedPendingAck };
   getOpsShell: { params: never; query: never; body: never; data: T.OpsShell };
@@ -243,6 +248,7 @@ export interface Ops {
   listOpsWorkspaceMembers: { params: { id: string }; query: { "scope_id"?: string | number; "cursor"?: string | number; "limit"?: string | number; "sort"?: string | number }; body: never; data: T.OpsWorkspaceMember[] };
   resendOpsVerification: { params: { id: string; mid: string }; query: never; body: T.OpsVerificationResendInput; data: T.OpsVerificationResent };
   sendWorkspaceNotice: { params: { id: string }; query: never; body: T.WorkspaceNoticeInput; data: T.OpsNoticeDetail };
+  listOpsPeekItems: { params: { id: string }; query: { "kind"?: string | number; "cursor"?: string | number; "limit"?: string | number }; body: never; data: T.OpsPeekItemRow[] };
   openPeek: { params: { id: string }; query: never; body: T.OpsPeekOpenInput; data: T.OpsPeek };
   changeOpsWorkspacePlan: { params: { id: string }; query: never; body: T.OpsPlanChangeInput; data: T.PlanChange };
   ackOpsPwned: { params: { id: string }; query: never; body: T.OpsPwnedAckInput; data: T.OpsPwnedAck };
@@ -264,6 +270,8 @@ export interface Ops {
   listScopes: { params: never; query: { "layer_id"?: string | number; "cursor"?: string | number; "limit"?: string | number; "sort"?: string | number }; body: never; data: T.ScopeListItem[] };
   createScope: { params: never; query: never; body: T.ScopeCreateInput; data: T.ScopeCreated };
   updateScope: { params: { id: string }; query: never; body: T.ScopeUpdateInput; data: T.ScopeUpdated };
+  setScopeFavorite: { params: { id: string }; query: never; body: T.ScopeFavoriteInput; data: T.ScopeFavorite };
+  unsetScopeFavorite: { params: { id: string }; query: never; body: never; data: T.ScopeFavorite };
   getScopeOverview: { params: { id: string }; query: never; body: never; data: T.ScopeOverview };
   search: { params: never; query: { "q"?: string | number; "kinds"?: string | number; "cursor"?: string | number; "limit"?: string | number }; body: never; data: T.SearchHit[] };
   getServiceStatusForMember: { params: never; query: never; body: never; data: T.ServiceStatus };

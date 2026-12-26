@@ -135,6 +135,55 @@ test("K1007-UI-004 返事を書いて送る：postInquiryMessage 1 回（体は 
   await expect.poll(() => mk.count("inquiry")).toBe(2);
 });
 
+test("K1942-UI-001 返事にファイルを付ける：「＋ ファイル」は押せる形・選ぶと上げる先の口 1 回 → PUT 1 回 → 上げ終わり 1 回 →「付いた」・送ると体は body と attachment_ids（id 1 つ）・送った後は付けたファイルの並びが空に戻る", async ({
+  page,
+}) => {
+  const mk = await mockHelp(page);
+  await openOne(page);
+  const box = page.locator(".k-uh-compose");
+  await expect(box.getByRole("button", { name: "＋ ファイル", exact: true })).not.toHaveAttribute(
+    "aria-disabled",
+    "true",
+  );
+  await box
+    .locator('input[type="file"]')
+    .setInputFiles([{ name: "画面の写し.png", mimeType: "image/png", buffer: Buffer.alloc(2048, 1) }]);
+  await expect(box.locator(".k-uh-file").getByText("付いた", { exact: true })).toBeVisible();
+  await expect
+    .poll(() => mk.last("upload")?.body)
+    .toEqual({ name: "画面の写し.png", content_type: "image/png", size: 2048 });
+  await expect.poll(() => mk.count("put")).toBe(1);
+  await expect.poll(() => mk.count("done")).toBe(1);
+  await reply(page).fill("画面の写しを付けます");
+  await sendBtn(page).click();
+  await expect.poll(() => mk.count("post")).toBe(1);
+  await expect.poll(() => (mk.last("post")?.body as { body?: string } | undefined)?.body).toBe("画面の写しを付けます");
+  await expect
+    .poll(() => (mk.last("post")?.body as { attachment_ids?: string[] } | undefined)?.attachment_ids?.length)
+    .toBe(1);
+  await expect(reply(page)).toHaveValue("");
+  await expect(box.locator(".k-uh-file")).toHaveCount(0);
+});
+
+test("K1942-UI-002 付けられないファイル（10 MB を超える）：上げる先の口を呼ばず、並びに訳を出す・返事は body だけで送れる", async ({
+  page,
+}) => {
+  const mk = await mockHelp(page);
+  await openOne(page);
+  const box = page.locator(".k-uh-compose");
+  await box
+    .locator('input[type="file"]')
+    .setInputFiles([
+      { name: "実行の記録.zip", mimeType: "application/zip", buffer: Buffer.alloc(10 * 1024 * 1024 + 1, 2) },
+    ]);
+  await expect(box.locator(".k-uh-file")).toHaveCount(1);
+  expect(mk.count("upload")).toBe(0);
+  await reply(page).fill("預け直しました");
+  await sendBtn(page).click();
+  await expect.poll(() => mk.count("post")).toBe(1);
+  expect((mk.last("post")?.body as { attachment_ids?: string[] }).attachment_ids).toBeUndefined();
+});
+
 test("K1007-UI-005 空・空白だけで送る：口を呼ばず欄の下に「返事を書いてください」（aria-invalid）", async ({
   page,
 }) => {

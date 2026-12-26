@@ -214,8 +214,17 @@ function Meter({ label, value, pct }: { label: string; value: string; pct: numbe
   );
 }
 
+const NO_PLAN = "「お金」ができる運営の人だけ";
+export interface BillingTabProps {
+  billing?: BillingView;
+  /** ［代わりにプランを変える］を押したとき（K-1931）。渡さなければ押せない形（「お金」ができない人） */
+  onPlan?: (() => void) | undefined;
+  /** 行に行き先が無いときの［入金を記録］の行き先（下絵用）。本番は行の payHref */
+  payHref?: string | undefined;
+}
+
 /** プランと請求：プラン・使った量・払い方・請求書（入金を記録）。代わりにプランを変えるは「お金」の人だけ */
-export function BillingTab({ billing = SAMPLE_BILLING }: { billing?: BillingView } = {}) {
+export function BillingTab({ billing = SAMPLE_BILLING, onPlan, payHref }: BillingTabProps = {}) {
   const cols: RespColumn<Bill>[] = [
     { key: "m", header: "月", cell: (b) => b.month },
     { key: "a", header: "金額（税込）", num: true, cell: (b) => b.amount },
@@ -231,9 +240,10 @@ export function BillingTab({ billing = SAMPLE_BILLING }: { billing?: BillingView
       header: "入金",
       cell: (b) =>
         b.paid ?? (
-          <Button size="sm" variant="outlined" aria-disabled="true" title="まだ使えません">
+          // 入金は請求の画面の小窓で記録する（その請求書の小窓を開いた形で移る・K-1931）
+          <a className="k-btn" data-variant="outlined" data-size="sm" href={b.payHref ?? payHref ?? "/ops/billing"}>
             入金を記録
-          </Button>
+          </a>
         ),
     },
   ];
@@ -254,7 +264,10 @@ export function BillingTab({ billing = SAMPLE_BILLING }: { billing?: BillingView
           <Meter label="人数" value={billing.people} pct={billing.peoplePct ?? 0} />
         </div>
         <div className="k-op-inline">
-          <Button variant="outlined" aria-disabled="true" tabIndex={-1} title="まだ使えません">
+          <Button
+            variant="outlined"
+            {...(onPlan ? { onClick: onPlan } : { "aria-disabled": true, tabIndex: -1, title: NO_PLAN })}
+          >
             代わりにプランを変える
           </Button>
           <span className="k-op-hint">「お金」ができる運営の人だけ</span>
@@ -267,11 +280,6 @@ export function BillingTab({ billing = SAMPLE_BILLING }: { billing?: BillingView
         <p className="k-op-note-text">
           月末締め・翌月 1 日に請求書を出す・月末払い。請求書はワークスペースの管理 › 設定 › 請求書
           に出て、請求先のメールにも届く
-        </p>
-        <p className="k-op-inline">
-          <span className="k-op-pill-off" aria-disabled="true" title="まだ使えません">
-            カード払いは後のフェーズ
-          </span>
         </p>
       </Card>
       <Card title="請求書">

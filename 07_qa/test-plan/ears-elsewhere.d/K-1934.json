@@ -1,0 +1,48 @@
+{
+ "ops": {
+  "listOpsPeekItems": {
+   "file": "apps/api/test/features/F12/ops-peek-items.test.ts",
+   "reason": "中を見るの許可（開いている・閉じた・期限）と会社の物（チケット・承認・実行）で答えが変わり、運営と会社の記録を書く。種では作れない（K-1934）",
+   "covers": {
+    "test_get_ops_workspaces_id_peek_items_ok": "K1934-API-001",
+    "test_get_ops_workspaces_id_peek_items_shape": "K1934-API-001",
+    "test_get_ops_workspaces_id_peek_items_rejected_401": "K1934-API-006",
+    "test_get_ops_workspaces_id_peek_items_rejected_403": "K1934-API-006",
+    "test_get_ops_workspaces_id_peek_items_not_found": "K1934-API-006",
+    "test_get_ops_workspaces_id_peek_items_rejected_422": "K1934-API-006",
+    "test_get_ops_workspaces_id_peek_items_conflict": "K1934-API-005",
+    "test_get_ops_workspaces_id_peek_items_session_unresolved": {
+     "file": "apps/api/test/features/contract/k144-contract.test.ts",
+     "mark": "K144-API-032"
+    }
+   },
+   "na": {
+    "test_get_ops_workspaces_id_peek_items_rate_limited": "GET の既定の上限（入口の共通・K-144）。この口だけの上限は持たない",
+    "test_get_ops_workspaces_id_peek_items_terms_pending": "運営の人は顧客の規約の同意を持たない（K-944）",
+    "test_get_ops_workspaces_id_peek_items_mfa_pending": "2 段階を付けるまで進めない（K-308）は入口の共通の決まり（MFA_OPEN_OPS に無い口は全部 403）。口ごとに見ない（K-419・K-421 と同じ扱い）"
+   }
+  },
+  "getOpsPeekItem": {
+   "file": "apps/api/test/features/F12/ops-peek-items.test.ts",
+   "reason": "中を見るの許可と、その物の持ち主の会社で答えが変わり、運営と会社の記録を書く。種では作れない（K-1934）",
+   "covers": {
+    "test_get_ops_peek_items_id_ok": "K1934-API-010",
+    "test_get_ops_peek_items_id_shape": "K1934-API-010",
+    "test_get_ops_peek_items_id_rejected_401": "K1934-API-014",
+    "test_get_ops_peek_items_id_rejected_403": "K1934-API-014",
+    "test_get_ops_peek_items_id_not_found": "K1934-API-013",
+    "test_get_ops_peek_items_id_rejected_422": "K1934-API-014",
+    "test_get_ops_peek_items_id_conflict": "K1934-API-013",
+    "test_get_ops_peek_items_id_session_unresolved": {
+     "file": "apps/api/test/features/contract/k144-contract.test.ts",
+     "mark": "K144-API-032"
+    }
+   },
+   "na": {
+    "test_get_ops_peek_items_id_rate_limited": "GET の既定の上限（入口の共通・K-144）。この口だけの上限は持たない",
+    "test_get_ops_peek_items_id_terms_pending": "運営の人は顧客の規約の同意を持たない（K-944）",
+    "test_get_ops_peek_items_id_mfa_pending": "2 段階を付けるまで進めない（K-308）は入口の共通の決まり（MFA_OPEN_OPS に無い口は全部 403）。口ごとに見ない（K-419・K-421 と同じ扱い）"
+   }
+  }
+ }
+}

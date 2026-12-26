@@ -1,0 +1,40 @@
+{
+ "data_links": [
+  {
+   "paths": [
+    "packages/db/migrations/20261226001000_ops_peek_items.sql",
+    "apps/api/src/features/F12/ops/peek-items.ts",
+    "apps/api/src/hooks/ops-peek-items.ts",
+    "05_flow/screen_api.d/K-1934.py"
+   ],
+   "tests": [
+    "apps/api/test/features/F12/ops-peek-items.test.ts"
+   ]
+  },
+  {
+   "paths": [
+    "apps/api/test/features/F12/ops-peek-items.test.ts",
+    "apps/api/test/features/contract/k144-contract.test.ts"
+   ],
+   "tests": [
+    "apps/api/test/generated/get_ops_workspaces_id_peek_items.test.ts",
+    "apps/api/test/generated/get_ops_peek_items_id.test.ts"
+   ]
+  },
+  {
+   "paths": [
+    "apps/web/features/F12/ops/peek-shape.ts",
+    "apps/web/features/F12/ops/peek-views.tsx",
+    "apps/web/features/F12/ops/use-ops-peek-items.ts",
+    "apps/web/features/F12/ops/ws-peek.tsx"
+   ],
+   "tests": [
+    "apps/web/test/k1934-peek-shape.test.ts",
+    "apps/web/tests/k/k1934-ops-peek-items.spec.ts"
+   ]
+  }
+ ],
+ "reads_ok": {
+  "apps/api/test/features/contract/k144.d/K-1934.ts": "口の振る舞いの hooks のファイルを動的 import で読む（試験の土台・最初の要求の前に 1 回・運営の口の入口の uuid の行）・K-1934"
+ }
+}

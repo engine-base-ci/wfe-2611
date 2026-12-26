@@ -391,4 +391,11 @@ export const MIGRATIONS = [
   "20261225160500_knowledge_similar_fast.sql",
   "20261225170000_tenant_name_not_blank.sql",
   "20261225210000_visible_scopes_once.sql",
+  "20261226000100_me_accept_invitation.sql",
+  "20261226000200_me_create_workspace.sql",
+  "20261226000300_scope_favorites.sql",
+  "20261226001000_ops_peek_items.sql",
+  "20261226002000_ops_plan_add.sql",
+  "20261226003000_ops_plan_keys.sql",
+  "20261226010000_me_email_change_cancel.sql",
 ] as const;

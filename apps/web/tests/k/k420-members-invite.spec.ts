@@ -318,12 +318,18 @@ test("K420-UI-002 /members を開くと並びの口を 1 回だけ読む・左�
   const mk = await mockMembers(page);
   await openMembers(page, owner.token);
   await expect.poll(() => mk.reads).toBe(1);
-  // 左のバー（メニュー）の項目だけを見る。頭の「いまの場所」のくずにも同じ字（準備中の role=link）があるので、くずは数えない
+  // 左のバー（メニュー）の項目だけを見る。頭の「いまの場所」のくずにも同じ字のリンクがあるので、くずは下で別に見る
   const nav = page
     .getByRole("navigation", { name: "メニュー", exact: true })
     .getByRole("link", { name: "ワークスペースの管理" });
   await expect(nav).toHaveAttribute("aria-current", "page");
   await expect(nav).not.toHaveAttribute("aria-disabled", "true");
+  // いまの場所の親も押せるリンクで、行き先はメンバー（K-1910・2026-12-26 決める人）
+  const crumb = page
+    .getByRole("navigation", { name: "いまの場所" })
+    .getByRole("link", { name: "ワークスペースの管理" });
+  await expect(crumb).toHaveAttribute("href", "/members");
+  await expect(crumb).not.toHaveAttribute("aria-disabled", "true");
 });
 
 test("K420-UI-003 並び：グループごとに人が 1 人 1 行・状態の字（分身 動いている／PC 3 日つながっていない／分身なし（見るだけ））・自分・兼ねるの注・招待中の行「招待中 ・ あと 7 日」", async ({

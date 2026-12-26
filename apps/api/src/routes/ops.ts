@@ -28,6 +28,7 @@ export function register(app: Hono<Vars>, deps: ContractDeps): void {
   app.post("/api/v1/ops/notices/:id/publish", op(deps, "publishOpsNotice"));
   app.post("/api/v1/ops/notices/:id/updates", op(deps, "addIncidentUpdate"));
   app.get("/api/v1/ops/operations", op(deps, "listOperations"));
+  app.get("/api/v1/ops/peek_items/:id", op(deps, "getOpsPeekItem"));
   app.delete("/api/v1/ops/peeks/:id", op(deps, "closePeek"));
   app.get("/api/v1/ops/plan_history", op(deps, "listPlanHistory"));
   app.get("/api/v1/ops/plan_proposals", op(deps, "listPlanProposals"));
@@ -38,6 +39,7 @@ export function register(app: Hono<Vars>, deps: ContractDeps): void {
   app.post("/api/v1/ops/plan_proposals/:id/return", op(deps, "returnPlanProposal"));
   app.post("/api/v1/ops/plan_proposals/:id/submit", op(deps, "submitPlanProposal"));
   app.get("/api/v1/ops/plans", op(deps, "listOpsPlans"));
+  app.post("/api/v1/ops/plans", op(deps, "proposeOpsPlanAdd"));
   app.get("/api/v1/ops/pwned", op(deps, "listOpsPwned"));
   app.post("/api/v1/ops/pwned/pending/ack", op(deps, "ackOpsPwnedPending"));
   app.get("/api/v1/ops/shell", op(deps, "getOpsShell"));
@@ -52,6 +54,7 @@ export function register(app: Hono<Vars>, deps: ContractDeps): void {
   app.get("/api/v1/ops/workspaces/:id/members", op(deps, "listOpsWorkspaceMembers"));
   app.post("/api/v1/ops/workspaces/:id/members/:mid/resend-verification", op(deps, "resendOpsVerification"));
   app.post("/api/v1/ops/workspaces/:id/notices", op(deps, "sendWorkspaceNotice"));
+  app.get("/api/v1/ops/workspaces/:id/peek_items", op(deps, "listOpsPeekItems"));
   app.post("/api/v1/ops/workspaces/:id/peeks", op(deps, "openPeek"));
   app.post("/api/v1/ops/workspaces/:id/plan", op(deps, "changeOpsWorkspacePlan"));
   app.post("/api/v1/ops/workspaces/:id/pwned/ack", op(deps, "ackOpsPwned"));

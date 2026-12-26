@@ -16,6 +16,7 @@
   "messages",
   "notices",
   "pending_signup",
+  "scopes",
   "security_events",
   "sessions",
   "status_incidents",
@@ -475,11 +476,15 @@
   },
   "scopes": {
    "writes": [
-    "F10"
+    "F10",
+    "F7"
    ],
    "reads": [],
-   "boundary": false,
-   "lines": []
+   "boundary": true,
+   "lines": [
+    "F10→F7",
+    "F7→F10"
+   ]
   },
   "security_events": {
    "writes": [
@@ -577,6 +582,7 @@
   },
   "tenants": {
    "writes": [
+    "F1",
     "F10"
    ],
    "reads": [
@@ -584,6 +590,9 @@
    ],
    "boundary": true,
    "lines": [
+    "F1→F10",
+    "F1→F12",
+    "F10→F1",
     "F10→F12"
    ]
   },

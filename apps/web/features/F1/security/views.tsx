@@ -64,6 +64,10 @@ export interface SecurityBodyProps extends SecurityState {
   onRemove?: (id: string) => void;
   onPassword?: () => void;
   onTwoFactor?: () => void;
+  /** 2 段階を外す（K-1940）。パスキーを持つ人にだけ「外す」を出す（パスワードだけで入る人は 2 段階が必ず要る・D-128.61） */
+  onDisableTwoFactor?: () => void;
+  /** バックアップコードを作り直す（K-1940） */
+  onRegenerateCodes?: () => void;
   /** まだ押せない（K-319 が入るまでの 2 段階の「付ける」とパスワードの「変える／決める」・D-145.9）。グレーで出し title「（準備中）」 */
   pendingTwoFactor?: boolean;
   pendingPassword?: boolean;
@@ -138,12 +142,8 @@ export function SecurityBody(p: SecurityBodyProps) {
           actions={
             p.twoFactor ? (
               <>
-                <RowButton disabled title="外す（準備中）">
-                  外す
-                </RowButton>
-                <RowButton disabled title="作り直す（準備中）">
-                  コードを作り直す
-                </RowButton>
+                {p.passkeys.length > 0 ? <RowButton onClick={p.onDisableTwoFactor}>外す</RowButton> : null}
+                <RowButton onClick={p.onRegenerateCodes}>コードを作り直す</RowButton>
               </>
             ) : (
               <RowButton

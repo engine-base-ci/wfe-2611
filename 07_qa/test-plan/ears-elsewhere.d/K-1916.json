@@ -1,0 +1,122 @@
+{
+ "ops": {
+  "acceptMyInvitation": {
+   "file": "apps/api/test/features/F10/me-workspaces.test.ts",
+   "reason": "招待を受けるのは、ログインのメールの確かめ・招待の状態・入っている会社・今の端末の行で答えが変わる。生成の試験の種では作れない（K-1916）",
+   "covers": {
+    "test_post_me_invitations_id_accept_ok": "K1916-API-001",
+    "test_post_me_invitations_id_accept_shape": "K1916-API-001",
+    "test_post_me_invitations_id_accept_rejected_401": "K1916-API-006",
+    "test_post_me_invitations_id_accept_not_found": "K1916-API-002",
+    "test_post_me_invitations_id_accept_conflict": "K1916-API-005",
+    "test_post_me_invitations_id_accept_rejected_422": "K1916-API-006",
+    "test_post_me_invitations_id_accept_gone": "K1916-API-004",
+    "test_post_me_invitations_id_accept_too_large": {
+     "file": "apps/api/test/features/contract/k144-contract.test.ts",
+     "mark": "K144-API-042"
+    },
+    "test_post_me_invitations_id_accept_terms_pending": {
+     "file": "apps/api/test/features/F1/terms.test.ts",
+     "mark": "K53-API-005"
+    },
+    "test_post_me_invitations_id_accept_session_unresolved": {
+     "file": "apps/api/test/features/contract/k144-contract.test.ts",
+     "mark": "K144-API-032"
+    },
+    "test_post_me_invitations_id_accept_session_unresolved_2": {
+     "file": "apps/api/test/features/contract/k144-contract.test.ts",
+     "mark": "K144-API-032"
+    }
+   },
+   "na": {
+    "test_post_me_invitations_id_accept_rejected_403": "本人だけの口（契約の self）で、役や権限の束を見ない。自分宛てでない招待は 403 でなく同じ 404（K1916-API-002）",
+    "test_post_me_invitations_id_accept_rate_limited": "上限は全部の口で同じ 1 か所の入口（op.ts・契約の rate_limit）が数える。この口は上限の振る舞いを自分で持たない（K-836 と同じ扱い）",
+    "test_post_me_invitations_id_accept_mfa_pending": "2 段階を付けるまで進めない（K-308）は入口の共通の決まり（MFA_OPEN_OPS に無い口は全部 403）。口ごとに見ない（K-419・K-802 と同じ扱い）"
+   }
+  },
+  "createMyWorkspace": {
+   "file": "apps/api/test/features/F10/me-workspaces.test.ts",
+   "reason": "新しいワークスペースは、ログインの印と今の端末の行で答えが変わり、会社・人・所属・分身を 1 取引で作る。生成の試験の種では作れない（K-1917）",
+   "covers": {
+    "test_post_me_workspaces_ok": "K1917-API-001",
+    "test_post_me_workspaces_shape": "K1917-API-001",
+    "test_post_me_workspaces_rejected_401": "K1917-API-004",
+    "test_post_me_workspaces_rejected_422": "K1917-API-003",
+    "test_post_me_workspaces_rejected_422_2": "K1917-API-003",
+    "test_post_me_workspaces_too_large": {
+     "file": "apps/api/test/features/contract/k144-contract.test.ts",
+     "mark": "K144-API-042"
+    },
+    "test_post_me_workspaces_terms_pending": {
+     "file": "apps/api/test/features/F1/terms.test.ts",
+     "mark": "K53-API-005"
+    },
+    "test_post_me_workspaces_session_unresolved": {
+     "file": "apps/api/test/features/contract/k144-contract.test.ts",
+     "mark": "K144-API-032"
+    },
+    "test_post_me_workspaces_session_unresolved_2": {
+     "file": "apps/api/test/features/contract/k144-contract.test.ts",
+     "mark": "K144-API-032"
+    }
+   },
+   "na": {
+    "test_post_me_workspaces_rejected_403": "ログイン中の本人なら誰でも作れる口（契約の self・D-192.15）。役や権限の束を見ない",
+    "test_post_me_workspaces_rate_limited": "上限は全部の口で同じ 1 か所の入口（op.ts・契約の rate_limit）が数える。この口は上限の振る舞いを自分で持たない（K-836 と同じ扱い）",
+    "test_post_me_workspaces_mfa_pending": "2 段階を付けるまで進めない（K-308）は入口の共通の決まり（MFA_OPEN_OPS に無い口は全部 403）。口ごとに見ない（K-419・K-802 と同じ扱い）"
+   }
+  },
+  "setScopeFavorite": {
+   "file": "apps/api/test/features/F10/me-workspaces.test.ts",
+   "reason": "お気に入りは人ごとの印で、見えるグループかどうかと外枠の並びで確かめる。生成の試験の種では作れない（K-1918）",
+   "covers": {
+    "test_put_scopes_id_favorite_ok": "K1918-API-001",
+    "test_put_scopes_id_favorite_shape": "K1918-API-001",
+    "test_put_scopes_id_favorite_rejected_401": "K1918-API-006",
+    "test_put_scopes_id_favorite_not_found": "K1918-API-004",
+    "test_put_scopes_id_favorite_rejected_422": "K1918-API-006",
+    "test_put_scopes_id_favorite_too_large": {
+     "file": "apps/api/test/features/contract/k144-contract.test.ts",
+     "mark": "K144-API-042"
+    },
+    "test_put_scopes_id_favorite_terms_pending": {
+     "file": "apps/api/test/features/F1/terms.test.ts",
+     "mark": "K53-API-005"
+    },
+    "test_put_scopes_id_favorite_session_unresolved": {
+     "file": "apps/api/test/features/contract/k144-contract.test.ts",
+     "mark": "K144-API-032"
+    }
+   },
+   "na": {
+    "test_put_scopes_id_favorite_rejected_403": "そのグループを見られる人なら誰でも自分の印を付けられる（契約の read）。見えないグループは 403 でなく 404（K1918-API-004）",
+    "test_put_scopes_id_favorite_rate_limited": "上限は全部の口で同じ 1 か所の入口（op.ts・契約の rate_limit）が数える。この口は上限の振る舞いを自分で持たない（K-836 と同じ扱い）",
+    "test_put_scopes_id_favorite_mfa_pending": "2 段階を付けるまで進めない（K-308）は入口の共通の決まり（MFA_OPEN_OPS に無い口は全部 403）。口ごとに見ない（K-419・K-802 と同じ扱い）"
+   }
+  },
+  "unsetScopeFavorite": {
+   "file": "apps/api/test/features/F10/me-workspaces.test.ts",
+   "reason": "お気に入りは人ごとの印で、見えるグループかどうかと外枠の並びで確かめる。生成の試験の種では作れない（K-1918）",
+   "covers": {
+    "test_delete_scopes_id_favorite_ok": "K1918-API-002",
+    "test_delete_scopes_id_favorite_shape": "K1918-API-002",
+    "test_delete_scopes_id_favorite_rejected_401": "K1918-API-006",
+    "test_delete_scopes_id_favorite_not_found": "K1918-API-004",
+    "test_delete_scopes_id_favorite_rejected_422": "K1918-API-006",
+    "test_delete_scopes_id_favorite_terms_pending": {
+     "file": "apps/api/test/features/F1/terms.test.ts",
+     "mark": "K53-API-005"
+    },
+    "test_delete_scopes_id_favorite_session_unresolved": {
+     "file": "apps/api/test/features/contract/k144-contract.test.ts",
+     "mark": "K144-API-032"
+    }
+   },
+   "na": {
+    "test_delete_scopes_id_favorite_rejected_403": "そのグループを見られる人なら誰でも自分の印を外せる（契約の read）。見えないグループは 403 でなく 404（K1918-API-004）",
+    "test_delete_scopes_id_favorite_rate_limited": "上限は全部の口で同じ 1 か所の入口（op.ts・契約の rate_limit）が数える。この口は上限の振る舞いを自分で持たない（K-836 と同じ扱い）",
+    "test_delete_scopes_id_favorite_mfa_pending": "2 段階を付けるまで進めない（K-308）は入口の共通の決まり（MFA_OPEN_OPS に無い口は全部 403）。口ごとに見ない（K-419・K-802 と同じ扱い）"
+   }
+  }
+ }
+}

@@ -9,6 +9,7 @@ import { ErrorState, errorText, PAGE_ERROR, PageBody, PageLoading } from "@/comp
 import { ShellFrame } from "@/features/F4/create-ticket/shell-host";
 import { HELP_CRUMBS } from "./help-screen";
 import { replyProblem, threadView } from "./thread-shape";
+import { useAskFiles } from "./use-files";
 import { ThreadCallError, useInquiry, useReply, useResolve } from "./use-thread";
 import { Thread, ThreadNotFound, type ThreadNotice } from "./views";
 
@@ -32,7 +33,8 @@ export function ThreadScreen({ id }: { id: string }) {
   const [resolveNotice, setResolveNotice] = useState<ThreadNotice | null>(null);
   /** 書く・済みにする間に見えなくなった（口が 404） */
   const [gone, setGone] = useState(false);
-  const busy = reply.isPending || resolve.isPending;
+  const attach = useAskFiles();
+  const busy = reply.isPending || resolve.isPending || attach.uploading;
 
   const send = (): void => {
     if (busy) return;
@@ -40,10 +42,16 @@ export function ThreadScreen({ id }: { id: string }) {
     setReplyError(problem);
     if (problem) return;
     setNotice(null);
-    reply.mutate(draft.trim(), {
-      onSuccess: () => setDraft(""),
-      onError: (e) => (isGone(e) ? setGone(true) : setNotice(noticeOf(e))),
-    });
+    reply.mutate(
+      { body: draft.trim(), attachmentIds: attach.ids() },
+      {
+        onSuccess: () => {
+          setDraft("");
+          attach.reset();
+        },
+        onError: (e) => (isGone(e) ? setGone(true) : setNotice(noticeOf(e))),
+      },
+    );
   };
 
   const markDone = (): void => {
@@ -84,8 +92,10 @@ export function ThreadScreen({ id }: { id: string }) {
           if (replyError) setReplyError(null);
         }}
         onSend={send}
+        files={attach.files}
+        onPickFiles={attach.pick}
         onResolve={markDone}
-        sending={reply.isPending}
+        sending={reply.isPending || attach.uploading}
         resolving={resolve.isPending}
         replyError={replyError}
         notice={notice}

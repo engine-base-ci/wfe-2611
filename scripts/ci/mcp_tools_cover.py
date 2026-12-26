@@ -92,7 +92,7 @@ _EXCLUDED_BY_REASON: dict[str, tuple[str, ...]] = {
         "listOpsTemplates", "getOpsTemplate", "releaseOpsTemplate", "listOpsWorkspaces", "getOpsWorkspace",
         "listOpsWorkspaceAudit", "getOpsWorkspaceBilling", "listOpsWorkspaceInquiries", "listOpsWorkspaceMembers",
         "resendOpsVerification", "sendWorkspaceNotice", "openPeek", "changeOpsWorkspacePlan", "ackOpsPwned",
-        "resumeWorkspace", "stopWorkspace",
+        "resumeWorkspace", "stopWorkspace", "listOpsPeekItems", "getOpsPeekItem",
     ),
     "ログイン・認証（範囲の外。MCP は OAuth で入る）": (
         "getInvitation", "acceptInvitation", "requestInvitationResend", "confirmInvitationJoin", "startOpsSetup",
@@ -145,12 +145,15 @@ _EXCLUDED_BY_REASON: dict[str, tuple[str, ...]] = {
         "suggestTestSpecs",
     ),
     "ログイン・認証・本人確認（範囲の外）": (
-        "regenerateBackupCodes", "requestEmailChange", "verifyEmailChange", "renamePasskey", "deletePasskey",
+        "regenerateBackupCodes", "requestEmailChange", "verifyEmailChange", "cancelEmailChange", "renamePasskey", "deletePasskey",
         "setMyPassword", "changePassword", "getMySecurity", "listMySessions", "revokeMySession",
         "revokeOtherSessions", "disableTwoFactor", "confirmTwoFactor", "startTwoFactor",
     ),
     "ワークスペースの出入り・切り替え（つなぎはワークスペースごと・入る抜けるは認証の側）": (
-        "leaveWorkspace", "switchWorkspace", "listMyInvitations",
+        "leaveWorkspace", "switchWorkspace", "listMyInvitations", "acceptMyInvitation", "createMyWorkspace",
+    ),
+    "外枠の自分だけの印（左のメニューのお気に入り）。Claude から変える用が無い（K-1918）": (
+        "setScopeFavorite", "unsetScopeFavorite",
     ),
     "画像の見た目（顔・会社の印）。Claude から変える用が薄い・画像を Claude の中で確かめられない": (
         "uploadAvatar", "uploadWorkspaceLogo",

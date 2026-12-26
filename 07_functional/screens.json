@@ -27241,6 +27241,29 @@
      ]
     },
     {
+     "act": "A133",
+     "role": "action",
+     "method": "POST",
+     "path_draft": "/api/ops/plans",
+     "table": "ops_plan_proposals",
+     "operation_id": "proposeOpsPlanAdd",
+     "auth": "session（会社・層・権限）",
+     "related_entities": [
+      "E-134",
+      "E-081",
+      "E-072"
+     ],
+     "choke_points": [
+      "C2",
+      "C4",
+      "C6"
+     ],
+     "source": [
+      "D-128.72",
+      "D-125.167"
+     ]
+    },
+    {
      "role": "transition",
      "method": "navigate",
      "path_draft": "/account",
@@ -28003,6 +28026,29 @@
       "E-160",
       "E-161",
       "E-080",
+      "E-072"
+     ],
+     "choke_points": [
+      "C2",
+      "C4",
+      "C6"
+     ],
+     "source": [
+      "D-128.72",
+      "D-125.167"
+     ]
+    },
+    {
+     "act": "A133",
+     "role": "action",
+     "method": "POST",
+     "path_draft": "/api/ops/plans",
+     "table": "ops_plan_proposals",
+     "operation_id": "proposeOpsPlanAdd",
+     "auth": "session（会社・層・権限）",
+     "related_entities": [
+      "E-134",
+      "E-081",
       "E-072"
      ],
      "choke_points": [
@@ -35098,6 +35144,75 @@
      ]
     },
     {
+     "act": "A64",
+     "role": "data_fetch",
+     "method": "GET",
+     "path_draft": "/api/ops/workspaces/:id/peek_items",
+     "table": "support_access_grants",
+     "operation_id": "listOpsPeekItems",
+     "auth": "session（会社・層・権限）",
+     "related_entities": [
+      "E-062",
+      "E-106",
+      "E-038",
+      "E-039",
+      "E-072",
+      "E-052"
+     ],
+     "choke_points": [
+      "C2"
+     ],
+     "source": [
+      "D-125.128",
+      "D-125.129",
+      "D-127.6",
+      "D-125.167",
+      "D-042",
+      "D-074.4",
+      "D-074.5",
+      "D-077.1",
+      "D-077.2",
+      "D-077.6",
+      "D-077.7",
+      "D-077.8"
+     ]
+    },
+    {
+     "act": "A64",
+     "role": "data_fetch",
+     "method": "GET",
+     "path_draft": "/api/ops/peek_items/:id",
+     "table": "support_access_grants",
+     "operation_id": "getOpsPeekItem",
+     "auth": "session（会社・層・権限）",
+     "related_entities": [
+      "E-062",
+      "E-106",
+      "E-107",
+      "E-038",
+      "E-039",
+      "E-072",
+      "E-052"
+     ],
+     "choke_points": [
+      "C2"
+     ],
+     "source": [
+      "D-125.128",
+      "D-125.129",
+      "D-127.6",
+      "D-125.167",
+      "D-042",
+      "D-074.4",
+      "D-074.5",
+      "D-077.1",
+      "D-077.2",
+      "D-077.6",
+      "D-077.7",
+      "D-077.8"
+     ]
+    },
+    {
      "role": "transition",
      "method": "navigate",
      "path_draft": "/account",
@@ -35866,6 +35981,75 @@
      ]
     },
     {
+     "act": "A64",
+     "role": "data_fetch",
+     "method": "GET",
+     "path_draft": "/api/ops/workspaces/:id/peek_items",
+     "table": "support_access_grants",
+     "operation_id": "listOpsPeekItems",
+     "auth": "session（会社・層・権限）",
+     "related_entities": [
+      "E-062",
+      "E-106",
+      "E-038",
+      "E-039",
+      "E-072",
+      "E-052"
+     ],
+     "choke_points": [
+      "C2"
+     ],
+     "source": [
+      "D-125.128",
+      "D-125.129",
+      "D-127.6",
+      "D-125.167",
+      "D-042",
+      "D-074.4",
+      "D-074.5",
+      "D-077.1",
+      "D-077.2",
+      "D-077.6",
+      "D-077.7",
+      "D-077.8"
+     ]
+    },
+    {
+     "act": "A64",
+     "role": "data_fetch",
+     "method": "GET",
+     "path_draft": "/api/ops/peek_items/:id",
+     "table": "support_access_grants",
+     "operation_id": "getOpsPeekItem",
+     "auth": "session（会社・層・権限）",
+     "related_entities": [
+      "E-062",
+      "E-106",
+      "E-107",
+      "E-038",
+      "E-039",
+      "E-072",
+      "E-052"
+     ],
+     "choke_points": [
+      "C2"
+     ],
+     "source": [
+      "D-125.128",
+      "D-125.129",
+      "D-127.6",
+      "D-125.167",
+      "D-042",
+      "D-074.4",
+      "D-074.5",
+      "D-077.1",
+      "D-077.2",
+      "D-077.6",
+      "D-077.7",
+      "D-077.8"
+     ]
+    },
+    {
      "role": "transition",
      "method": "navigate",
      "path_draft": "/account",
@@ -36301,7 +36485,10 @@
     "E-074",
     "E-059",
     "E-075",
-    "E-076"
+    "E-076",
+    "E-106",
+    "E-038",
+    "E-107"
    ],
    "mock_path": "06_mockup/v1/v1-ops-tenant.html",
    "route": "/ops/tenants/:id",
@@ -40554,6 +40741,134 @@
       "D-153.19",
       "D-125.167"
      ]
+    },
+    {
+     "act": "A03",
+     "role": "action",
+     "method": "POST",
+     "path_draft": "/api/me/invitations/:id/accept",
+     "table": "invitations",
+     "operation_id": "acceptMyInvitation",
+     "auth": "session（会社・層・権限）",
+     "related_entities": [
+      "E-091",
+      "E-004",
+      "E-129",
+      "E-061"
+     ],
+     "choke_points": [
+      "C2"
+     ],
+     "source": [
+      "D-125.150",
+      "D-125.121",
+      "D-026",
+      "D-125.167",
+      "D-037",
+      "D-125.152",
+      "D-126.18"
+     ]
+    },
+    {
+     "act": "A01",
+     "role": "action",
+     "method": "POST",
+     "path_draft": "/api/me/workspaces",
+     "table": "tenants",
+     "operation_id": "createMyWorkspace",
+     "auth": "session（会社・層・権限）",
+     "related_entities": [
+      "E-001",
+      "E-002",
+      "E-004",
+      "E-058",
+      "E-129",
+      "E-006",
+      "E-061",
+      "E-073"
+     ],
+     "choke_points": [
+      "C2"
+     ],
+     "source": [
+      "D-125.135",
+      "D-001",
+      "D-125.167",
+      "D-002",
+      "D-001.5"
+     ]
+    },
+    {
+     "act": "A58",
+     "role": "action",
+     "method": "PUT",
+     "path_draft": "/api/scopes/:id/favorite",
+     "table": "scopes",
+     "operation_id": "setScopeFavorite",
+     "auth": "session（会社・層・権限）",
+     "related_entities": [
+      "E-002"
+     ],
+     "choke_points": [
+      "C2"
+     ],
+     "source": [
+      "D-125.13",
+      "D-125.64",
+      "D-125.167",
+      "D-068",
+      "D-064",
+      "D-068.9",
+      "D-125.49"
+     ]
+    },
+    {
+     "act": "A58",
+     "role": "action",
+     "method": "DELETE",
+     "path_draft": "/api/scopes/:id/favorite",
+     "table": "scopes",
+     "operation_id": "unsetScopeFavorite",
+     "auth": "session（会社・層・権限）",
+     "related_entities": [
+      "E-002"
+     ],
+     "choke_points": [
+      "C2"
+     ],
+     "source": [
+      "D-125.13",
+      "D-125.64",
+      "D-125.167",
+      "D-068",
+      "D-064",
+      "D-068.9",
+      "D-125.49"
+     ]
+    },
+    {
+     "act": "A74",
+     "role": "action",
+     "method": "DELETE",
+     "path_draft": "/api/me/email-change",
+     "table": "security_events",
+     "operation_id": "cancelEmailChange",
+     "auth": "session（会社・層・権限）",
+     "related_entities": [
+      "E-073"
+     ],
+     "choke_points": [
+      "C2"
+     ],
+     "source": [
+      "D-125.140",
+      "D-125.150",
+      "D-125.158",
+      "D-125.167",
+      "D-076.1",
+      "D-042",
+      "D-042.8"
+     ]
     }
    ],
    "required_apis": [
@@ -42952,6 +43267,134 @@
       "D-153.19",
       "D-125.167"
      ]
+    },
+    {
+     "act": "A03",
+     "role": "action",
+     "method": "POST",
+     "path_draft": "/api/me/invitations/:id/accept",
+     "table": "invitations",
+     "operation_id": "acceptMyInvitation",
+     "auth": "session（会社・層・権限）",
+     "related_entities": [
+      "E-091",
+      "E-004",
+      "E-129",
+      "E-061"
+     ],
+     "choke_points": [
+      "C2"
+     ],
+     "source": [
+      "D-125.150",
+      "D-125.121",
+      "D-026",
+      "D-125.167",
+      "D-037",
+      "D-125.152",
+      "D-126.18"
+     ]
+    },
+    {
+     "act": "A01",
+     "role": "action",
+     "method": "POST",
+     "path_draft": "/api/me/workspaces",
+     "table": "tenants",
+     "operation_id": "createMyWorkspace",
+     "auth": "session（会社・層・権限）",
+     "related_entities": [
+      "E-001",
+      "E-002",
+      "E-004",
+      "E-058",
+      "E-129",
+      "E-006",
+      "E-061",
+      "E-073"
+     ],
+     "choke_points": [
+      "C2"
+     ],
+     "source": [
+      "D-125.135",
+      "D-001",
+      "D-125.167",
+      "D-002",
+      "D-001.5"
+     ]
+    },
+    {
+     "act": "A58",
+     "role": "action",
+     "method": "PUT",
+     "path_draft": "/api/scopes/:id/favorite",
+     "table": "scopes",
+     "operation_id": "setScopeFavorite",
+     "auth": "session（会社・層・権限）",
+     "related_entities": [
+      "E-002"
+     ],
+     "choke_points": [
+      "C2"
+     ],
+     "source": [
+      "D-125.13",
+      "D-125.64",
+      "D-125.167",
+      "D-068",
+      "D-064",
+      "D-068.9",
+      "D-125.49"
+     ]
+    },
+    {
+     "act": "A58",
+     "role": "action",
+     "method": "DELETE",
+     "path_draft": "/api/scopes/:id/favorite",
+     "table": "scopes",
+     "operation_id": "unsetScopeFavorite",
+     "auth": "session（会社・層・権限）",
+     "related_entities": [
+      "E-002"
+     ],
+     "choke_points": [
+      "C2"
+     ],
+     "source": [
+      "D-125.13",
+      "D-125.64",
+      "D-125.167",
+      "D-068",
+      "D-064",
+      "D-068.9",
+      "D-125.49"
+     ]
+    },
+    {
+     "act": "A74",
+     "role": "action",
+     "method": "DELETE",
+     "path_draft": "/api/me/email-change",
+     "table": "security_events",
+     "operation_id": "cancelEmailChange",
+     "auth": "session（会社・層・権限）",
+     "related_entities": [
+      "E-073"
+     ],
+     "choke_points": [
+      "C2"
+     ],
+     "source": [
+      "D-125.140",
+      "D-125.150",
+      "D-125.158",
+      "D-125.167",
+      "D-076.1",
+      "D-042",
+      "D-042.8"
+     ]
     }
    ],
    "related_entities": [
@@ -43000,7 +43443,10 @@
     "E-145",
     "E-146",
     "E-115",
-    "E-091"
+    "E-091",
+    "E-058",
+    "E-006",
+    "E-073"
    ],
    "mock_path": null,
    "route": "/tickets",

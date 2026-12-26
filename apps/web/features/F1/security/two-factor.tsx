@@ -43,7 +43,7 @@ export interface TwoFactorDeps {
 }
 
 /** バックアップコードをブラウザの保存で渡す（1 行 1 つ） */
-function downloadCodes(codes: readonly string[]): void {
+export function downloadCodes(codes: readonly string[]): void {
   const blob = new Blob([`${BACKUP_HEAD}\n${codes.join("\n")}\n`], { type: "text/plain;charset=utf-8" });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");

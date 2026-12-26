@@ -103,6 +103,7 @@ const SHELL_FIELDS =
  *  nodb：試験のファイルを読むだけ（口を呼ばない） */
 const SHELL_TESTS: Readonly<Record<string, "reset" | "status" | "probe" | "nodb">> = {
   "apps/api/test/features/F12/ops-workspaces.test.ts": "reset",
+  "apps/api/test/features/F12/ops-plan-keys.test.ts": "reset",
   "apps/api/test/features/F12/ops-pwned.test.ts": "reset",
   "apps/api/test/features/F12/ops-pwned-pending.test.ts": "reset",
   "apps/api/test/features/F12/flow-inquiry-reply.test.ts": "reset",
@@ -129,6 +130,8 @@ const PLAN_MARK = new RegExp(`${PROPOSALS_T}|${["plan", "deciders", "besides"].j
 const PLAN_TESTS: Readonly<Record<string, "stage" | "own" | "nodb">> = {
   "apps/api/test/features/F12/flow-billing-plan.test.ts": "stage",
   "apps/api/test/features/F12/ops-mcp-plan-caps.test.ts": "stage",
+  "apps/api/test/features/F12/ops-plan-keys.test.ts": "stage",
+  "apps/api/test/features/F12/ops-plans-add.test.ts": "stage",
   "apps/api/test/features/F12/ops-plans-decide.test.ts": "stage",
   "apps/api/test/features/F12/ops-plans-impact.test.ts": "stage",
   "apps/api/test/features/F12/ops-plans-read.test.ts": "stage",

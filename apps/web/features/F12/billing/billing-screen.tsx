@@ -3,6 +3,7 @@
 //   見た目はモック /dev/mock/f12-user の ub-bills・ub-bills-overdue・ub-bills-empty・ub-contact・ub-bills-noaccess と同じ部品（views.tsx）。
 //   読む口 getBilling は 1 回。403 は「見られない」（E-PAGE-002）、ほかの失敗は「読めなかった」（E-PAGE-007・「もう一度」で読み直す）。
 //   「PDF」は押すたびに downloadInvoicePdf（署名 URL は短い期限）→ 新しい窓。開けなければ表の上に知らせ
+import { WS_CRUMB } from "@/components/k/crumb-parents";
 import { useRef, useState } from "react";
 import { ErrorState, NoAccess, PAGE_ERROR, PageBody } from "@/components/k";
 import { fetchFile } from "@/lib/api/call";
@@ -14,11 +15,7 @@ import { Bills, BillsLoading, type BillView } from "./views";
 
 /** 「設定に戻る」と上の帯の「設定」の行き先（段 11 の設定の画面・切る段の決め 2026-11-23） */
 const SETTINGS_HREF = "/settings/company";
-export const BILLING_CRUMBS = [
-  { label: "ワークスペースの管理" },
-  { label: "設定", href: SETTINGS_HREF },
-  { label: "請求書" },
-];
+export const BILLING_CRUMBS = [WS_CRUMB, { label: "設定", href: SETTINGS_HREF }, { label: "請求書" }];
 const PDF_FAILED = "請求書を開けませんでした。もう一度お試しください。";
 
 /** 開いてよい署名 URL（http か https だけ） */
