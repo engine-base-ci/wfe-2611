@@ -226,6 +226,25 @@ export interface ListTableProps<R> {
 
 /** 表（チケットの一覧と同じ見た目）。search・groups・acts のどれかを渡すと、上に検索条件の帯が付く。
  *  表は箱の中で横に流れる（頁は横にはみ出さない）。行が 0 なら表の代わりに字を出す */
+/** 1 行の升の並び（題名の升・薄い字の升・数字の升の印を付ける） */
+function ListCells<R>({ columns, row }: { columns: readonly ListColumn<R>[]; row: R }) {
+  return (
+    <>
+      {columns.map((c) => (
+        <td
+          key={c.key}
+          className={c.title ? "k-list-title-cell" : c.dim ? "k-list-dim" : undefined}
+          data-num={c.num || undefined}
+          data-wrap={c.wrap || undefined}
+          {...(c.cellAttrs?.(row) ?? {})}
+        >
+          {c.cell(row)}
+        </td>
+      ))}
+    </>
+  );
+}
+
 export function ListTable<R>(p: ListTableProps<R>) {
   const { shown, band } = useListFilter(p.rows, { search: p.search, groups: p.groups, init: p.init });
   const { columns, lead } = p;
@@ -258,17 +277,7 @@ export function ListTable<R>(p: ListTableProps<R>) {
                       {...(p.rowAttrs?.(r) ?? {})}
                     >
                       {lead ? <td className="k-list-pick">{lead(r)}</td> : null}
-                      {columns.map((c) => (
-                        <td
-                          key={c.key}
-                          className={c.title ? "k-list-title-cell" : c.dim ? "k-list-dim" : undefined}
-                          data-num={c.num || undefined}
-                          data-wrap={c.wrap || undefined}
-                          {...(c.cellAttrs?.(r) ?? {})}
-                        >
-                          {c.cell(r)}
-                        </td>
-                      ))}
+                      <ListCells columns={columns} row={r} />
                     </tr>
                   );
                 })}
