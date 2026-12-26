@@ -3,8 +3,8 @@
 //   数は木・配分と実績の図・グラフ・右の面でつじつまを合わせる（受注 10 件＝高本 7 ＋ 田中 3・実績 4 件＝3 ＋ 1・月：7月 2/3・8月 1/3・9月 1/4）。
 import { GANTT_RANGE, GANTT_ROWS, GANTT_TODAY, HYPOTHESES } from "@/features/V2/hypotheses/sample";
 import type { FlowCell } from "./flow";
-import type { NodeDetail, NodeOwner, TreeNode } from "./tree";
-import { AI_NAME, DETAILS, PERIOD, TREE } from "./tree-sample";
+import type { NodeDetail, TreeNode } from "./tree";
+import { AI_NAME, DETAILS, PERIOD, TREE, CO, EG, JD, KR, TAKA, TANAKA, SATO, SUZUKI, AI_SALES } from "./tree-sample";
 import type { GoalsAi, GoalsFlow, GoalsMore, GoalsTree, GoalsViewProps } from "./views";
 
 export { AI_NAME };
@@ -12,16 +12,6 @@ export const SUB = "会社から自分まで、目標値と実績を同じ画面
 export const REPAIR_HREF = "/automations/sales-intake/repair";
 const ALLOC = "/goals/eg-orders/allocation";
 const EDIT = "/goals/eg-orders/edit";
-
-const CO: NodeOwner = { id: "co", name: "ENGINE BASE" };
-const EG: NodeOwner = { id: "eg", name: "営業" };
-const JD: NodeOwner = { id: "jd", name: "受託開発" };
-const KR: NodeOwner = { id: "kr", name: "経理" };
-const TAKA: NodeOwner = { id: "taka", name: "高本 聖斗" };
-const TANAKA: NodeOwner = { id: "tanaka", name: "田中 美咲" };
-const SATO: NodeOwner = { id: "sato", name: "佐藤 花子" };
-const SUZUKI: NodeOwner = { id: "suzuki", name: "鈴木 一郎" };
-const AI_SALES: NodeOwner = { id: "ai-sales", name: "AI営業社員", ai: true };
 
 const FULL_TREE: GoalsTree = {
   title: "会社から自分まで",

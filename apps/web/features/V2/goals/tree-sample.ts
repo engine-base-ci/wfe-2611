@@ -9,15 +9,15 @@ import type { NodeAct, NodeDetail, NodeOwner, TreeNode } from "./tree";
 export const AI_NAME = "高本AI";
 export const PERIOD = "今期 2026 年 7〜9月 · 9/10 時点";
 
-const CO: NodeOwner = { id: "co", name: "ENGINE BASE" };
-const EG: NodeOwner = { id: "eg", name: "営業" };
-const JD: NodeOwner = { id: "jd", name: "受託開発" };
-const KR: NodeOwner = { id: "kr", name: "経理" };
-const TAKA: NodeOwner = { id: "taka", name: "高本 聖斗" };
-const TANAKA: NodeOwner = { id: "tanaka", name: "田中 美咲" };
-const SATO: NodeOwner = { id: "sato", name: "佐藤 花子" };
-const SUZUKI: NodeOwner = { id: "suzuki", name: "鈴木 一郎" };
-const AI_SALES: NodeOwner = { id: "ai-sales", name: "AI営業社員", ai: true };
+export const CO: NodeOwner = { id: "co", name: "ENGINE BASE" };
+export const EG: NodeOwner = { id: "eg", name: "営業" };
+export const JD: NodeOwner = { id: "jd", name: "受託開発" };
+export const KR: NodeOwner = { id: "kr", name: "経理" };
+export const TAKA: NodeOwner = { id: "taka", name: "高本 聖斗" };
+export const TANAKA: NodeOwner = { id: "tanaka", name: "田中 美咲" };
+export const SATO: NodeOwner = { id: "sato", name: "佐藤 花子" };
+export const SUZUKI: NodeOwner = { id: "suzuki", name: "鈴木 一郎" };
+export const AI_SALES: NodeOwner = { id: "ai-sales", name: "AI営業社員", ai: true };
 const AI_SUPPORT: NodeOwner = { id: "ai-support", name: "AIサポート社員", ai: true };
 const AI_ACCOUNT: NodeOwner = { id: "ai-account", name: "AI経理社員", ai: true };
 
