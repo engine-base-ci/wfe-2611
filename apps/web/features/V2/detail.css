@@ -240,3 +240,10 @@
   background: var(--k-st-warning-container);
   color: var(--k-st-on-warning-container);
 }
+
+/* スマホ（767 以下）：下のタブに押す物が隠れないよう、タブの高さの分だけ上に残す */
+@media (max-width: 767px) {
+  .k-v2d-acts {
+    bottom: var(--k-c-shell-tabs-height);
+  }
+}
