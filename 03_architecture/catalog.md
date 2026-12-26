@@ -2,7 +2,7 @@
 
 > 生成物（`python3 scripts/ci/build_catalog.py`）。手で直さない。チケットを切るときは、まずここを探す。使えるなら依存として書き、無いときだけ作る（D-128.125・D-128.129）。
 
-API 368（作った 328・後のフェーズの行為だけ 20）・前の道すじ 16・表 172・画面の部品 30・共通の処理 13・エラー 541・部品 85・設定 49
+API 371（作った 331・後のフェーズの行為だけ 20）・前の道すじ 16・表 172・画面の部品 30・共通の処理 13・エラー 542・部品 85・設定 49
 
 ## 共通の処理
 
@@ -295,6 +295,7 @@ API 368（作った 328・後のフェーズの行為だけ 20）・前の道す
 | `publishOpsNotice` | POST /api/v1/ops/notices/:id/publish | 作成・実行（ops）— お知らせを出す | F12 | 作った | K-978 |
 | `addIncidentUpdate` | POST /api/v1/ops/notices/:id/updates | 作成・実行（ops）— お知らせを出す | F12 | 作った | K-979 |
 | `listOperations` | GET /api/v1/ops/operations | 取得（ops）— 操作の版を見る（読むだけ） | F12 | 作った | K-72,K-1010 |
+| `getOpsPeekItem` | GET /api/v1/ops/peek_items/:id | 取得（ops）— ワークスペースの 1 社を扱う（いまの状態・メンバー・プ | F12 | 作った |  |
 | `closePeek` | DELETE /api/v1/ops/peeks/:id | 削除（ops）— ワークスペースの 1 社を扱う（いまの状態・メンバー・プ | F12 | 作った | K-969 |
 | `listPlanHistory` | GET /api/v1/ops/plan_history | 取得（ops）— プランの値段・中身を変える案を作り、別の人が決める | F12 | 作った | K-72,K-987 |
 | `listPlanProposals` | GET /api/v1/ops/plan_proposals | 取得（ops）— プランの値段・中身を変える案を作り、別の人が決める | F12 | 作った | K-72,K-987 |
@@ -305,6 +306,7 @@ API 368（作った 328・後のフェーズの行為だけ 20）・前の道す
 | `returnPlanProposal` | POST /api/v1/ops/plan_proposals/:id/return | 作成・実行（ops）— プランの値段・中身を変える案を作り、別の人が決める | F12 | 作った | K-72,K-990 |
 | `submitPlanProposal` | POST /api/v1/ops/plan_proposals/:id/submit | 作成・実行（ops）— プランの値段・中身を変える案を作り、別の人が決める | F12 | 作った | K-72,K-988 |
 | `listOpsPlans` | GET /api/v1/ops/plans | 取得（ops）— プランの値段・中身を変える案を作り、別の人が決める | F12 | 作った | K-72,K-987 |
+| `proposeOpsPlanAdd` | POST /api/v1/ops/plans | 作成・実行（ops）— プランの値段・中身を変える案を作り、別の人が決める | F12 | 作った |  |
 | `listOpsPwned` | GET /api/v1/ops/pwned | 取得（security_events）— 照合が使えなかった登録の会社を新しい順に見る（日時・ワークスペース・人・件数。確かめていない会社だけ） | F12 | 作った | K-72,K-995 |
 | `ackOpsPwnedPending` | POST /api/v1/ops/pwned/pending/ack | 作成・実行（ops）— パスワードの照合が使えなかった登録を確かめる（件数・一覧 | F12 | 作った | K-72,K-1110 |
 | `getOpsShell` | GET /api/v1/ops/shell | 取得（ops）— 各ワークスペースの様子を見る（気にかける） | F12 | 作った | K-963 |
@@ -319,6 +321,7 @@ API 368（作った 328・後のフェーズの行為だけ 20）・前の道す
 | `listOpsWorkspaceMembers` | GET /api/v1/ops/workspaces/:id/members | 取得（ops）— ワークスペースの 1 社を扱う（いまの状態・メンバー・プ | F12 | 作った | K-966 |
 | `resendOpsVerification` | POST /api/v1/ops/workspaces/:id/members/:mid/resend-verification | 作成・実行（ops）— ワークスペースの 1 社を扱う（いまの状態・メンバー・プ | F12 | 作った | K-967 |
 | `sendWorkspaceNotice` | POST /api/v1/ops/workspaces/:id/notices | 作成・実行（ops）— ワークスペースの 1 社を扱う（いまの状態・メンバー・プ | F12 | 作った | K-978 |
+| `listOpsPeekItems` | GET /api/v1/ops/workspaces/:id/peek_items | 取得（support_access_grants）— 中を見ている間の、その会社のチケット・承認待ち・分身の実行の記録（kind で選ぶ・新しい順・50 件まで） | F12 | 作った |  |
 | `openPeek` | POST /api/v1/ops/workspaces/:id/peeks | 作成・実行（ops）— ワークスペースの 1 社を扱う（いまの状態・メンバー・プ | F12 | 作った | K-969 |
 | `changeOpsWorkspacePlan` | POST /api/v1/ops/workspaces/:id/plan | 作成・実行（ops）— ワークスペースの 1 社を扱う（いまの状態・メンバー・プ | F12 | 作った | K-968 |
 | `ackOpsPwned` | POST /api/v1/ops/workspaces/:id/pwned/ack | 作成・実行（ops）— パスワードの照合が使えなかった登録を確かめる（件数・一覧 | F12 | 作った | K-72,K-995 |

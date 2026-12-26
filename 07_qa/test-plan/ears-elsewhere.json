@@ -9077,6 +9077,93 @@
     "test_delete_scopes_id_favorite_rate_limited": "上限は全部の口で同じ 1 か所の入口（op.ts・契約の rate_limit）が数える。この口は上限の振る舞いを自分で持たない（K-836 と同じ扱い）",
     "test_delete_scopes_id_favorite_mfa_pending": "2 段階を付けるまで進めない（K-308）は入口の共通の決まり（MFA_OPEN_OPS に無い口は全部 403）。口ごとに見ない（K-419・K-802 と同じ扱い）"
    }
+  },
+  "disableTwoFactor": {
+   "file": "apps/api/test/features/F1/two-factor-enable.test.ts",
+   "reason": "2 段階を外す・バックアップコードを作り直す口は、本物のログインの部品（Better Auth のセッション・2 段階の表・パスキーの表）と、認証アプリの 6 けたつきの取り直しで確かめる。生成の試験の偽のセッションでは部品のセッションも鍵も無い（K-1940）",
+   "covers": {
+    "test_delete_me_two_factor_ok": "K1940-API-001",
+    "test_delete_me_two_factor_shape": "K1940-API-001",
+    "test_delete_me_two_factor_rejected_401": "K1940-API-006",
+    "test_delete_me_two_factor_rejected_403": "K1940-API-004",
+    "test_delete_me_two_factor_conflict": "K1940-API-002",
+    "test_delete_me_two_factor_conflict_2": "K1940-API-003",
+    "test_delete_me_two_factor_session_unresolved": {
+     "file": "apps/api/test/features/contract/k144-contract.test.ts",
+     "mark": "K144-API-032"
+    },
+    "test_delete_me_two_factor_session_unresolved_2": {
+     "file": "apps/api/test/features/contract/k144-contract.test.ts",
+     "mark": "K144-API-032"
+    },
+    "test_delete_me_two_factor_terms_pending": {
+     "file": "apps/api/test/features/F1/terms.test.ts",
+     "mark": "K53-API-005"
+    }
+   },
+   "na": {
+    "test_delete_me_two_factor_rate_limited": "上限は入口の共通（op.ts の limits）で、口ごとの上限の振る舞いを自分で持たない。上限の 429 は入口の共通の試験が見る（K-421 と同じ扱い）",
+    "test_delete_me_two_factor_mfa_pending": "2 段階を付けるまで進めない（K-308）は入口の共通の決まり（MFA_OPEN_OPS に無い口は全部 403）。口ごとに見ない（K-419・K-421 と同じ扱い）"
+   }
+  },
+  "regenerateBackupCodes": {
+   "file": "apps/api/test/features/F1/two-factor-enable.test.ts",
+   "reason": "2 段階を外す・バックアップコードを作り直す口は、本物のログインの部品（Better Auth のセッション・2 段階の表・パスキーの表）と、認証アプリの 6 けたつきの取り直しで確かめる。生成の試験の偽のセッションでは部品のセッションも鍵も無い（K-1940）",
+   "covers": {
+    "test_post_me_backup_codes_ok": "K1940-API-005",
+    "test_post_me_backup_codes_shape": "K1940-API-005",
+    "test_post_me_backup_codes_rejected_401": "K1940-API-006",
+    "test_post_me_backup_codes_rejected_403": "K1940-API-004",
+    "test_post_me_backup_codes_conflict": "K1940-API-003",
+    "test_post_me_backup_codes_rejected_422": "K1940-API-006",
+    "test_post_me_backup_codes_too_large": {
+     "file": "apps/api/test/features/contract/k144-contract.test.ts",
+     "mark": "K144-API-042"
+    },
+    "test_post_me_backup_codes_session_unresolved": {
+     "file": "apps/api/test/features/contract/k144-contract.test.ts",
+     "mark": "K144-API-032"
+    },
+    "test_post_me_backup_codes_session_unresolved_2": {
+     "file": "apps/api/test/features/contract/k144-contract.test.ts",
+     "mark": "K144-API-032"
+    },
+    "test_post_me_backup_codes_terms_pending": {
+     "file": "apps/api/test/features/F1/terms.test.ts",
+     "mark": "K53-API-005"
+    }
+   },
+   "na": {
+    "test_post_me_backup_codes_rate_limited": "上限は入口の共通（op.ts の limits）で、口ごとの上限の振る舞いを自分で持たない。上限の 429 は入口の共通の試験が見る（K-421 と同じ扱い）",
+    "test_post_me_backup_codes_mfa_pending": "2 段階を付けるまで進めない（K-308）は入口の共通の決まり（MFA_OPEN_OPS に無い口は全部 403）。口ごとに見ない（K-419・K-421 と同じ扱い）"
+   }
+  },
+  "cancelEmailChange": {
+   "file": "apps/api/test/features/F10/me-email.test.ts",
+   "reason": "やめる口は、ログインの人の待っている変更（app.member_email_changes）の有無で答えが変わり、届いたリンクが使えなくなる事まで見る。生成の試験の種では待っている変更を作れない（K-1941）",
+   "covers": {
+    "test_delete_me_email_change_ok": "K1941-API-001",
+    "test_delete_me_email_change_shape": "K1941-API-001",
+    "test_delete_me_email_change_rejected_401": "K1941-API-005",
+    "test_delete_me_email_change_rejected_403": "K1941-API-005",
+    "test_delete_me_email_change_session_unresolved": {
+     "file": "apps/api/test/features/contract/k144-contract.test.ts",
+     "mark": "K144-API-032"
+    },
+    "test_delete_me_email_change_session_unresolved_2": {
+     "file": "apps/api/test/features/contract/k144-contract.test.ts",
+     "mark": "K144-API-032"
+    },
+    "test_delete_me_email_change_terms_pending": {
+     "file": "apps/api/test/features/F1/terms.test.ts",
+     "mark": "K53-API-005"
+    }
+   },
+   "na": {
+    "test_delete_me_email_change_rate_limited": "上限は入口の共通（op.ts の limits）で、口ごとの上限の振る舞いを自分で持たない。上限の 429 は入口の共通の試験が見る（K-421 と同じ扱い）",
+    "test_delete_me_email_change_mfa_pending": "2 段階を付けるまで進めない（K-308）は入口の共通の決まり（MFA_OPEN_OPS に無い口は全部 403）。口ごとに見ない（K-419・K-421 と同じ扱い）",
+    "test_delete_me_email_change_rejected_422": "体を受けない（DELETE）。道に id も無い"
+   }
   }
  }
 }

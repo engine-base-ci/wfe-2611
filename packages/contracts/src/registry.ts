@@ -1,4 +1,4 @@
-// 生成物（scripts/ci/contract.mjs gen ← openapi.yaml＋endpoints.json）。手で直さない。openapi:781d0c747c0838f0
+// 生成物（scripts/ci/contract.mjs gen ← openapi.yaml＋endpoints.json）。手で直さない。openapi:61b48745815b5c74
 export type EndpointKind = "list" | "get" | "create" | "update" | "delete";
 export interface EndpointDef {
   method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
@@ -11705,6 +11705,57 @@ export const ENDPOINTS: readonly EndpointDef[] = [
     "ignoresScope": false
   },
   {
+    "method": "GET",
+    "path": "/api/v1/ops/peek_items/:id",
+    "operationId": "getOpsPeekItem",
+    "table": "support_access_grants",
+    "kind": "get",
+    "input": null,
+    "success": 200,
+    "output": "OpsPeekItem",
+    "outputList": false,
+    "generic": false,
+    "auth": "ops",
+    "rateLimit": {
+      "perMinute": 120,
+      "key": "user"
+    },
+    "uuidParams": [
+      "id"
+    ],
+    "chokePoints": [],
+    "errors": [
+      401,
+      403,
+      404,
+      422,
+      409,
+      429,
+      403,
+      403,
+      503
+    ],
+    "acts": [
+      "A64"
+    ],
+    "screens": [
+      "ops-tenant"
+    ],
+    "perm": {
+      "word": "ops:peek",
+      "target": null,
+      "ability": null,
+      "scope": "ops_all",
+      "adminOnly": false,
+      "cap": "peek",
+      "stepUp": null,
+      "row": null
+    },
+    "termsOpen": false,
+    "mfaOpen": false,
+    "ignoresScope": false
+  },
+  {
     "method": "DELETE",
     "path": "/api/v1/ops/peeks/:id",
     "operationId": "closePeek",
@@ -12230,6 +12281,60 @@ export const ENDPOINTS: readonly EndpointDef[] = [
       "scope": "ops_all",
       "adminOnly": false,
       "cap": "any",
+      "stepUp": null,
+      "row": null
+    },
+    "termsOpen": false,
+    "mfaOpen": false,
+    "ignoresScope": false
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/ops/plans",
+    "operationId": "proposeOpsPlanAdd",
+    "table": "ops_plan_proposals",
+    "kind": "create",
+    "input": "OpsPlanAddInput",
+    "success": 201,
+    "output": "PlanProposal",
+    "outputList": false,
+    "generic": false,
+    "auth": "ops",
+    "rateLimit": {
+      "perMinute": 60,
+      "key": "user"
+    },
+    "uuidParams": [],
+    "chokePoints": [
+      "C2",
+      "C4",
+      "C6"
+    ],
+    "errors": [
+      401,
+      403,
+      409,
+      422,
+      404,
+      413,
+      429,
+      403,
+      403,
+      503
+    ],
+    "acts": [
+      "A133"
+    ],
+    "screens": [
+      "ops-skills"
+    ],
+    "perm": {
+      "word": "ops:plan_propose",
+      "target": null,
+      "ability": null,
+      "scope": "ops_all",
+      "adminOnly": false,
+      "cap": "plan_propose",
       "stepUp": null,
       "row": null
     },
@@ -12940,6 +13045,57 @@ export const ENDPOINTS: readonly EndpointDef[] = [
       "scope": "ops_tenant",
       "adminOnly": false,
       "cap": "notice",
+      "stepUp": null,
+      "row": null
+    },
+    "termsOpen": false,
+    "mfaOpen": false,
+    "ignoresScope": false
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/ops/workspaces/:id/peek_items",
+    "operationId": "listOpsPeekItems",
+    "table": "support_access_grants",
+    "kind": "get",
+    "input": null,
+    "success": 200,
+    "output": "OpsPeekItemRow",
+    "outputList": true,
+    "generic": false,
+    "auth": "ops",
+    "rateLimit": {
+      "perMinute": 120,
+      "key": "user"
+    },
+    "uuidParams": [
+      "id"
+    ],
+    "chokePoints": [],
+    "errors": [
+      401,
+      403,
+      404,
+      422,
+      409,
+      429,
+      403,
+      403,
+      503
+    ],
+    "acts": [
+      "A64"
+    ],
+    "screens": [
+      "ops-tenant"
+    ],
+    "perm": {
+      "word": "ops:peek",
+      "target": null,
+      "ability": null,
+      "scope": "ops_tenant",
+      "adminOnly": false,
+      "cap": "peek",
       "stepUp": null,
       "row": null
     },
@@ -19831,4 +19987,4 @@ export const ENDPOINTS: readonly EndpointDef[] = [
     "ignoresScope": false
   }
 ];
-export const OPENAPI_HASH = "781d0c747c0838f0";
+export const OPENAPI_HASH = "61b48745815b5c74";

@@ -1,4 +1,4 @@
-// 生成物（scripts/ci/errors_used.mjs gen ← 07_qa/test-specs/errors.json）。手で直さない。541 件
+// 生成物（scripts/ci/errors_used.mjs gen ← 07_qa/test-specs/errors.json）。手で直さない。542 件
 export interface CatalogEntry {
   id: string;
   cls: string;
@@ -9667,6 +9667,24 @@ export const CATALOG: Record<string, CatalogEntry> = {
     "where": {
       "screen": "tickets",
       "state": "running"
+    }
+  },
+  "E-AUTH-026": {
+    "id": "E-AUTH-026",
+    "cls": "conflict",
+    "message": "パスワードだけで入る人は、2 段階認証を外せません。先にパスキーを付けてください",
+    "action": "パスキーを付けてから外す",
+    "undo": false,
+    "severity": "high",
+    "support_code": "AUTH-026",
+    "must_not": true,
+    "layers": [
+      "API",
+      "UI"
+    ],
+    "where": {
+      "screen": "mfa-setup",
+      "state": "sec-remove-last"
     }
   }
 };

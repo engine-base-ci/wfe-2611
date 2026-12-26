@@ -1,4 +1,4 @@
-// 生成物（scripts/ci/contract.mjs gen ← openapi.yaml）。手で直さない。openapi:781d0c747c0838f0
+// 生成物（scripts/ci/contract.mjs gen ← openapi.yaml）。手で直さない。openapi:61b48745815b5c74
 import type * as T from "./types.js";
 
 /** 口ごとの型：path の値・問い合わせ・入力・成功の答えの data */
@@ -222,6 +222,7 @@ export interface Ops {
   publishOpsNotice: { params: { id: string }; query: never; body: T.OpsNoticePublishInput; data: T.OpsNoticeDetail };
   addIncidentUpdate: { params: { id: string }; query: never; body: T.IncidentUpdateInput; data: T.OpsNoticeDetail };
   listOperations: { params: never; query: { "cursor"?: string | number; "limit"?: string | number; "sort"?: string | number }; body: never; data: T.OpsOperation[] };
+  getOpsPeekItem: { params: { id: string }; query: never; body: never; data: T.OpsPeekItem };
   closePeek: { params: { id: string }; query: never; body: never; data: T.OpsPeek };
   listPlanHistory: { params: never; query: { "plan_key"?: string | number; "cursor"?: string | number; "limit"?: string | number; "sort"?: string | number }; body: never; data: T.PlanHistoryRow[] };
   listPlanProposals: { params: never; query: { "state"?: string | number; "cursor"?: string | number; "limit"?: string | number; "sort"?: string | number }; body: never; data: T.PlanProposal[] };
@@ -232,6 +233,7 @@ export interface Ops {
   returnPlanProposal: { params: { id: string }; query: never; body: T.PlanProposalReturnInput; data: T.PlanProposal };
   submitPlanProposal: { params: { id: string }; query: never; body: T.OpsPlanProposalsInput; data: T.PlanProposal };
   listOpsPlans: { params: never; query: { "cursor"?: string | number; "limit"?: string | number; "sort"?: string | number }; body: never; data: T.PlanOps[] };
+  proposeOpsPlanAdd: { params: never; query: never; body: T.OpsPlanAddInput; data: T.PlanProposal };
   listOpsPwned: { params: never; query: { "cursor"?: string | number; "limit"?: string | number }; body: never; data: T.OpsPwnedRow[] };
   ackOpsPwnedPending: { params: never; query: never; body: T.OpsPwnedPendingAckInput; data: T.OpsPwnedPendingAck };
   getOpsShell: { params: never; query: never; body: never; data: T.OpsShell };
@@ -246,6 +248,7 @@ export interface Ops {
   listOpsWorkspaceMembers: { params: { id: string }; query: { "scope_id"?: string | number; "cursor"?: string | number; "limit"?: string | number; "sort"?: string | number }; body: never; data: T.OpsWorkspaceMember[] };
   resendOpsVerification: { params: { id: string; mid: string }; query: never; body: T.OpsVerificationResendInput; data: T.OpsVerificationResent };
   sendWorkspaceNotice: { params: { id: string }; query: never; body: T.WorkspaceNoticeInput; data: T.OpsNoticeDetail };
+  listOpsPeekItems: { params: { id: string }; query: { "kind"?: string | number; "cursor"?: string | number; "limit"?: string | number }; body: never; data: T.OpsPeekItemRow[] };
   openPeek: { params: { id: string }; query: never; body: T.OpsPeekOpenInput; data: T.OpsPeek };
   changeOpsWorkspacePlan: { params: { id: string }; query: never; body: T.OpsPlanChangeInput; data: T.PlanChange };
   ackOpsPwned: { params: { id: string }; query: never; body: T.OpsPwnedAckInput; data: T.OpsPwnedAck };
