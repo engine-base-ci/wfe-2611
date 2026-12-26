@@ -48,7 +48,7 @@ const BLOCKED_ROWS: readonly TaskRowData[] = [
   {
     id: "k1",
     number: "EG-098",
-    title: "◯◯商事 見積の再提出",
+    title: "東和商事 見積の再提出",
     level: "single",
     owner: "佐藤",
     tag: { label: "保留：返事待ち", tone: "warning" },
@@ -106,7 +106,7 @@ export const TASKS_BLOCKED: TasksQueueViewProps = {
   cols: BLOCKED_COLS,
   search: "やること・担当・理由で探す",
   ai: {
-    text: "4 件のうち、あなたが動けば解けるのは承認待ちの 1 件だけです。◯◯商事は催促の下書きを作っておきます。",
+    text: "4 件のうち、あなたが動けば解けるのは承認待ちの 1 件だけです。東和商事は催促の下書きを作っておきます。",
     acts: [],
   },
 };
@@ -131,7 +131,7 @@ export const TASKS_POOL: TasksQueueViewProps = {
   rows: [
     {
       id: "p1",
-      title: "△△社 提案書の一次案を作る",
+      title: "みなと食品 提案書の一次案を作る",
       level: "single",
       note: "次の一手：要件の 3 点を先方に確認してから · 田中の受注 3件（終わると残り 2・実績は田中さんの目標に積む）",
       owner: "田中",
@@ -141,7 +141,7 @@ export const TASKS_POOL: TasksQueueViewProps = {
     },
     {
       id: "p2",
-      title: "◎◎社 見積の再提出",
+      title: "ひかり亭 見積の再提出",
       level: "single",
       note: "次の一手が空です。高本AIが下書きします · 田中の受注 3件",
       owner: "田中",
@@ -162,7 +162,7 @@ export const TASKS_POOL: TasksQueueViewProps = {
   ],
   note: "引き継ぐと、田中さん（かマネージャー）に合意を取ります。成立したらあなたのタスクになり、実績は田中さんの目標に積みます（誰の目標かは変わりません）。",
   ai: {
-    text: "あなたの今日の分は終わりました。田中さんの △△社 提案書は明日期限で、田中さんは今日 SOICO の商談で手が塞がっています。あなたが引き継ぐなら、私が一次案を作っておきます。",
+    text: "あなたの今日の分は終わりました。田中さんの みなと食品 提案書は明日期限で、田中さんは今日 SOICO の商談で手が塞がっています。あなたが引き継ぐなら、私が一次案を作っておきます。",
     acts: [
       { label: "引き継いで一次案を作らせる", variant: "primary" },
       { label: "今日はここまで", variant: "ghost" },
@@ -188,7 +188,7 @@ export const TASKS_ORPHAN: TasksQueueViewProps = {
   rows: [
     {
       id: "o1",
-      title: "◇◇様 前回提案の再打診",
+      title: "さくら工務店 前回提案の再打診",
       level: "single",
       note: "目標「Q2 新規開拓」が終了した",
       owner: "高本",
@@ -224,7 +224,7 @@ export const TASKS_ORPHAN: TasksQueueViewProps = {
   ],
   note: "3 件。目標の「未配分」と同じで、赤い札で出して、目標を選ぶまで残します。「目標を選ぶ」は行の中で終わります。",
   ai: {
-    text: "3 件の振り分け案です。◇◇様は あなたの受注 7件 へ、SOICO も同じく受注へ、名刺は自主目標に。まとめて反映しますか？",
+    text: "3 件の振り分け案です。さくら工務店は あなたの受注 7件 へ、SOICO も同じく受注へ、名刺は自主目標に。まとめて反映しますか？",
     acts: [
       { label: "まとめて反映", variant: "primary" },
       { label: "1 件ずつ", variant: "ghost" },
@@ -274,7 +274,8 @@ const MEMBER_ROWS: readonly TaskRowData[] = [
 
 export const TASKS_MEMBER: TasksQueueViewProps = {
   aiName: "佐藤AI",
-  sub: "佐藤 花子 · 受託開発 · 会社の数字は出ません",
+  sub: "あなたに配られたタスクを片づけます。次の一手を見て、終わったら終わりにします",
+  who: "佐藤 花子 · 受託開発 · 会社の数字は出ません",
   badge: "配られた分だけ",
   title: "あなたのタスク",
   rows: MEMBER_ROWS,

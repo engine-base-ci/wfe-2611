@@ -97,8 +97,7 @@ const DETAIL_APPROVAL: TaskDetailData = {
   acts: [
     { label: "承認して送る", variant: "primary" },
     { label: "直してから送る", variant: "outlined" },
-    { label: "止める（AI社員に戻す）", variant: "ghost" },
-    { label: "誰が何をしたか", variant: "ghost", href: "/ai" },
+    { label: "AI社員に戻す", variant: "ghost" },
   ],
   now: "あなた · 承認待ち",
   log: [
@@ -201,7 +200,7 @@ const CANDIDATES: readonly TaskRowData[] = [
   {
     id: "n2",
     number: "EG-112",
-    title: "◇◇様 前回提案の再打診",
+    title: "さくら工務店 前回提案の再打診",
     level: "single",
     tag: { label: "行き先がない", tone: "danger" },
     due: "9/4",
@@ -310,7 +309,7 @@ export const TASKS_FINISHED: TasksViewProps = {
   finished: {
     text: "実際にかかった時間は 12分（見込み 30分）。あなたの受注に +1件 積み上がりました（3 → 4 / 7）。営業は 4 → 5 / 10 です。",
     ai: {
-      text: "今日の分は全部終わりです。次は同じグループで残っている仕事から引き継げます。田中さんの △△社 提案書（明日期限）が一番近いです。",
+      text: "今日の分は全部終わりです。次は同じグループで残っている仕事から引き継げます。田中さんの みなと食品 提案書（明日期限）が一番近いです。",
       acts: [
         { label: "引き継げる仕事を見る", variant: "outlined" },
         { label: "今日はここまで", variant: "ghost" },

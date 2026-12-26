@@ -229,11 +229,11 @@ export const G_AI_STOPPED: TaskGroupData = {
   link: { label: "止まっているものを直す", href: REPAIR_HREF },
 };
 
+/** 選んだ 1 件の下の押す物。右の箱の幅（幅 1280 で約 430）に 1 段で収まる数にする（高本AIに頼むのは、子タスクの「高本AIに分けてもらう」から） */
 export const TASK_ACTS: readonly ActData[] = [
   { label: "終わりにする", variant: "primary" },
   { label: "引き継いでもらう", variant: "outlined" },
   { label: "明日へ", variant: "ghost" },
-  { label: "高本AIに頼む", variant: "ghost" },
 ];
 
 /** 今日のタスクに入っていない 1 件（9/11 が期限） */
@@ -382,7 +382,7 @@ const CARDS: readonly KanbanCardData[] = [
     id: "b9",
     laneId: REPLY.id,
     number: "EG-118",
-    title: "◯◯商事 見積の再提出",
+    title: "東和商事 見積の再提出",
     due: { label: "9/4", late: true },
     owner: { id: "sato", name: "佐藤" },
     estimate: "40分",
@@ -570,7 +570,7 @@ const BAR_SEEDS: readonly BarSeed[] = [
   {
     id: "g5",
     number: "EG-118",
-    title: "◯◯商事 見積の再提出",
+    title: "東和商事 見積の再提出",
     owner: "佐藤",
     lane: REPLY,
     kind: "task",

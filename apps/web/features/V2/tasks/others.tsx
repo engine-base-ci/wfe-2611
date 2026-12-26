@@ -2,7 +2,7 @@
 // タスク /tasks の、一覧のほかの見え方（K-2001）：詰まっている・引き継げる仕事・行き先のないタスク・担当者の見え方・昨日の会話をまとめた・
 //   まだ 1 件も無い・はじめの設定の前・見られない。見た目だけ（口を呼ばない）。仮の値は sample-more.ts・sample-day.ts。
 //   詰まっている・引き継げる仕事・行き先のないタスク・担当者の見え方は、リストと同じ表（list.tsx の TaskTable）と同じ検索条件の帯（共通の ListBand・絞り方は filter.tsx）で出す
-import { ListTodo, Sunrise } from "lucide-react";
+import { ListTodo, Plus, Sunrise } from "lucide-react";
 import { Badge, Button, Empty, NoAccess } from "@/components/k";
 import { PageBody, PageHeader, Section, TextLink } from "@/components/k";
 import { Card, Item, List, Note, Stack } from "@/features/V2/parts";
@@ -23,6 +23,8 @@ export interface TasksQueueViewProps {
   nav?: TasksNavData;
   /** 見出しの下の 1 行（何をする所か） */
   sub: string;
+  /** 誰の見え方か（担当者の見え方の「名前 · グループ · 見えない物」）。見出しの下の 1 行とは別の行に出す */
+  who?: string;
   /** 見出しの右の札（担当者の見え方の「配られた分だけ」） */
   badge?: string;
   title: string;
@@ -49,16 +51,23 @@ export function TasksQueueView(p: TasksQueueViewProps) {
       />
       <Stack>
         {p.nav ? <TasksNav nav={p.nav} /> : null}
-        <Section title={p.title}>
-          <ListBand searchLabel={p.search} band={taskBand(f, shown.length, p.rows.length, p.picks)} />
-          <TaskTable
-            label={p.title}
-            rows={shown}
-            cols={p.cols}
-            empty={f.narrowed ? "条件に合うタスクはありません。" : "いまは 0 件です。"}
-          />
-          {p.note ? <Note>{p.note}</Note> : null}
-        </Section>
+        {p.who ? <Note>{p.who}</Note> : null}
+        <div className="k-v2task-first">
+          <Section title={p.title}>
+            <ListBand searchLabel={p.search} band={taskBand(f, shown.length, p.rows.length, p.picks)} />
+            <TaskTable
+              label={p.title}
+              rows={shown}
+              cols={p.cols}
+              empty={f.narrowed ? "条件に合うタスクはありません。" : "いまは 0 件です。"}
+            />
+            {p.note ? (
+              <div className="k-v2task-foot">
+                <Note>{p.note}</Note>
+              </div>
+            ) : null}
+          </Section>
+        </div>
         <AiBox name={p.aiName} acts={p.ai.acts}>
           {p.ai.text}
         </AiBox>
@@ -75,7 +84,7 @@ export function TasksEmptyView({ body }: { body: string }) {
       <Empty
         title="まだタスクがありません"
         icon={<ListTodo aria-hidden="true" size={24} />}
-        action={<Button>足す</Button>}
+        action={<Button icon={<Plus aria-hidden="true" size={16} />}>タスクを足す</Button>}
       >
         {body}
       </Empty>
@@ -138,27 +147,29 @@ export function TasksDigestView(p: TasksDigestViewProps) {
         sub="昨日の会話から覚えたことを確かめます"
         actions={<TextLink href="/tasks">タスクの一覧へ戻る</TextLink>}
       />
-      <Section title="昨日の会話から覚えたこと">
-        <Note>{p.range}</Note>
-        <Stack>
-          {p.groups.map((g) => (
-            <Card
-              key={g.key}
-              title={
-                <>
-                  {g.title} <Badge>{g.items.length}</Badge>
-                </>
-              }
-            >
-              <List label={g.title}>
-                {g.items.map((i) => (
-                  <Item key={i.id} title={i.title} note={i.note} side={<Acts acts={i.acts} size="sm" />} />
-                ))}
-              </List>
-            </Card>
-          ))}
-        </Stack>
-      </Section>
+      <div className="k-v2task-first">
+        <Section title="昨日の会話から覚えたこと">
+          <Note>{p.range}</Note>
+          <Stack>
+            {p.groups.map((g) => (
+              <Card
+                key={g.key}
+                title={
+                  <>
+                    {g.title} <Badge>{g.items.length}</Badge>
+                  </>
+                }
+              >
+                <List label={g.title}>
+                  {g.items.map((i) => (
+                    <Item key={i.id} title={i.title} note={i.note} side={<Acts acts={i.acts} size="sm" />} />
+                  ))}
+                </List>
+              </Card>
+            ))}
+          </Stack>
+        </Section>
+      </div>
     </PageBody>
   );
 }

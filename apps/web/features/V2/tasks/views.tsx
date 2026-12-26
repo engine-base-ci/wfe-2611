@@ -6,6 +6,7 @@
 //   カンバン：状態の一覧から列を描く（features/V2/kanban.tsx）／ガント：チケットのガントと同じ部品（features/F7/gantt の GanttChart）。
 //   767 以下はガントを出さず「リストかカンバンで見てください」の案内を出す（この画面にカレンダーは無い）
 import { useState } from "react";
+import { Plus } from "lucide-react";
 import { Button, Callout, Dialog, PageBody, PageHeader } from "@/components/k";
 import { Radio, RadioGroup, Select, Tabs } from "@/components/k";
 import { TextArea, TextField, TextLink } from "@/components/k";
@@ -164,7 +165,7 @@ function headActions(mode: TasksViewProps["mode"], aiName: string) {
         <Button>{`${aiName}の案どおりに整理する`}</Button>
       </>
     );
-  return <Button variant="outlined">足す</Button>;
+  return <Button icon={<Plus aria-hidden="true" size={16} />}>タスクを足す</Button>;
 }
 
 /** 選んだ行に、行を押して中身を開く先を付ける */
