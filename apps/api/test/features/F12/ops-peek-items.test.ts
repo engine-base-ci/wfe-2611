@@ -16,6 +16,8 @@ let opsNoPeek: Person;
 let w: Ws;
 let other: Ws;
 let ticketId: string;
+/** 番号は DB の引き金が振る（入れた字は使われない）ので、入れた後に読む */
+let ticketRef: string;
 let goneTicket: string;
 let approvalId: string;
 let decidedApproval: string;
@@ -56,6 +58,7 @@ beforeAll(async () => {
   w = await t.ws("ミナト企画");
   other = await t.ws("ハル工房");
   ticketId = await ticket(w, "MN-41", "請求書の送付先を変えて送る");
+  ticketRef = await one("select number as id from tickets where id = $1", [ticketId]);
   goneTicket = await ticket(w, "MN-40", "消したチケット", { deleted: true });
   otherTicket = await ticket(other, "HK-1", "別の会社のチケット");
   await t.f.admin.query(
@@ -113,7 +116,7 @@ describe("K-1934 中を見ている間の一覧（listOpsPeekItems）", () => {
     expect(ids).not.toContain(goneTicket);
     expect(ids).not.toContain(otherTicket);
     const x = rows.find((v) => v["id"] === ticketId)!;
-    expect([x["kind"], x["ref"], x["title"]]).toEqual(["tickets", "MN-41", "請求書の送付先を変えて送る"]);
+    expect([x["kind"], x["ref"], x["title"]]).toEqual(["tickets", ticketRef, "請求書の送付先を変えて送る"]);
     expect(typeof x["state"]).toBe("string");
     expect(String(x["at"])).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/);
     await closeAll(w.tenantId);
@@ -129,7 +132,7 @@ describe("K-1934 中を見ている間の一覧（listOpsPeekItems）", () => {
     const x = rowsOf(b).find((v) => v["id"] === approvalId)!;
     expect([x["kind"], x["ref"], x["title"], x["state"]]).toEqual([
       "approvals",
-      "MN-41",
+      ticketRef,
       "請求書の送付先を変えて送る",
       "waiting",
     ]);
@@ -141,7 +144,7 @@ describe("K-1934 中を見ている間の一覧（listOpsPeekItems）", () => {
     const { r, b } = await list(w.tenantId, "runs");
     expect(r.status).toBe(200);
     const x = rowsOf(b).find((v) => v["id"] === runId)!;
-    expect([x["kind"], x["state"], x["ref"]]).toEqual(["runs", "stopped", "MN-41"]);
+    expect([x["kind"], x["state"], x["ref"]]).toEqual(["runs", "stopped", ticketRef]);
     expect(Object.keys(x).sort()).toEqual(ROW_KEYS);
     await closeAll(w.tenantId);
   });
@@ -197,7 +200,7 @@ describe("K-1934 中を見ている間の 1 件（getOpsPeekItem）", () => {
     expect(r.status, JSON.stringify(b)).toBe(200);
     const d = b.data as Json;
     expect(Object.keys(d).sort()).toEqual(ITEM_KEYS);
-    expect([d["kind"], d["ref"], d["workspace_id"], d["note"]]).toEqual(["tickets", "MN-41", w.tenantId, null]);
+    expect([d["kind"], d["ref"], d["workspace_id"], d["note"]]).toEqual(["tickets", ticketRef, w.tenantId, null]);
     expect(d["sections"]).toEqual([{ key: "body", body: DOC }]);
     await closeAll(w.tenantId);
   });
