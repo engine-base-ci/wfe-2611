@@ -24,7 +24,7 @@ import type { HookDeps, HookModule } from "../../../src/hooks/registry.js";
 import { setupSpecs, type Person, type World } from "../../features/F4/test-spec.harness.js";
 import { mcpWorld, tokenOf, type Any, type World as McpWorld } from "../mcp.harness.js";
 
-const h = setupSpecs(["test-specs-create", "test-specs-edit"]);
+const h = setupSpecs(["test-specs-create", "test-specs-edit", "test-specs-order"]);
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 /** 道具の置き場。準備で読まない（実装の前の smoke で、まだ無いファイルを準備で読んで準備ごと落とさない・answer=8f745003d023） */
@@ -36,6 +36,7 @@ const LIMITS: Record<string, number> = {
   createTestSpec: 100_000,
   updateTestSpec: 100_000,
   deleteTestSpec: 100_000,
+  reorderTestSpecs: 100_000,
 };
 
 let mcp: McpWorld | null = null;
@@ -45,7 +46,7 @@ const ready = (): Promise<void> =>
   (wiring ??= (async () => {
     const mine = (await import(join(SRC, "tools", "specs.ts"))) as Any;
     const hooks: Record<string, Hook> = {};
-    for (const file of ["test-specs-create", "test-specs-edit"]) {
+    for (const file of ["test-specs-create", "test-specs-edit", "test-specs-order"]) {
       const m = (await import(join(HOOKS, `${file}.ts`))) as { register: HookModule };
       Object.assign(hooks, m.register.make({ appPool: h.f.pool } as unknown as HookDeps));
     }
@@ -56,8 +57,8 @@ const ready = (): Promise<void> =>
     } as Any);
   })());
 
-/** 出す道具（口が在る 4 つ） */
-const SHOWN = ["create_test_spec", "delete_test_spec", "list_test_specs", "update_test_spec"];
+/** 出す道具（口が在る 5 つ。並べ替えは K-1945 が足した） */
+const SHOWN = ["create_test_spec", "delete_test_spec", "list_test_specs", "reorder_test_specs", "update_test_spec"];
 /** 出さない道具（口が今 501 の 5 つ・D-191.5「中身の無い口の 7 つは口ができた版で出す」） */
 const HIDDEN = [
   "get_artifact_version",
@@ -74,6 +75,7 @@ const TABLE: Record<string, { op: string; readOnly: boolean; destructive: boolea
   create_test_spec: { op: "createTestSpec", readOnly: false, destructive: false, group: "create" },
   update_test_spec: { op: "updateTestSpec", readOnly: false, destructive: false, group: "update" },
   delete_test_spec: { op: "deleteTestSpec", readOnly: false, destructive: true, group: "update" },
+  reorder_test_specs: { op: "reorderTestSpecs", readOnly: false, destructive: false, group: "update" },
   lint_test_specs: { op: "lintTestSpecs", readOnly: false, destructive: false, group: "view" },
   list_ticket_artifacts: { op: "listTicketArtifacts", readOnly: true, destructive: false, group: "view" },
   get_artifact_version: { op: "getArtifactVersion", readOnly: true, destructive: false, group: "view" },
@@ -87,6 +89,7 @@ const REQUIRED: Record<string, string[]> = {
   create_test_spec: ["ticket_id", "title"],
   update_test_spec: ["test_spec_id", "version"],
   delete_test_spec: ["test_spec_id"],
+  reorder_test_specs: ["spec_ids", "ticket_id"],
 };
 
 interface RpcMsg {
@@ -167,7 +170,7 @@ beforeAll(async () => {
 }, 60_000);
 
 describe("K-1530 道具の定義と見せ方", () => {
-  it("K1530-API-001 道具の表：specs.ts の tools は 9 つ・名前ごとに口（operationId）・読むだけ・戻せない・まとまりが表のとおり・カードはどれも無し", async () => {
+  it("K1530-API-001 道具の表：specs.ts の tools は 10（K-1945 が並べ替えを足した）・名前ごとに口（operationId）・読むだけ・戻せない・まとまりが表のとおり・カードはどれも無し", async () => {
     const mod = (await import(join(SRC, "tools", "specs.ts"))) as { tools: Record<string, unknown>[] };
     const got = Object.fromEntries(
       mod.tools.map((t) => [
@@ -197,7 +200,7 @@ describe("K-1530 道具の定義と見せ方", () => {
     }
   });
 
-  it("K1530-API-002 tools/list：出すのは口が在る 4 つだけ・501 の 5 つは出ない・title が在り readOnlyHint と destructiveHint が表のとおり・カードの _meta.ui は無い", async () => {
+  it("K1530-API-002 tools/list：出すのは口が在る 5 つだけ・501 の 5 つは出ない・title が在り readOnlyHint と destructiveHint が表のとおり・カードの _meta.ui は無い", async () => {
     const list = await listTools(w.writer);
     expect(list.map((t) => t["name"]).sort()).toEqual(SHOWN);
     for (const t of list) {
@@ -517,6 +520,41 @@ describe("K-1530 delete_test_spec（確認項目を消す・戻せない）", ()
       if (code) expect(o.sc["code"]).toBe(code);
     }
     for (const x of [know, s, d]) expect((await h.row(x.id))!.deleted_at, x.title).toBeNull();
+  });
+});
+
+describe("K-1945 reorder_test_specs（確認項目を並べ替える）", () => {
+  it("K1945-API-010 並べ替える：渡した順の並びを返す・list_test_specs も同じ並び・証跡 test_spec.reorder 1（相手はチケット）。足りない並びは 409 E-SPEC-020・読むだけ 403・見えない 404・完了した後 409 E-SPEC-001 で並びは変わらない", async () => {
+    const t = await h.ticket(w);
+    const a = await h.seed(t.id, { title: "A の行" });
+    const b = await h.seed(t.id, { title: "B の行" });
+    const c = await h.seed(t.id, { title: "C の行" });
+    const o = await tool(w.writer, "reorder_test_specs", { ticket_id: t.id, spec_ids: [c.id, a.id, b.id] });
+    expect(failed(o), JSON.stringify(o.sc)).toBe(false);
+    expect(listOf(o).map((x) => [x.id, x.position])).toEqual([
+      [c.id, 1],
+      [a.id, 2],
+      [b.id, 3],
+    ]);
+    const now = async () => listOf(await tool(w.writer, "list_test_specs", { ticket_id: t.id })).map((x) => x.id);
+    expect(await now()).toEqual([c.id, a.id, b.id]);
+    expect(await h.audits(w.tenantId, "test_spec.reorder", t.id)).toBe(1);
+    const short = await tool(w.writer, "reorder_test_specs", { ticket_id: t.id, spec_ids: [a.id, b.id] });
+    expect(short.isError).toBe(true);
+    expect([short.sc["status"], short.sc["code"]]).toEqual([409, "E-SPEC-020"]);
+    for (const [who, status] of [
+      [w.viewer, 403],
+      [w.stranger, 404],
+    ] as const) {
+      const r = await tool(who, "reorder_test_specs", { ticket_id: t.id, spec_ids: [a.id, b.id, c.id] });
+      expect(r.isError).toBe(true);
+      expect(r.sc["status"]).toBe(status);
+    }
+    await h.finish(t.id);
+    const done = await tool(w.writer, "reorder_test_specs", { ticket_id: t.id, spec_ids: [a.id, b.id, c.id] });
+    expect([done.sc["status"], done.sc["code"]]).toEqual([409, "E-SPEC-001"]);
+    expect(await now()).toEqual([c.id, a.id, b.id]);
+    expect(await h.audits(w.tenantId, "test_spec.reorder", t.id)).toBe(1);
   });
 });
 

@@ -3059,7 +3059,8 @@
     "POST /api/me/workspaces",
     "PUT /api/scopes/:id/favorite",
     "DELETE /api/scopes/:id/favorite",
-    "DELETE /api/me/email-change"
+    "DELETE /api/me/email-change",
+    "POST /api/tickets/:id/test-specs/order"
    ],
    "access_roles": [
     "R1",
@@ -11276,6 +11277,12 @@
      "role": "action",
      "method": "DELETE",
      "path_draft": "/api/me/email-change"
+    },
+    {
+     "act": "A102",
+     "role": "action",
+     "method": "POST",
+     "path_draft": "/api/tickets/:id/test-specs/order"
     }
    ]
   },

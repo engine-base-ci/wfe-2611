@@ -341,6 +341,29 @@
   border-radius: var(--k-c-pc-bar-radius);
   background: var(--k-c-pc-bar-fill-bg);
 }
+/* 値のある窓の帯（K-1960）：長さは progress の value。色と大きさは値の無い帯（.k-pc-bar）と同じトークン */
+.k-pc-meter {
+  appearance: none;
+  display: block;
+  width: 100%;
+  height: var(--k-c-pc-bar-height);
+  margin: var(--k-c-pc-bar-margin);
+  border: 0;
+  border-radius: var(--k-c-pc-bar-radius);
+  background: var(--k-c-pc-bar-bg);
+  overflow: hidden;
+}
+.k-pc-meter::-webkit-progress-bar {
+  background: var(--k-c-pc-bar-bg);
+}
+.k-pc-meter::-webkit-progress-value {
+  border-radius: var(--k-c-pc-bar-radius);
+  background: var(--k-c-pc-bar-fill-bg);
+}
+.k-pc-meter::-moz-progress-bar {
+  border-radius: var(--k-c-pc-bar-radius);
+  background: var(--k-c-pc-bar-fill-bg);
+}
 
 /* ---- 超えそうなとき（値を返す口がまだ無い：押せない形・正本の使えない状態の薄さ） ---- */
 .k-pc-set-row {

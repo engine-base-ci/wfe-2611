@@ -2,6 +2,7 @@
 // 確認項目の口の道具（K-450）。詳細の欄が「開く」を押したとき 1 回だけ listTestSpecs を読み、行の版（version）を覚える。
 //   足す（createTestSpec）・付け外す／直す（updateTestSpec）・外す（deleteTestSpec）は 1 回ずつ。送っている間は同じ行の操作を止める。
 //   断りの振り分け（D-148.30〜38 の分け方）：行の操作は 5 秒で消える小さな知らせ。409 E-SPEC-020・021・022 と 404 のときだけ一覧を 1 回読み直す。
+//   並べ替え（reorderTestSpecs・K-1945）は今の全部の行の id を新しい順に 1 回送る。並びはすぐ替え（つまんだ手応え）、断られたら元に戻す。
 //   直した後の行は答えの行で更新する（読み直しの口を増やさない）。足す・外すの後はチケットの問い合わせ（getTicket）を 1 回読み直す（K-1569）
 import { useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { useCallback, useRef, useState } from "react";
@@ -94,6 +95,8 @@ export function useTestSpecs(ticketId: string | undefined) {
   const [rows, setRows] = useState<SpecRowData[]>([]);
   const [canEdit, setCanEdit] = useState(false);
   const [busy, setBusy] = useState<ReadonlySet<string>>(new Set());
+  const [ordering, setOrdering] = useState(false);
+  const orderingRef = useRef(false);
   const busyRef = useRef<Set<string>>(new Set());
 
   const load = useCallback(async (): Promise<void> => {
@@ -192,5 +195,33 @@ export function useTestSpecs(ticketId: string | undefined) {
     })();
   };
 
-  return { state, rows, canEdit, busy, load, add, check, edit, remove };
+  /** 並べ替える：id の行を toIndex（今の並びの中の位置）へ。答えを待つ間は次の並べ替えを受けない */
+  const reorder = (id: string, toIndex: number): void => {
+    if (!ticketId || orderingRef.current) return;
+    const prev = rows;
+    const moved = prev.find((s) => s.id === id);
+    const rest = prev.filter((s) => s.id !== id);
+    if (!moved || toIndex < 0 || toIndex > rest.length || prev.indexOf(moved) === toIndex) return;
+    const next = [...rest.slice(0, toIndex), moved, ...rest.slice(toIndex)].map((s, i) => ({ ...s, position: i + 1 }));
+    orderingRef.current = true;
+    setOrdering(true);
+    setRows(next);
+    void (async () => {
+      const r = await call("reorderTestSpecs", {
+        params: { id: ticketId },
+        body: { spec_ids: next.map((s) => s.id) },
+        screenId: SCREEN,
+      });
+      if (r.ok) {
+        if (Array.isArray(r.data)) setRows(r.data.map(toRow).sort((a, b) => a.position - b.position));
+      } else {
+        setRows(prev);
+        await refuse(r);
+      }
+      orderingRef.current = false;
+      setOrdering(false);
+    })();
+  };
+
+  return { state, rows, canEdit, busy, ordering, load, add, check, edit, remove, reorder };
 }

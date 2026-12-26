@@ -5,6 +5,7 @@ import type { ListItem } from "@/features/F4/ticket-list/use-ticket-list";
 import type { CalendarQuery } from "./calendar-read";
 import { DayDialog, type DayItem } from "./day-dialog";
 import { dayTitle } from "./month";
+import { useDayCreate } from "./use-day-create";
 import { useDayTickets } from "./use-day-tickets";
 import type { MoveDue } from "./use-move-due";
 
@@ -24,6 +25,7 @@ export interface DayPanelProps {
 
 export function DayPanel({ query, day, extra, toItem, move, onClose, onMoveOpen, onOpen }: DayPanelProps) {
   const { list, reload, more } = useDayTickets(query, day);
+  const create = useDayCreate(day);
   const read = list.state === "ok" ? list.rows : [];
   const add =
     extra && (extra.due_on === null || extra.due_on === day) && !read.some((r) => r.id === extra.id) ? [extra] : [];
@@ -59,6 +61,7 @@ export function DayPanel({ query, day, extra, toItem, move, onClose, onMoveOpen,
             },
           }
         : {})}
+      create={create}
       acts={{
         onMoveOpen: (number) => pick(number, onMoveOpen),
         onTo: move.setTo,

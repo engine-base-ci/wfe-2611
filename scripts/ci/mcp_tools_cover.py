@@ -52,7 +52,7 @@ IN_SCOPE = frozenset({
     "listTicketReferences", "createTicketAttachment", "listMyTicketDrafts", "saveMyTicketDraft",
     "listTicketTimeline", "createTicketMessage", "updateTicketMessage", "deleteTicketMessage", "starTicketMessage",
     "listTicketDecisions", "createTicketDecision", "updateTicketDecision", "listTestSpecs", "createTestSpec",
-    "updateTestSpec", "deleteTestSpec", "lintTestSpecs", "listTicketHandovers", "createTicketHandover",
+    "updateTestSpec", "deleteTestSpec", "reorderTestSpecs", "lintTestSpecs", "listTicketHandovers", "createTicketHandover",
     "previewTicketHandover", "answerTicketHandover", "claimTicketHandover", "remindTicketHandover",
     "withdrawTicketHandover", "listHandoverRules", "listTicketGuestShares", "updateTicketGuestShares",
     "getActionRun", "stopActionRun", "listTicketRuns", "listTicketArtifacts", "getArtifactVersion", "updateArtifact",

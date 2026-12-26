@@ -11,6 +11,7 @@ import { errorText } from "@/components/k/error-of";
 import type { Device } from "./devices";
 import { AddPcButton, AddPcReason } from "./pc-row-parts";
 import { detailOf, jstStamp, pillOf, usableOf } from "./usable";
+import type { UsageMeter, UsageView } from "./usage-text";
 
 /** 日本時間の MM/DD（HH:MM）は決まりの関数 usable.ts に置いた（React を読まない所からも使う）。読む側のためにここからも出す */
 export { jstStamp };
@@ -193,23 +194,14 @@ export function PcList({
   );
 }
 
-/** 使った量（5 時間の枠・今月）と、ワークスペースごとの内訳。返す口がまだ無いので数も帯の長さも出さない */
-export function Usage() {
-  const meter = (title: string) => (
-    <div>
-      <h2>{title}</h2>
-      <div className="k-pc-usage-desc" />
-      <span className="k-pc-bar">
-        <span />
-      </span>
-    </div>
-  );
+/** 使った量（5 時間の枠・今月）と、ワークスペースごとの内訳（K-1960）。
+ *  値は口 getMyUsage の答え（use-usage.ts）。値のある窓は「いま N% ・ HH:MM にまた満ちる」と帯の長さを出す。
+ *  値の無い窓（今月は元の値がまだ無い）・読む前は、今までどおり数も帯の長さも出さない（D-145.9）。
+ *  読めなかった時は 5 時間の枠の箱に正本の文を 1 行で出す */
+export function Usage({ usage, failed }: { usage?: UsageView | null; failed?: string | null } = {}) {
   return (
     <>
-      <section className="k-pc-card k-pc-usage" aria-label="使った量">
-        {meter("5 時間の枠")}
-        {meter("今月")}
-      </section>
+      <UsageMeters {...(usage ? { usage } : {})} {...(failed ? { failed } : {})} />
       <section className="k-pc-card" aria-labelledby="pc-per-ws-title">
         <div className="k-pc-card-head">
           <h2 id="pc-per-ws-title">ワークスペースごとの内訳（今月）</h2>
@@ -220,7 +212,32 @@ export function Usage() {
   );
 }
 
-/** 超えそうなとき（キャンバス MePC）。設定を返す口・決める口がまだ無いので、中身は空で押せない形（D-145.9）。
+/** 使った量の箱だけ（5 時間の枠・今月）。メンバーの「詳しく」の下絵（K-1963）も同じ箱を使う */
+export function UsageMeters({ usage, failed }: { usage?: UsageView | null; failed?: string | null } = {}) {
+  const meter = (title: string, m: UsageMeter | null, note?: string | null) => (
+    <div {...(m ? { "data-percent": String(m.percent) } : {})}>
+      <h2>{title}</h2>
+      <div className="k-pc-usage-desc" {...(note ? { role: "status" } : {})}>
+        {m ? m.line : (note ?? null)}
+      </div>
+      {m ? (
+        <progress className="k-pc-meter" value={m.bar} max={100} aria-label={`${title} ${m.percent}%`} />
+      ) : (
+        <span className="k-pc-bar">
+          <span />
+        </span>
+      )}
+    </div>
+  );
+  return (
+    <section className="k-pc-card k-pc-usage" aria-label="使った量">
+      {meter("5 時間の枠", usage?.five_hour ?? null, failed ? errorText(failed).entry.message : null)}
+      {meter("今月", usage?.month ?? null)}
+    </section>
+  );
+}
+
+/** 超えそうなとき（キャンバス MePC）。決める口がまだ無い（選べる中身の決めが無い）ので、中身は空で押せない形（D-145.9）。
  *  切り替えは「切」の形（今は知らせが出ないのが本当）・選ぶ欄は値の字を出さない */
 function Limits() {
   return (

@@ -41,6 +41,7 @@ export function register(app: Hono<Vars>, deps: ContractDeps): void {
   app.get("/api/v1/tickets/:id/test-specs", op(deps, "listTestSpecs"));
   app.post("/api/v1/tickets/:id/test-specs", op(deps, "createTestSpec"));
   app.post("/api/v1/tickets/:id/test-specs/lint", op(deps, "lintTestSpecs"));
+  app.post("/api/v1/tickets/:id/test-specs/order", op(deps, "reorderTestSpecs"));
   app.post("/api/v1/tickets/:id/test-specs/suggest", op(deps, "suggestTestSpecs"));
   app.get("/api/v1/tickets/:id/timeline", op(deps, "listTicketTimeline"));
   app.post("/api/v1/tickets/:id/timeline/seen", op(deps, "markTicketTimelineSeen"));

@@ -5,7 +5,9 @@
 //   作る面：箱は押せない形（作る前に確かめた事は無い）・文は字だけ・「外す」で画面の中から消える。
 //   押せない形（D-145.9）：在る・aria-disabled・薄さは正本の CSS・押しても Enter でも何も起きない
 //   K-1459：本文の中のチェックの行の作法（下絵 v104-notion-specs）。行の間に線を出さない・済は字を薄く線で消す。
-//     ホバーで行の左に「＋」（前からの足す小窓を開く・足した順の末尾に入る）と「⋮⋮」（並べ替えの口が無いので押せない形・D-128.207）。
+//     ホバーで行の左に「＋」（前からの足す小窓を開く・足した順の末尾に入る）と「⋮⋮」。
+//     「⋮⋮」は詳細で書ける人ならつまんで並べ替えられる（K-1945・動きは共通の use-grip-order：掴んで行に落とす／Enter でつかむ・↑↓・Enter で決める・Esc で戻す）。
+//     作る面・書けない人・完了した後は押せない形（D-145.9）。
 //     印はどちらも tabindex -1（キーボードの順は 箱・文・外す のまま）。溝と印の部品は notion.css（K-1450）
 import { GripVertical, Plus } from "lucide-react";
 import { useEffect, useState, type KeyboardEvent, type MouseEvent } from "react";
@@ -13,6 +15,7 @@ import { Button, Checkbox, TextField } from "@/components/k";
 import "@/features/F4/doc/notion/notion.css";
 import "./specs.css";
 import { SpecFromOf } from "@/features/F9/knowledge/spec-from";
+import { dropProps, gripProps, type GripLive } from "@/features/F9/settings/use-grip-order";
 import type { EditResult } from "./use-test-specs";
 import { TEXT, titleProblem, trimTitle } from "./spec-text";
 
@@ -44,11 +47,17 @@ export interface SpecRowProps {
   addOff?: boolean;
   /** 押せない間の「＋」の title */
   addTitle?: string;
+  /** 行の id（つまみで並べ替えるとき・詳細だけ） */
+  id?: string;
+  /** つまみの動き（詳細で書ける人だけ渡す。無ければ「⋮⋮」は押せない形） */
+  grip?: GripLive;
 }
 
 const ICON_SIZE = 14;
 const PLUS_TITLE = "確認項目を足す（足した順の末尾に入ります）";
-const GRIP_TITLE = "確認項目は足した順に並びます（動かせません）";
+const GRIP_TITLE = "つかんで並べ替える（キーボードは Enter でつかみ、↑↓ で動かし、Enter で決める）";
+const GRIP_OFF_TITLE = "確認項目を並べ替えられません";
+const GRIP_CREATE_TITLE = "確認項目は足した順に並びます（作った後に並べ替えられます）";
 
 const stop = (e: MouseEvent): void => e.preventDefault();
 
@@ -113,11 +122,18 @@ function LineHandle({
   onAddRow,
   addOff,
   addTitle,
+  id,
+  grip,
+  offTitle,
 }: {
   title: string;
   onAddRow: (() => void) | undefined;
   addOff: boolean;
   addTitle: string | undefined;
+  id: string | undefined;
+  grip: GripLive | undefined;
+  /** つまめないときの title */
+  offTitle: string;
 }) {
   return (
     <span className="k-nblock-handle">
@@ -139,10 +155,10 @@ function LineHandle({
         type="button"
         className="k-nblock-btn"
         aria-label={`${title}を動かす`}
-        aria-disabled="true"
         tabIndex={-1}
-        title={GRIP_TITLE}
-        onClick={stop}
+        {...(id !== undefined && grip !== undefined
+          ? { title: GRIP_TITLE, ...gripProps({ id }, grip) }
+          : { "aria-disabled": true, title: offTitle, onClick: stop })}
       >
         <GripVertical size={ICON_SIZE} aria-hidden="true" />
       </button>
@@ -164,6 +180,8 @@ export function SpecRow({
   onAddRow,
   addOff = false,
   addTitle,
+  id,
+  grip,
 }: SpecRowProps) {
   const create = mode === "create";
   const knowledge = line.source === "knowledge";
@@ -178,8 +196,20 @@ export function SpecRow({
   }, [editing, textOff, onEndEdit]);
 
   return (
-    <li className="k-nblock k-f4d-spec-line" data-done={line.checked}>
-      <LineHandle title={line.title} onAddRow={onAddRow} addOff={addOff} addTitle={addTitle} />
+    <li
+      className="k-nblock k-f4d-spec-line"
+      data-done={line.checked}
+      {...(id !== undefined && grip ? dropProps(id, grip) : {})}
+    >
+      <LineHandle
+        title={line.title}
+        onAddRow={onAddRow}
+        addOff={addOff}
+        addTitle={addTitle}
+        id={id}
+        grip={grip}
+        offTitle={create ? GRIP_CREATE_TITLE : GRIP_OFF_TITLE}
+      />
       <div className="k-nblock-body k-f4d-spec-row">
         <Checkbox
           className="k-f4d-spec-box"

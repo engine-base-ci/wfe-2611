@@ -85,6 +85,11 @@
 .k-f7-calendar-cell[data-out] {
   background: var(--k-table-head);
 }
+/* 週（K-1962 の下絵）：1 行だけなので、その日の全部を縦に並べられる高さにする */
+.k-f7-calendar-table[data-span="week"] .k-f7-calendar-cell {
+  height: calc(var(--k-c-calendar-day-height) * 4);
+  overflow-y: auto;
+}
 /* 今日の印は日付の丸（濃い地に白い字）だけ。セルを四角で囲まない（狭い幅で隣の線と重なって崩れる） */
 .k-f7-calendar-date {
   min-width: var(--k-c-list-target-height);

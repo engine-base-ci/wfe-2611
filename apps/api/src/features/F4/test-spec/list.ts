@@ -1,8 +1,8 @@
 // 確認項目を読む口（K-434・契約の口 listTestSpecs・GET /api/v1/tickets/:id/test-specs）。読むだけ（DB に書かない・外も呼ばない）。
-//   答え 200 { data: SpecItem[]（作った順・消した行は出さない）, meta: { count, limit, can_edit } }・Cache-Control: private, no-store。
+//   答え 200 { data: SpecItem[]（並びの順＝並べ替えた番号・無ければ作った順（K-1945）・消した行は出さない）, meta: { count, limit, can_edit } }・Cache-Control: private, no-store。
 //   can_edit は「書けて、完了していない」（画面は役の名前でなくこれで出し分ける）。完了後・読むだけの人も読める（can_edit false）。
 //   無い・消されたチケットは 404（入口が見えない人・別の会社・無い id を先に 404 にする。ここは入口では見える物の消されたチケットの二重の守り）。
-//   取引は 1 つ（withTenant）・文は 2 つ。cursor・limit・並べ替えは受けず作った順に返す（上限 500 行・超えたら切ってログに 1 行）。ログに題名を出さない
+//   取引は 1 つ（withTenant）・文は 2 つ。cursor・limit・sort は受けず並びの順に返す（上限 500 行・超えたら切ってログに 1 行）。ログに題名を出さない
 import type pg from "pg";
 import { withTenant, type TenantContext } from "@kaname/db/context";
 import type { HookArgs, HookReply } from "../../../contract/deps.js";
@@ -21,7 +21,7 @@ const TICKET_SQL = `select (t.deleted_at is null) as live,
 /** ② 項目（口の文でも同じ条件で絞る・二重の守り） */
 const SPECS_SQL = `select app.test_spec_item(id) as v from test_specs
  where tenant_id = app.tenant_id() and ticket_id = $1 and deleted_at is null
- order by created_at, id
+ order by sort_no nulls last, created_at, id
  limit $2`;
 
 type Loaded = { found: false } | { found: true; rows: SpecItem[]; canEdit: boolean };

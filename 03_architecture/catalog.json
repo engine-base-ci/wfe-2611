@@ -5,8 +5,8 @@
   "D-128.129"
  ],
  "counts": {
-  "api": 371,
-  "api_built": 331,
+  "api": 372,
+  "api_built": 333,
   "api_only_later_phase": 20,
   "legacy_routes": 16,
   "db": 172,
@@ -3035,7 +3035,7 @@
    "tables": [
     "agent_usage_snapshots"
    ],
-   "status": "契約だけ（501）",
+   "status": "作った",
    "owner_tickets": [
     "K-73"
    ]
@@ -6096,6 +6096,23 @@
    "status": "契約だけ（501）",
    "owner_tickets": [
     "K-59"
+   ]
+  },
+  {
+   "op": "reorderTestSpecs",
+   "method": "POST",
+   "path": "/api/v1/tickets/:id/test-specs/order",
+   "what": "作成・実行（tickets）— テスト仕様を作る（AI の案・抜けの点検・種類と型を確か",
+   "flows": [
+    "F4"
+   ],
+   "only_later_phase": false,
+   "tables": [
+    "test_specs"
+   ],
+   "status": "作った",
+   "owner_tickets": [
+    "K-1945"
    ]
   },
   {

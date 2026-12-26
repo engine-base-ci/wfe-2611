@@ -458,7 +458,7 @@ test("K481-UI-012 期限が決まっていないものを日へ落とす：「EG
   await expect(cellOf(page, "11月20日（金）")).toContainText("EG-131");
 });
 
-test("K481-UI-013 押せない物：日の小窓の「この日が期限のチケットを作る」（入力と「作る」）、道具の「週」と「並べる日付：開始日〜期限」は aria-disabled・押しても口を呼ばず切り替わらない。担当者は上の検索条件の帯で選び（v1.0.4 K-1447）、人を選ぶと口に assignee_ids が付く", async ({
+test("K481-UI-013 押せない物：過ぎた日の小窓の「この日が期限のチケットを作る」（入力と「作る」・今日以降は K-1961 で押せる）、道具の「週」と「並べる日付：開始日〜期限」は aria-disabled・押しても口を呼ばず切り替わらない。担当者は上の検索条件の帯で選び（v1.0.4 K-1447）、人を選ぶと口に assignee_ids が付く", async ({
   page,
 }) => {
   const { c } = await setup(page);
@@ -475,8 +475,9 @@ test("K481-UI-013 押せない物：日の小窓の「この日が期限のチ�
   await expect(kList(page).getByRole("option", { name: "開始日〜期限" })).toHaveAttribute("aria-disabled", "true");
   await page.keyboard.press("Escape");
   await expect(kList(page)).toBeHidden();
-  await dateBtn(page, "11月2日（月）").click();
-  const d = dlg(page, "11/2（月）");
+  // K-1961 で今日以降の日は押せるようにした。押せない形のままなのは過ぎた日（11/1）の小窓
+  await dateBtn(page, "11月1日（日）").click();
+  const d = dlg(page, "11/1（日）");
   await expectDisabled(d.getByRole("textbox", { name: "この日が期限のチケットを作る", exact: true }));
   await expectInert(page, d.getByRole("button", { name: "作る", exact: true }), "作る", writes, 1);
   await page.keyboard.press("Escape");

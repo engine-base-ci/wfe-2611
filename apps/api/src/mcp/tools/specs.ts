@@ -12,7 +12,8 @@ export const tools: readonly McpTool[] = [
   {
     name: "list_test_specs",
     title: "確認項目を読む",
-    description: "チケットの確認項目を読む。作った順に並び、version は update_test_spec に送る。",
+    description:
+      "チケットの確認項目を読む。並びの順（並べ替えていなければ作った順）に並び、version は update_test_spec に送る。",
     operationIds: ["listTestSpecs"],
     readOnly: true,
     destructive: false,
@@ -102,6 +103,38 @@ export const tools: readonly McpTool[] = [
     },
     run: async (input, api, ctx) =>
       toResult(await api("deleteTestSpec", { params: { id: String(input["test_spec_id"]) } }), ctx.openLink("/")),
+  },
+  {
+    name: "reorder_test_specs",
+    title: "確認項目を並べ替える",
+    description:
+      "チケットの確認項目の並びを変える。今の全部の確認項目の id を新しい順に渡す（list_test_specs で読む）。",
+    operationIds: ["reorderTestSpecs"],
+    readOnly: false,
+    destructive: false,
+    group: "update",
+    card: null,
+    inputSchema: {
+      type: "object",
+      properties: {
+        ticket_id: { type: "string", description: "チケットの id（uuid）" },
+        spec_ids: {
+          type: "array",
+          description: "今の全部の確認項目の id（uuid）を新しい順に",
+          items: { type: "string" },
+        },
+      },
+      required: ["ticket_id", "spec_ids"],
+      additionalProperties: false,
+    },
+    run: async (input, api, ctx) =>
+      toResult(
+        await api("reorderTestSpecs", {
+          params: { id: String(input["ticket_id"]) },
+          body: { spec_ids: input["spec_ids"] },
+        }),
+        ctx.openLink("/"),
+      ),
   },
   {
     name: "lint_test_specs",

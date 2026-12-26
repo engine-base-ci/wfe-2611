@@ -14,7 +14,7 @@ export interface OverviewEvent {
   ticket: { id: string; number: string; title: string };
   at: string;
   by: { id: string; display_name: string } | null;
-  kind: "post" | "change" | "system";
+  kind: "post" | "change" | "system" | "decision";
   text: string;
   count: number;
 }
@@ -32,6 +32,8 @@ export interface Overview {
   stages: readonly OverviewStage[];
   milestones: readonly OverviewMilestone[];
   recent: readonly OverviewEvent[];
+  /** 直近の決定（改められていない物・新しい順・K-1944）。kind は decision・count は 1 */
+  decisions: readonly OverviewEvent[];
   total: number;
 }
 
@@ -86,7 +88,20 @@ export function overviewOf(data: unknown): Overview {
   const milestones = (Array.isArray(d["milestones"]) ? d["milestones"] : [])
     .map(milestoneOf)
     .filter((m): m is OverviewMilestone => m !== null);
-  return { stages, milestones, recent, total: num(d["total"]) };
+  const decisions = (Array.isArray(d["decisions"]) ? d["decisions"] : []).map((x): OverviewEvent => {
+    const e = rec(x);
+    const t = rec(e["ticket"]);
+    const by = e["by"] === null || e["by"] === undefined ? null : rec(e["by"]);
+    return {
+      ticket: { id: str(t["id"]), number: str(t["number"]), title: str(t["title"]) },
+      at: str(e["at"]),
+      by: by ? { id: str(by["id"]), display_name: str(by["display_name"]) } : null,
+      kind: "decision",
+      text: str(e["text"]),
+      count: 1,
+    };
+  });
+  return { stages, milestones, recent, decisions, total: num(d["total"]) };
 }
 
 /** マイルストーンの進み → 部品の行（口の並びのまま・割合は切り捨て・全部完了なら「MM/DD 終了」・名前は一覧をそのマイルストーンで絞った道） */
@@ -141,9 +156,9 @@ export function whenOf(at: string, now: number): string {
   return `${d.getUTCMonth() + 1}/${d.getUTCDate()}`;
 }
 
-/** 更新の種類の札（手元で絞る）。「決定」は口に種類が無いので押せない形 */
-export type FeedFilter = "all" | "human" | "system";
-export const FEED_FILTERS: readonly { key: FeedFilter | "decision"; label: string }[] = [
+/** 更新の種類の札（手元で絞る）。「決定」は口の decisions（直近の決定）を出す（K-1944） */
+export type FeedFilter = "all" | "human" | "system" | "decision";
+export const FEED_FILTERS: readonly { key: FeedFilter; label: string }[] = [
   { key: "all", label: "すべて" },
   { key: "human", label: "人" },
   { key: "system", label: "AI の実行" },
@@ -154,6 +169,7 @@ const KIND_VIEW: Readonly<Record<OverviewEvent["kind"], { verb: string; tag: str
   post: { verb: "チケットに", tag: "書き込み" },
   change: { verb: "チケットを", tag: "変更" },
   system: { verb: "チケットで", tag: "仕組み" },
+  decision: { verb: "チケットで", tag: "決定" },
 };
 
 const pass = (e: OverviewEvent, f: FeedFilter): boolean =>
@@ -177,24 +193,21 @@ function itemOf(e: OverviewEvent, now: number): UpdateItem {
   };
 }
 
-/** 最近の更新：日本時間の日ごとにまとめる（新しい順のまま・絞って 0 件の日は出さない） */
-export function feedDaysOf(recent: readonly OverviewEvent[], now: number, filter: FeedFilter): UpdateDay[] {
-  return recent
-    .filter((e) => pass(e, filter))
-    .reduce<UpdateDay[]>((days, e) => {
+/** 最近の更新：日本時間の日ごとにまとめる（新しい順のまま・絞って 0 件の日は出さない）。「決定」は直近の決定の並びを出す */
+export function feedDaysOf(o: Pick<Overview, "recent" | "decisions">, now: number, filter: FeedFilter): UpdateDay[] {
+  return (filter === "decision" ? o.decisions : o.recent.filter((e) => pass(e, filter))).reduce<UpdateDay[]>(
+    (days, e) => {
       const label = dayLabel(e.at);
       const item = itemOf(e, now);
       const at = days.findIndex((d) => d.label === label);
       if (at < 0) return [...days, { label, items: [item] }];
       return days.map((d, i) => (i === at ? { ...d, items: [...d.items, item] } : d));
-    }, []);
+    },
+    [],
+  );
 }
 
-/** 札の並び（今の札・押す口・押せない札） */
+/** 札の並び（今の札・押す口） */
 export function filtersOf(current: FeedFilter, pick: (f: FeedFilter) => void): UpdateFilter[] {
-  return FEED_FILTERS.map((f) =>
-    f.key === "decision"
-      ? { label: f.label, disabled: true }
-      : { label: f.label, current: f.key === current, onPick: () => pick(f.key as FeedFilter) },
-  );
+  return FEED_FILTERS.map((f) => ({ label: f.label, current: f.key === current, onPick: () => pick(f.key) }));
 }

@@ -23,7 +23,9 @@ import { PRIORITIES_KEY } from "@/features/F9/settings/use-priorities";
 import { CreateHead } from "./create-head";
 import { prefetchCreateMasters } from "./create-masters";
 import { CreateTicket, seedParent, type Choices, type CreateSeed, type KindChoice } from "./create-ticket";
+import { todayJst } from "./create-parts";
 import { readDraftList } from "./draft";
+import { seedDue } from "./seed-due";
 import { ONCE, fetchScopes } from "./ticket-shell";
 import { ShellFrame } from "./shell-host";
 
@@ -132,6 +134,8 @@ const withNew = (open: boolean) => {
   if (open) u.searchParams.set("new", "1");
   else u.searchParams.delete("new");
   u.searchParams.delete("draft");
+  // 日の小窓から開いた印（K-1961）は閉じたら外す（次に「作る」を押したとき、前の日と題名が入らない）
+  if (!open && u.searchParams.has("due")) ["due", "title"].forEach((k) => u.searchParams.delete(k));
   window.history.replaceState(null, "", `${u.pathname}${u.search}`);
 };
 
@@ -152,13 +156,15 @@ export function TicketsPage({ openNew }: { openNew: boolean }) {
   // 道の印（K-453 の空の一覧のおすすめ・詳細の「子を足す」）：題名と、uuid の形の親だけを受ける
   const seedTitle = params.get("title") ?? undefined;
   const seedParentId = seedParent(params.getAll("parent"));
+  const seedDueOn = seedDue(params.getAll("due"), todayJst());
   const seed = useMemo<CreateSeed>(
     () => ({
       ...(seedTitle ? { title: seedTitle } : {}),
       ...(seedParentId ? { parent: seedParentId } : {}),
       ...(scope ? { scope } : {}),
+      ...(seedDueOn ? { due: seedDueOn } : {}),
     }),
-    [seedTitle, seedParentId, scope],
+    [seedTitle, seedParentId, scope, seedDueOn],
   );
   // 外枠は根に残り、同じ /tickets の頁は移っても作り直されない（K-1341）。作る面の開き閉じを道の ?new に従わせる：
   //   外から ?new が付いた・外れた（左のメニューの［チケット］・戻る・進む）ときだけ open を合わせる（描きの中で前の値と比べる）。

@@ -40869,6 +40869,30 @@
       "D-042",
       "D-042.8"
      ]
+    },
+    {
+     "act": "A102",
+     "role": "action",
+     "method": "POST",
+     "path_draft": "/api/tickets/:id/test-specs/order",
+     "table": "test_specs",
+     "operation_id": "reorderTestSpecs",
+     "auth": "session（会社・層・権限）",
+     "related_entities": [
+      "E-116",
+      "E-052"
+     ],
+     "choke_points": [
+      "C2",
+      "C3"
+     ],
+     "source": [
+      "D-125.17",
+      "D-125.79",
+      "D-125.82",
+      "D-125.83",
+      "D-125.167"
+     ]
     }
    ],
    "required_apis": [
@@ -43394,6 +43418,30 @@
       "D-076.1",
       "D-042",
       "D-042.8"
+     ]
+    },
+    {
+     "act": "A102",
+     "role": "action",
+     "method": "POST",
+     "path_draft": "/api/tickets/:id/test-specs/order",
+     "table": "test_specs",
+     "operation_id": "reorderTestSpecs",
+     "auth": "session（会社・層・権限）",
+     "related_entities": [
+      "E-116",
+      "E-052"
+     ],
+     "choke_points": [
+      "C2",
+      "C3"
+     ],
+     "source": [
+      "D-125.17",
+      "D-125.79",
+      "D-125.82",
+      "D-125.83",
+      "D-125.167"
      ]
     }
    ],

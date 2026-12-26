@@ -26,6 +26,7 @@ import { useTakeHelp } from "./take-help";
 import { ThisPcBridge } from "./this-pc-bridge";
 import { useConnectPc } from "./use-connect-pc";
 import { useThisPc } from "./use-this-pc";
+import { useUsage } from "./use-usage";
 import { APP_CHECKING, devTargetOf, lostText, stepsOf, usableOf } from "./usable";
 import "./connect-pc.css";
 
@@ -51,6 +52,13 @@ export function ConnectPc({ from }: { from: string | null }) {
     channel: WEB_ENV.bridgeChannel,
     pairedOtherAccount: s.otherAccount,
   });
+  // 使った量の箱を出すか：全部の行が使える（usable の無い前の答えは 1 台でも生きている）・Bridge を入れられる端末（下絵 v105-ready・v105-phone）
+  const listed = s.devices ?? [];
+  const usage = listed.every((d) => usableOf(d) !== null)
+    ? s.canPair && listed.length > 0 && listed.every((d) => usableOf(d) === "ready")
+    : s.live !== null;
+  // 使った量の値（K-1960）：箱を出す時だけ読む
+  const used = useUsage(s.ready && s.devices !== null && usage);
 
   if (!s.ready)
     return (
@@ -89,10 +97,6 @@ export function ConnectPc({ from }: { from: string | null }) {
   const devices = s.devices ?? [];
   const kind = thisPc.kind;
   const mine = devices.find((d) => d.id === s.thisId) ?? null;
-  // 使った量：全部の行が使える（usable の無い前の答えは 1 台でも生きている）・Bridge を入れられる端末（下絵 v105-ready・v105-phone）
-  const usage = devices.every((d) => usableOf(d) !== null)
-    ? s.canPair && devices.length > 0 && devices.every((d) => usableOf(d) === "ready")
-    : s.live !== null;
   const problemNote =
     s.problem?.kind === "wait" ? (
       <Callout tone="warn" title="少し待ってください">
@@ -161,7 +165,7 @@ export function ConnectPc({ from }: { from: string | null }) {
         renderMore={rowMore.more}
         canPair={s.canPair}
       />
-      {usage ? <Usage /> : null}
+      {usage ? <Usage usage={used.view} failed={used.failed} /> : null}
 
       <PcFoot note={s.note} />
 
