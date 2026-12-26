@@ -1728,6 +1728,17 @@
    ]
   },
   {
+   "method": "POST",
+   "path": "/api/v1/me/invitations/:id/accept",
+   "implementation_path": "apps/api/src/routes/invitations.ts::acceptMyInvitation",
+   "screen_ids_referencing": [
+    "tickets"
+   ],
+   "acts": [
+    "A03"
+   ]
+  },
+  {
    "method": "GET",
    "path": "/api/v1/me/notification-settings",
    "implementation_path": "apps/api/src/routes/notification_settings.ts::getNotificationSettings",
@@ -1935,6 +1946,17 @@
    ],
    "acts": [
     "A94"
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/v1/me/workspaces",
+   "implementation_path": "apps/api/src/routes/tenants.ts::createMyWorkspace",
+   "screen_ids_referencing": [
+    "tickets"
+   ],
+   "acts": [
+    "A01"
    ]
   },
   {
@@ -2882,6 +2904,28 @@
    ],
    "acts": [
     "A117"
+   ]
+  },
+  {
+   "method": "PUT",
+   "path": "/api/v1/scopes/:id/favorite",
+   "implementation_path": "apps/api/src/routes/scopes.ts::setScopeFavorite",
+   "screen_ids_referencing": [
+    "tickets"
+   ],
+   "acts": [
+    "A58"
+   ]
+  },
+  {
+   "method": "DELETE",
+   "path": "/api/v1/scopes/:id/favorite",
+   "implementation_path": "apps/api/src/routes/scopes.ts::unsetScopeFavorite",
+   "screen_ids_referencing": [
+    "tickets"
+   ],
+   "acts": [
+    "A58"
    ]
   },
   {

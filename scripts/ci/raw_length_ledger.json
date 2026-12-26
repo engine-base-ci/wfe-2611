@@ -6787,14 +6787,6 @@
   },
   {
    "file": "apps/web/components/k/shell.css",
-   "selector": ".k-nav-star",
-   "prop": "margin-block",
-   "value": "-3px",
-   "count": 1,
-   "reason": "K-261 の前からある生の値。その画面・部品のチケットがトークンにして台帳から消す"
-  },
-  {
-   "file": "apps/web/components/k/shell.css",
    "selector": ".k-nav-toggle",
    "prop": "height",
    "value": "28px",

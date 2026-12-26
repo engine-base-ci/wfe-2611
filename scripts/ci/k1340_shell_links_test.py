@@ -14,7 +14,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 WEB = ROOT / "apps" / "web"
 K = WEB / "components" / "k"
 # 残してよい素の <a>（k-skip と押せない「準備中」）の数
-FILES = {K / "shell.tsx": 2, K / "ops-shell.tsx": 1, K / "me-sub.tsx": 1,
+FILES = {K / "shell.tsx": 1, K / "ops-shell.tsx": 1, K / "me-sub.tsx": 1,
          WEB / "features" / "F10" / "invite" / "views.tsx": 1, WEB / "features" / "F10" / "account" / "menu.tsx": 0}
 
 

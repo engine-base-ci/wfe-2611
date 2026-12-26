@@ -11,7 +11,18 @@
 import { NavSkel, SkelBar } from "./skeleton";
 import { Menu as M } from "@base-ui/react/menu";
 import Link from "next/link";
-import { Bell, CircleUser, Inbox, LifeBuoy, PanelLeft, PanelRight, Search, X, type LucideIcon } from "lucide-react";
+import {
+  Bell,
+  CircleUser,
+  Inbox,
+  LifeBuoy,
+  PanelLeft,
+  PanelRight,
+  Search,
+  Star,
+  X,
+  type LucideIcon,
+} from "lucide-react";
 import {
   useEffect,
   useRef,
@@ -29,6 +40,7 @@ import { KanameLogo } from "./brand";
 import type { ColorKey } from "./color-of";
 import { GroupMark } from "./color-tag";
 import { useMainScroll } from "./main-scroll";
+import { GroupMenu } from "./group-menu";
 import { EMPTY_NAV, navFor, type NavItem } from "./nav-model";
 import { routeOf } from "./route-of";
 import { ThemeSwitch } from "./theme";
@@ -128,9 +140,8 @@ function BellButton({ notices, onNotices, expanded }: BellProps) {
 
 export interface Crumb {
   label: string;
+  /** 親の行き先。押せない形の親は作らない（K-1910：設定の親は crumb-parents.ts の 2 つ） */
   href?: string;
-  /** その画面がまだ無い段：出すが押せない（href なし・aria-disabled・Tab で止まらない・正本の使えない状態の薄さ・D-145.9） */
-  disabled?: boolean;
 }
 export interface Group {
   code: string;
@@ -139,6 +150,14 @@ export interface Group {
   href: string;
   /** 押しても行き先がまだ効かない（絞り込みができるまでグレーで押せない・D-145.18） */
   pending?: boolean;
+  /** 行の「…」を出す（K-1914）。渡さない外枠には出さない */
+  menu?: boolean;
+  /** このグループにチケットを作る道（書けるグループだけ・K-1914） */
+  createHref?: string;
+  /** 自分のお気に入りに入っているか（K-1918）。渡した外枠だけ「…」にお気に入りを出し、入っている行に印を付ける */
+  favorite?: boolean;
+  /** お気に入りに入れる・外すを押した時（K-1918） */
+  onFavorite?: (next: boolean) => void;
   /** グループの色の鍵（colorOf(グループの参照) の答え・K-1626） */
   tone: ColorKey;
 }
@@ -529,12 +548,7 @@ export function Shell(p: ShellProps) {
       ) : null}
       {p.groups?.length ? (
         <>
-          <div className="k-nav-label k-nav-sec">
-            グループ
-            <Inert className="k-nav-star" label="グループの★（準備中）">
-              ★
-            </Inert>
-          </div>
+          <div className="k-nav-label k-nav-sec">グループ</div>
           {p.groups.map((g) => {
             const body = (
               <>
@@ -542,10 +556,13 @@ export function Shell(p: ShellProps) {
                   {g.code}
                 </GroupMark>
                 <span className="k-nav-label">{g.name}</span>
+                {g.favorite ? (
+                  <Star className="k-nav-fav" size={12} fill="currentColor" role="img" aria-label="お気に入り" />
+                ) : null}
                 {g.count !== undefined ? <span className="k-nav-label k-nav-count">{g.count}</span> : null}
               </>
             );
-            return g.pending ? (
+            const line = g.pending ? (
               <span
                 key={g.href}
                 className="k-nav-item"
@@ -561,6 +578,23 @@ export function Shell(p: ShellProps) {
               <Link key={g.href} className="k-nav-item" data-group={g.name} href={routeOf(g.href)} title={g.name}>
                 {body}
               </Link>
+            );
+            return g.menu ? (
+              <div key={g.href} className="k-nav-grow">
+                {line}
+                <GroupMenu
+                  name={g.name}
+                  group={{
+                    href: g.href,
+                    pending: g.pending,
+                    createHref: g.createHref,
+                    favorite: g.onFavorite ? g.favorite === true : undefined,
+                  }}
+                  onFavorite={g.onFavorite}
+                />
+              </div>
+            ) : (
+              line
             );
           })}
         </>
@@ -623,11 +657,7 @@ export function Shell(p: ShellProps) {
                       ›
                     </span>
                   ) : null}
-                  {c.disabled && i < p.crumbs.length - 1 ? (
-                    <a role="link" aria-disabled="true" tabIndex={-1} title={`${c.label}（準備中）`}>
-                      {c.label}
-                    </a>
-                  ) : c.href && i < p.crumbs.length - 1 ? (
+                  {c.href && i < p.crumbs.length - 1 ? (
                     <Link href={routeOf(c.href)}>{c.label}</Link>
                   ) : (
                     <span aria-current={i === p.crumbs.length - 1 ? "page" : undefined}>{c.label}</span>

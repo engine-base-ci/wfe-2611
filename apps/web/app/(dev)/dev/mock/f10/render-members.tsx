@@ -1,6 +1,7 @@
 "use client";
 // 段 11 の下絵：メンバー（mb-*）とグループの小窓（gr-*）。部品は features/F10/members（値を受け取って描くだけ）。
 //   キャンバス WsPeople・EdMemberMenu・EdGroup・WsInvite。最後に使った日の列の字は仮。キャンバスに無い状態の画面の字は「仮」
+import { WS_CRUMB } from "@/components/k/crumb-parents";
 import type { ReactNode } from "react";
 import { Callout, Confirm, NoAccess } from "@/components/k";
 import { StepUpDialog } from "@/features/F1/security/views";
@@ -233,12 +234,7 @@ export function renderMembers(id: string, theme: Theme): ReactNode | null {
     case "mb-no-access":
     case "f10-nav-member": // K-1566：招待で入ったメンバー（R3）の左のメニュー（同じ外枠・同じ部品）
       return (
-        <Frame
-          theme={theme}
-          viewer="suzu"
-          screen="members"
-          crumbs={[{ label: "ワークスペースの管理" }, { label: "メンバー" }]}
-        >
+        <Frame theme={theme} viewer="suzu" screen="members" crumbs={[WS_CRUMB, { label: "メンバー" }]}>
           <section className="k-root k-page k-me-page k-inv-page" aria-label="メンバー">
             <NoAccess acts={[noop, "/tickets"]} />
           </section>

@@ -3,6 +3,7 @@
 //   第 2 ナビ（「チケットの設定」が今の場所・AdminFrame）・本文（TicketSettings：種別／状態／項目のタブ）。モック /dev/mock/f9/set-* の WsFrame と同じ組み立て。
 //   管理者（R1・R2）だけ：役を読み終えるまでは読み込み中、見られない人は「この画面を見る権限がありません」（E-PAGE-002）で、設定の口は呼ばない。
 //   タブの中身は tab-panels.tsx の登録（K-708・K-709 が足す）。タブと種別は ?tab=・?id= で持ち、離れる前に保存していない変更を確かめる
+import { WS_CRUMB } from "@/components/k/crumb-parents";
 import type { Route } from "next";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useState } from "react";
@@ -18,7 +19,7 @@ import { TicketSettings } from "./views";
 
 const PATH = "/workspace/ticket-settings";
 const ADMIN_ROLES = ["R1", "R2"];
-const CRUMBS = [{ label: "ワークスペースの管理", disabled: true }, { label: "チケットの設定" }];
+const CRUMBS = [WS_CRUMB, { label: "チケットの設定" }];
 
 const hrefOf = (tab: SettingsTabKey, id?: string): string =>
   `${PATH}?tab=${tab}${id ? `&id=${encodeURIComponent(id)}` : ""}`;

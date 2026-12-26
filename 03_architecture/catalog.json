@@ -5,11 +5,11 @@
   "D-128.129"
  ],
  "counts": {
-  "api": 363,
-  "api_built": 321,
+  "api": 367,
+  "api_built": 325,
   "api_only_later_phase": 20,
   "legacy_routes": 16,
-  "db": 171,
+  "db": 172,
   "ui": 30,
   "packages": 13,
   "errors": 541,
@@ -2686,6 +2686,21 @@
    ]
   },
   {
+   "op": "acceptMyInvitation",
+   "method": "POST",
+   "path": "/api/v1/me/invitations/:id/accept",
+   "what": "作成・実行（me）— 招待を受けて参加する（今のアカウントで別のテナントにも）",
+   "flows": [
+    "F2"
+   ],
+   "only_later_phase": false,
+   "tables": [
+    "invitations"
+   ],
+   "status": "作った",
+   "owner_tickets": []
+  },
+  {
    "op": "getNotificationSettings",
    "method": "GET",
    "path": "/api/v1/me/notification-settings",
@@ -3005,6 +3020,21 @@
    "owner_tickets": [
     "K-73"
    ]
+  },
+  {
+   "op": "createMyWorkspace",
+   "method": "POST",
+   "path": "/api/v1/me/workspaces",
+   "what": "作成・実行（me）— アカウントを作る（会社名が空なら本人の名前で個人のテナン",
+   "flows": [
+    "F1"
+   ],
+   "only_later_phase": false,
+   "tables": [
+    "tenants"
+   ],
+   "status": "作った",
+   "owner_tickets": []
   },
   {
    "op": "leaveWorkspace",
@@ -4491,6 +4521,36 @@
     "K-70",
     "K-804"
    ]
+  },
+  {
+   "op": "setScopeFavorite",
+   "method": "PUT",
+   "path": "/api/v1/scopes/:id/favorite",
+   "what": "置き換え（scopes）— 見え方を切り替える（一覧と詳細・カレンダー・ガント）",
+   "flows": [
+    "F7"
+   ],
+   "only_later_phase": false,
+   "tables": [
+    "scopes"
+   ],
+   "status": "作った",
+   "owner_tickets": []
+  },
+  {
+   "op": "unsetScopeFavorite",
+   "method": "DELETE",
+   "path": "/api/v1/scopes/:id/favorite",
+   "what": "削除（scopes）— 見え方を切り替える（一覧と詳細・カレンダー・ガント）",
+   "flows": [
+    "F7"
+   ],
+   "only_later_phase": false,
+   "tables": [
+    "scopes"
+   ],
+   "status": "作った",
+   "owner_tickets": []
   },
   {
    "op": "getScopeOverview",
@@ -7363,6 +7423,14 @@
    "boundary": false
   },
   {
+   "table": "scope_favorites",
+   "class": "internal",
+   "why": "人ごと・グループごとのお気に入りの印（app スキーマ・アプリの役は直に触れない）。関数 app.scope_favorite_set が書き、app.scope_favorite_ids を外枠の口 getShell が読む（K-1918）",
+   "writes": [],
+   "reads": [],
+   "boundary": false
+  },
+  {
    "table": "scope_memberships",
    "class": "skeleton",
    "why": "第1フェーズの口が使う（08_api/endpoints.json）",
@@ -7377,10 +7445,11 @@
    "class": "skeleton",
    "why": "第1フェーズの口が使う（08_api/endpoints.json）",
    "writes": [
-    "F10"
+    "F10",
+    "F7"
    ],
    "reads": [],
-   "boundary": false
+   "boundary": true
   },
   {
    "table": "search_embeddings",
@@ -7578,6 +7647,7 @@
    "class": "skeleton",
    "why": "第1フェーズの口が使う（08_api/endpoints.json）",
    "writes": [
+    "F1",
     "F10"
    ],
    "reads": [

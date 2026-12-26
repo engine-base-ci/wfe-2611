@@ -21236,6 +21236,28 @@ components:
       required:
       - model_key
       x-required-by: hooks
+    MyInvitationAcceptInput:
+      type: object
+      properties: {}
+      additionalProperties: false
+      x-operation: acceptMyInvitation
+    MyWorkspaceCreateInput:
+      type: object
+      properties:
+        name:
+          type: string
+          pattern: '[^ \t\n\r\v\f\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\ufeff]'
+          maxLength: 120
+      additionalProperties: false
+      x-operation: createMyWorkspace
+      required:
+      - name
+      x-required-by: hooks
+    ScopeFavoriteInput:
+      type: object
+      properties: {}
+      additionalProperties: false
+      x-operation: setScopeFavorite
     ScopeOverview:
       type: object
       properties:
@@ -25447,6 +25469,28 @@ components:
         next_ms:
           type: integer
       x-operation: takeEmbeddingQueries
+    MyInvitationAccepted:
+      type: object
+      properties:
+        tenant_id:
+          type: string
+          format: uuid
+        joined:
+          type: boolean
+      x-operation: acceptMyInvitation
+    MyWorkspaceCreated:
+      type: object
+      properties:
+        tenant_id:
+          type: string
+          format: uuid
+      x-operation: createMyWorkspace
+    ScopeFavorite:
+      type: object
+      properties:
+        favorite:
+          type: boolean
+      x-operation: unsetScopeFavorite
     TicketKindRef:
       type: object
       properties:
@@ -40755,6 +40799,110 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /api/v1/me/invitations/{id}/accept:
+    post:
+      operationId: acceptMyInvitation
+      summary: 作成・実行（me）— 招待を受けて参加する（今のアカウントで別のテナントにも）
+      tags:
+      - invitations
+      x-acts:
+      - A03
+      x-screens:
+      - tickets
+      x-choke-points:
+      - C2
+      x-source:
+      - D-026
+      - D-037
+      - D-125.121
+      - D-125.150
+      - D-125.152
+      - D-125.167
+      - D-126.18
+      x-permission: self
+      x-permission-scope: 本人（確かめ済みのログインのメールに届いた、待っている・期限内の招待だけ。合言葉は要らない・D-192.14）
+      x-step-up: false
+      security:
+      - session: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MyInvitationAcceptInput'
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/MyInvitationAccepted'
+                  meta:
+                    type: object
+        '401':
+          description: UNAUTHENTICATED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: FORBIDDEN／E-AUTH-010／MFA_REQUIRED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: E-INV-007
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: VALIDATION_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '410':
+          description: E-INV-003
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: E-PAGE-003
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '413':
+          description: PAYLOAD_TOO_LARGE
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: RATE_LIMITED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /api/v1/me/notification-settings:
     get:
       operationId: getNotificationSettings
@@ -42385,6 +42533,89 @@ paths:
                 $ref: '#/components/schemas/Error'
         '503':
           description: E-PAGE-003
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /api/v1/me/workspaces:
+    post:
+      operationId: createMyWorkspace
+      summary: 作成・実行（me）— アカウントを作る（会社名が空なら本人の名前で個人のテナン
+      tags:
+      - tenants
+      x-acts:
+      - A01
+      x-screens:
+      - tickets
+      x-choke-points:
+      - C2
+      x-source:
+      - D-001
+      - D-001.5
+      - D-002
+      - D-125.135
+      - D-125.167
+      x-permission: self
+      x-permission-scope: ログイン中の本人（名前だけで作る・作った人が管理者・数の上限なし・D-192.15）
+      x-step-up: false
+      security:
+      - session: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MyWorkspaceCreateInput'
+      responses:
+        '201':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/MyWorkspaceCreated'
+                  meta:
+                    type: object
+        '401':
+          description: UNAUTHENTICATED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: FORBIDDEN／E-AUTH-010／MFA_REQUIRED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: CONFLICT
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: VALIDATION_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: E-PAGE-003
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '413':
+          description: PAYLOAD_TOO_LARGE
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: RATE_LIMITED
           content:
             application/json:
               schema:
@@ -50478,6 +50709,177 @@ paths:
                 $ref: '#/components/schemas/Error'
         '429':
           description: RATE_LIMITED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /api/v1/scopes/{id}/favorite:
+    put:
+      operationId: setScopeFavorite
+      summary: 置き換え（scopes）— 見え方を切り替える（一覧と詳細・カレンダー・ガント）
+      tags:
+      - scopes
+      x-acts:
+      - A58
+      x-screens:
+      - tickets
+      x-choke-points:
+      - C2
+      x-source:
+      - D-064
+      - D-068
+      - D-068.9
+      - D-125.13
+      - D-125.167
+      - D-125.49
+      - D-125.64
+      x-permission: read
+      x-permission-scope: そのグループを見られる人（自分の印だけ・D-192.16）
+      x-step-up: false
+      security:
+      - session: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ScopeFavoriteInput'
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/ScopeFavorite'
+                  meta:
+                    type: object
+        '401':
+          description: UNAUTHENTICATED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: FORBIDDEN／E-AUTH-010／MFA_REQUIRED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: VALIDATION_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '413':
+          description: PAYLOAD_TOO_LARGE
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: RATE_LIMITED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: E-PAGE-003
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    delete:
+      operationId: unsetScopeFavorite
+      summary: 削除（scopes）— 見え方を切り替える（一覧と詳細・カレンダー・ガント）
+      tags:
+      - scopes
+      x-acts:
+      - A58
+      x-screens:
+      - tickets
+      x-choke-points:
+      - C2
+      x-source:
+      - D-064
+      - D-068
+      - D-068.9
+      - D-125.13
+      - D-125.167
+      - D-125.49
+      - D-125.64
+      x-permission: read
+      x-permission-scope: そのグループを見られる人（自分の印だけ・D-192.16）
+      x-step-up: false
+      security:
+      - session: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/ScopeFavorite'
+                  meta:
+                    type: object
+        '401':
+          description: UNAUTHENTICATED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: FORBIDDEN／E-AUTH-010／MFA_REQUIRED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: VALIDATION_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: RATE_LIMITED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: E-PAGE-003
           content:
             application/json:
               schema:

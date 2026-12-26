@@ -4,6 +4,7 @@
 //   本番の部品：外枠（f10 の Frame）・設定のカードと行（SettingCard・SettingRow・Pill・RowButton・SettingNote）・確かめ（Confirm）・
 //   空（Empty）・失敗（ErrorState）・読み込み中（LoadingBody）・探す欄（SearchField）・知らせ（useNotify）。動き（口）は持たない。
 //   第 2 ナビは本番の MeSub・WsSub、行・つなぎ方・確かめは本番の部品（features/F10/ai/ai-parts.tsx の GrantRow・HowCard・RevokeDialog・K-1524）
+import { ME_CRUMB, WS_CRUMB } from "@/components/k/crumb-parents";
 import { Bot } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import {
@@ -49,12 +50,7 @@ const noop = () => undefined;
 
 function MeShell({ theme, children, dialog }: { theme: Theme; children: ReactNode; dialog?: ReactNode }) {
   return (
-    <Frame
-      theme={theme}
-      screen="account"
-      crumbs={[{ label: "自分の設定", disabled: true }, { label: "つないだ AI" }]}
-      dialog={dialog}
-    >
+    <Frame theme={theme} screen="account" crumbs={[ME_CRUMB, { label: "つないだ AI" }]} dialog={dialog}>
       <div className="k-me-wrap">
         <MeSub current="ai" />
         {children}
@@ -65,12 +61,7 @@ function MeShell({ theme, children, dialog }: { theme: Theme; children: ReactNod
 
 function WsShell({ theme, children, dialog }: { theme: Theme; children: ReactNode; dialog?: ReactNode }) {
   return (
-    <Frame
-      theme={theme}
-      screen="members"
-      crumbs={[{ label: "ワークスペースの管理" }, { label: "つないだ AI" }]}
-      dialog={dialog}
-    >
+    <Frame theme={theme} screen="members" crumbs={[WS_CRUMB, { label: "つないだ AI" }]} dialog={dialog}>
       <WsHead name="ENGINE BASE" initial="E" />
       <div className="k-me-wrap">
         <WsSub active="ai" enabled={["members", "rules", "log", "ai", "settings"]} />
@@ -152,12 +143,7 @@ export function WsAi({ theme, state = "list" }: WsAiProps) {
   const [target, setTarget] = useState<AiRow | null>(state === "revoke" ? ALL_ROWS[2]! : null);
   if (state === "no-access")
     return (
-      <Frame
-        theme={theme}
-        viewer="suzu"
-        screen="members"
-        crumbs={[{ label: "ワークスペースの管理" }, { label: "つないだ AI" }]}
-      >
+      <Frame theme={theme} viewer="suzu" screen="members" crumbs={[WS_CRUMB, { label: "つないだ AI" }]}>
         <section className="k-root k-page k-me-page k-inv-page" aria-label="つないだ AI">
           <NoAccess acts={[noop, "/tickets"]} />
         </section>

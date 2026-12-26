@@ -62,11 +62,12 @@ by_root as (
 )
 select s.id, s.name, s.ticket_prefix, s.color as color_key,
        has_permission(app.user_id(), 'tickets', s.id, 'edit') as writable,
+       (s.id = any(app.scope_favorite_ids())) as favorite,
        coalesce(r.n, 0) as open_count
   from scopes s
   left join by_root r on r.root_id = s.id
  where s.tenant_id = app.tenant_id() and s.deleted_at is null and s.id = any((select ids from vis)::uuid[])
- order by s.created_at, s.id`;
+ order by (s.id = any(app.scope_favorite_ids())) desc, s.created_at, s.id`;
 
 interface HeadRow extends StateRow, MeRoleRow {
   id: string;
@@ -88,6 +89,8 @@ interface GroupRow {
   /** グループの色の鍵（色を選んでいなければ null・K-1626） */
   color_key: string | null;
   writable: boolean;
+  /** 自分がお気に入りに入れたグループ（K-1918・並びの上に集める） */
+  favorite: boolean;
   open_count: number;
 }
 
@@ -127,6 +130,7 @@ export function createGetShell(appPool: pg.Pool, files?: ShellFiles): (a: HookAr
                 ticket_prefix: g.ticket_prefix,
                 color_key: g.color_key,
                 writable: g.writable,
+                favorite: g.favorite,
                 open_count: g.open_count,
               })),
               pc: { connected: head.pc_live, count: head.pc_count },

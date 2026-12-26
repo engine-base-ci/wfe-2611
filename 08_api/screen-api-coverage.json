@@ -4,7 +4,7 @@
  "frozen_at": "2026-12-11",
  "summary": {
   "total_screens": 34,
-  "total_apis": 363,
+  "total_apis": 367,
   "coverage_rate": 1.0,
   "uncovered_screens": [],
   "static_screens": [
@@ -2759,6 +2759,26 @@
      "role": "action",
      "endpoint": "POST /api/v1/action_runs/:id/result",
      "act": "A104"
+    },
+    {
+     "role": "action",
+     "endpoint": "POST /api/v1/me/invitations/:id/accept",
+     "act": "A03"
+    },
+    {
+     "role": "action",
+     "endpoint": "POST /api/v1/me/workspaces",
+     "act": "A01"
+    },
+    {
+     "role": "action",
+     "endpoint": "PUT /api/v1/scopes/:id/favorite",
+     "act": "A58"
+    },
+    {
+     "role": "action",
+     "endpoint": "DELETE /api/v1/scopes/:id/favorite",
+     "act": "A58"
     }
    ],
    "transitions": [],

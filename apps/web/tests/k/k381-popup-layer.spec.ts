@@ -119,6 +119,9 @@ test('K381-SRC-001 apps/web の Base UI の置き場（Menu・Select の Positio
       "apps/web/features/F4/doc/editor/slash-menu.tsx",
       // v1.0.4：行の左の「⋮⋮」のメニュー（K-1453）も Menu の Positioner を同じ置き場の決まり（className="k-popup-layer"）で持つ
       "apps/web/features/F4/doc/editor/block-handle.tsx",
+      // グレー表示の直し：グループの「…」のメニュー（K-1914）と運営の外枠の自分のメニューも Menu の Positioner を同じ置き場の決まりで持つ
+      "apps/web/components/k/group-menu.tsx",
+      "apps/web/components/k/ops-shell.tsx",
     ].sort(),
   );
   expect(bad, bad.join("\n")).toEqual([]);

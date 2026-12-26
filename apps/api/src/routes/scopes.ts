@@ -7,5 +7,7 @@ export function register(app: Hono<Vars>, deps: ContractDeps): void {
   app.get("/api/v1/scopes", op(deps, "listScopes"));
   app.post("/api/v1/scopes", op(deps, "createScope"));
   app.patch("/api/v1/scopes/:id", op(deps, "updateScope"));
+  app.put("/api/v1/scopes/:id/favorite", op(deps, "setScopeFavorite"));
+  app.delete("/api/v1/scopes/:id/favorite", op(deps, "unsetScopeFavorite"));
   app.get("/api/v1/scopes/:id/overview", op(deps, "getScopeOverview"));
 }

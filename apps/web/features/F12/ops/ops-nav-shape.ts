@@ -22,3 +22,10 @@ export function opsNavShow(caps: readonly string[] | null | undefined): OpsNavKe
   const have = new Set(caps ?? []);
   return ["home", ...ORDER.filter((k) => have.has(OPS_NAV_CAP[k]))];
 }
+
+/** 上の帯の探す欄の行き先（K-1915）：ワークスペースの一覧を字で絞る。空なら絞りを外す */
+export const opsSearchHref = (q: string): string => (q === "" ? "/ops" : `/ops?q=${encodeURIComponent(q)}`);
+
+/** 上の帯の鈴の行き先（K-1915）：問い合わせを見られる人だけ、問い合わせの一覧。見られない・分からないなら無い（押せない形） */
+export const opsBellHref = (show: readonly OpsNavKey[] | undefined): string | undefined =>
+  show?.includes("support") ? "/ops/support" : undefined;

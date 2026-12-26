@@ -982,7 +982,7 @@
      "name": "グループの行",
      "role": "band-title",
      "canvas": ".kn-nav > a.kn-item[title=\"営業\"]",
-     "app": ".k-nav > .k-nav-item[data-group=\"営業\"]",
+     "app": ".k-nav .k-nav-item[data-group=\"営業\"]",
      "props": [
       "height",
       "font-size",

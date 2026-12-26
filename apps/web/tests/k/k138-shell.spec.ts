@@ -355,9 +355,8 @@ test("K138-SH-009 グループ：見出し「グループ」と★（グレー�
   const nav = leftNav(page);
   await expect(nav.locator(".k-nav-sec")).toBeVisible();
   await expect(nav.locator(".k-nav-sec")).toContainText("グループ");
-  const star = nav.locator('.k-nav-sec [aria-disabled="true"]', { hasText: "★" });
-  await expect(star).toBeVisible();
-  expect(await star.evaluate((e) => getComputedStyle(e).opacity)).toBe(DISABLED_OPACITY);
+  // 見出しの横の押せない★は無くした（K-1918：お気に入りはグループごとの「…」から入れる・D-192.16）
+  await expect(nav.locator('.k-nav-sec [aria-disabled="true"]')).toHaveCount(0);
   const groups = nav.locator(".k-nav-item:has(.k-group-mark)");
   await expect(groups).toHaveCount(2);
   await expect(groups.nth(0).locator(".k-nav-label").first()).toHaveText("営業");
@@ -696,8 +695,8 @@ test("K138-SH-025 使えない状態の部品：正本に button-disabled・inpu
     button: Number(DISABLED_OPACITY),
     input: Number(DISABLED_OPACITY),
   });
-  const item = leftNav(page).locator('[aria-disabled="true"]').first();
-  expect(Number(await item.evaluate((e) => getComputedStyle(e).opacity))).toBe(Number(tokens.button));
+  // 左のメニューの「作っていない項目」（押せない形）はグレー表示の直し（K-1910〜K-1918）で無くなった
+  await expect(leftNav(page).locator('[aria-disabled="true"]')).toHaveCount(0);
   // 探す欄は外の箱（role search）だけを薄くする。中の入力欄にも掛けると薄さが重なる（0.55 × 0.55）ので、入力欄は 1 のまま
   // K-471 で /tickets の探す欄は本物（押せる）になった。押せないときだけ外の箱を薄くし、押せるときは薄くしない
   const search = page.getByRole("search");
@@ -877,7 +876,7 @@ test("K138-SH-023 突き合わせの設定：shell-nav・shell-tabs が enrolled
   const bar = nav.find((p) => p.canvas === ".kn-bar" && p.app === ".k-bar");
   expect(bar?.props).toEqual(expect.arrayContaining(["height", "background-color"]));
   const group = nav.find(
-    (p) => p.canvas === '.kn-nav > a.kn-item[title="営業"]' && p.app === '.k-nav > .k-nav-item[data-group="営業"]',
+    (p) => p.canvas === '.kn-nav > a.kn-item[title="営業"]' && p.app === '.k-nav .k-nav-item[data-group="営業"]',
   );
   expect(group?.props).toEqual(expect.arrayContaining(["height", "font-size"]));
 });

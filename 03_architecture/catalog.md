@@ -2,7 +2,7 @@
 
 > 生成物（`python3 scripts/ci/build_catalog.py`）。手で直さない。チケットを切るときは、まずここを探す。使えるなら依存として書き、無いときだけ作る（D-128.125・D-128.129）。
 
-API 363（作った 321・後のフェーズの行為だけ 20）・前の道すじ 16・表 171・画面の部品 30・共通の処理 13・エラー 541・部品 85・設定 49
+API 367（作った 325・後のフェーズの行為だけ 20）・前の道すじ 16・表 172・画面の部品 30・共通の処理 13・エラー 541・部品 85・設定 49
 
 ## 共通の処理
 
@@ -128,8 +128,9 @@ API 363（作った 321・後のフェーズの行為だけ 20）・前の道す
 | `reference_logs` | skeleton |  | F4 |  |
 | `saved_views` | skeleton | F7 |  |  |
 | `schema_migrations` | internal |  |  |  |
+| `scope_favorites` | internal |  |  |  |
 | `scope_memberships` | skeleton | F10 |  |  |
-| `scopes` | skeleton | F10 |  |  |
+| `scopes` | skeleton | F10,F7 |  | ○ |
 | `search_embeddings` | internal |  |  |  |
 | `security_events` | skeleton | F1,F10,F12 |  | ○ |
 | `sessions` | skeleton | F1,F10,F12,F3 |  | ○ |
@@ -139,7 +140,7 @@ API 363（作った 321・後のフェーズの行為だけ 20）・前の道す
 | `target_kinds` | internal |  |  |  |
 | `tenant_distributions` | skeleton | F9 |  |  |
 | `tenant_memberships` | skeleton | F1,F10,F4 |  | ○ |
-| `tenants` | skeleton | F10 | F12 | ○ |
+| `tenants` | skeleton | F1,F10 | F12 | ○ |
 | `terms_consents` | skeleton | F1 |  |  |
 | `terms_versions` | skeleton |  | F1 |  |
 | `test_specs` | skeleton | F4 |  |  |
@@ -190,6 +191,7 @@ API 363（作った 321・後のフェーズの行為だけ 20）・前の道す
 | `setMyPassword` | POST /api/v1/me/password | 作成・実行（me）— パスキーを設定する（パスワードの人は 2 段階認証を設定 | F1 | 作った | K-312 |
 | `changePassword` | PATCH /api/v1/me/password | 更新（me）— パスキーを設定する（パスワードの人は 2 段階認証を設定 | F1 | 作った | K-312 |
 | `getMySecurity` | GET /api/v1/me/security | 取得（me）— 2段階認証を設定する／パスキーを設定する（パスワードの人は 2 段階認証を設定 | F1 | 作った | K-308 |
+| `createMyWorkspace` | POST /api/v1/me/workspaces | 作成・実行（me）— アカウントを作る（会社名が空なら本人の名前で個人のテナン | F1 | 作った |  |
 | `listAiConnections` | GET /api/v1/ai-connections | 取得（ai-connections）— 人を招く（層・権限の束） | F10 | 作った | K-1524 |
 | `revokeAiConnection` | DELETE /api/v1/ai-connections/:id | 削除（ai-connections）— 人を招く（層・権限の束） | F10 | 作った | K-1524 |
 | `listAuditEvents` | GET /api/v1/audit_events | 取得（audit_events）— 会社の記録を新しい順に読む（札・人・チケット・期間で絞る・50 件ずつ。会社全体は管理者・マネージャーは自分のグループの分） | F10 | 作った | K-823 |
@@ -328,6 +330,7 @@ API 363（作った 321・後のフェーズの行為だけ 20）・前の道す
 | `listWorkspacePlans` | GET /api/v1/workspace/plans | 取得（workspace）— プラン・利用量・請求書を見る | F12 | 作った | K-72,K-961 |
 | `getInvitation` | GET /api/v1/auth/invitations/:token | 取得（auth）— 招待を受けて参加する（今のアカウントで別のテナントにも） | F2 | 作った | K-331 |
 | `requestInvitationResend` | POST /api/v1/auth/invitations/:token/resend-request | 作成・実行（auth）— 招待を受けて参加する（今のアカウントで別のテナントにも） | F2 | 作った | K-334 |
+| `acceptMyInvitation` | POST /api/v1/me/invitations/:id/accept | 作成・実行（me）— 招待を受けて参加する（今のアカウントで別のテナントにも） | F2 | 作った |  |
 | `setBridgeBrowser` | POST /api/v1/bridge/browser | 作成・実行（bridge）— 自分の PC をつなぐ | F3 | 作った | K-366 |
 | `claimPairingCode` | POST /api/v1/bridge/claim | 作成・実行（bridge）— 自分の PC をつなぐ | F3 | 作った | K-57 |
 | `reportCredentialCheck` | POST /api/v1/bridge/credentials/:id/check-result | 作成・実行（bridge）— 設定（ログイン情報・API キー・決まった値）を整える | F3 | 作った | K-355 |
@@ -446,6 +449,8 @@ API 363（作った 321・後のフェーズの行為だけ 20）・前の道す
 | `createSavedView` | POST /api/v1/saved_views | 作成・実行（saved_views）— 見え方を切り替える（一覧と詳細・カレンダー・ガント） | F7 | 作った | K-67,K-475 |
 | `updateSavedView` | PATCH /api/v1/saved_views/:id | 更新（saved_views）— 見え方を切り替える（一覧と詳細・カレンダー・ガント） | F7 | 作った | K-476 |
 | `deleteSavedView` | DELETE /api/v1/saved_views/:id | 削除（saved_views）— 見え方を切り替える（一覧と詳細・カレンダー・ガント） | F7 | 作った | K-476 |
+| `setScopeFavorite` | PUT /api/v1/scopes/:id/favorite | 置き換え（scopes）— 見え方を切り替える（一覧と詳細・カレンダー・ガント） | F7 | 作った |  |
+| `unsetScopeFavorite` | DELETE /api/v1/scopes/:id/favorite | 削除（scopes）— 見え方を切り替える（一覧と詳細・カレンダー・ガント） | F7 | 作った |  |
 | `getScopeOverview` | GET /api/v1/scopes/:id/overview | 取得（scopes）— 見え方を切り替える（一覧と詳細・カレンダー・ガント） | F7 | 作った | K-67,K-477 |
 | `search` | GET /api/v1/search | 取得（search）— 探す（チケット・決定・自分の会話・ナレッジのページ）。種類ごとに上位の分だけ。総数・続きは返さない | F7 | 作った | K-468 |
 | `getShell` | GET /api/v1/shell | 取得（shell）— 見え方を切り替える（一覧と詳細・カレンダー・ガント） | F7 | 作った | K-465 |
