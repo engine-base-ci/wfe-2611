@@ -399,4 +399,5 @@ export const MIGRATIONS = [
   "20261226003000_ops_plan_keys.sql",
   "20261226010000_me_email_change_cancel.sql",
   "20261226020000_test_spec_order.sql",
+  "20261226030000_my_usage.sql",
 ] as const;

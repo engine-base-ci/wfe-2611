@@ -1,4 +1,4 @@
-// 生成物（scripts/ci/contract.mjs gen ← 08_api/types.ts ← openapi.yaml）。手で直さない。openapi:72deb2257402ba0a
+// 生成物（scripts/ci/contract.mjs gen ← 08_api/types.ts ← openapi.yaml）。手で直さない。openapi:d773d8395ca41ecd
 export type ApiResponse<T> = { data: T; meta?: { cursor?: string; limit?: number; total?: number } };
 export type ApiError = { error: string; code?: string; message?: string; details?: Array<{ field: string; message: string }>; retry_after_sec?: number };
 
@@ -553,7 +553,7 @@ export type StepUp = { step_up_at?: string; valid_until?: string };
 export type PasswordChanged = { revoked?: number };
 export type PasswordSet = { ok?: boolean };
 export type Me = { member?: Record<string, unknown>; workspaces?: string[]; workspace_name?: string | null };
-export type MyUsage = { five_hour?: Record<string, unknown>; month?: Record<string, unknown>; by_workspace?: string[]; notify_at_percent?: number; on_exhausted?: string };
+export type MyUsage = { five_hour?: Record<string, unknown>; week?: Record<string, unknown>; month?: Record<string, unknown>; by_workspace?: string[]; notify_at_percent?: number; on_exhausted?: string };
 export type SetupTask = { key?: string; label?: string; desc?: string; done?: boolean; href?: string | null; available?: boolean; optional?: boolean; skipped?: boolean };
 export type SetupTasksDismissed = { dismissed?: boolean; skipped?: string[] };
 export type PairingCode = { code?: string; expires_at?: string };

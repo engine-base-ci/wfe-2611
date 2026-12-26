@@ -6,7 +6,7 @@
  ],
  "counts": {
   "api": 372,
-  "api_built": 332,
+  "api_built": 333,
   "api_only_later_phase": 20,
   "legacy_routes": 16,
   "db": 172,
@@ -3035,7 +3035,7 @@
    "tables": [
     "agent_usage_snapshots"
    ],
-   "status": "契約だけ（501）",
+   "status": "作った",
    "owner_tickets": [
     "K-73"
    ]
