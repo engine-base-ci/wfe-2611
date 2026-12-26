@@ -1,14 +1,20 @@
+"use client";
 // 業務の型の画面（K-2008・/ai/work-types）。置き場（運営の全社向け・運営が作った会社向け・会社・グループ・自分）ごとに、型を見る・作る・広げる。
 //   見せるのは欄（いつ使う・確かめること・書式・注意と禁止・使う操作）と説明だけ（D-126.21）。見た目だけ（値は props）。
 //   元の下絵は無い：画面の定義と決定ログ（D-126.4・D-126.6・D-126.9・D-126.21・D-127.11）から起こした案。
+//   三画面（features/V2/detail.tsx の Panes）：左に型の表（置き場の札で絞る・検索）・右に選んだ型の中身（Detail）。表は company-model/list-table.tsx
 import { Building2, Globe, Send, User, Users } from "lucide-react";
 import type { ReactNode } from "react";
-import { Badge, Button, Callout, Dialog, Empty } from "@/components/k";
+import { Badge, Button, Callout, Dialog } from "@/components/k";
 import { ErrorState, PAGE_ERROR, PageBody, PageHeader } from "@/components/k";
-import { RadioGroup, Radio, Row, Section, Select } from "@/components/k";
+import { RadioGroup, Radio, Row, Select } from "@/components/k";
 import { TextArea, TextField, TextLink } from "@/components/k";
 import { type SelectOption } from "@/components/k";
-import { Card, Grid, Item, KV, List, Note, Stack, Steps, Text } from "@/features/V2/parts";
+import { RowLead, RowTitle, optionsOf } from "@/features/V2/ai-staff/rows";
+import { ListTable, type ListColumn } from "@/features/V2/company-model/list-table";
+import { type ListFilter, type ListSearch } from "@/features/V2/company-model/list-table";
+import { Detail, DetailSection, Facts, Panes } from "@/features/V2/detail";
+import { Card, Item, KV, List, Note, Stack, Steps, Text } from "@/features/V2/parts";
 
 export type TypePlace = "ops-all" | "ops-company" | "company" | "group" | "mine";
 
@@ -53,9 +59,18 @@ export interface TypeFields {
   ops: readonly string[];
 }
 
+/** 開いた型（右の中身）：読むだけ・直せる人には「欄を直す」 */
+export interface WorkTypeOpen {
+  /** 一覧のどの行か */
+  id: string;
+  name: string;
+  desc: string;
+  placeLabel: string;
+  fields: TypeFields;
+  edit: "none" | "fields";
+}
+
 export type WorkTypeDialog =
-  /** 型を開いた（読むだけ・直せる人には「欄を直す」） */
-  | { kind: "detail"; name: string; desc: string; placeLabel: string; fields: TypeFields; edit: "none" | "fields" }
   /** 型を作る ①：どこから作るか */
   | {
       kind: "create";
@@ -84,6 +99,13 @@ export interface WorkTypesViewProps {
   aiName: string;
   groups: readonly WorkTypeGroup[];
   requests: readonly SpreadRequest[];
+  /** 開いた型（右の中身）。無ければ「行を選ぶと…」 */
+  open?: WorkTypeOpen;
+  /** 1023 以下でどちらを出すか（一覧 → 行を押すと中身） */
+  mview: "list" | "detail";
+  /** 選んだ行を押して中身を開く先・中身から一覧へ戻る先（1023 以下） */
+  openHref: string;
+  backHref: string;
   dialog?: WorkTypeDialog;
   failed?: boolean;
   onRetry?: () => void;
@@ -100,34 +122,44 @@ const PLACE_ICON: Record<TypePlace, ReactNode> = {
   mine: <User size={16} aria-hidden="true" />,
 };
 
-function TypeCard({ t }: { t: WorkTypeCard }) {
-  return (
-    <Card
-      title={t.name}
-      acts={
-        t.opsMade ? (
-          <Badge>運営が作成</Badge>
-        ) : t.asked ? (
-          <Badge tone="progress">{`${t.asked}に申請中`}</Badge>
-        ) : undefined
-      }
-    >
-      <Stack gap="sm">
-        <Text>{t.desc}</Text>
-        <Note>{`使える人：${t.usedBy}`}</Note>
-        <Row>
-          <Button variant="outlined" size="sm">
-            開く
-          </Button>
-          {t.canSpread && !t.asked ? (
-            <Button variant="ghost" size="sm" icon={<Send size={14} aria-hidden="true" />}>
-              広げる
-            </Button>
-          ) : null}
-        </Row>
-      </Stack>
-    </Card>
-  );
+/** 札で絞る時の、置き場の短い名前 */
+const PLACE_SHORT: Record<TypePlace, string> = {
+  mine: "自分",
+  group: "グループ",
+  company: "会社",
+  "ops-company": "運営（自社向け）",
+  "ops-all": "はじめから",
+};
+
+type TypeRow = WorkTypeCard & { place: TypePlace; placeTitle: string };
+const rowsOf = (groups: readonly WorkTypeGroup[]): TypeRow[] =>
+  groups.flatMap((g) => g.types.map((t) => ({ ...t, place: g.place, placeTitle: g.title })));
+
+const TYPE_SEARCH: ListSearch<TypeRow> = {
+  label: "型の名前・説明で探す",
+  text: (r) => `${r.name} ${r.desc} ${r.usedBy} ${r.placeTitle}`,
+};
+const TYPE_FILTER: ListFilter<TypeRow> = {
+  label: "置き場",
+  options: optionsOf([
+    PLACE_SHORT.mine,
+    PLACE_SHORT.group,
+    PLACE_SHORT.company,
+    PLACE_SHORT["ops-company"],
+    PLACE_SHORT["ops-all"],
+  ]),
+  of: (r) => PLACE_SHORT[r.place],
+};
+
+/** 行の右の印と操作：運営が作成・申請中・広げる */
+function RowSide({ t }: { t: TypeRow }) {
+  if (t.opsMade) return <Badge>運営が作成</Badge>;
+  if (t.asked) return <Badge tone="progress">{`${t.asked}に申請中`}</Badge>;
+  return t.canSpread ? (
+    <Button variant="ghost" size="sm" icon={<Send size={14} aria-hidden="true" />}>
+      広げる
+    </Button>
+  ) : null;
 }
 
 function FieldsRead({ f }: { f: TypeFields }) {
@@ -164,32 +196,6 @@ function FieldsEdit({ f }: { f: TypeFields }) {
 
 function DialogView({ d }: { d: WorkTypeDialog }) {
   switch (d.kind) {
-    case "detail":
-      return (
-        <Dialog
-          open
-          title={d.name}
-          subtitle={d.placeLabel}
-          actions={
-            <>
-              <Button variant="outlined">閉じる</Button>
-              {d.edit === "fields" ? <Button>欄を直す</Button> : null}
-            </>
-          }
-        >
-          <Stack>
-            <Text>{d.desc}</Text>
-            <FieldsRead f={d.fields} />
-            {d.edit === "none" ? (
-              <Callout title="この型の欄は直せません">
-                会社に合わせたいことは
-                <TextLink href="/ai/rules">ルール</TextLink>
-                に書くと、この型の上に重なって効きます
-              </Callout>
-            ) : null}
-          </Stack>
-        </Dialog>
-      );
     case "create":
       return (
         <Dialog
@@ -276,73 +282,143 @@ function DialogView({ d }: { d: WorkTypeDialog }) {
   }
 }
 
-export function WorkTypesView({ aiName, groups, requests, dialog, failed = false, onRetry }: WorkTypesViewProps) {
+/** 左の一覧：広げたいの申請（確かめる人にだけ）と、型の表 */
+function TypeList({ p }: { p: WorkTypesViewProps }) {
+  const picked = p.open?.id;
+  const cols: readonly ListColumn<TypeRow>[] = [
+    {
+      key: "name",
+      header: "型",
+      cell: (r) => <RowTitle {...(r.id === picked ? { href: p.openHref } : {})}>{r.name}</RowTitle>,
+    },
+    {
+      key: "place",
+      header: "置き場",
+      cell: (r) => <RowLead icon={PLACE_ICON[r.place]}>{PLACE_SHORT[r.place]}</RowLead>,
+    },
+    { key: "desc", header: "説明", wrap: true, cell: (r) => r.desc },
+    { key: "usedBy", header: "使える人", cell: (r) => r.usedBy },
+    { key: "side", header: "印・操作", cell: (r) => <RowSide t={r} /> },
+  ];
+  const noneOfOurs = p.groups.every((g) => g.place === "ops-all" || g.types.length === 0);
   return (
-    <PageBody labelledBy="work-types-title">
+    <div className="k-v2d-pane-top k-v2air-wide">
+      {p.requests.length > 0 ? (
+        <Card title={`広げたいの申請 ${p.requests.length} 件`} tone="warning">
+          <List label="広げたいの申請">
+            {p.requests.map((r) => (
+              <Item
+                key={r.id}
+                lead={<Send size={16} aria-hidden="true" />}
+                title={r.text}
+                note={`理由：${r.reason}`}
+                side={
+                  <Row>
+                    <Button variant="outlined" size="sm">
+                      中身を見る
+                    </Button>
+                    <Button size="sm">OK する</Button>
+                    <Button variant="ghost" size="sm">
+                      断る
+                    </Button>
+                  </Row>
+                }
+              />
+            ))}
+          </List>
+        </Card>
+      ) : null}
+      {noneOfOurs ? (
+        <Note>{`会社・グループ・自分の型はまだありません。「型を作る」から、${p.aiName}と話して作れます。`}</Note>
+      ) : null}
+      <ListTable
+        label="業務の型"
+        columns={cols}
+        rows={rowsOf(p.groups)}
+        rowKey={(r) => r.id}
+        filter={TYPE_FILTER}
+        search={TYPE_SEARCH}
+        {...(picked ? { openKey: picked } : {})}
+      />
+    </div>
+  );
+}
+
+/** 右：開いた型。何の型か → 何をする所か → 置き場と直せる人 → 欄（5 つ）。押す物は下の端に残る */
+function TypeDetail({ o, groups }: { o: WorkTypeOpen; groups: readonly WorkTypeGroup[] }) {
+  const group = groups.find((g) => g.types.some((t) => t.id === o.id));
+  const row = group?.types.find((t) => t.id === o.id);
+  return (
+    <Detail
+      tags={[
+        { label: group ? PLACE_SHORT[group.place] : "型", tone: "neutral" },
+        o.edit === "fields" ? { label: "欄を直せる", tone: "success" } : { label: "読むだけ", tone: "neutral" },
+      ]}
+      title={o.name}
+      ask={
+        o.edit === "fields"
+          ? "欄を読んで、変えたい所があれば「欄を直す」を押します"
+          : "この型の欄は直せません。会社に合わせたいことはルールに書くと、この型の上に重なって効きます"
+      }
+      acts={
+        <Row>
+          {o.edit === "fields" ? <Button>欄を直す</Button> : <TextLink href="/ai/rules">ルールに書く</TextLink>}
+          {row?.canSpread && !row.asked ? (
+            <Button variant="outlined" icon={<Send size={14} aria-hidden="true" />}>
+              広げる
+            </Button>
+          ) : null}
+        </Row>
+      }
+    >
+      <DetailSection title="この型について">
+        <Text>{o.desc}</Text>
+        <Facts
+          items={[
+            { k: "置き場", v: o.placeLabel },
+            { k: "使える人", v: row?.usedBy ?? "—" },
+            { k: "作る人・直せる人", v: group?.note ?? "—" },
+          ]}
+        />
+      </DetailSection>
+      <DetailSection title="欄">
+        <FieldsRead f={o.fields} />
+      </DetailSection>
+      {o.edit === "none" ? (
+        <Callout title="この型の欄は直せません">
+          会社に合わせたいことは
+          <TextLink href="/ai/rules">ルール</TextLink>
+          に書くと、この型の上に重なって効きます
+        </Callout>
+      ) : null}
+    </Detail>
+  );
+}
+
+export function WorkTypesView(p: WorkTypesViewProps) {
+  const failed = p.failed ?? false;
+  return (
+    <PageBody labelledBy="work-types-title" fixed>
       <PageHeader
         id="work-types-title"
         title="業務の型"
-        sub={`仕事のやり方を型にして、${aiName}に使わせる。チケットを作るときに選ぶ`}
+        sub={`仕事のやり方の型を探して開く・作る・広げる。${p.aiName}がチケットの仕事で使います`}
         actions={failed ? undefined : <Button>＋ 型を作る</Button>}
       />
       {failed ? (
-        <ErrorState code={PAGE_ERROR.loadFailed} acts={[onRetry ?? idle]} />
+        <ErrorState code={PAGE_ERROR.loadFailed} acts={[p.onRetry ?? idle]} />
       ) : (
-        <Stack gap="lg">
-          {requests.length > 0 ? (
-            <Card title={`広げたいの申請 ${requests.length} 件`} tone="warning">
-              <List label="広げたいの申請">
-                {requests.map((r) => (
-                  <Item
-                    key={r.id}
-                    lead={<Send size={16} aria-hidden="true" />}
-                    title={r.text}
-                    note={`理由：${r.reason}`}
-                    side={
-                      <Row>
-                        <Button variant="outlined" size="sm">
-                          中身を見る
-                        </Button>
-                        <Button size="sm">OK する</Button>
-                        <Button variant="ghost" size="sm">
-                          断る
-                        </Button>
-                      </Row>
-                    }
-                  />
-                ))}
-              </List>
-            </Card>
-          ) : null}
-          {groups.map((g) => (
-            <Section
-              key={g.place}
-              title={
-                <>
-                  {PLACE_ICON[g.place]} {`${g.title} ${g.types.length}`}
-                </>
-              }
-              label={g.title}
-            >
-              <Stack gap="sm">
-                <Note>{g.note}</Note>
-                {g.types.length === 0 ? (
-                  <Empty title="型はまだありません">
-                    {g.place === "mine" ? `「型を作る」から、${aiName}と話して作れます` : null}
-                  </Empty>
-                ) : (
-                  <Grid cols={3}>
-                    {g.types.map((t) => (
-                      <TypeCard key={t.id} t={t} />
-                    ))}
-                  </Grid>
-                )}
-              </Stack>
-            </Section>
-          ))}
-        </Stack>
+        <Panes
+          label="業務の型"
+          mview={p.mview}
+          back={p.backHref}
+          list={<TypeList p={p} />}
+          detail={
+            p.open ? <TypeDetail o={p.open} groups={p.groups} /> : <Note>行を選ぶと、ここに型の中身が出ます。</Note>
+          }
+        />
       )}
-      {dialog ? <DialogView d={dialog} /> : null}
+      {p.dialog ? <DialogView d={p.dialog} /> : null}
     </PageBody>
   );
 }

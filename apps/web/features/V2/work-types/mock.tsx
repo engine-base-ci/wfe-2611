@@ -11,18 +11,18 @@ export const SCREEN: V2Screen = {
   states: [
     {
       key: "default",
-      label: "管理者が見た形：置き場ごとの型の並び・広げたいの申請 1 件",
+      label: "管理者が見た形：型の表（置き場の札で絞る・検索）と、選んだ型の中身・広げたいの申請 1 件",
       render: () => <WorkTypesView {...WORK_TYPES} />,
     },
     {
       key: "detail",
-      label: "型を開いた小窓：欄と説明だけ（直せる人には「欄を直す」）",
-      render: () => <WorkTypesView {...WORK_TYPES} dialog={DETAIL_GROUP} />,
+      label: "型を開いた形（右の中身・スマホ幅は中身だけ）：欄と説明だけ（直せる人には「欄を直す」）",
+      render: () => <WorkTypesView {...WORK_TYPES} open={DETAIL_GROUP} mview="detail" />,
     },
     {
       key: "detail-ops",
-      label: "はじめから使える型を開いた小窓：欄は直せない（ルールを重ねる）",
-      render: () => <WorkTypesView {...WORK_TYPES} dialog={DETAIL_OPS} />,
+      label: "はじめから使える型を開いた形（右の中身）：欄は直せない（ルールを重ねる）",
+      render: () => <WorkTypesView {...WORK_TYPES} open={DETAIL_OPS} mview="detail" />,
     },
     {
       key: "create",

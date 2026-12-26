@@ -1,7 +1,8 @@
 // 担当業務 の下絵（K-2007）：状態の並び
 import type { V2Screen } from "@/features/V2/types";
 import { DUTIES_ALL, DUTIES_EMPTY, DUTIES_GROUPS } from "./sample";
-import { DUTIES_SCOPES, DUTIES_SOLO, DUTIES_STOPPED } from "./sample";
+import { DUTIES_OPEN, DUTIES_SCOPES, DUTIES_SOLO } from "./sample";
+import { DUTIES_STOPPED } from "./sample";
 import { DUTIES_TEST } from "./sample";
 import { DutiesView } from "./views";
 
@@ -12,12 +13,12 @@ export const SCREEN: V2Screen = {
   states: [
     {
       key: "default",
-      label: "全部：グループごとの並びと、選んだ 1 件の中身（保存する）",
+      label: "全部：担当業務の表（絞り込みと検索）と、選んだ 1 件の中身（保存する）",
       render: () => <DutiesView {...DUTIES_ALL} />,
     },
     {
       key: "groups",
-      label: "グループごと：列＝グループ。札を動かして引き継ぐ",
+      label: "グループごと：カンバン（列＝グループ）。札を動かして引き継ぐ",
       render: () => <DutiesView {...DUTIES_GROUPS} />,
     },
     {
@@ -40,6 +41,11 @@ export const SCREEN: V2Screen = {
       key: "stopped",
       label: "AI が止まっている：上に知らせの帯",
       render: () => <DutiesView {...DUTIES_STOPPED} />,
+    },
+    {
+      key: "open",
+      label: "スマホ幅：行を押して中身を開いた所",
+      render: () => <DutiesView {...DUTIES_OPEN} />,
     },
   ],
 };

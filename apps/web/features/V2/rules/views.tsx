@@ -1,13 +1,17 @@
+"use client";
 // ルールの画面（K-2008・/ai/rules）。置き場（会社・グループ・自分）ごとに、自分のAIが必ず守ることを書く。
 //   見た目だけ（値は props）。元の下絵は無い：画面の定義と決定ログ（D-126.12・D-127.11・D-152.1・D-152.4・D-152.10）から起こした案。
+//   ルールの並びはチケットの一覧と同じ表（company-model/list-table.tsx・検索つき。置き場が 2 つ以上なら札で絞る）。置ける数は進みの棒（parts の Meter）
 import { Lock, Pencil, ShieldCheck } from "lucide-react";
-import type { ReactNode } from "react";
 import { Badge, Button, Callout, ColorTag, Dialog } from "@/components/k";
 import { Empty, ErrorState, PAGE_ERROR, PageBody } from "@/components/k";
-import { PageHeader, Section, Select, Tabs, TextArea } from "@/components/k";
+import { PageHeader, Select, Tabs, TextArea } from "@/components/k";
 import { TextField, TextLink, type ColorKey } from "@/components/k";
 import { type SelectOption } from "@/components/k";
-import { Bar, Item, List, Note, Stack } from "@/features/V2/parts";
+import { RowLead, optionsOf } from "@/features/V2/ai-staff/rows";
+import { ListTable, type ListColumn } from "@/features/V2/company-model/list-table";
+import { type ListFilter, type ListSearch } from "@/features/V2/company-model/list-table";
+import { Meter, Note, Stack } from "@/features/V2/parts";
 
 export interface RuleRow {
   id: string;
@@ -71,46 +75,87 @@ export interface RulesViewProps {
 
 const idle = (): void => undefined;
 
-function ShelfBlock({ s }: { s: RuleShelf }) {
-  const title: ReactNode = s.tone ? <ColorTag color={s.tone}>{s.name}</ColorTag> : s.name;
+type RuleLine = RuleRow & { shelf: RuleShelf };
+
+const RULE_COLS: readonly ListColumn<RuleLine>[] = [
+  {
+    key: "title",
+    header: "ルール",
+    wrap: true,
+    cell: (r) => <RowLead icon={<ShieldCheck size={16} aria-hidden="true" />}>{r.title}</RowLead>,
+  },
+  { key: "detail", header: "補足（いつ・なぜ）", wrap: true, cell: (r) => r.detail ?? "—" },
+  {
+    key: "shelf",
+    header: "置き場",
+    cell: (r) => (r.shelf.tone ? <ColorTag color={r.shelf.tone}>{r.shelf.name}</ColorTag> : r.shelf.name),
+  },
+  { key: "by", header: "書いた人 ・ 直した日", cell: (r) => r.by },
+  {
+    key: "act",
+    header: "操作",
+    cell: (r) =>
+      r.shelf.canEdit ? (
+        <Button variant="ghost" size="sm" icon={<Pencil size={14} aria-hidden="true" />}>
+          直す
+        </Button>
+      ) : (
+        <Badge>
+          <Lock size={12} aria-hidden="true" /> 読むだけ
+        </Badge>
+      ),
+  },
+];
+
+const RULE_SEARCH: ListSearch<RuleLine> = {
+  label: "ルール・書いた人で探す",
+  text: (r) => `${r.title} ${r.detail ?? ""} ${r.by} ${r.shelf.name}`,
+};
+
+/** 置き場ごとの 1 行：だれに効くか・だれが直せるか・置ける数（進みの棒） */
+function ShelfMeter({ s }: { s: RuleShelf }) {
   return (
-    <Section title={title} label={`${s.name}のルール`}>
-      <Stack gap="sm">
-        <Bar
-          left={<Note>{`効く相手：${s.appliesTo} ・ 直せる人：${s.editor}`}</Note>}
-          right={
-            <Badge tone={s.rules.length >= s.cap ? "warning" : "neutral"}>{`${s.rules.length} / ${s.cap} 件`}</Badge>
-          }
+    <Meter
+      label={`${s.name}：効く相手 ${s.appliesTo} ・ 直せる人 ${s.editor}`}
+      value={s.rules.length}
+      max={s.cap}
+      text={`${s.rules.length} / ${s.cap} 件`}
+      {...(s.rules.length >= s.cap ? { tone: "warning" as const } : {})}
+    />
+  );
+}
+
+/** タブの中身：置き場の 1 行ずつ → ルールの表（検索・置き場が 2 つ以上なら札で絞る） */
+function TabPanel({ t }: { t: RuleTab }) {
+  const rows: RuleLine[] = t.shelves.flatMap((s) => s.rules.map((r) => ({ ...r, shelf: s })));
+  const filter: ListFilter<RuleLine> = {
+    label: "置き場",
+    options: optionsOf(t.shelves.map((s) => s.name)),
+    of: (r) => r.shelf.name,
+  };
+  const canEdit = t.shelves.some((s) => s.canEdit);
+  return (
+    <Stack>
+      {t.shelves.map((s) => (
+        <ShelfMeter key={s.key} s={s} />
+      ))}
+      {rows.length === 0 ? (
+        <Empty title="ルールはまだありません">
+          {canEdit
+            ? "「ルールを書く」から 1 行で書けます"
+            : `${t.shelves.map((s) => s.editor).join("・")}が書くと、ここに出ます`}
+        </Empty>
+      ) : (
+        <ListTable
+          label={`${t.label}のルール`}
+          columns={RULE_COLS}
+          rows={rows}
+          rowKey={(r) => r.id}
+          {...(t.shelves.length > 1 ? { filter } : {})}
+          search={RULE_SEARCH}
         />
-        {s.rules.length === 0 ? (
-          <Empty title="ルールはまだありません">
-            {s.canEdit ? "「ルールを書く」から 1 行で書けます" : `${s.editor}が書くと、ここに出ます`}
-          </Empty>
-        ) : (
-          <List label={`${s.name}のルールの並び`}>
-            {s.rules.map((r) => (
-              <Item
-                key={r.id}
-                lead={<ShieldCheck size={16} aria-hidden="true" />}
-                title={r.title}
-                note={r.detail ? `${r.detail} ・ ${r.by}` : r.by}
-                side={
-                  s.canEdit ? (
-                    <Button variant="ghost" size="sm" icon={<Pencil size={14} aria-hidden="true" />}>
-                      直す
-                    </Button>
-                  ) : (
-                    <Badge>
-                      <Lock size={12} aria-hidden="true" /> 読むだけ
-                    </Badge>
-                  )
-                }
-              />
-            ))}
-          </List>
-        )}
-      </Stack>
-    </Section>
+      )}
+    </Stack>
   );
 }
 
@@ -161,7 +206,7 @@ export function RulesView({ tabs, tab, canWrite, draft, onTab, failed = false, o
       <PageHeader
         id="rules-title"
         title="ルール"
-        sub="自分のAIが仕事のたびに読んで、必ず守ること。会社・グループ・自分の置き場に書く"
+        sub="自分のAIが仕事のたびに読んで必ず守ることを、探す・書く・直す。置き場は 会社・グループ・自分"
         actions={canWrite && !failed ? <Button>＋ ルールを書く</Button> : undefined}
       />
       {failed ? (
@@ -175,13 +220,7 @@ export function RulesView({ tabs, tab, canWrite, draft, onTab, failed = false, o
             items={tabs.map((t) => ({
               value: t.key,
               label: `${t.label} ${t.shelves.reduce((n, s) => n + s.rules.length, 0)}`,
-              panel: (
-                <Stack gap="lg">
-                  {t.shelves.map((s) => (
-                    <ShelfBlock key={s.key} s={s} />
-                  ))}
-                </Stack>
-              ),
+              panel: <TabPanel t={t} />,
             }))}
           />
           <Note>

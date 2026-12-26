@@ -1,5 +1,6 @@
 // 業務の型の仮の値（K-2008）。顧客 ENGINE BASE・見ている人は 高本 聖斗（管理者）／佐藤 花子（営業のマネージャー）／鈴木 一郎（メンバー・営業）。
-import type { TypeFields, WorkTypeCard, WorkTypeDialog, WorkTypeGroup, WorkTypesViewProps } from "./views";
+import type { TypeFields, WorkTypeCard, WorkTypeDialog, WorkTypeGroup } from "./views";
+import type { WorkTypeOpen, WorkTypesViewProps } from "./views";
 
 const OPS_ALL: readonly WorkTypeCard[] = [
   {
@@ -91,8 +92,47 @@ const TAKA_MINE: readonly WorkTypeCard[] = [
   },
 ];
 
+const THANKS: TypeFields = {
+  when: "商談のチケットが「商談済み」になったとき",
+  check: "相手の名前と会社名が控えと同じ・次の一手（日付つき）が 1 つ入っている・金額を書いていない",
+  format: "件名は「本日のお礼（ENGINE BASE 担当の名前）」・本文は 300 字まで",
+  caution: "値引きや納期を約束しない。送る前に人の承認を取る",
+  ops: ["ブラウザで操作する"],
+};
+
+const INVOICE: TypeFields = {
+  when: "請求のチケットを作ったとき",
+  check: "宛名・金額・締めの日・振込先が台帳と同じ",
+  format: "請求書のひな形（1 枚・税込と税抜を両方書く）",
+  caution: "承認の前に送らない。金額を丸めない",
+  ops: ["ブラウザで操作する"],
+};
+
+export const DETAIL_GROUP: WorkTypeOpen = {
+  id: "g1",
+  name: "商談の後のお礼メール",
+  desc: "商談の控えから、お礼と次の一手を書いたメールの下書きを作る",
+  placeLabel: "グループ：営業 ・ 作った人 佐藤 花子",
+  fields: THANKS,
+  edit: "fields",
+};
+
+export const DETAIL_OPS: WorkTypeOpen = {
+  id: "o1",
+  name: "請求書を作る",
+  desc: "締めた月の分を集めて請求書を作り、送る前に承認を求める",
+  placeLabel: "はじめから使える型（運営が用意）",
+  fields: INVOICE,
+  edit: "none",
+};
+
+/** 一覧と中身の行き来（1023 以下：行を押すと中身・「一覧へ」で戻る） */
+const NAV = { mview: "list", openHref: "?state=detail", backHref: "?state=default" } as const;
+
 /** 管理者（高本 聖斗）が見た形：会社に広げたいの申請が 1 件届いている */
 export const WORK_TYPES: WorkTypesViewProps = {
+  ...NAV,
+  open: DETAIL_GROUP,
   aiName: "高本AI",
   groups: groupsOf(TAKA_MINE, "高本AI"),
   requests: [
@@ -106,6 +146,8 @@ export const WORK_TYPES: WorkTypesViewProps = {
 
 /** メンバー（鈴木 一郎・営業）が見た形：申請は届かない。自分の型を 1 つ営業に申請している */
 export const WORK_TYPES_MEMBER: WorkTypesViewProps = {
+  ...NAV,
+  open: { ...DETAIL_GROUP, edit: "none" },
   aiName: "鈴木AI",
   groups: groupsOf(
     [
@@ -131,43 +173,11 @@ export const WORK_TYPES_MEMBER: WorkTypesViewProps = {
 
 /** 会社・グループ・自分の型がまだ無い（はじめから使える型だけ） */
 export const WORK_TYPES_EMPTY: WorkTypesViewProps = {
+  ...NAV,
+  open: DETAIL_OPS,
   aiName: "高本AI",
   groups: groupsOf([], "高本AI").map((g) => (g.place === "ops-all" ? g : { ...g, types: [] })),
   requests: [],
-};
-
-const THANKS: TypeFields = {
-  when: "商談のチケットが「商談済み」になったとき",
-  check: "相手の名前と会社名が控えと同じ・次の一手（日付つき）が 1 つ入っている・金額を書いていない",
-  format: "件名は「本日のお礼（ENGINE BASE 担当の名前）」・本文は 300 字まで",
-  caution: "値引きや納期を約束しない。送る前に人の承認を取る",
-  ops: ["ブラウザで操作する"],
-};
-
-const INVOICE: TypeFields = {
-  when: "請求のチケットを作ったとき",
-  check: "宛名・金額・締めの日・振込先が台帳と同じ",
-  format: "請求書のひな形（1 枚・税込と税抜を両方書く）",
-  caution: "承認の前に送らない。金額を丸めない",
-  ops: ["ブラウザで操作する"],
-};
-
-export const DETAIL_GROUP: WorkTypeDialog = {
-  kind: "detail",
-  name: "商談の後のお礼メール",
-  desc: "商談の控えから、お礼と次の一手を書いたメールの下書きを作る",
-  placeLabel: "グループ：営業 ・ 作った人 佐藤 花子",
-  fields: THANKS,
-  edit: "fields",
-};
-
-export const DETAIL_OPS: WorkTypeDialog = {
-  kind: "detail",
-  name: "請求書を作る",
-  desc: "締めた月の分を集めて請求書を作り、送る前に承認を求める",
-  placeLabel: "はじめから使える型（運営が用意）",
-  fields: INVOICE,
-  edit: "none",
 };
 
 const PLACES = [

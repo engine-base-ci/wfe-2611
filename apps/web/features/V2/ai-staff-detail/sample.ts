@@ -1,7 +1,17 @@
 // AI社員の1体（/ai-staff/:id）の仮の値（K-2006）。ワークスペースは ENGINE BASE・見ている人は 高本 聖斗・1 体は 経理社員
-import type { AiStaffDeleteViewProps, AiStaffDetailViewProps } from "./views";
+import type { AiStaffDeleteViewProps, AiStaffDetailViewProps, StaffPick } from "./views";
+
+/** 左の一覧：ワークスペースの AI社員 3 体（/ai-staff の一覧と同じ並び） */
+const STAFF: readonly StaffPick[] = [
+  { id: "sales", name: "営業社員", state: { label: "止まっている（覚え直し待ち）", tone: "warning" } },
+  { id: "accounting", name: "経理社員", state: { label: "稼働中", tone: "success" } },
+  { id: "support", name: "CS社員", state: { label: "稼働中", tone: "success" } },
+];
 
 export const AI_STAFF_DETAIL: AiStaffDetailViewProps = {
+  staff: STAFF,
+  id: "accounting",
+  ask: "請求書の作成と入金の照合を受け持っています。担当業務と個人ルールを直せます（定義は運営が配った物で、直せません）",
   name: "経理社員",
   source: "運営が配布",
   state: { label: "稼働中", tone: "success" },
@@ -30,10 +40,12 @@ export const AI_STAFF_DETAIL: AiStaffDetailViewProps = {
     "ログイン情報は預かり先の番号だけを使う",
   ],
   trail: [
-    { time: "06:42", text: "承認待ちへ（高本AI が確認）" },
-    { time: "06:38", text: "差し戻し 2 回目 → 期日を直した" },
-    { time: "06:35", text: "差し戻し 1 回目 → 税込に直した" },
-    { time: "06:31", text: "入金 2 件を台帳に書いた" },
+    { at: "06:31", who: "経理社員", what: "入金 2 件を台帳に書いた" },
+    { at: "06:33", who: "高本AI", what: "差し戻し 1 回目：税込に", mark: "back" },
+    { at: "06:35", who: "経理社員", what: "税込に直した" },
+    { at: "06:36", who: "高本AI", what: "差し戻し 2 回目：期日", mark: "back" },
+    { at: "06:38", who: "経理社員", what: "期日を直した" },
+    { at: "06:42", who: "高本AI", what: "確認して承認待ちへ", mark: "wait" },
   ],
   trailTotal: 12,
   means: [
@@ -125,6 +137,8 @@ export const AI_STAFF_DETAIL: AiStaffDetailViewProps = {
 };
 
 export const AI_STAFF_DELETE: AiStaffDeleteViewProps = {
+  staff: STAFF,
+  id: "accounting",
   name: "経理社員",
   source: "運営が配布",
   total: 42,

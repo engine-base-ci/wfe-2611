@@ -193,9 +193,19 @@ const SOLO_GROUPS: readonly DutyGroup[] = [
   },
 ];
 
-const BASE: DutiesViewProps = { summary: "AI社員 3 体 ・ 7 業務", groups: GROUPS, view: "all", detail: DETAIL };
+const BASE: DutiesViewProps = {
+  summary: "AI社員がやる仕事を決めます。行を選んで、やること・いつ・効く範囲を直します ・ AI社員 3 体 ・ 7 業務",
+  groups: GROUPS,
+  view: "all",
+  detail: DETAIL,
+  mview: "list",
+  openHref: "?state=open",
+  backHref: "?state=default",
+};
 
 export const DUTIES_ALL: DutiesViewProps = BASE;
+/** スマホ幅：行を押して中身を開いた所 */
+export const DUTIES_OPEN: DutiesViewProps = { ...BASE, mview: "detail" };
 export const DUTIES_GROUPS: DutiesViewProps = { ...BASE, view: "groups" };
 export const DUTIES_SCOPES: DutiesViewProps = { ...BASE, view: "scopes" };
 export const DUTIES_TEST: DutiesViewProps = {
@@ -205,7 +215,7 @@ export const DUTIES_TEST: DutiesViewProps = {
   test: TEST,
 };
 export const DUTIES_SOLO: DutiesViewProps = {
-  summary: "AI社員 3 体 ・ 5 業務 ・ グループが無いので、効く範囲は 会社 か 個人",
+  summary: "AI社員がやる仕事を決めます ・ AI社員 3 体 ・ 5 業務 ・ グループが無いので、効く範囲は 会社 か 個人",
   groups: SOLO_GROUPS,
   view: "all",
   solo: true,
