@@ -101,7 +101,8 @@ test.describe("K-1935 プランを足す", () => {
     const add = btn(page, "プランを足す");
     await expect(add).toBeEnabled();
     await expect(add).not.toHaveAttribute("aria-disabled", "true");
-    await expect(page.locator('[title="まだ使えません"]')).toHaveCount(0);
+    // 頁の中身（main）を見る。上の帯の鈴は、問い合わせを持たない運営の人には押せない形のまま
+    await expect(page.locator('#k-main [title="まだ使えません"]')).toHaveCount(0);
     await add.click();
     await expect(dialog(page)).toBeVisible();
     await expect(dialog(page).getByRole("combobox", { name: /^元にするプラン/ })).toContainText("無料");

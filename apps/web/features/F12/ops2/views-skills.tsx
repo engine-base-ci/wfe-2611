@@ -256,13 +256,7 @@ export function OperationVersionDialog({
 }) {
   const close = onClose ?? (() => undefined);
   return (
-    <Dialog
-      open
-      onOpenChange={(o) => !o && close()}
-      size="connect"
-      title={`「${operation.title}」の版`}
-      actions={<Button onClick={close}>閉じる</Button>}
-    >
+    <Dialog open onOpenChange={(o) => !o && close()} size="connect" title={`「${operation.title}」の版`}>
       <div className="k-op-form">
         <Card title={operation.aside.split(" ・ ")[0] ?? operation.aside} aside="いまの版">
           <p>{operation.body}</p>

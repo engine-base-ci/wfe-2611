@@ -55,7 +55,7 @@ test.describe("K-1931 入金を記録（1 社の画面）", () => {
     const links = page.getByRole("link", { name: "入金を記録", exact: true });
     await expect(links).toHaveCount(1);
     await expect(links.first()).toHaveAttribute("href", `/ops/billing?month=2026-10&pay=${unpaid.id}`);
-    await expect(page.locator('[title="まだ使えません"]')).toHaveCount(0);
+    await expect(page.locator('#k-main [title="まだ使えません"]')).toHaveCount(0);
   });
 });
 
@@ -69,7 +69,10 @@ test.describe("K-1931 入金を記録（請求の画面の側）", () => {
     const m = await mockBills(page);
     await signInOps(page, local(baseURL), `/ops/billing${q}`);
     await expect(page.locator(".k-page-head h1")).toHaveText("請求");
-    await expect(page.getByRole("row").filter({ hasText: MINATO.workspace.name })).toBeVisible();
+    // 小窓が開いている間、後ろの表は読み上げから外れる（role で探すと当たらない）ので、外れた行も数える
+    await expect(
+      page.getByRole("row", { includeHidden: true }).filter({ hasText: MINATO.workspace.name }),
+    ).toBeVisible();
     return m;
   }
 

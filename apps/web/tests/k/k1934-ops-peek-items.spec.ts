@@ -93,7 +93,7 @@ test.describe("K-1934 開く（見るだけ）", () => {
       await expect(openBtn(page, label)).toBeEnabled();
       await expect(openBtn(page, label)).not.toHaveAttribute("aria-disabled", "true");
     }
-    await expect(page.locator('[title="まだ使えません"]')).toHaveCount(0);
+    await expect(page.locator('#k-main [title="まだ使えません"]')).toHaveCount(0);
     expect(m.calls).toEqual([]);
   });
 

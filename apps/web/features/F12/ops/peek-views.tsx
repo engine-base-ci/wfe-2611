@@ -65,7 +65,7 @@ function Refused({ state }: { state: PeekReadState }) {
 const PEEK_LIST_SAMPLE: readonly PeekRowView[] = [
   { id: "t1", title: "MN-41 請求書の送付先を変えて送る", sub: "承認待ち ・ 湊 さくら ・ 11/02" },
   { id: "t2", title: "MN-40 10 月分の経費をまとめる", sub: "作業中 ・ 湊 航 ・ 11/01" },
-  { id: "t3", title: "MN-38 取引先の一覧を直す", sub: "未着手 ・ 南 恵 ・ 10/30" },
+  { id: "t3", title: "MN-38 請求先の一覧を直す", sub: "未着手 ・ 南 恵 ・ 10/30" },
   { id: "t4", title: "MN-35 月次の報告を出す", sub: "完了 ・ 湊 さくら ・ 10/28" },
 ];
 
