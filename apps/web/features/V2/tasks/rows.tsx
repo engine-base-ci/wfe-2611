@@ -1,13 +1,13 @@
 "use client";
-// タスクの行・群・選んだ 1 件の中身・三画面の箱・自分のAIの箱（K-2001）。タスク /tasks と今日 /today が同じ物を使う（写しを作らない）。
-//   1 件の中身の枠・三画面の箱は features/V2/detail.tsx（目標・ふりかえり・仮説も同じ物を使う）
+// タスクの画面の型と、小さい共通の部品（押す物の並び・自分のAIの箱・行の並び）（K-2001）。
+//   一覧（チケットの一覧と同じ表）は list.tsx・選んだ 1 件の中身は detail.tsx・カンバンは features/V2/kanban.tsx・1 件の中身の枠と三画面の箱は features/V2/detail.tsx
 import type { ReactNode } from "react";
 import { Bot, ChevronDown, FileText, Mail, Megaphone } from "lucide-react";
-import { Badge, Button, Checkbox, Prose, Row } from "@/components/k";
+import { Avatar, Badge, Button, Checkbox, Row } from "@/components/k";
 import { TextLink, type BadgeTone, type ButtonVariant } from "@/components/k";
-import { Detail, DetailSection, Facts, Lanes, Paper } from "@/features/V2/detail";
 import { type StepData, type TagData } from "@/features/V2/detail";
-import { Card, Item, List, Note, Stack, Text } from "@/features/V2/parts";
+import { type KanbanLaneData } from "@/features/V2/kanban";
+import { Card, Item, List, Text } from "@/features/V2/parts";
 import "./tasks.css";
 
 export type { TagData } from "@/features/V2/detail";
@@ -18,29 +18,42 @@ export interface ActData {
   variant: ButtonVariant;
   href?: string;
 }
+/** 一覧の列（鍵と見出しの字）。群ごとに出す列を変えられる（自分の分は担当を出さない・AI社員の分は担当を出す） */
+export type TaskColKey = "number" | "title" | "stage" | "owner" | "due" | "time" | "act";
+export interface TaskColData {
+  key: TaskColKey;
+  label: string;
+}
 /** タスクの 1 行 */
 export interface TaskRowData {
   id: string;
+  /** チケットの番号（例「EG-131」） */
+  number?: string;
   title: string;
   /** 親・子・分けていない 1 件 */
   level: "parent" | "child" | "single";
-  /** 行の頭の印（承認待ちの種類）。無ければ 親＝開く印・AI社員＝顔・人＝終わりの印 */
+  /** 行の頭の印（承認待ちの種類）。無ければ AI社員＝顔・人＝終わりの印 */
   icon?: "mail" | "invoice" | "post";
   /** 親の子の進み（例「0/3」） */
   progress?: string;
   done?: boolean;
-  /** AI社員の分は担当の名前を出し、終わりの印を出さない */
+  /** 状態（会社の状態の一覧の 1 つ・色のタグで出す） */
+  stage?: KanbanLaneData;
+  /** 担当・作った人の名前（自分の分の群では列を出さない） */
   owner?: string;
+  /** AI社員の分（頭の印が顔になり、終わりの印を出さない） */
+  ai?: boolean;
   tag?: TagData;
   due?: string;
   /** 見込みの時間か、実際にかかった時間 */
   time?: string;
-  /** 行の下の小さい字（次の一手・行き先がない理由 など） */
+  /** 行の下の小さい字（次の一手・行き先がない理由 など。行の並び TaskRows だけが出す） */
   note?: string;
   /** いま右に開いている 1 件 */
   selected?: boolean;
-  /** 狭い幅で、行を押して中身を開く先 */
+  /** 行を押して中身を開く先 */
   href?: string;
+  /** danger＝期限切れ・行き先がない */
   tone?: "danger" | "warning";
   /** 行の中の操作（送る・目標を選ぶ・引き継ぐ など） */
   acts?: readonly ActData[];
@@ -50,29 +63,43 @@ export interface TaskGroupData {
   title: string;
   count: number;
   rows: readonly TaskRowData[];
+  /** 出す列（無ければ 番号・題名・状態・期限・見込み） */
+  cols?: readonly TaskColData[];
   link?: { label: string; href: string };
 }
 /** 動きの 1 つ（いつ・誰が・何を） */
 export type TaskLogData = StepData;
+/** 名前と値の 1 組。状態は色のタグ・人は丸つき・期限切れは赤で出す */
+export interface TaskFactData {
+  k: string;
+  v: string;
+  stage?: KanbanLaneData;
+  /** 人の名前（丸を付ける） */
+  person?: string;
+  late?: boolean;
+}
 /** 選んだ 1 件の中身 */
 export interface TaskDetailData {
-  /** 種類と状態（例「タスク · 今日」）。tags が無い時はこれを札にして出す */
-  kicker: string;
-  /** 題名の上の札（種類・状態・期限） */
-  tags?: readonly TagData[];
+  number?: string;
+  /** 題名の上の札（種類・期限 など） */
+  tags: readonly TagData[];
   title: string;
   /** 何を決めるか・次の一手（題名のすぐ下の 1 行） */
   ask?: string;
-  /** 送る中身（承認待ちの文面） */
-  body?: string;
-  /** 送る中身の題（例「送る文面」） */
-  bodyTitle?: string;
-  /** 自分のAIのひとこと */
-  aiNote?: string;
-  sub?: { title: string; rows: readonly TaskRowData[]; acts: readonly ActData[] };
   /** 名前と値の並びの題（例「宛先と期限」） */
   factsTitle?: string;
-  facts: readonly { k: string; v: string }[];
+  facts: readonly TaskFactData[];
+  /** つながる目標と、その進み */
+  goal?: { title: string; value: number; max: number; text: string; note?: string };
+  /** 見込みと実績の時間（value＝実績・max＝見込み。単位は分） */
+  time?: { value: number; max: number; text: string };
+  /** 送る中身（承認待ちの文面）と、その頭（宛先・件名） */
+  body?: string;
+  bodyTitle?: string;
+  mail?: { to: string; subject: string };
+  /** 自分のAIの確認メモ */
+  aiNote?: string;
+  sub?: { title: string; rows: readonly TaskRowData[]; cols: readonly TaskColData[]; acts: readonly ActData[] };
   acts: readonly ActData[];
   /** いま誰の番か */
   now?: string;
@@ -132,13 +159,14 @@ export function AiBox({
 
 const ROW_ICONS = { mail: Mail, invoice: FileText, post: Megaphone } as const;
 
-function rowLead(r: TaskRowData) {
+/** 行の頭の印：承認待ちの種類・AI社員の顔・ほかの人の丸・自分の分は終わりの印 */
+export function RowLead({ r }: { r: TaskRowData }) {
   if (r.icon) {
     const Icon = ROW_ICONS[r.icon];
     return <Icon aria-hidden="true" size={16} />;
   }
-  if (r.level === "parent") return <ChevronDown aria-hidden="true" size={16} />;
-  if (r.owner) return <Bot aria-hidden="true" size={16} />;
+  if (r.ai) return <Bot aria-hidden="true" size={16} />;
+  if (r.owner) return <Avatar id={r.owner} name={r.owner} size="sm" />;
   return <Checkbox aria-label={`${r.title} を終わりにする`} defaultChecked={r.done ?? false} />;
 }
 
@@ -148,14 +176,14 @@ function dueTone(r: TaskRowData): BadgeTone {
   return r.due === "今日" ? "progress" : "neutral";
 }
 
-/** タスクの行の並び（親の下に子・人と AI社員が同じ並び）。行は 印・題名（太字）・下に短い札・右に期限と見込み */
+/** 行の並び（引き継げる仕事・行き先のないタスク）。行は 印・題名（太字）・下に短い札と補足・右に期限と見込みと操作 */
 export function TaskRows({ label, rows }: { label: string; rows: readonly TaskRowData[] }) {
   return (
     <List label={label}>
       {rows.map((r) => (
         <Item
           key={r.id}
-          lead={rowLead(r)}
+          lead={r.level === "parent" ? <ChevronDown aria-hidden="true" size={16} /> : <RowLead r={r} />}
           current={r.selected ?? false}
           {...(r.tone ? { tone: r.tone } : {})}
           title={
@@ -183,54 +211,5 @@ export function TaskRows({ label, rows }: { label: string; rows: readonly TaskRo
         />
       ))}
     </List>
-  );
-}
-
-/** まとまりごとの行（承認待ち・今日のタスク・AI社員が進めている・完了 など）。見出しの行の右端に、その群の行き先 */
-export function TaskGroups({ groups }: { groups: readonly TaskGroupData[] }) {
-  return (
-    <Stack gap="lg">
-      {groups.map((g) => (
-        <section key={g.key} className="k-v2task-group" aria-label={g.title}>
-          <div className="k-v2task-ghead">
-            <h2 className="k-v2task-gtitle">
-              {g.title}
-              <Badge>{g.count}</Badge>
-            </h2>
-            {g.link ? <TextLink href={g.link.href}>{g.link.label}</TextLink> : null}
-          </div>
-          {g.rows.length > 0 ? <TaskRows label={g.title} rows={g.rows} /> : <Note>いまは 0 件です。</Note>}
-        </section>
-      ))}
-    </Stack>
-  );
-}
-
-/** 選んだ 1 件：何の件か（札・題名）→ 何を決めるか → 中身（名前と値・文面・自分のAIのメモ・子タスク）→ この件の動き。押す物は下の端に残る */
-export function TaskDetail({ aiName, d }: { aiName: string; d: TaskDetailData }) {
-  const tags: readonly TagData[] =
-    d.tags ?? d.kicker.split(" · ").map((label) => ({ label, tone: "neutral" as const }));
-  return (
-    <Detail tags={tags} title={d.title} {...(d.ask ? { ask: d.ask } : {})} acts={<Acts acts={d.acts} />}>
-      <DetailSection title={d.factsTitle ?? "この件について"}>
-        <Facts items={d.facts} />
-      </DetailSection>
-      {d.body ? (
-        <DetailSection title={d.bodyTitle ?? "送る文面"}>
-          <Paper>
-            <Prose>{d.body}</Prose>
-          </Paper>
-        </DetailSection>
-      ) : null}
-      {d.aiNote ? <AiBox name={`${aiName}の確認メモ`}>{d.aiNote}</AiBox> : null}
-      {d.sub ? (
-        <DetailSection title={d.sub.title} acts={<Acts acts={d.sub.acts} size="sm" />}>
-          <TaskRows label={d.sub.title} rows={d.sub.rows} />
-        </DetailSection>
-      ) : null}
-      <DetailSection title="この件の動き" acts={d.now ? <Badge tone="progress">{`いま：${d.now}`}</Badge> : null}>
-        <Lanes label="この件の動き" log={d.log} />
-      </DetailSection>
-    </Detail>
   );
 }

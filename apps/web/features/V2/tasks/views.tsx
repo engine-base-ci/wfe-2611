@@ -1,57 +1,43 @@
 "use client";
-// タスク /tasks の見た目だけの部品（K-2001）。入力は props だけ（口を呼ばない）。仮の値は sample.ts。
-//   タスクの行・群・1 件の中身・三画面の箱・自分のAIの箱は rows.tsx（今日 /today も同じ物を使う・写しを作らない）
-import { ListTodo } from "lucide-react";
-import { Dialog, Tabs, Badge, Button, Checkbox, Callout } from "@/components/k";
-import { Empty, NoAccess, PageBody, PageHeader } from "@/components/k";
-import { Radio, RadioGroup, Row, Section, Select, Table } from "@/components/k";
+// タスク /tasks の見た目だけの部品（K-2001）。入力は props だけ（口を呼ばない）。仮の値は sample.ts・sample-day.ts。
+//   前の「今日」の画面はここにまとめた（申し送り・朝の計画・朝の候補・夕方の整理・承認待ちの群は一覧の中・day.tsx）。
+//   動かない段：見出し（タスクと補足の行）・道しるべ・知らせ・見え方の切り替え（リスト／カンバン／ガント）。その下だけが流れる（PageBody fixed・k-fixed）。
+//   リスト：三画面（左に一覧・中央に選んだ 1 件・列ごとに別々に流れる・1023 以下は一覧 → 行を押すと中身 →「一覧へ」）
+//   カンバン：状態の一覧から列を描く（features/V2/kanban.tsx）／ガント：チケットのガントと同じ部品（features/F7/gantt の GanttChart）
+import { useState } from "react";
+import { Button, Callout, Dialog, PageBody, PageHeader } from "@/components/k";
+import { Radio, RadioGroup, Select, Tabs } from "@/components/k";
 import { TextArea, TextField, TextLink } from "@/components/k";
-import { type Column } from "@/components/k";
-import { Bar, Board, Card, Grid, Note, Stack, Stat } from "@/features/V2/parts";
+import { GanttChart, type GanttRow } from "@/features/F7/gantt/views";
+import { type GanttScale, type LegendStage } from "@/features/F7/gantt/views";
 import { Panes } from "@/features/V2/detail";
-import { Acts, AiBox, TaskDetail, TaskGroups, TaskRows } from "./rows";
-import { type ActData, type AiSayData, type TagData } from "./rows";
-import { type TaskDetailData, type TaskGroupData } from "./rows";
-import { type TaskRowData } from "./rows";
+import { Kanban, type KanbanCardData, type KanbanLaneData } from "@/features/V2/kanban";
+import { Bar, Note, Stack } from "@/features/V2/parts";
+import { DayEvening, DayHead, DayTop, type TaskDayParts } from "./day";
+import { TaskDetail } from "./detail";
+import { TaskGroups, type TaskDayData } from "./list";
+import { TITLE_ID, TasksNav, type TasksNavData } from "./nav";
+import { AiBox } from "./rows";
+import { type AiSayData, type TaskDetailData } from "./rows";
+import { type TaskGroupData } from "./rows";
 import "./tasks.css";
 
-export type { ActData, AiSayData, TagData } from "./rows";
-export type { TaskDetailData, TaskGroupData, TaskLogData } from "./rows";
-export type { TaskRowData } from "./rows";
-
-// ---- タスクの画面 ----
-
-export type TasksViewKey = "list" | "board" | "calendar" | "gantt";
-export interface KCardData {
-  id: string;
-  title: string;
-  meta: string;
-  kind?: "ai" | "meeting" | "free" | "done";
-  tag?: TagData;
-  link?: { label: string; href: string };
+export type TasksViewKey = "list" | "board" | "gantt";
+/** カンバンの中身：列になる状態の一覧（会社の設定の並び）と、カード */
+export interface TasksBoardData {
+  lanes: readonly KanbanLaneData[];
+  cards: readonly KanbanCardData[];
+  note: string;
 }
-export interface KColumnData {
-  key: string;
-  title: string;
-  cards: readonly KCardData[];
-}
-export interface GanttRowData {
-  id: string;
-  title: string;
-  meta: string;
-  level: "parent" | "child" | "single";
-  /** 棒の始まりの升（1〜7）と長さ（1〜7） */
-  from: 1 | 2 | 3 | 4 | 5 | 6 | 7;
-  len: 1 | 2 | 3 | 4 | 5 | 6 | 7;
-  bar: string;
-  kind?: "ai" | "meeting";
-}
-/** 上の小さい道しるべ：詰まっている・引き継げる仕事・行き先のないタスク の件数 */
-export interface TasksNavData {
-  current: "all" | "blocked" | "pool" | "orphan";
-  blocked: number;
-  pool: number;
-  orphan: number;
+/** ガントの中身（チケットのガントの部品にそのまま渡す） */
+export interface TasksGanttData {
+  rows: readonly GanttRow[];
+  stages: readonly LegendStage[];
+  range: { start: Date; end: Date };
+  today: Date;
+  /** 期限なしの件数 */
+  noDateCount: number;
+  summary: string;
 }
 export interface TaskAddData {
   title: string;
@@ -75,91 +61,30 @@ export interface TasksViewProps {
   aiName: string;
   nav: TasksNavData;
   view: TasksViewKey;
+  /** day＝日中に片づける／morning＝朝に候補から決める／evening＝夕方に残りを整理する */
+  mode: "day" | "morning" | "evening";
+  /** いつの分を出すか（今日のほか、日を選べる） */
+  day: TaskDayData;
+  onDay?: (ymd: string | null) => void;
+  /** 一日の流れで一覧に足す物（申し送り・朝の計画・昨日の会話・見込みと使える時間・夕方） */
+  parts: TaskDayParts;
   groups: readonly TaskGroupData[];
   detail?: TaskDetailData;
-  board: { note: string; columns: readonly KColumnData[] };
-  calendar: {
-    stats: readonly { label: string; value: string }[];
-    days: readonly KColumnData[];
-    note: string;
-  };
-  gantt: { days: readonly { label: string; today?: boolean }[]; rows: readonly GanttRowData[]; note: string };
+  board: TasksBoardData;
+  gantt: TasksGanttData;
+  /** 1023 以下でどちらを出すか（一覧 → 行を押すと中身）。広い幅は両方出る */
+  mview: "list" | "detail";
+  /** 選んだ行を押して中身を開く先・中身から一覧へ戻る先（1023 以下） */
+  openHref: string;
+  backHref: string;
+  /** 前の「今日」の画面から来た時の知らせ（今日はタスクにまとめた） */
+  moved?: string;
   /** AI が止まっている時の知らせ（人の分はそのまま進められる） */
   stopped?: { text: string; link: { label: string; href: string } };
   /** 終わりにした直後の知らせと、自分のAIが出す次の案 */
   finished?: { text: string; ai: AiSayData };
   add?: TaskAddData;
   handover?: TaskHandoverData;
-}
-
-const TITLE_ID = "tasks-title";
-
-function TasksNav({ nav }: { nav: TasksNavData }) {
-  const items = [
-    { key: "all", label: "一覧", href: "/tasks" },
-    { key: "blocked", label: `詰まっている ${nav.blocked}`, href: "/tasks?show=blocked" },
-    { key: "pool", label: `引き継げる仕事 ${nav.pool}`, href: "/tasks?show=pool" },
-    { key: "orphan", label: `行き先のないタスク ${nav.orphan}`, href: "/tasks?show=orphan" },
-  ] as const;
-  return (
-    <nav aria-label="タスクの見方">
-      <Row>
-        {items.map((i) => (
-          <TextLink key={i.key} href={i.href} aria-current={i.key === nav.current ? "page" : undefined}>
-            {i.label}
-          </TextLink>
-        ))}
-      </Row>
-    </nav>
-  );
-}
-
-function KCard({ c }: { c: KCardData }) {
-  return (
-    <div className="k-v2task-kcard" data-kind={c.kind}>
-      <span>{c.title}</span>
-      <span className="k-v2task-meta">{c.meta}</span>
-      {c.tag ? <Badge tone={c.tag.tone}>{c.tag.label}</Badge> : null}
-      {c.link ? <TextLink href={c.link.href}>{c.link.label}</TextLink> : null}
-    </div>
-  );
-}
-
-function boardColumns(cols: readonly KColumnData[], count: boolean) {
-  return cols.map((c) => ({
-    key: c.key,
-    title: c.title,
-    ...(count ? { count: c.cards.length } : {}),
-    children: c.cards.map((k) => <KCard key={k.id} c={k} />),
-  }));
-}
-
-function Gantt({ g }: { g: TasksViewProps["gantt"] }) {
-  return (
-    <div className="k-v2task-gantt" role="group" aria-label="ガント" tabIndex={0}>
-      <div className="k-v2task-gantt-in">
-        <div className="k-v2task-grow" data-head="true">
-          <span>タスク</span>
-          {g.days.map((d) => (
-            <span key={d.label} className="k-v2task-gday" data-today={d.today ? "true" : undefined}>
-              {d.label}
-            </span>
-          ))}
-        </div>
-        {g.rows.map((r) => (
-          <div key={r.id} className="k-v2task-grow">
-            <span className="k-v2task-gname" data-level={r.level}>
-              <span>{r.title}</span>
-              <span className="k-v2task-meta">{r.meta}</span>
-            </span>
-            <span className="k-v2task-gbar" data-from={r.from} data-len={r.len} data-kind={r.kind}>
-              {r.bar}
-            </span>
-          </div>
-        ))}
-      </div>
-    </div>
-  );
 }
 
 function AddDialog({ aiName, a }: { aiName: string; a: TaskAddData }) {
@@ -226,17 +151,66 @@ function HandoverDialog({ h }: { h: TaskHandoverData }) {
   );
 }
 
-/** タスクの一覧（リスト／カンバン／カレンダー／ガント）。小窓（足す・引き継いでもらう）は開いた形を props で渡す */
-export function TasksView(p: TasksViewProps) {
-  const list = (
-    <Panes
-      label="タスク"
-      list={<TaskGroups groups={p.groups} />}
-      detail={p.detail ? <TaskDetail aiName={p.aiName} d={p.detail} /> : <Note>行を選ぶと、ここに中身が出ます。</Note>}
+/** 見出しの右の押す物：日中＝足す／朝＝今日を確定する／夕方＝1 件ずつ・案どおりに整理する */
+function headActions(mode: TasksViewProps["mode"], aiName: string) {
+  if (mode === "morning") return <Button>今日を確定する</Button>;
+  if (mode === "evening")
+    return (
+      <>
+        <Button variant="outlined">1 件ずつ</Button>
+        <Button>{`${aiName}の案どおりに整理する`}</Button>
+      </>
+    );
+  return <Button variant="outlined">足す</Button>;
+}
+
+/** 選んだ行に、行を押して中身を開く先を付ける */
+function withOpen(groups: readonly TaskGroupData[], href: string): TaskGroupData[] {
+  return groups.map((g) => ({ ...g, rows: g.rows.map((r) => (r.selected ? { ...r, href } : r)) }));
+}
+
+/** ガント：チケットのガントと同じ部品。目盛り（日・週・月）はその場で替えられる */
+function GanttPanel({ g }: { g: TasksGanttData }) {
+  const [scale, setScale] = useState<GanttScale>("day");
+  return (
+    <GanttChart
+      rows={g.rows}
+      stages={g.stages}
+      scale={scale}
+      onScale={setScale}
+      range={g.range}
+      today={g.today}
+      groupBy="親子"
+      noDateCount={g.noDateCount}
+      summary={g.summary}
     />
   );
+}
+
+/** タスク（リスト／カンバン／ガント）。小窓（足す・引き継いでもらう）は開いた形を props で渡す */
+export function TasksView(p: TasksViewProps) {
+  const list = (
+    <div className="k-fixed">
+      <Panes
+        label="タスク"
+        mview={p.mview}
+        back={p.backHref}
+        head={<DayHead aiName={p.aiName} day={p.day} parts={p.parts} {...(p.onDay ? { onDay: p.onDay } : {})} />}
+        list={
+          <>
+            <DayTop parts={p.parts} />
+            <TaskGroups groups={withOpen(p.groups, p.openHref)} />
+            {p.parts.evening ? <DayEvening evening={p.parts.evening} /> : null}
+          </>
+        }
+        detail={
+          p.detail ? <TaskDetail aiName={p.aiName} d={p.detail} /> : <Note>行を選ぶと、ここに中身が出ます。</Note>
+        }
+      />
+    </div>
+  );
   const board = (
-    <Stack>
+    <div className="k-fixed k-v2task-panel">
       <Bar
         left={
           <>
@@ -249,40 +223,29 @@ export function TasksView(p: TasksViewProps) {
             </Button>
           </>
         }
+        right={<Note>{p.board.note}</Note>}
       />
-      <Board label="カンバン" columns={boardColumns(p.board.columns, true)} />
-      <Note>{p.board.note}</Note>
-    </Stack>
-  );
-  const calendar = (
-    <Stack>
-      <Grid cols={4}>
-        {p.calendar.stats.map((s) => (
-          <Card key={s.label} label={s.label}>
-            <Stat label={s.label} value={s.value} />
-          </Card>
-        ))}
-      </Grid>
-      <Board label="今週の時間割" columns={boardColumns(p.calendar.days, false)} />
-      <Note>{p.calendar.note}</Note>
-    </Stack>
+      <Kanban label="カンバン" lanes={p.board.lanes} cards={p.board.cards} />
+    </div>
   );
   const gantt = (
-    <Stack>
-      <Gantt g={p.gantt} />
-      <Note>{p.gantt.note}</Note>
-    </Stack>
+    <div className="k-fixed k-v2task-panel">
+      <div className="k-fixed-scroll k-v2task-gantt">
+        <GanttPanel g={p.gantt} />
+      </div>
+    </div>
   );
   return (
-    <PageBody labelledBy={TITLE_ID}>
+    <PageBody labelledBy={TITLE_ID} fixed>
       <PageHeader
         id={TITLE_ID}
         title="タスク"
         sub="人と AI社員の分を同じ一覧で片づけます。どのタスクも目標に紐づきます"
-        actions={<Button variant="outlined">足す</Button>}
+        actions={headActions(p.mode, p.aiName)}
       />
-      <Stack>
+      <div className="k-v2task-top">
         <TasksNav nav={p.nav} />
+        {p.moved ? <Callout title="「今日」はタスクにまとめました">{p.moved}</Callout> : null}
         {p.stopped ? (
           <Callout tone="warn" title="AI は止まっています">
             {p.stopped.text} <TextLink href={p.stopped.link.href}>{p.stopped.link.label}</TextLink>
@@ -301,186 +264,20 @@ export function TasksView(p: TasksViewProps) {
             </AiBox>
           </>
         ) : null}
+      </div>
+      <div className="k-fixed k-v2task-views">
         <Tabs
           label="見え方"
           defaultValue={p.view}
           items={[
             { value: "list", label: "リスト", panel: list },
             { value: "board", label: "カンバン", panel: board },
-            { value: "calendar", label: "カレンダー", panel: calendar },
             { value: "gantt", label: "ガント", panel: gantt },
           ]}
         />
-      </Stack>
+      </div>
       {p.add ? <AddDialog aiName={p.aiName} a={p.add} /> : null}
       {p.handover ? <HandoverDialog h={p.handover} /> : null}
-    </PageBody>
-  );
-}
-
-// ---- 詰まっている ----
-
-export interface BlockedRowData {
-  id: string;
-  title: string;
-  owner: string;
-  reason: TagData;
-  detail: string;
-  since: string;
-  acts: readonly ActData[];
-}
-export interface TasksBlockedViewProps {
-  aiName: string;
-  nav: TasksNavData;
-  rows: readonly BlockedRowData[];
-  ai: AiSayData;
-}
-
-/** 詰まっている：理由と、理由ごとの一手 */
-export function TasksBlockedView(p: TasksBlockedViewProps) {
-  const columns: Column<BlockedRowData>[] = [
-    {
-      key: "title",
-      header: "やること",
-      cell: (r) => (
-        <Stack gap="sm">
-          <span>{r.title}</span>
-          <span className="k-v2task-meta">{r.owner}</span>
-        </Stack>
-      ),
-    },
-    {
-      key: "reason",
-      header: "理由",
-      cell: (r) => (
-        <Stack gap="sm">
-          <Badge tone={r.reason.tone}>{r.reason.label}</Badge>
-          <span className="k-v2task-meta">{r.detail}</span>
-        </Stack>
-      ),
-    },
-    { key: "since", header: "いつから", cell: (r) => r.since },
-    { key: "acts", header: "一手", cell: (r) => <Acts acts={r.acts} size="sm" /> },
-  ];
-  return (
-    <PageBody labelledBy={TITLE_ID}>
-      <PageHeader id={TITLE_ID} title="タスク" sub="詰まっている物には必ず理由が付き、理由ごとに次の一手が出ます" />
-      <Stack>
-        <TasksNav nav={p.nav} />
-        <Section title="詰まっている">
-          <Table caption="詰まっているタスク" columns={columns} rows={[...p.rows]} rowKey={(r) => r.id} />
-        </Section>
-        <AiBox name={p.aiName} acts={p.ai.acts}>
-          {p.ai.text}
-        </AiBox>
-      </Stack>
-    </PageBody>
-  );
-}
-
-// ---- 引き継げる仕事・行き先のないタスク（同じ形の並び） ----
-
-export interface TasksQueueViewProps {
-  aiName: string;
-  nav: TasksNavData;
-  title: string;
-  sub: string;
-  rows: readonly TaskRowData[];
-  note: string;
-  ai: AiSayData;
-}
-
-/** 行の並びと、自分のAIの案（引き継げる仕事・行き先のないタスク） */
-export function TasksQueueView(p: TasksQueueViewProps) {
-  return (
-    <PageBody labelledBy={TITLE_ID}>
-      <PageHeader id={TITLE_ID} title="タスク" sub={p.sub} />
-      <Stack>
-        <TasksNav nav={p.nav} />
-        <Section title={p.title}>
-          <TaskRows label={p.title} rows={p.rows} />
-          <Note>{p.note}</Note>
-        </Section>
-        <AiBox name={p.aiName} acts={p.ai.acts}>
-          {p.ai.text}
-        </AiBox>
-      </Stack>
-    </PageBody>
-  );
-}
-
-// ---- 担当者（配られた分だけ）・まだ 1 件も無い・見られない ----
-
-export interface MemberTaskData {
-  id: string;
-  title: string;
-  nextMove: string;
-  due: string;
-  estimate: string;
-  done?: boolean;
-}
-export interface TasksMemberViewProps {
-  aiName: string;
-  who: string;
-  rows: readonly MemberTaskData[];
-  note: string;
-  ai: AiSayData;
-}
-
-/** 担当者の見え方：配られた分だけ（会社の数字は出ない） */
-export function TasksMemberView(p: TasksMemberViewProps) {
-  const columns: Column<MemberTaskData>[] = [
-    {
-      key: "title",
-      header: "タスク",
-      cell: (r) => (
-        <Checkbox defaultChecked={r.done ?? false} aria-label={`${r.title} を終わりにする`}>
-          {r.title}
-        </Checkbox>
-      ),
-    },
-    { key: "next", header: "次の一手", cell: (r) => r.nextMove },
-    { key: "due", header: "期限", cell: (r) => r.due },
-    { key: "estimate", header: "見込み", cell: (r) => r.estimate, num: true },
-  ];
-  return (
-    <PageBody labelledBy={TITLE_ID}>
-      <PageHeader id={TITLE_ID} title="タスク" sub={p.who} actions={<Badge>配られた分だけ</Badge>} />
-      <Stack>
-        <Section title="あなたのタスク">
-          <Table caption="あなたのタスク" columns={columns} rows={[...p.rows]} rowKey={(r) => r.id} />
-          <Note>{p.note}</Note>
-        </Section>
-        <AiBox name={p.aiName} acts={p.ai.acts}>
-          {p.ai.text}
-        </AiBox>
-      </Stack>
-    </PageBody>
-  );
-}
-
-/** まだ 1 件も無い（本番のデータが入る前） */
-export function TasksEmptyView({ body }: { body: string }) {
-  return (
-    <PageBody labelledBy={TITLE_ID}>
-      <PageHeader id={TITLE_ID} title="タスク" />
-      <Empty
-        title="まだタスクがありません"
-        icon={<ListTodo aria-hidden="true" size={24} />}
-        action={<Button>足す</Button>}
-      >
-        {body}
-      </Empty>
-    </PageBody>
-  );
-}
-
-/** 見られない役（閲覧のみ）で開いた時 */
-export function TasksNoAccessView() {
-  return (
-    <PageBody labelledBy={TITLE_ID}>
-      <PageHeader id={TITLE_ID} title="タスク" />
-      <NoAccess acts={["/today"]} />
     </PageBody>
   );
 }
