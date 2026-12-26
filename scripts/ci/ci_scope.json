@@ -9704,15 +9704,6 @@
   },
   {
    "paths": [
-    "apps/web/features/V2/**",
-    "apps/web/app/(dev)/dev/mock/v2/**"
-   ],
-   "tests": [
-    "apps/web/tests/k/k2000-v2-screens.spec.ts"
-   ]
-  },
-  {
-   "paths": [
     "packages/db/migrations/20261226001000_ops_peek_items.sql",
     "apps/api/src/features/F12/ops/peek-items.ts",
     "apps/api/src/hooks/ops-peek-items.ts",
@@ -9793,6 +9784,15 @@
    "tests": [
     "apps/web/test/k1936-plan-choices.test.ts",
     "apps/web/tests/k/k1936-ops-plan-choices.spec.ts"
+   ]
+  },
+  {
+   "paths": [
+    "apps/web/features/V2/**",
+    "apps/web/app/(dev)/dev/mock/v2/**"
+   ],
+   "tests": [
+    "apps/web/tests/k/k2000-v2-screens.spec.ts"
    ]
   }
  ],
