@@ -181,12 +181,17 @@ export function TablePanel(p: HypTableProps) {
         </span>
       ),
       num: true,
-      cell: (h) => <span className="k-v2hyp-one">{`${h.budget} ／ ${h.cost}`}</span>,
+      cell: (h) => `${h.budget} ／ ${h.cost}`,
     },
     {
       key: "due",
       header: "判定",
-      cell: (h) => <span className="k-v2hyp-one">{`${h.due} ${h.judged ? "判定済" : "判定"}`}</span>,
+      cell: (h) => (
+        <span className="k-v2hyp-cell">
+          <span>{h.due}</span>
+          <span className="k-v2hyp-sub">{h.judged ? "判定済" : "判定"}</span>
+        </span>
+      ),
     },
   ];
   return (
