@@ -1,8 +1,11 @@
+"use client";
 // 運営：サービス台帳 /ops/services（K-2012・D-041・D-076.5）。見た目だけ（値は props・口は呼ばない）
+//   表は 3 つとも、今の運営の画面と同じ表（絞り込みの札・探す欄・幅で出し分ける表＝ops-audit/ops-list.tsx の OpsList）
 import { Lock, Pencil, Plus, ScrollText } from "lucide-react";
 import { Badge, Button, Callout, Empty, PageBody } from "@/components/k";
-import { PageHeader, Section, Table, type BadgeTone } from "@/components/k";
-import { type Column } from "@/components/k";
+import { PageHeader, Section, type BadgeTone } from "@/components/k";
+import { type RespColumn } from "@/features/F12/shared/resp-table";
+import { OpsList, type OpsFilter } from "@/features/V2/ops-audit/ops-list";
 import { Note, Stack } from "@/features/V2/parts";
 
 /** 自動操作の可否（5 つ）。画面には日本語の名前で出す */
@@ -57,14 +60,15 @@ function VerdictBadge({ verdict, note }: { verdict: ServiceVerdict; note?: strin
   return <Badge tone={v.tone}>{note ? `${v.label}（${note}）` : v.label}</Badge>;
 }
 
-const SERVICE_COLUMNS: Column<ServiceRow>[] = [
-  { key: "name", header: "サービス", cell: (r) => r.name },
+const SERVICE_COLUMNS: RespColumn<ServiceRow>[] = [
+  { key: "name", header: "サービス", card: "title", cell: (r) => r.name },
   { key: "verdict", header: "可否", cell: (r) => <VerdictBadge verdict={r.verdict} note={r.verdictNote} /> },
   { key: "reason", header: "理由", cell: (r) => r.reason },
-  { key: "version", header: "版", cell: (r) => r.version },
+  { key: "version", header: "版", nowrap: true, cell: (r) => r.version },
   {
     key: "act",
     header: "操作",
+    card: "action",
     cell: (r) => {
       if (r.fallback) return "—";
       if (r.locked)
@@ -82,25 +86,27 @@ const SERVICE_COLUMNS: Column<ServiceRow>[] = [
   },
 ];
 
-const VERSION_COLUMNS: Column<ServiceVersionRow>[] = [
-  { key: "version", header: "版", cell: (r) => r.version },
-  { key: "at", header: "いつ", cell: (r) => r.at },
+const VERSION_COLUMNS: RespColumn<ServiceVersionRow>[] = [
+  { key: "version", header: "版", card: "title", nowrap: true, cell: (r) => r.version },
+  { key: "at", header: "いつ", nowrap: true, cell: (r) => r.at },
   { key: "what", header: "何を", cell: (r) => r.what },
-  { key: "who", header: "誰が", cell: (r) => r.who },
+  { key: "who", header: "誰が", nowrap: true, cell: (r) => r.who },
 ];
 
-const REQUEST_COLUMNS: Column<ServiceRequestRow>[] = [
+const REQUEST_COLUMNS: RespColumn<ServiceRequestRow>[] = [
   { key: "company", header: "会社", cell: (r) => r.company },
-  { key: "service", header: "サービス", cell: (r) => r.service },
-  { key: "at", header: "いつ", cell: (r) => r.at },
+  { key: "service", header: "サービス", card: "title", cell: (r) => r.service },
+  { key: "at", header: "いつ", nowrap: true, cell: (r) => r.at },
   {
     key: "verdict",
     header: "判定",
+    nowrap: true,
     cell: (r) => (r.verdict ? <VerdictBadge verdict={r.verdict} /> : <Badge tone="warning">未判定</Badge>),
   },
   {
     key: "act",
     header: "操作",
+    card: "action",
     cell: (r) =>
       r.verdict ? (
         "—"
@@ -112,6 +118,17 @@ const REQUEST_COLUMNS: Column<ServiceRequestRow>[] = [
   },
 ];
 
+/** 台帳の絞り込み：可否の 5 つのうち、行が在るものだけ */
+const verdictFilters = (rows: readonly ServiceRow[]): OpsFilter<ServiceRow>[] =>
+  (Object.keys(VERDICT) as ServiceVerdict[])
+    .filter((v) => rows.some((r) => r.verdict === v))
+    .map((v) => ({ key: v, label: VERDICT[v].label, test: (r: ServiceRow) => r.verdict === v }));
+
+const REQUEST_FILTERS: readonly OpsFilter<ServiceRequestRow>[] = [
+  { key: "waiting", label: "未判定", test: (r) => r.verdict === null },
+  { key: "done", label: "判定した", test: (r) => r.verdict !== null },
+];
+
 export function OpsServicesView(p: OpsServicesViewProps) {
   const waiting = p.requests.filter((r) => r.verdict === null).length;
   return (
@@ -121,8 +138,8 @@ export function OpsServicesView(p: OpsServicesViewProps) {
         title="サービス台帳"
         sub={
           p.current
-            ? `外部サービスごとの自動操作の可否。全社に効きます。${p.current}`
-            : "外部サービスごとの自動操作の可否。全社に効きます。"
+            ? `外部サービスごとに、AI社員が自動で操作してよいかを決める所です。全社に効きます。${p.current}`
+            : "外部サービスごとに、AI社員が自動で操作してよいかを決める所です。全社に効きます。"
         }
         actions={<Button icon={<Plus size={14} />}>サービスを足す</Button>}
       />
@@ -134,7 +151,17 @@ export function OpsServicesView(p: OpsServicesViewProps) {
           </Empty>
         ) : (
           <Stack>
-            <Table caption="サービスごとの可否" columns={SERVICE_COLUMNS} rows={[...p.services]} rowKey={(r) => r.id} />
+            <OpsList
+              caption="サービスごとの可否"
+              name="services"
+              columns={SERVICE_COLUMNS}
+              rows={p.services}
+              rowKey={(r) => r.id}
+              filters={verdictFilters(p.services)}
+              filtersLabel="可否"
+              find="サービスの名前・理由で探す"
+              text={(r) => `${r.name} ${r.reason} ${r.version}`}
+            />
             <Callout>
               可否を変えると新しい版になり、その版から全社の
               AI社員に効きます。禁止に変えたときは、使っている会社に自動でお知らせが出ます。
@@ -153,18 +180,32 @@ export function OpsServicesView(p: OpsServicesViewProps) {
         {p.versions.length === 0 ? (
           <Note>まだ版がありません。</Note>
         ) : (
-          <Table caption="版の履歴" columns={VERSION_COLUMNS} rows={[...p.versions]} rowKey={(r) => r.version} />
+          <OpsList
+            caption="版の履歴"
+            name="versions"
+            columns={VERSION_COLUMNS}
+            rows={p.versions}
+            rowKey={(r) => r.version}
+            find="版・何を変えたか・誰がで探す"
+            text={(r) => `${r.version} ${r.at} ${r.what} ${r.who}`}
+          />
         )}
       </Section>
       <Section title={waiting > 0 ? `会社からの申請（未判定 ${waiting}）` : "会社からの申請"}>
         {p.requests.length === 0 ? (
           <Note>会社からの「このサービスは触れるか」の申請はありません。</Note>
         ) : (
-          <Table
+          <OpsList
             caption="会社からの「このサービスは触れるか」の申請"
+            name="requests"
             columns={REQUEST_COLUMNS}
-            rows={[...p.requests]}
+            rows={p.requests}
             rowKey={(r) => r.id}
+            filters={REQUEST_FILTERS}
+            filtersLabel="判定"
+            filter={waiting > 0 ? "waiting" : "all"}
+            find="会社・サービスで探す"
+            text={(r) => `${r.company} ${r.service}`}
           />
         )}
       </Section>

@@ -1,8 +1,14 @@
+"use client";
 // 運営：開示資料 /ops/disclosure（K-2012・D-085）。見た目だけ（値は props・口は呼ばない）
+//   表は 2 つとも、今の運営の画面と同じ表（絞り込みの札・探す欄・幅で出し分ける表＝ops-audit/ops-list.tsx の OpsList）。
+//   新しい版が全社に届くまでの流れは、レーンの流れ図（features/V2/detail.tsx の Lanes）
 import { Plus, Send, Undo2, Upload } from "lucide-react";
 import { Badge, Button, Callout, Empty, PageBody } from "@/components/k";
-import { PageHeader, Section, Table, TextLink } from "@/components/k";
-import { type BadgeTone, type Column } from "@/components/k";
+import { PageHeader, Section, TextLink } from "@/components/k";
+import { type BadgeTone } from "@/components/k";
+import { type RespColumn } from "@/features/F12/shared/resp-table";
+import { Lanes, type StepData } from "@/features/V2/detail";
+import { OpsList, type OpsFilter } from "@/features/V2/ops-audit/ops-list";
 import { ToneBadge } from "@/features/V2/parts";
 import { KV, Note, Stack } from "@/features/V2/parts";
 
@@ -39,6 +45,8 @@ export interface OpsDisclosureViewProps {
   hasDiff: boolean;
   dpa: DpaView | null;
   subprocessors: readonly SubprocessorRow[];
+  /** 新しい版が全社に届くまでの動き（誰が・いつ・何を）。無ければ流れ図を出さない */
+  flow?: readonly StepData[];
 }
 
 const STATUS: Record<DisclosureStatus, { label: string; tone: BadgeTone }> = {
@@ -47,19 +55,21 @@ const STATUS: Record<DisclosureStatus, { label: string; tone: BadgeTone }> = {
   old: { label: "前の版", tone: "neutral" },
 };
 
-const VERSION_COLUMNS: Column<DisclosureVersionRow>[] = [
-  { key: "version", header: "版", cell: (r) => r.version },
-  { key: "generatedAt", header: "生成", cell: (r) => r.generatedAt },
+const VERSION_COLUMNS: RespColumn<DisclosureVersionRow>[] = [
+  { key: "version", header: "版", card: "title", nowrap: true, cell: (r) => r.version },
+  { key: "generatedAt", header: "生成", nowrap: true, cell: (r) => r.generatedAt },
   { key: "changed", header: "何が変わった", cell: (r) => r.changed },
   {
     key: "noticed",
     header: "お知らせ",
+    nowrap: true,
     cell: (r) => (r.noticedAt ? <Badge tone="success">{r.noticedAt}</Badge> : <Badge>未送付</Badge>),
   },
-  { key: "status", header: "状態", cell: (r) => <ToneBadge of={STATUS[r.status]} /> },
+  { key: "status", header: "状態", nowrap: true, cell: (r) => <ToneBadge of={STATUS[r.status]} /> },
   {
     key: "act",
     header: "操作",
+    card: "action",
     cell: (r) => {
       if (r.status === "draft")
         return (
@@ -78,14 +88,28 @@ const VERSION_COLUMNS: Column<DisclosureVersionRow>[] = [
   },
 ];
 
-const SUB_COLUMNS: Column<SubprocessorRow>[] = [
-  { key: "name", header: "会社", cell: (r) => r.name },
+const SUB_COLUMNS: RespColumn<SubprocessorRow>[] = [
+  { key: "name", header: "会社", card: "title", cell: (r) => r.name },
   { key: "purpose", header: "目的", cell: (r) => r.purpose },
-  { key: "place", header: "所在", cell: (r) => r.place },
+  { key: "place", header: "所在", nowrap: true, cell: (r) => r.place },
   { key: "data", header: "扱うデータ", cell: (r) => r.data },
-  { key: "since", header: "有効", cell: (r) => r.since },
-  { key: "noticed", header: "通知", cell: (r) => <Badge tone="success">{r.noticed}</Badge> },
+  { key: "since", header: "有効", nowrap: true, cell: (r) => r.since },
+  { key: "noticed", header: "通知", nowrap: true, cell: (r) => <Badge tone="success">{r.noticed}</Badge> },
 ];
+
+const VERSION_FILTERS: readonly OpsFilter<DisclosureVersionRow>[] = (["draft", "live", "old"] as const).map((s) => ({
+  key: s,
+  label: STATUS[s].label,
+  test: (r: DisclosureVersionRow) => r.status === s,
+}));
+
+/** サブプロセッサの絞り込み：所在（行に在るものだけ） */
+const placeFilters = (rows: readonly SubprocessorRow[]): OpsFilter<SubprocessorRow>[] =>
+  [...new Set(rows.map((r) => r.place))].map((place) => ({
+    key: place,
+    label: place,
+    test: (r: SubprocessorRow) => r.place === place,
+  }));
 
 export function OpsDisclosureView(p: OpsDisclosureViewProps) {
   return (
@@ -93,7 +117,7 @@ export function OpsDisclosureView(p: OpsDisclosureViewProps) {
       <PageHeader
         id="ops-disclosure-title"
         title="開示資料"
-        sub="できる操作・送るもの・サブプロセッサ・アンインストールの検証結果は、設計から機械で作ります。人が書くのは DPA の雛形だけです。"
+        sub="会社に見せる開示資料の版を出し、全社に知らせる所です。中身は設計から機械で作り、人が書くのは DPA の雛形だけです。"
         actions={
           <Button icon={<Upload size={14} />} disabled={!p.hasDiff}>
             新しい版を出す
@@ -111,7 +135,24 @@ export function OpsDisclosureView(p: OpsDisclosureViewProps) {
             {p.hasDiff ? null : (
               <Callout>設計から作り直した結果は、公開中の版と同じです。差分があるときだけ新しい版を出せます。</Callout>
             )}
-            <Table caption="開示資料の版" columns={VERSION_COLUMNS} rows={[...p.versions]} rowKey={(r) => r.version} />
+            {p.flow ? (
+              <>
+                <Note>新しい版が全社に届くまで（誰が・いつ・何を）</Note>
+                <Lanes label="新しい版が全社に届くまで" log={p.flow} />
+              </>
+            ) : null}
+            <OpsList
+              stack="wide"
+              caption="開示資料の版"
+              name="versions"
+              columns={VERSION_COLUMNS}
+              rows={p.versions}
+              rowKey={(r) => r.version}
+              filters={VERSION_FILTERS}
+              filtersLabel="状態"
+              find="版・何が変わったかで探す"
+              text={(r) => `${r.version} ${r.changed} ${r.generatedAt}`}
+            />
             <Note>版を出すと全社にお知らせが出ます。前の版に戻したときも、新しい版として全社にお知らせします。</Note>
           </Stack>
         )}
@@ -141,11 +182,17 @@ export function OpsDisclosureView(p: OpsDisclosureViewProps) {
           {p.subprocessors.length === 0 ? (
             <Note>まだサブプロセッサがありません。</Note>
           ) : (
-            <Table
+            <OpsList
+              stack="wide"
               caption="サブプロセッサの一覧"
+              name="subprocessors"
               columns={SUB_COLUMNS}
-              rows={[...p.subprocessors]}
+              rows={p.subprocessors}
               rowKey={(r) => r.id}
+              filters={placeFilters(p.subprocessors)}
+              filtersLabel="所在"
+              find="会社・目的・扱うデータで探す"
+              text={(r) => `${r.name} ${r.purpose} ${r.data} ${r.place}`}
             />
           )}
           <Note>足す・変えるときは、有効になる 30 日前に全社へお知らせします。</Note>

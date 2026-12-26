@@ -1,5 +1,6 @@
 import type { V2Screen } from "@/features/V2/types";
-import { OPS_REVIEW, OPS_REVIEW_CHECK, OPS_REVIEW_EMPTY, OPS_REVIEW_READY, RETURN_MESSAGE } from "./sample";
+import { OPS_REVIEW, OPS_REVIEW_APPROVED, OPS_REVIEW_CHECK, OPS_REVIEW_EMPTY } from "./sample";
+import { OPS_REVIEW_READY, OPS_REVIEW_REJECTED, RETURN_MESSAGE } from "./sample";
 import { OpsReviewView } from "./views";
 
 export const SCREEN: V2Screen = {
@@ -9,12 +10,12 @@ export const SCREEN: V2Screen = {
   states: [
     {
       key: "default",
-      label: "審査待ち：2 件（匿名化の残りが札で分かる）",
+      label: "審査待ち：2 件（左に一覧・右に選んだ 1 件。匿名化の残りが札で分かる）",
       render: () => <OpsReviewView {...OPS_REVIEW} />,
     },
     {
       key: "check",
-      label: "匿名化の確かめ：4 つの観点のうち 1 つが残っている（承認は押せない）",
+      label: "匿名化の確かめ：4 つの観点のうち 1 つが残っている（承認は押せない・狭い幅は中身だけ）",
       render: () => <OpsReviewView {...OPS_REVIEW_CHECK} />,
     },
     {
@@ -40,12 +41,12 @@ export const SCREEN: V2Screen = {
     {
       key: "approved",
       label: "承認した：公開済み 2 件（出どころは匿名）",
-      render: () => <OpsReviewView {...OPS_REVIEW} tab="approved" />,
+      render: () => <OpsReviewView {...OPS_REVIEW_APPROVED} />,
     },
     {
       key: "rejected",
       label: "却下した：1 件（理由つき）",
-      render: () => <OpsReviewView {...OPS_REVIEW} tab="rejected" />,
+      render: () => <OpsReviewView {...OPS_REVIEW_REJECTED} />,
     },
     {
       key: "empty",

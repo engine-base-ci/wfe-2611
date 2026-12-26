@@ -1,14 +1,16 @@
 "use client";
 // 運営：配るもの /ops/catalog（K-2011・D-027・D-037・D-026・D-076.10・D-077.5）。見た目だけ（値は props・口は呼ばない）
 //   運営が配る AI社員・担当業務・ルール・テンプレ・目標スキルを版で持ち、プランごとに出し分ける。プランの定義もここで見る。
-//   版を出す前には確かめの小窓（Confirm）を挟む（全部のワークスペースに効くため）
+//   版を出す前には確かめの小窓（Confirm）を挟む（全部のワークスペースに効くため）。
+//   6 つの種類はどれも、今の運営の画面と同じ表（絞り込みの札・探す欄・幅で出し分ける表＝ops-audit/ops-list.tsx の OpsList）。AI社員も同じ表で出す
 import { Eye, Lock, Plus, Upload } from "lucide-react";
 import type { ReactNode } from "react";
 import { Badge, Button, Callout, Checkbox, Confirm } from "@/components/k";
 import { Empty, PageBody, PageHeader, Row, Tabs } from "@/components/k";
 import { TextLink } from "@/components/k";
-import { RespTable, type RespColumn } from "@/features/F12/shared/resp-table";
-import { Card, Grid, Note, Stack, Text } from "@/features/V2/parts";
+import { type RespColumn } from "@/features/F12/shared/resp-table";
+import { OpsList, type OpsFilter } from "@/features/V2/ops-audit/ops-list";
+import { Note, Stack } from "@/features/V2/parts";
 
 export type CatalogTab = "staff" | "duties" | "rules" | "templates" | "skills" | "plans";
 export type PlanKey = "free" | "team" | "business";
@@ -149,62 +151,87 @@ function releaseColumn<R extends { id: string; name: string }>(acts: Acts): Resp
   };
 }
 
-function StaffPanel({ staff, acts }: { staff: readonly CatalogStaff[]; acts: Acts }) {
-  if (staff.length === 0)
-    return <Empty title="まだ配る AI社員がありません">作ると、選んだプランのワークスペースに既定で入ります。</Empty>;
-  return (
-    <Stack>
-      <Note>
-        既定で入ります。ワークスペースごとに使わない形にできます。中身を直せるのは運営だけです（ワークスペースは写して自分用にします）。
-      </Note>
-      <Grid cols={3}>
-        {staff.map((s) => (
-          <Card key={s.id} title={s.name} acts={<Badge>{s.version}</Badge>}>
-            <Text>{s.summary}</Text>
-            <Row>
-              {PLAN_ORDER.map((k) => (
-                <Checkbox
-                  key={k}
-                  size="sm"
-                  name={`plan-${s.id}`}
-                  value={k}
-                  checked={s.plans.includes(k)}
-                  onChange={(e) => acts.onTogglePlan?.(s.id, k, e.target.checked)}
-                >
-                  {PLAN_LABEL[k]}
-                </Checkbox>
-              ))}
-            </Row>
-            <Note>{`使っているワークスペース ${s.using} ・ 止まっている ${s.stopped} ・ 担当業務 ${s.duties}`}</Note>
-            <Row>
-              <ReleaseButton name={s.name} onClick={releaseOf(acts, s.id)} />
-              <Button
-                size="sm"
-                variant="ghost"
-                icon={<Eye size={14} />}
-                aria-label={`${s.name} の中身を見る`}
-                onClick={() => acts.onOpen?.(s.id)}
-              >
-                中身
-              </Button>
-            </Row>
-          </Card>
-        ))}
-      </Grid>
-    </Stack>
-  );
+/** 配るプランで絞る札（無料・チーム・ビジネス）。配るプランを持つ行の表で同じ */
+function planFilters<R extends { plans: readonly PlanKey[] }>(): OpsFilter<R>[] {
+  return PLAN_ORDER.map((k) => ({ key: k, label: PLAN_LABEL[k], test: (r: R) => r.plans.includes(k) }));
+}
+
+function staffColumns(acts: Acts): RespColumn<CatalogStaff>[] {
+  return [
+    {
+      key: "name",
+      header: "AI社員",
+      card: "title",
+      cell: (r) => (
+        <span className="k-op-name">
+          <b>{r.name}</b>
+          <span>{r.summary}</span>
+        </span>
+      ),
+    },
+    { key: "version", header: "版", nowrap: true, cell: (r) => r.version },
+    {
+      key: "plans",
+      header: "配るプラン",
+      cell: (r) => (
+        <Row>
+          {PLAN_ORDER.map((k) => (
+            <Checkbox
+              key={k}
+              size="sm"
+              name={`plan-${r.id}`}
+              value={k}
+              checked={r.plans.includes(k)}
+              onChange={(e) => acts.onTogglePlan?.(r.id, k, e.target.checked)}
+            >
+              {PLAN_LABEL[k]}
+            </Checkbox>
+          ))}
+        </Row>
+      ),
+    },
+    { key: "using", header: "使っているワークスペース", num: true, cell: (r) => r.using },
+    { key: "stopped", header: "止まっている", num: true, cell: (r) => r.stopped },
+    { key: "duties", header: "担当業務", num: true, cell: (r) => r.duties },
+    {
+      key: "act",
+      header: "操作",
+      card: "action",
+      cell: (r) => (
+        <Row>
+          <ReleaseButton name={r.name} onClick={releaseOf(acts, r.id)} />
+          <Button
+            size="sm"
+            variant="ghost"
+            icon={<Eye size={14} />}
+            aria-label={`${r.name} の中身を見る`}
+            onClick={() => acts.onOpen?.(r.id)}
+          >
+            中身
+          </Button>
+        </Row>
+      ),
+    },
+  ];
 }
 
 function TablePanel<R>({
   caption,
+  name,
   lead,
   foot,
   empty,
   columns,
   rows,
   rowKey,
+  filters,
+  filtersLabel,
+  find,
+  text,
 }: {
   caption: string;
+  /** 探す欄の name に使う半角の短い名前 */
+  name: string;
   lead: ReactNode;
   foot?: ReactNode;
   /** 0 件のときの題 */
@@ -212,16 +239,35 @@ function TablePanel<R>({
   columns: RespColumn<R>[];
   rows: readonly R[];
   rowKey: (r: R) => string;
+  filters?: readonly OpsFilter<R>[];
+  filtersLabel?: string;
+  find: string;
+  text: (r: R) => string;
 }) {
   if (rows.length === 0) return <Empty title={empty}>{lead}</Empty>;
   return (
     <Stack>
       <Note>{lead}</Note>
-      <RespTable stack="wide" caption={caption} columns={columns} rows={[...rows]} rowKey={rowKey} />
+      <OpsList
+        stack="wide"
+        caption={caption}
+        name={name}
+        columns={columns}
+        rows={rows}
+        rowKey={rowKey}
+        find={find}
+        text={text}
+        {...(filters ? { filters, filtersLabel: filtersLabel ?? "配るプラン" } : {})}
+      />
       {foot ? <Callout>{foot}</Callout> : null}
     </Stack>
   );
 }
+
+const RULE_FILTERS: readonly OpsFilter<CatalogRule>[] = [
+  { key: "fixed", label: "固定", test: (r) => r.ledgerHref === undefined },
+  { key: "ledger", label: "サービス台帳で変える", test: (r) => r.ledgerHref !== undefined },
+];
 
 function dutyColumns(acts: Acts): RespColumn<CatalogDuty>[] {
   return [
@@ -317,7 +363,7 @@ export function OpsCatalogView(p: OpsCatalogViewProps) {
       <PageHeader
         id="ops-catalog-title"
         title="配るもの"
-        sub="運営が配るものを版で持ち、プランごとに出し分けます。全部のワークスペースに効きます"
+        sub="運営が配るものの版を出し、どのプランに配るかを決める所です。全部のワークスペースに効きます"
         {...(create
           ? {
               actions: (
@@ -337,7 +383,24 @@ export function OpsCatalogView(p: OpsCatalogViewProps) {
             {
               value: "staff",
               label: `AI社員 ${p.staff.length}`,
-              panel: <StaffPanel staff={p.staff} acts={acts} />,
+              panel: (
+                <TablePanel
+                  caption="運営が配る AI社員"
+                  name="staff"
+                  empty="まだ配る AI社員がありません"
+                  lead={
+                    p.staff.length === 0
+                      ? "作ると、選んだプランのワークスペースに既定で入ります。"
+                      : "既定で入ります。ワークスペースごとに使わない形にできます。中身を直せるのは運営だけです（ワークスペースは写して自分用にします）。"
+                  }
+                  columns={staffColumns(acts)}
+                  rows={p.staff}
+                  rowKey={(r) => r.id}
+                  filters={planFilters<CatalogStaff>()}
+                  find="AI社員の名前・することで探す"
+                  text={(r) => `${r.name} ${r.summary} ${r.version}`}
+                />
+              ),
             },
             {
               value: "duties",
@@ -345,6 +408,10 @@ export function OpsCatalogView(p: OpsCatalogViewProps) {
               panel: (
                 <TablePanel
                   caption="運営が配る担当業務"
+                  name="duties"
+                  filters={planFilters<CatalogDuty>()}
+                  find="担当業務・AI社員で探す"
+                  text={(r) => `${r.name} ${r.staff} ${r.version}`}
                   empty="まだ配る担当業務がありません"
                   lead="AI社員にぶら下がります。ワークスペースは「使う・使わない」だけを選びます。写せば自分用に直せます。"
                   columns={dutyColumns(acts)}
@@ -359,6 +426,11 @@ export function OpsCatalogView(p: OpsCatalogViewProps) {
               panel: (
                 <TablePanel
                   caption="運営のルール"
+                  name="rules"
+                  filters={RULE_FILTERS}
+                  filtersLabel="変え方"
+                  find="ルール・理由で探す"
+                  text={(r) => `${r.name} ${r.reason} ${r.version}`}
                   empty="運営のルールがありません"
                   lead="全部のワークスペースに同じく効き、誰も上書きできません。変えると全部に効くので、版と理由を残します。"
                   foot="運営のルールは、ワークスペースのルールの画面では鍵つきで出ます（運営の札）。"
@@ -374,6 +446,10 @@ export function OpsCatalogView(p: OpsCatalogViewProps) {
               panel: (
                 <TablePanel
                   caption="運営が配るテンプレ"
+                  name="templates"
+                  filters={planFilters<CatalogTemplate>()}
+                  find="テンプレ・使いみちで探す"
+                  text={(r) => `${r.name} ${r.use} ${r.version}`}
                   empty="まだ配るテンプレがありません"
                   lead="AI社員が作るものの書式です。ワークスペースは写して自分用にできます。"
                   foot="ほかのワークスペースが作ったものは、自動では配りません。そのワークスペースが「公開する」と決めたものだけが、匿名化と運営の審査を通ってここに入ります。"
@@ -389,6 +465,10 @@ export function OpsCatalogView(p: OpsCatalogViewProps) {
               panel: (
                 <TablePanel
                   caption="目標スキル"
+                  name="skills"
+                  filters={planFilters<CatalogSkill>()}
+                  find="目標スキル・業種・何を決めるかで探す"
+                  text={(r) => `${r.name} ${r.industry} ${r.decides} ${r.version}`}
                   empty="まだ配る目標スキルがありません"
                   lead="目標の立て方・工程・数・ふりかえりの観点の型です。"
                   foot="ワークスペースの目標の画面には「どの目標スキルで組んだか」が出ます。目標スキルを直しても、ワークスペースの目標は版を上げるまで変わりません。"
@@ -404,6 +484,9 @@ export function OpsCatalogView(p: OpsCatalogViewProps) {
               panel: (
                 <TablePanel
                   caption="プランの定義"
+                  name="plans"
+                  find="プラン・配るもので探す"
+                  text={(r) => `${PLAN_LABEL[r.key]} ${r.price} ${r.gives}`}
                   empty="プランがありません"
                   lead={
                     <>

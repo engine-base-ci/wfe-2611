@@ -1,0 +1,12 @@
+/* 運営：公開の審査（K-2011・views.tsx）。値は --k-* だけ。足すのは、選んだ行の面と、左の一覧の幅だけ */
+
+/* 選んだ行（表の行と、狭い置き場の組の 1 枚） */
+.k-v2opsrev [data-picked] {
+  background: var(--k-primary-soft);
+}
+/* 左の一覧に表が入るので、広めに取る（タスクのリストと同じ割合） */
+@media (min-width: 1024px) {
+  .k-v2opsrev .k-v2d-panes {
+    grid-template-columns: minmax(var(--k-c-calendar-tray-width), 5fr) minmax(0, 6fr);
+  }
+}

@@ -18,6 +18,11 @@ const OLD: DisclosureVersionRow = {
 
 export const OPS_DISCLOSURE: OpsDisclosureViewProps = {
   hasDiff: true,
+  flow: [
+    { at: "12/26 11:40", who: "自動", what: "設計から第 8 版を作った" },
+    { at: "いま", who: "運営", what: "中身を見て出す", mark: "now" },
+    { at: "出した時", who: "自動", what: "全社にお知らせを送る", mark: "wait" },
+  ],
   versions: [
     {
       version: "第 8 版",
@@ -92,6 +97,11 @@ export const OPS_DISCLOSURE: OpsDisclosureViewProps = {
 export const OPS_DISCLOSURE_NO_DIFF: OpsDisclosureViewProps = {
   ...OPS_DISCLOSURE,
   hasDiff: false,
+  flow: [
+    { at: "12/16", who: "自動", what: "設計から第 7 版を作った" },
+    { at: "12/16", who: "運営", what: "第 7 版を出した" },
+    { at: "12/16", who: "自動", what: "全社にお知らせを送った" },
+  ],
   versions: [LIVE, OLD],
 };
 

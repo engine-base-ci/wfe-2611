@@ -2,10 +2,12 @@
 // 運営：運営の記録 /ops/audit（K-2011・D-042・D-074.4・D-075.6・D-077.7）。見た目だけ（値は props・口は呼ばない）
 //   全部のワークスペースをまたいで、運営の誰が・どこに・何をしたかと、セキュリティの出来事を見る入口。
 //   行のワークスペースを押すと、そのワークスペースの詳細の「記録」に着く。運営の人のできることを変えるのは「運営の人」の画面
-import { Download, UserCog } from "lucide-react";
+//   表は 3 つとも、今の運営の画面と同じ表（絞り込みの札・探す欄・幅で出し分ける表＝ops-list.tsx の OpsList）
+import { Download } from "lucide-react";
 import { Badge, Button, Empty, PageBody, PageHeader, Tabs, TextLink, type BadgeTone } from "@/components/k";
-import { RespTable, type RespColumn } from "@/features/F12/shared/resp-table";
-import { Item, List, Note, Stack } from "@/features/V2/parts";
+import { type RespColumn } from "@/features/F12/shared/resp-table";
+import { Note, Stack } from "@/features/V2/parts";
+import { OpsList, type OpsFilter } from "./ops-list";
 
 export type OpsAuditTab = "log" | "security" | "people";
 
@@ -86,6 +88,25 @@ const SECURITY_COLUMNS: RespColumn<SecurityRow>[] = [
   },
 ];
 
+const PEOPLE_COLUMNS: RespColumn<OpsPersonRow>[] = [
+  { key: "name", header: "運営の人", card: "title", cell: (r) => (r.self ? `${r.name}（自分）` : r.name) },
+  { key: "role", header: "役割", nowrap: true, cell: (r) => <Badge>{r.role}</Badge> },
+  { key: "can", header: "できること", cell: (r) => r.can },
+];
+
+/** 運営の記録の絞り込み：誰がしたか（人ごと・自動） */
+const whoFilters = (logs: readonly AuditLogRow[]): OpsFilter<AuditLogRow>[] =>
+  [...new Set(logs.map((l) => l.who))].map((who) => ({
+    key: who,
+    label: who,
+    test: (r: AuditLogRow) => r.who === who,
+  }));
+
+const SECURITY_FILTERS: readonly OpsFilter<SecurityRow>[] = [
+  { key: "waiting", label: SECURITY_STATE.waiting.label, test: (r) => r.state === "waiting" },
+  { key: "done", label: SECURITY_STATE.done.label, test: (r) => r.state === "done" },
+];
+
 function LogPanel({ logs }: { logs: readonly AuditLogRow[] }) {
   if (logs.length === 0)
     return (
@@ -94,13 +115,23 @@ function LogPanel({ logs }: { logs: readonly AuditLogRow[] }) {
       </Empty>
     );
   return (
-    <Stack>
-      <RespTable caption="運営の記録" columns={LOG_COLUMNS} rows={[...logs]} rowKey={(r) => r.id} />
-      <Note>
-        同じ記録は、相手のワークスペースの「ワークスペースの管理 ›
-        記録」にも出ます。ワークスペースの名前を押すと、そのワークスペースの記録だけを見られます。
-      </Note>
-    </Stack>
+    <OpsList
+      caption="運営の記録"
+      name="log"
+      columns={LOG_COLUMNS}
+      rows={logs}
+      rowKey={(r) => r.id}
+      filters={whoFilters(logs)}
+      filtersLabel="運営の誰が"
+      find="ワークスペース・何をした・理由で探す"
+      text={(r) => `${r.place.name} ${r.what} ${r.reason} ${r.who}`}
+      foot={
+        <Note>
+          同じ記録は、相手のワークスペースの「ワークスペースの管理 ›
+          記録」にも出ます。ワークスペースの名前を押すと、そのワークスペースの記録だけを見られます。
+        </Note>
+      }
+    />
   );
 }
 
@@ -112,38 +143,39 @@ function SecurityPanel({ security }: { security: readonly SecurityRow[] }) {
       </Empty>
     );
   return (
-    <Stack>
-      <RespTable
-        stack="wide"
-        caption="セキュリティの出来事"
-        columns={SECURITY_COLUMNS}
-        rows={[...security]}
-        rowKey={(r) => r.id}
-      />
-      <Note>同じ出来事は、そのワークスペースの記録にも出ます。</Note>
-    </Stack>
+    <OpsList
+      stack="wide"
+      caption="セキュリティの出来事"
+      name="security"
+      columns={SECURITY_COLUMNS}
+      rows={security}
+      rowKey={(r) => r.id}
+      filters={SECURITY_FILTERS}
+      filtersLabel="状態"
+      find="出来事・ワークスペース・人で探す"
+      text={(r) => `${r.what} ${r.place.name} ${r.person} ${r.handled}`}
+      foot={<Note>同じ出来事は、そのワークスペースの記録にも出ます。</Note>}
+    />
   );
 }
 
 function PeoplePanel({ people, teamHref }: { people: readonly OpsPersonRow[]; teamHref: string }) {
   return (
-    <Stack>
-      <List label="運営の人とできること">
-        {people.map((m) => (
-          <Item
-            key={m.id}
-            lead={<UserCog size={16} aria-hidden="true" />}
-            title={m.self ? `${m.name}（自分）` : m.name}
-            note={`できること：${m.can}`}
-            side={<Badge>{m.role}</Badge>}
-          />
-        ))}
-      </List>
-      <Note>
-        運営の人を足す・外す・できることを変えるのは <TextLink href={teamHref}>運営の人</TextLink>{" "}
-        の画面で行います。変えたことは、この画面の記録に残ります。
-      </Note>
-    </Stack>
+    <OpsList
+      caption="運営の人とできること"
+      name="people"
+      columns={PEOPLE_COLUMNS}
+      rows={people}
+      rowKey={(r) => r.id}
+      find="名前・役割・できることで探す"
+      text={(r) => `${r.name} ${r.role} ${r.can}`}
+      foot={
+        <Note>
+          運営の人を足す・外す・できることを変えるのは <TextLink href={teamHref}>運営の人</TextLink>{" "}
+          の画面で行います。変えたことは、この画面の記録に残ります。
+        </Note>
+      }
+    />
   );
 }
 
@@ -154,7 +186,7 @@ export function OpsAuditView(p: OpsAuditViewProps) {
       <PageHeader
         id="ops-audit-title"
         title="運営の記録"
-        sub="運営の誰が・どのワークスペースに・何をしたか。運営がしたことは全部ここに残ります"
+        sub="運営の誰が・どのワークスペースに・何をしたかを、後から確かめる所です。運営がしたことは全部ここに残り、消せません"
         actions={
           <Button
             icon={<Download size={14} />}
