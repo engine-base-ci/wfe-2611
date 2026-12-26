@@ -130,6 +130,6 @@
 }
 
 /* 「見せる相手」の表：升の中のチェックの字を縮めない（表が狭いと字とチェックが重なるため。表は箱の中で横に流れる） */
-.k-v2rev-share td .k-choice-text {
-  min-width: max-content;
+.k-v2rev-share td .k-choice {
+  grid-template-columns: auto max-content;
 }
