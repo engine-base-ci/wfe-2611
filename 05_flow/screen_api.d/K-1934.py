@@ -19,12 +19,10 @@ QUERIES = {
     "listOpsPeekItems": ["kind"],
 }
 
-# 種類は必ず要る（空・無しは 422）。並びと続きは受けない（新しい順に 50 件まで）
+# 種類を省く（無い・空）とチケット。知らない値は 422。並びと続きは受けない（新しい順に 50 件まで）
+#   省けるのは、入口の uuid の確かめ（K144-SHAPE-017 の行）が :id だけで叩いても 422 にしないため
 QUERY_RANGES = {
     "listOpsPeekItems": {"kind": {"enum": ["tickets", "approvals", "runs"]}},
-}
-NO_EMPTY_QUERIES = {
-    "listOpsPeekItems": ["kind"],
 }
 
 LIST_DETAILS = {

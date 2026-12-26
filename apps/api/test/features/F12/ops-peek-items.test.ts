@@ -174,14 +174,16 @@ describe("K-1934 中を見ている間の一覧（listOpsPeekItems）", () => {
     await closeAll(w.tenantId);
   });
 
-  it("K1934-API-006 入口：ログインなし 401・「中を見る」を持たない運営の人 403・顧客の人 403・無い会社 404（欄なし）・kind が無い／知らない値／知らない問い合わせは 422", async () => {
+  it("K1934-API-006 入口：ログインなし 401・「中を見る」を持たない運営の人 403・顧客の人 403・無い会社 404（欄なし）・kind の知らない値／知らない問い合わせは 422。kind を省くとチケットの一覧（200）", async () => {
     await t.grant(w.tenantId, opsAll);
     expect((await list(w.tenantId, "tickets", null)).r.status).toBe(401);
     expect((await list(w.tenantId, "tickets", opsNoPeek)).r.status).toBe(403);
     expect((await list(w.tenantId, "tickets", w.admin)).r.status).toBe(403);
     const gone = await list(randomUUID(), "tickets");
     expect([gone.r.status, isFlat(gone.b)]).toEqual([404, true]);
-    expect((await list(w.tenantId, null)).r.status).toBe(422);
+    const none = await list(w.tenantId, null);
+    expect(none.r.status, JSON.stringify(none.b)).toBe(200);
+    expect(none.b["data"]).toEqual((await list(w.tenantId, "tickets")).b["data"]);
     expect((await list(w.tenantId, "members")).r.status).toBe(422);
     expect((await t.act(opsAll, "GET", `/ops/workspaces/${w.tenantId}/peek_items?kind=tickets&q=x`)).status).toBe(422);
     await closeAll(w.tenantId);

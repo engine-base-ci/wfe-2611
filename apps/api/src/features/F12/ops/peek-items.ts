@@ -32,13 +32,13 @@ const invalid = (details: Issue[]): HookReply => ({
 
 const isKind = (v: unknown): v is PeekKind => typeof v === "string" && (PEEK_KINDS as readonly string[]).includes(v);
 
-/** 問い合わせの値を整える。種類は必ず要る・知らない名前は 422（入口の zod は問い合わせを見ない） */
+/** 問い合わせの値を整える。種類を省く（無い・空）とチケット・知らない値と知らない名前は 422（入口の zod は問い合わせを見ない） */
 export function parsePeekQuery(
   raw: Record<string, string>,
 ): { ok: true; kind: PeekKind } | { ok: false; details: Issue[] } {
   const issues: Issue[] = [];
   for (const k of Object.keys(raw)) if (!QUERY_KEYS.has(k)) issues.push({ field: k, message: "知らない問い合わせ" });
-  const kind = raw["kind"];
+  const kind = raw["kind"] === undefined || raw["kind"] === "" ? "tickets" : raw["kind"];
   if (!isKind(kind)) issues.push({ field: "kind", message: PEEK_KINDS.join("・") });
   if (issues.length || !isKind(kind)) return { ok: false, details: issues };
   return { ok: true, kind };
