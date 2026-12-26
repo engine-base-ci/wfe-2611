@@ -3,6 +3,7 @@
 //   本文は共通の部品「ゴールの木と右の詳細」（features/V2/goals/tree.tsx の TreeSplit）。期間（月次・四半期・繰り越し）を替えると、木の行の札と数がその期間の結果に替わる。
 //   木の頭＝その期間のまとめ（達成・未達の数と自分のAIの読み）。右の面＝選んだ行の「数の差」「自分のAIの読み」「要因の候補」。
 //   「見せる相手」の小窓（仮の案）：いつ＝管理者が頭の「見せる相手」を押した時／形＝期間 × 役の表とチェック／押した後＝「保存する」で閉じ、次に開いた人から効く。
+import { useState } from "react";
 import { ClipboardList, Eye, FlaskConical, Sparkles } from "lucide-react";
 import {
   Dialog,
@@ -282,7 +283,7 @@ function Period({ r, aiName }: { r: PeriodReview; aiName: string }) {
 }
 
 /** 「見せる相手」の小窓（仮の案）：期間 × 役の表 */
-function ShareDialog({ s }: { s: ShareSettings }) {
+function ShareDialog({ s, onClose }: { s: ShareSettings; onClose: () => void }) {
   const columns: Column<ShareRow>[] = [
     { key: "what", header: "ふりかえり", cell: (r: ShareRow) => r.label },
     ...s.roles.map((role, i) => ({
@@ -309,11 +310,15 @@ function ShareDialog({ s }: { s: ShareSettings }) {
       title="ふりかえりを見せる相手"
       size="connect"
       open
-      onOpenChange={() => undefined}
+      onOpenChange={(o) => {
+        if (!o) onClose();
+      }}
       actions={
         <>
-          <Button variant="ghost">やめる</Button>
-          <Button>保存する</Button>
+          <Button variant="ghost" onClick={onClose}>
+            やめる
+          </Button>
+          <Button onClick={onClose}>保存する</Button>
         </>
       }
     >
@@ -334,6 +339,7 @@ function ShareDialog({ s }: { s: ShareSettings }) {
 
 export function ReviewView(p: ReviewViewProps) {
   const shown = p.periods.some((r) => r.tab === p.tab) ? p.tab : p.periods[0]?.tab;
+  const [shareOpen, setShareOpen] = useState(p.shareOpen ?? false);
   return (
     <PageBody labelledBy="review-title">
       <PageHeader
@@ -343,7 +349,7 @@ export function ReviewView(p: ReviewViewProps) {
         actions={
           <>
             {p.share ? (
-              <Button variant="outlined" icon={<Eye size={16} />}>
+              <Button variant="outlined" icon={<Eye size={16} />} onClick={() => setShareOpen(true)}>
                 見せる相手
               </Button>
             ) : null}
@@ -373,7 +379,7 @@ export function ReviewView(p: ReviewViewProps) {
           }))}
         />
       </Section>
-      {p.share && p.shareOpen ? <ShareDialog s={p.share} /> : null}
+      {p.share && shareOpen ? <ShareDialog s={p.share} onClose={() => setShareOpen(false)} /> : null}
     </PageBody>
   );
 }
