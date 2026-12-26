@@ -1,0 +1,108 @@
+/* 下見（/dev/mock/v2）の左のメニュー（K-2000・side-nav.tsx）。値は --k-* だけ。
+   行の見た目は外枠の .k-nav-item・.k-nav-label・.k-nav-sec・.k-group-mark と同じ値を、自前の名前（k-v2nav-）と正本のトークンで写した
+   （外枠の名前は components/k の外で使えない。保存した条件の並び features/F7/saved/saved.css と同じやり方）。
+   畳んだ幅（左のバーが 56 のレール）は、外枠の名前を読まずに、入れ物の幅で見分ける（@container） */
+
+.k-v2nav {
+  display: grid;
+  min-width: 0;
+  container-type: inline-size;
+}
+.k-v2nav-item {
+  display: flex;
+  align-items: center;
+  gap: var(--k-s-sm);
+  min-width: 0;
+  min-height: var(--k-c-button-primary-height);
+  padding: var(--k-c-saved-nav-group-pad);
+  border: 0;
+  border-radius: var(--k-r-md);
+  background: transparent;
+  color: var(--k-on-surface);
+  font: inherit;
+  text-decoration: none;
+  cursor: pointer;
+}
+.k-v2nav-item:hover {
+  background: var(--k-surface-variant);
+  text-decoration: none;
+}
+.k-v2nav-item[aria-current="page"] {
+  background: var(--k-primary);
+  color: var(--k-on-primary);
+  font-weight: var(--k-fw-label-md);
+}
+/* 中を開いているまとまりの行（いまの画面の印は中の入口に付く） */
+.k-v2nav-item[data-open] {
+  font-weight: var(--k-fw-h3);
+}
+.k-v2nav-item[aria-disabled="true"] {
+  opacity: var(--k-c-button-disabled-opacity);
+  cursor: not-allowed;
+}
+.k-v2nav-item[aria-disabled="true"]:hover {
+  background: transparent;
+}
+.k-v2nav-item > svg {
+  flex: none;
+}
+.k-v2nav-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.k-v2nav-sec {
+  display: flex;
+  align-items: center;
+  min-height: var(--k-c-list-tool-height);
+  margin-top: var(--k-s-sm);
+  padding: var(--k-c-saved-nav-group-pad);
+  font-size: var(--k-text-body-sm);
+  color: var(--k-on-surface-variant);
+}
+.k-v2nav-sub {
+  display: grid;
+  min-width: 0;
+  margin: 0;
+  padding: 0 0 0 var(--k-s-lg);
+  list-style: none;
+}
+.k-v2nav-sub > li {
+  min-width: 0;
+}
+.k-v2nav-sub .k-v2nav-item {
+  min-height: var(--k-c-saved-nav-group-height);
+}
+.k-v2nav-mark {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: var(--k-c-saved-nav-mark-width);
+  height: var(--k-c-saved-nav-mark-height);
+  overflow: hidden;
+  white-space: nowrap;
+  border-radius: var(--k-r-sm);
+  font-size: var(--k-text-label-xs);
+}
+
+/* 畳んだ幅：絵だけ（中の入口・見出し・名前は出さない。まとまりの絵を押すと、そのまとまりの先頭へ行く） */
+@container (max-width: 120px) {
+  .k-v2nav-label,
+  .k-v2nav-sub,
+  .k-v2nav-sec {
+    display: none;
+  }
+  .k-v2nav-item {
+    justify-content: center;
+    padding: 0;
+  }
+}
+
+/* 運営の外枠の帯の上の段：入口を横に並べ、入り切らなければ折り返す */
+.k-v2nav-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--k-s-xs);
+  min-width: 0;
+}
