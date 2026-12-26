@@ -20,6 +20,3 @@
   align-items: center;
   margin-inline-end: var(--k-s-md);
 }
-.k-table tbody tr[data-picked="true"] > td {
-  background: var(--k-surface-variant);
-}

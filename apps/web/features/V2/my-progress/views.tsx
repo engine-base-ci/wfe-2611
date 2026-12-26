@@ -4,8 +4,9 @@
 //   この画面が足す物：木の上の自分の数の要約・木の上の道具（全員／自分の分だけ・期・検索）・右の面の「自分の AI社員への配分」。
 import { Target } from "lucide-react";
 import { Badge, Button, Callout, Empty, PageBody, PageHeader, SearchField, Section } from "@/components/k";
-import { Table, TextLink, type Column } from "@/components/k";
+import { TextLink } from "@/components/k";
 import { TreeSplit, type NodeDetail, type TreeNode } from "@/features/V2/goals/tree";
+import { ListTable, type ListColumn } from "@/features/V2/list-table";
 import { Bar, Card, Grid, Note, Stack, Stat } from "@/features/V2/parts";
 
 const TITLE_ID = "my-progress-title";
@@ -55,7 +56,7 @@ export interface MyProgressViewProps {
   stopped?: { text: string; link: { label: string; href: string } };
 }
 
-const AI_COLS: Column<AiStaffShareData>[] = [
+const AI_COLS: ListColumn<AiStaffShareData>[] = [
   { key: "name", header: "AI社員", cell: (r) => r.name },
   { key: "goal", header: "目標", cell: (r) => r.goal },
   { key: "target", header: "目標値", cell: (r) => r.target, num: true },
@@ -72,7 +73,7 @@ function AiShare({ share }: { share: AiShareData }) {
     );
   return (
     <Card title="自分の AI社員への配分" acts={<TextLink href={share.href}>配り直す</TextLink>}>
-      <Table caption="自分の AI社員に配った分" columns={AI_COLS} rows={[...share.rows]} rowKey={(r) => r.id} />
+      <ListTable label="自分の AI社員に配った分" columns={AI_COLS} rows={[...share.rows]} rowKey={(r) => r.id} />
     </Card>
   );
 }
@@ -159,7 +160,7 @@ export interface SharedDealData {
 
 /** 閲覧のみの人：共有された案件の進みだけ（目標・タスク・金額は出ない） */
 export function MyProgressViewerView({ deals, note }: { deals: readonly SharedDealData[]; note: string }) {
-  const cols: Column<SharedDealData>[] = [
+  const cols: ListColumn<SharedDealData>[] = [
     { key: "deal", header: "案件", cell: (r) => r.deal },
     { key: "stage", header: "段階", cell: (r) => r.stage },
     { key: "next", header: "次の予定", cell: (r) => r.next },
@@ -168,7 +169,7 @@ export function MyProgressViewerView({ deals, note }: { deals: readonly SharedDe
     <PageBody labelledBy={TITLE_ID}>
       <PageHeader id={TITLE_ID} title="自分の目標" actions={<Badge>閲覧のみ</Badge>} />
       <Section title={`共有された案件の進み（${deals.length}件）`}>
-        <Table caption="共有された案件の進み" columns={cols} rows={[...deals]} rowKey={(r) => r.id} />
+        <ListTable label="共有された案件の進み" columns={cols} rows={[...deals]} rowKey={(r) => r.id} />
         <Note>{note}</Note>
       </Section>
     </PageBody>

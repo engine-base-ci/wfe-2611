@@ -16,13 +16,12 @@ import {
   PageBody,
   PageHeader,
   Section,
-  Table,
   Tabs,
   TextLink,
   type BadgeTone,
-  type Column,
 } from "@/components/k";
 import { TreeSplit, type NodeDetail, type TreeNode } from "@/features/V2/goals/tree";
+import { ListTable, type ListColumn } from "@/features/V2/list-table";
 import { Card, Item, KV, List, Note, Stat, Text } from "@/features/V2/parts";
 import "./review.css";
 
@@ -244,8 +243,8 @@ function CarryTable({ note, rows }: { note: string; rows: readonly CarryRow[] })
   return (
     <Card title="未達の繰り越し">
       <Note>{note}</Note>
-      <Table
-        caption="未達の繰り越し"
+      <ListTable
+        label="未達の繰り越し"
         columns={[
           { key: "goal", header: "目標", cell: (r: CarryRow) => r.goal },
           { key: "prev", header: "8月", cell: (r: CarryRow) => r.prev },
@@ -284,7 +283,7 @@ function Period({ r, aiName }: { r: PeriodReview; aiName: string }) {
 
 /** 「見せる相手」の小窓（仮の案）：期間 × 役の表 */
 function ShareDialog({ s, onClose }: { s: ShareSettings; onClose: () => void }) {
-  const columns: Column<ShareRow>[] = [
+  const columns: ListColumn<ShareRow>[] = [
     { key: "what", header: "ふりかえり", cell: (r: ShareRow) => r.label },
     ...s.roles.map((role, i) => ({
       key: `role-${i}`,
@@ -326,7 +325,7 @@ function ShareDialog({ s, onClose }: { s: ShareSettings; onClose: () => void }) 
         <Callout tone="warn" title={s.draftTitle}>
           {s.draftNote}
         </Callout>
-        <Table caption="期間ごとの見せる相手" columns={columns} rows={[...s.rows]} rowKey={(r) => r.key} />
+        <ListTable label="期間ごとの見せる相手" columns={columns} rows={[...s.rows]} rowKey={(r) => r.key} />
         <ul className="k-v2rev-share-notes">
           {s.notes.map((n) => (
             <li key={n}>{n}</li>

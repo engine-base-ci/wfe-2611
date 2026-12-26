@@ -4,10 +4,11 @@
 //   どの見方でも、選んだ行の右の面は同じ物（TreePane ＋ detail.tsx の NodeExtra）。その場の絞り込み・検索・選ぶ動きは部品が持つ。
 import { FlaskConical, Plus, Sparkles } from "lucide-react";
 import { useMemo, useState } from "react";
-import { Button, Callout, Empty, NoAccess, SearchField, Table, Tabs } from "@/components/k";
+import { Button, Callout, Empty, NoAccess, SearchField, Tabs } from "@/components/k";
 import { PageBody, PageHeader, Row, Section, TextLink } from "@/components/k";
 import type { GanttRow } from "@/features/F7/gantt/views";
 import { TreeSplit, type NodeDetail, type TreeNode } from "@/features/V2/goals/tree";
+import { ListTable } from "@/features/V2/list-table";
 import { Card, Stack, Text } from "@/features/V2/parts";
 import { NodeExtra, type HypCount, type Hypothesis } from "./detail";
 import { GoalGantt } from "./goal-gantt";
@@ -157,8 +158,8 @@ function AdoptedBody({ a, p }: { a: HypAdopted; p: HypothesesViewProps }) {
           numbersLabel="実績 ／ 目標値 · 達成率（仮説は 今 → 目標）"
           extra={(node) => <NodeExtra node={node} nodes={a.nodes} hyps={p.rows} />}
         />
-        <Table
-          caption="採った仮説から落ちたもの"
+        <ListTable
+          label="採った仮説から落ちたもの"
           columns={[
             { key: "what", header: "落ちたもの", cell: (r: AdoptedItem) => r.what },
             { key: "who", header: "誰に", cell: (r: AdoptedItem) => r.who },

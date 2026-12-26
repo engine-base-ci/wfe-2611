@@ -1,12 +1,21 @@
 "use client";
 // 仮説と施策 /hypotheses：検証の表（K-2002）。入力は props だけ（口を呼ばない）。絞り込み・検索・行を選ぶ動きはここに持つ。
-//   見た目は今のチケットの一覧に寄せる：検索条件の帯・状態の札・件数の字・道具は一覧の class（k-list-search…・k-list-dim・k-list-tool）をそのまま使う。
-//   一覧の部品そのもの（FilterBand・ListTools）はチケットの型と口の読みを持つので使えない。後で共通の一覧の部品にそろえる。
+//   帯と表は下絵の共通の部品（features/V2/list-table の ListBand・useListFilter・ListTable）。右は木と同じ面（TreePane）。
 //   部品の決まり（状態の札の並び StatusChips）：いつ＝木の上と表の上の絞り込み／形＝「全部 6」「候補 2」…の札・選んだ札は色／押した後＝その状態の仮説だけが残る（もう 1 度「全部」で戻る）。
 import { Sparkles } from "lucide-react";
 import { useMemo, useState } from "react";
-import { Button, KSelect, Row, SearchField, Table, type Column, type KOption } from "@/components/k";
+import { Button, Row } from "@/components/k";
 import { TreePane, type NodeDetail, type TreeNode } from "@/features/V2/goals/tree";
+import {
+  ListBand,
+  ListTable,
+  listNone,
+  optionsOf,
+  useListFilter,
+  type ListColumn,
+  type ListGroup,
+  type ListSearch,
+} from "@/features/V2/list-table";
 import { Card, Stack, Stat, Text, ToneBadge } from "@/features/V2/parts";
 import "@/features/F4/ticket-list/ticket-list.css";
 import { Effect, NodeExtra, STATUS, parentsOf, type HypCount, type HypStatus, type Hypothesis } from "./detail";
@@ -26,7 +35,6 @@ export interface AiSuggest {
 }
 
 const ANY = "all";
-const ANY_OPTION: KOption = { value: ANY, label: "全部", look: { kind: "plain", name: "全部" } };
 
 /** 言葉が 仮説・どこから・施策・見る数字 のどれかに入っているか（空なら全部） */
 export function matchesQuery(h: Hypothesis, query: string): boolean {
@@ -34,6 +42,11 @@ export function matchesQuery(h: Hypothesis, query: string): boolean {
   if (q === "") return true;
   return [h.title, h.source, h.measure, h.metric].some((s) => s.toLowerCase().includes(q));
 }
+
+const HYP_SEARCH: ListSearch<Hypothesis> = {
+  label: "仮説・施策・見る数字で探す",
+  text: (h) => [h.title, h.source, h.measure, h.metric].join(" "),
+};
 
 export function StatusChips({
   counts,
@@ -97,55 +110,44 @@ export interface HypTableProps {
 }
 
 export function TablePanel(p: HypTableProps) {
-  const [status, setStatus] = useState<StatusPick>(p.filter?.status ?? ANY);
-  const [query, setQuery] = useState(p.filter?.query ?? "");
-  const [who, setWho] = useState<string>(ANY);
-  const [goal, setGoal] = useState<string>(ANY);
   const [picked, setPicked] = useState(p.selectedId);
   const ownerOf = useMemo(() => new Map(p.nodes.map((n) => [n.id, n.owner] as const)), [p.nodes]);
-  const people = useMemo(() => {
-    const seen = new Map<string, KOption>();
+  const groups = useMemo((): ListGroup<Hypothesis>[] => {
+    const people = new Map<string, string>();
     for (const h of p.rows) {
       const o = ownerOf.get(h.id);
-      if (o && !seen.has(o.id))
-        seen.set(o.id, {
-          value: o.id,
-          label: o.name,
-          look: o.ai ? { kind: "plain", name: o.name } : { kind: "person", id: o.id, name: o.name },
-        });
+      if (o) people.set(o.id, o.name);
     }
-    return [ANY_OPTION, ...seen.values()];
-  }, [p.rows, ownerOf]);
-  const goals = useMemo(
-    () => [
-      ANY_OPTION,
-      ...[...new Set(p.rows.map((h) => h.goal))].map((g): KOption => ({
-        value: g,
-        label: g,
-        look: { kind: "plain", name: g },
-      })),
-    ],
-    [p.rows],
-  );
-  const shown = p.rows.filter(
-    (h) =>
-      (status === ANY || h.status === status) &&
-      (who === ANY || ownerOf.get(h.id)?.id === who) &&
-      (goal === ANY || h.goal === goal) &&
-      matchesQuery(h, query),
-  );
-  const narrowed = shown.length !== p.rows.length;
-  const reset = () => {
-    setStatus(ANY);
-    setQuery("");
-    setWho(ANY);
-    setGoal(ANY);
-  };
+    return [
+      {
+        key: "status",
+        label: "状態",
+        options: p.counts.map((c) => ({ value: c.status, label: STATUS[c.status].label })),
+        of: (h) => h.status,
+      },
+      {
+        key: "owner",
+        label: "担当",
+        options: [...people].map(([value, label]) => ({ value, label })),
+        of: (h) => ownerOf.get(h.id)?.id ?? "",
+      },
+      { key: "goal", label: "つながる目標", options: optionsOf([...new Set(p.rows.map((h) => h.goal))]), of: (h) => h.goal },
+    ];
+  }, [p.rows, p.counts, ownerOf]);
+  const first = p.filter?.status;
+  const picks: Record<string, string> = first === undefined ? {} : { status: first };
+  const { shown, band } = useListFilter(p.rows, {
+    search: HYP_SEARCH,
+    groups,
+    init: { query: p.filter?.query ?? "", picks },
+  });
   const node = p.nodes.find((n) => n.id === picked) ?? p.nodes.find((n) => n.id === shown[0]?.id);
-  const columns: Column<Hypothesis>[] = [
+  const columns: ListColumn<Hypothesis>[] = [
     {
       key: "title",
       header: "仮説 · どこから",
+      title: true,
+      wrap: true,
       cell: (h) => (
         <span className="k-v2hyp-cell">
           <button
@@ -172,17 +174,7 @@ export function TablePanel(p: HypTableProps) {
       ),
     },
     { key: "effect", header: "効き目 · 確度", cell: (h) => <Effect h={h} /> },
-    {
-      key: "cost",
-      header: (
-        <span className="k-v2hyp-cell">
-          <span>投資（コスト）</span>
-          <span className="k-v2hyp-sub">予算／実コスト</span>
-        </span>
-      ),
-      num: true,
-      cell: (h) => `${h.budget} ／ ${h.cost}`,
-    },
+    { key: "cost", header: "投資（予算／実コスト）", num: true, cell: (h) => `${h.budget} ／ ${h.cost}` },
     {
       key: "due",
       header: "判定",
@@ -203,58 +195,16 @@ export function TablePanel(p: HypTableProps) {
           </Card>
         ))}
       </div>
-      <div className="k-list-search" role="group" aria-label="検索条件">
-        <div className="k-list-search-row">
-          <SearchField
-            className="k-v2hyp-q"
-            label="仮説・施策・見る数字で探す"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-          />
-          <b>検索条件</b>
-          <span className="k-list-search-acts">
-            <span className="k-list-dim" data-value role="status">
-              {narrowed ? `${shown.length} 件（全部で ${p.rows.length} 件）` : `${shown.length} 件`}
-            </span>
-            {narrowed ? (
-              <button type="button" className="k-list-tool" onClick={reset}>
-                条件を消す
-              </button>
-            ) : null}
-          </span>
-        </div>
-        <div className="k-list-search-chips">
-          <StatusChips counts={p.counts} value={status} onPick={setStatus} />
-          <KSelect
-            size="bar"
-            label="担当"
-            name="hyp_owner"
-            options={people}
-            value={who}
-            onChange={(v) => setWho(v ?? ANY)}
-          />
-          <KSelect
-            size="bar"
-            label="つながる目標"
-            name="hyp_goal"
-            options={goals}
-            value={goal}
-            onChange={(v) => setGoal(v ?? ANY)}
-          />
-        </div>
-      </div>
+      <ListBand searchLabel={HYP_SEARCH.label} band={band} />
       <div className="k-v2tree-split">
-        {shown.length > 0 ? (
-          <Table
-            caption="仮説と施策の検証の表"
-            columns={columns}
-            rows={shown}
-            rowKey={(h) => h.id}
-            rowAttrs={(h) => ({ "data-picked": h.id === node?.id ? "true" : undefined })}
-          />
-        ) : (
-          <p className="k-v2hyp-none">条件に合う仮説がありません。条件を消すと全部の仮説が並びます。</p>
-        )}
+        <ListTable
+          label="仮説と施策の検証の表"
+          columns={columns}
+          rows={shown}
+          rowKey={(h) => h.id}
+          openKey={node?.id}
+          none={listNone(band.narrowed)}
+        />
         {node ? (
           <TreePane
             node={node}
