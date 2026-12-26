@@ -6,7 +6,8 @@ import { Badge, Button, Callout, Empty, PageBody } from "@/components/k";
 import { PageHeader, Section, Table, TextLink } from "@/components/k";
 import { type Column } from "@/components/k";
 import { Bar, Card, Grid, Item, List, Note, Split, Stack, Stat, Text } from "@/features/V2/parts";
-import { Acts, AiBox, Panes, TaskDetail } from "@/features/V2/tasks/rows";
+import { Panes } from "@/features/V2/detail";
+import { Acts, AiBox, TaskDetail } from "@/features/V2/tasks/rows";
 import { TaskGroups, TaskRows } from "@/features/V2/tasks/rows";
 import { type ActData, type TaskDetailData } from "@/features/V2/tasks/rows";
 import { type TaskGroupData, type TaskRowData } from "@/features/V2/tasks/rows";
@@ -113,7 +114,7 @@ function withOpen(groups: readonly TaskGroupData[], href: string): TaskGroupData
 export function TodayView(p: TodayViewProps) {
   const top =
     p.digest || p.capacity || p.summary ? (
-      <div className="k-v2task-pane-top">
+      <div className="k-v2d-pane-top">
         {p.summary ? <Callout title="今日のまとめ">{p.summary}</Callout> : null}
         {p.capacity ? (
           <Card label="見込みと使える時間">
