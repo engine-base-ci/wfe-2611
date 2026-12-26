@@ -207,5 +207,23 @@ export function meEmailFeature(d: MeEmailDeps) {
     return { status: 201, body: { data: { changed: true, email: v.new_email } } };
   };
 
-  return { request, verify };
+  /** 確かめ待ちの変更をやめる（K-1941）。もう待っていなくても同じ 200（cancelled false） */
+  const cancel = async (a: HookArgs): Promise<HookReply> => {
+    let v: { cancelled?: boolean; error?: string };
+    try {
+      v = await withTenant(d.appPool, a.ctx, async (cl) => {
+        const r = await cl.query<{ v: { cancelled?: boolean; error?: string } | null }>(
+          "select app.me_email_change_cancel() as v",
+        );
+        return r.rows[0]?.v ?? {};
+      });
+    } catch (e) {
+      return down("メールの変更をやめる", e);
+    }
+    if (v.error === "forbidden") return forbidden();
+    if (typeof v.cancelled !== "boolean") return down("メールの変更をやめる（知らない答え）", new Error("unknown"));
+    return { status: 200, body: { data: { cancelled: v.cancelled } } };
+  };
+
+  return { request, verify, cancel };
 }

@@ -25,7 +25,7 @@ import {
   type MeWeek,
   type MeZone,
 } from "./me-shape";
-import { useEmailResend } from "./email-change";
+import { useEmailCancel, useEmailResend } from "./email-change";
 import { MeShell } from "./me-shell";
 import { ProfileBody, ProfileLoading } from "./profile";
 import { inertDialogs, useOpenDialog } from "./profile-dialogs";
@@ -209,8 +209,9 @@ export function ProfileScreen() {
   const face = useFaceSave(replaceMe);
   const dialog = useOpenDialog(me, { replace: replaceMe, reload: reloadMe });
   const inert = inertDialogs();
-  // 確かめ待ちの［送り直す］と、口の無い［やめる］（押せない形）（K-840）
+  // 確かめ待ちの［送り直す］（K-840）と［やめる］（K-1941）
   const resend = useEmailResend(me);
+  const cancel = useEmailCancel(reloadMe);
 
   let body;
   if (q.isError) body = <ReadFailed err={q.error.err} retry={() => void q.refetch()} />;
@@ -228,7 +229,8 @@ export function ProfileScreen() {
         onResetFace={face.onReset}
         onEmail={() => dialog.open("email")}
         onResend={resend.onResend}
-        resendNotice={resend.notice}
+        onCancelEmail={cancel.onCancel}
+        resendNotice={cancel.notice ?? resend.notice}
         onLeave={(id) =>
           dialog.open(
             "leave",
@@ -241,7 +243,7 @@ export function ProfileScreen() {
         {...(text.fieldErr.name ? { nameError: text.fieldErr.name } : {})}
         {...(text.fieldErr.call_name ? { nickError: text.fieldErr.call_name } : {})}
         {...(text.savedAt ? { savedAt: text.savedAt } : {})}
-        inertButtons={[...inert, "cancelEmail"]}
+        inertButtons={inert}
         workspaces={toWsRows(me.workspaces)}
         theme={look.view.theme}
         week={look.view.week}

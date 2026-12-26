@@ -65,6 +65,20 @@ export async function requestChange(email: string): Promise<ChangeResult> {
   }
 }
 
+export const CANCELLED = "メールの変更をやめました";
+export type CancelResult = { kind: "ok" } | { kind: "auth" } | { kind: "down" };
+
+/** 確かめ待ちの変更をやめる（K-1941・もう待っていなくても ok） */
+export async function cancelChange(): Promise<CancelResult> {
+  try {
+    const r = await call("cancelEmailChange", { screenId: ME_SCREEN });
+    if (r.ok) return { kind: "ok" };
+    return r.kind === "unauthenticated" ? { kind: "auth" } : { kind: "down" };
+  } catch {
+    return { kind: "down" }; // 網が切れた
+  }
+}
+
 export type VerifyKind = "changed" | "expired" | "used" | "unusable";
 export type VerifyResult = { kind: VerifyKind } | { kind: "auth" };
 

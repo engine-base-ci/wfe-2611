@@ -252,6 +252,7 @@ export type OpName =
   | "avatar"
   | "emailChange"
   | "emailVerify"
+  | "emailCancel"
   | "leave"
   | "security"
   | "stepUp";
@@ -268,6 +269,7 @@ const TABLE: readonly [OpName, string, RegExp][] = [
   ["avatar", "POST", /\/api\/v1\/me\/avatar$/],
   ["emailChange", "POST", /\/api\/v1\/me\/email-change$/],
   ["emailVerify", "POST", /\/api\/v1\/me\/email-change\/verify$/],
+  ["emailCancel", "DELETE", /\/api\/v1\/me\/email-change$/],
   ["leave", "DELETE", /\/api\/v1\/me\/workspaces\/[^/]+$/],
   ["security", "GET", /\/api\/v1\/me\/security$/],
   ["stepUp", "POST", /\/api\/v1\/auth\/step-up$/],
@@ -388,6 +390,11 @@ export async function mockOps(page: Page, o: OpsOpts = {}): Promise<OpApi> {
       const email = st.me.member.email_pending ?? "new-takamoto@engine-base.example";
       st.me = { ...st.me, member: { ...st.me.member, email, email_pending: null } };
       return ok({ changed: true, email }, 201);
+    },
+    emailCancel: () => {
+      const cancelled = st.me.member.email_pending !== null;
+      st.me = { ...st.me, member: { ...st.me.member, email_pending: null } };
+      return ok({ cancelled });
     },
     leave: (c) => {
       st.me = { ...st.me, workspaces: st.me.workspaces.filter((w) => w.tenant_id !== c.id) };
