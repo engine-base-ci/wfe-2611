@@ -8,7 +8,18 @@ import type pg from "pg";
 import { kanameError } from "@kaname/errors";
 import type { HookArgs, HookReply } from "../../../../contract/deps.js";
 import { opsErrorReply, opsTx } from "../db.js";
-import { MEMBERS_MAX, MEMBERS_MIN, PLAN_KEY, PRICE_MAX, REASON_MAX, TRIAL_MAX, TRIAL_MIN } from "./write.js";
+import {
+  MEMBERS_MAX,
+  MEMBERS_MIN,
+  PLAN_KEY,
+  PRICE_MAX,
+  REASON_MAX,
+  TRIAL_MAX,
+  TRIAL_MIN,
+  invalid,
+  type Answer,
+  type Detail,
+} from "./write.js";
 
 const WHERE = "plans";
 /** 名前の長さ（顧客の画面と請求書に出る） */
@@ -16,16 +27,6 @@ export const NAME_MAX = 40;
 /** 受ける欄（全部が必須） */
 export const ADD_FIELDS = ["name", "price_monthly", "member_limit", "trial_days", "base_plan_key", "reason"] as const;
 
-type Answer = { data?: unknown; error?: unknown };
-interface Detail {
-  field: string;
-  message: string;
-}
-
-const invalid = (details: Detail[]): HookReply => ({
-  status: 422,
-  body: { error: "validation_failed", code: "VALIDATION_ERROR", details },
-});
 const isInt = (v: unknown, min: number, max: number): boolean =>
   typeof v === "number" && Number.isInteger(v) && v >= min && v <= max;
 const isText = (v: unknown, max: number): boolean => {
@@ -60,19 +61,17 @@ export function checkAdd(input: Record<string, unknown>): { body: Record<string,
   };
 }
 
+/** ② DB の関数を 1 回呼ぶ（案の 1 行か、断りの言葉） */
+const propose = async (cl: pg.PoolClient, body: Record<string, unknown>): Promise<Answer | undefined> =>
+  (await cl.query<{ v: Answer }>("select app.ops_plan_add_propose($1::jsonb) as v", [JSON.stringify(body)])).rows[0]?.v;
+
 export function createProposeOpsPlanAdd(appPool: pg.Pool): (a: HookArgs) => Promise<HookReply> {
   return async (a) => {
     const c = checkAdd(a.input);
     if ("reply" in c) return c.reply;
     let r: Answer | undefined;
     try {
-      r = await opsTx(
-        appPool,
-        a.ctx,
-        async (cl) =>
-          (await cl.query<{ v: Answer }>("select app.ops_plan_add_propose($1::jsonb) as v", [JSON.stringify(c.body)]))
-            .rows[0]?.v,
-      );
+      r = await opsTx(appPool, a.ctx, (cl) => propose(cl, c.body));
     } catch (e) {
       const code = (e as { code?: unknown } | null)?.code;
       // 同時に同じ鍵（一意の違反）は後の方を断る

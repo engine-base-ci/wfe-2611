@@ -35,13 +35,13 @@ const EDITABLE = [
   "reason",
 ] as const;
 
-type Answer = { data?: unknown; error?: unknown };
-interface Detail {
+export type Answer = { data?: unknown; error?: unknown };
+export interface Detail {
   field: string;
   message: string;
 }
 
-const invalid = (details: Detail[]): HookReply => ({
+export const invalid = (details: Detail[]): HookReply => ({
   status: 422,
   body: { error: "validation_failed", code: "VALIDATION_ERROR", details },
 });
