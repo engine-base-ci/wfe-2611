@@ -91,6 +91,18 @@
 .k-v2task-band .k-list-search-chips {
   margin-left: auto;
 }
+/* スマホ幅：探す欄を 1 行いっぱいに取る（案内の字が切れない）。絞り込みの札は次の行の左から */
+@media (max-width: 767px) {
+  .k-v2task-band .k-list-search-row {
+    flex: 1 1 100%;
+  }
+  .k-v2task-band .k-v2lt-q {
+    flex: 1 1 auto;
+  }
+  .k-v2task-band .k-list-search-chips {
+    margin-left: 0;
+  }
+}
 
 /* ---- 動かない段と流れる箱（components/k/fixed.css の k-fixed に合わせる）----
    見出し・道しるべ・知らせ・見え方の切り替え（タブの並び）は動かず、タブの中身だけが流れる。

@@ -69,12 +69,13 @@
 }
 .k-v2nav-group > .k-v2nav-item {
   flex: 1;
+  padding-right: 0;
 }
 .k-v2nav-toggle {
   flex: none;
   display: grid;
   place-items: center;
-  width: var(--k-c-button-primary-height);
+  width: var(--k-s-lg);
   height: var(--k-c-button-primary-height);
   padding: 0;
   border: 0;
