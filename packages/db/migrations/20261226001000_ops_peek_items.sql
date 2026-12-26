@@ -32,6 +32,8 @@ language sql immutable set search_path = public, app, pg_temp as $$
   select to_char(p_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')
 $$;
 revoke all on function app.ops_peek_time(timestamptz) from public;
+-- 時刻を字にするだけ（表を読まない）。呼ぶ関数の文脈で動く行の関数から呼ぶので、kaname_app に渡す（K-426）
+grant execute on function app.ops_peek_time(timestamptz) to kaname_app;
 
 -- 1 行の 7 欄（一覧と 1 件で同じ形）。チケット
 create or replace function app.ops_peek_ticket_rows(p_tenant uuid, p_item uuid, p_limit integer) returns jsonb

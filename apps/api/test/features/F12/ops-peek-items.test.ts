@@ -67,7 +67,7 @@ beforeAll(async () => {
     [w.tenantId, w.rootScope, ticketId, w.admin.id],
   );
   decidedApproval = await one(
-    "insert into approvals (tenant_id, scope_id, ticket_id, approver_member_id, decision, decided_at) values ($1, $2, $3, $4, 'approved', now()) returning id",
+    "insert into approvals (tenant_id, scope_id, ticket_id, approver_member_id, decision, decided_at) values ($1, $2, $3, $4, 'approve', now()) returning id",
     [w.tenantId, w.rootScope, ticketId, w.admin.id],
   );
   runId = await one(
