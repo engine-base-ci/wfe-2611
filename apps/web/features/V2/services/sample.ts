@@ -44,7 +44,7 @@ export const SERVICES: ServicesViewProps = {
     },
     {
       id: "bank",
-      name: "〇〇銀行",
+      name: "みなと銀行",
       rule: "bank",
       ruleLabel: "銀行 · 触らない",
       why: "銀行はブラウザで触りません。入金は会計ソフトの正規連携を通してだけ読みます。",
@@ -52,7 +52,7 @@ export const SERVICES: ServicesViewProps = {
     },
     {
       id: "kintai",
-      name: "△△クラウド（勤怠）",
+      name: "きんたいクラウド（勤怠）",
       rule: "forbidden",
       ruleLabel: "禁止（規約）",
       why: "規約で自動操作が禁止されています。AI は下書きまで作り、操作は人に渡します。",

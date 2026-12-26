@@ -33,7 +33,7 @@ export const EDIT: GoalEditViewProps = {
     {
       id: "task",
       layer: "タスク",
-      changes: ["印が付く 3 件", "追加の案 2 件（田中：△△社 提案書）"],
+      changes: ["印が付く 3 件", "追加の案 2 件（田中：北山大学 提案書）"],
       who: "今日・タスクの画面に出る",
     },
   ],
@@ -46,7 +46,7 @@ export const EDIT: GoalEditViewProps = {
   impactTasks: [
     { id: "t1", title: "セイコー様へ提案の一次返信", owner: "高本 聖斗", mark: "目標が変わった" },
     { id: "t2", title: "京蟻 契約書案を送る", owner: "高本 聖斗", mark: "目標が変わった" },
-    { id: "t3", title: "△△社 提案書の一次案", owner: "田中 美咲", mark: "目標が変わった" },
+    { id: "t3", title: "北山大学 提案書の一次案", owner: "田中 美咲", mark: "目標が変わった" },
   ],
   impactNote: "改訂するとグループの合計が足りなくなります。配り直しとタスクの増減は、高本AIが案を出します。",
   end: {

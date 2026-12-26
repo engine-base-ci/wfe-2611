@@ -35,7 +35,7 @@ export const OPS_SERVICES: OpsServicesViewProps = {
     },
     {
       id: "kintai",
-      name: "△△クラウド（勤怠）",
+      name: "きんたいクラウド（勤怠）",
       verdict: "forbidden",
       reason: "規約で自動操作を禁止（12/12 追加）",
       version: "第 2 版",
@@ -61,7 +61,7 @@ export const OPS_SERVICES: OpsServicesViewProps = {
     {
       version: "第 2 版",
       at: "12/12",
-      what: "△△クラウド（勤怠）を禁止に・X（旧 Twitter）の投稿を正規の連携だけに（規約の改定）",
+      what: "きんたいクラウド（勤怠）を禁止に・X（旧 Twitter）の投稿を正規の連携だけに（規約の改定）",
       who: "高本 聖斗",
     },
     {
@@ -72,7 +72,7 @@ export const OPS_SERVICES: OpsServicesViewProps = {
     },
   ],
   requests: [
-    { id: "r1", company: "スミレ食品", service: "〇〇食材卸の発注サイト", at: "12/24", verdict: null },
+    { id: "r1", company: "スミレ食品", service: "丸栄食材卸の発注サイト", at: "12/24", verdict: null },
     { id: "r2", company: "合同会社ミナト企画", service: "建設業の見積サイト", at: "12/18", verdict: "allowed" },
   ],
 };
