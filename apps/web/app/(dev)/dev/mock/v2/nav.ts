@@ -76,11 +76,12 @@ export const V2_NAV_MAIN: readonly V2NavGroup[] = [
     label: "目標",
     icon: "goal",
     items: [
+      // 「仮説と施策」を一番上に（決める人 2026-12-26 の声）。ほかの順は前のまま
+      mock("hypotheses", "仮説と施策"),
       mock("goals", "目標"),
       mock("goal-allocation", "目標の配分"),
       mock("goal-edit", "目標を改訂する"),
       mock("review", "ふりかえり"),
-      mock("hypotheses", "仮説と施策"),
     ],
   },
   { key: "knowledge", label: "ナレッジ", icon: "knowledge", items: [real("knowledge", "ナレッジ")] },

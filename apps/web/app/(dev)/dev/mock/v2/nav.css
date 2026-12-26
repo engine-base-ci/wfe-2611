@@ -61,6 +61,32 @@
   font-size: var(--k-text-body-sm);
   color: var(--k-on-surface-variant);
 }
+/* 中を持つまとまりの行：左に行き先（字を押すとまとまりの頭の画面へ）・右端に開く／閉じるの山形の印のボタン */
+.k-v2nav-group {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+.k-v2nav-group > .k-v2nav-item {
+  flex: 1;
+}
+.k-v2nav-toggle {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: var(--k-c-button-primary-height);
+  height: var(--k-c-button-primary-height);
+  padding: 0;
+  border: 0;
+  border-radius: var(--k-r-md);
+  background: transparent;
+  color: var(--k-on-surface-variant);
+  cursor: pointer;
+}
+.k-v2nav-toggle:hover {
+  background: var(--k-surface-variant);
+  color: var(--k-on-surface);
+}
 .k-v2nav-sub {
   display: grid;
   min-width: 0;
@@ -86,10 +112,11 @@
   font-size: var(--k-text-label-xs);
 }
 
-/* 畳んだ幅：絵だけ（中の入口・見出し・名前は出さない。まとまりの絵を押すと、そのまとまりの先頭へ行く） */
+/* 畳んだ幅：絵だけ（中の入口・開く／閉じるの印・見出し・名前は出さない。まとまりの絵を押すと、そのまとまりの先頭へ行く） */
 @container (max-width: 120px) {
   .k-v2nav-label,
   .k-v2nav-sub,
+  .k-v2nav-toggle,
   .k-v2nav-sec {
     display: none;
   }
