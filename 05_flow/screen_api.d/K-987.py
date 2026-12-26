@@ -4,7 +4,8 @@
 #   DB の関数 app.ops_plans・app.ops_plan_proposals・app.ops_plan_history（20261128012700_ops_plans_read.sql）。
 #   Cache-Control: private, no-store は入口（app.ts）が全部の答えに付ける（頭の表 HEADERS は受ける頭なので足さない）
 
-_PLAN_KEYS = ["free", "team", "business"]
+# プランの鍵は 3 つの決め打ちでなく鍵の形（運営がプランを足せる・K-1935・D-192.18。在るかは DB の関数が見る）
+_PLAN_KEY = "^[a-z][a-z0-9_]{0,39}$"
 
 RESPONSES = {
     # 値段の安い順。trial_days は今の版の無料期間の日数（K-1104・0 なら無し）。facts は { label, value } の並び（先頭は人数）。proposal は待っている案の短い形
@@ -26,7 +27,7 @@ RESPONSES = {
 
 QUERY_RANGES = {
     "listPlanProposals": {"state": {"enum": ["draft", "waiting", "decided", "returned"]}},
-    "listPlanHistory": {"plan_key": {"enum": list(_PLAN_KEYS)}},
+    "listPlanHistory": {"plan_key": {"pattern": _PLAN_KEY}},
 }
 
 # 上限はチケットの G-16 どおり 60/min/user（運営の一覧の口と同じ・K-985・K-1010。GET の既定 120 にしない・K987-API-010）

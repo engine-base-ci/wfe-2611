@@ -62,6 +62,8 @@ export interface ProfileActions {
   onEmail?: () => void;
   /** 確かめ待ちの［送り直す］（K-840） */
   onResend?: () => void;
+  /** 確かめ待ちの［やめる］（K-1941）。無ければ押せない形 */
+  onCancelEmail?: () => void;
   /** ［送り直す］の結果の字（メールの行に出す・K-840） */
   resendNotice?: ReactNode;
   onLeave?: (id: string) => void;
@@ -77,7 +79,7 @@ export interface ProfileActions {
   /** 保存した時刻（HH:mm） */
   savedAt?: string;
   /** 押せない形にするボタン（小窓の登録が無い間） */
-  inertButtons?: readonly ("email" | "leave" | "cancelEmail")[];
+  inertButtons?: readonly ("email" | "leave")[];
   workspaces?: readonly WsRow[];
   theme?: MeTheme;
   week?: MeWeek;
@@ -226,7 +228,7 @@ function SelfCard({ p, a }: { p: ProfileState; a: ProfileActions }) {
   const saved = p.nameStatus === "saved" ? "11:20" : !err ? a.savedAt : undefined;
   const nickErr = a.onNick ? (nickProblem(nick) ?? a.nickError) : undefined;
   const emailInert = a.inertButtons?.includes("email") ? { ...inert, disabled: true } : {};
-  const cancelInert = a.inertButtons?.includes("cancelEmail") ? { ...inert, disabled: true } : {};
+  const cancelInert = a.onCancelEmail ? { onClick: a.onCancelEmail } : { ...inert, disabled: true };
   const mailDetail = p.emailPending
     ? `確かめのメールを ${p.emailPending} に送りました。リンクを押すと変わります。それまでは ${p.email} で入れます`
     : "ログインと知らせに使う。変えると新しいアドレスに確かめのメールが届く";

@@ -7,8 +7,10 @@ import { OpsShell, type OpsScreen } from "@/features/F12/ops/ops-shell";
 import { InboxPage } from "@/features/F12/ops2/views-inbox";
 import { NoticeNewPage, NoticePage, NoticePublishConfirm, NoticesPage } from "@/features/F12/ops2/views-notices";
 import { BillsIssueConfirm, BillsPage, PayDialog } from "@/features/F12/ops2/views-bills";
+import { PlanAddDialog } from "@/features/F12/ops2/views-add";
 import { PlanEditPage, PlanLogPage, PlanReviewPage, PlansPage } from "@/features/F12/ops2/views-plans";
 import {
+  OperationVersionDialog,
   OperationsPage,
   TemplateEditPage,
   TemplateReleaseConfirm,
@@ -38,6 +40,37 @@ const PLANS: Crumb[] = [
   { label: "配るもの", href: "/dev/mock/f12-ops2/oq-plans" },
   { label: "プラン", href: "/dev/mock/f12-ops2/oq-plans" },
 ];
+
+/** 新しいプランの案（K-1935）の見本：プランの頁の箱と、決める頁の中身 */
+const ADD_CARD = {
+  id: "add-1",
+  name: "スタート",
+  facts: "¥8,000 ／月・税別 ・ 5 人まで ・ お試し 14 日 ・ 使えるものはチームと同じ",
+  by: "佐野 が 12/26 10:40 に出した ・ 決める人を待っている",
+  href: "/dev/mock/f12-ops2/oq-plan-add-review",
+};
+const ADD_ROWS = [
+  ["名前", "スタート"],
+  ["値段（月・税別）", "¥8,000"],
+  ["人数", "5 人まで"],
+  ["無料期間", "14 日"],
+  ["使えるもの", "チームと同じ"],
+] as const;
+const ADD_REVIEW = {
+  title: "新しいプラン「スタート」の案",
+  head: "決める人を待っている ・ 佐野 ・ 12/26 10:40 に回した",
+  price: null,
+  members: null,
+  trial: "14 日",
+  existing: "",
+  newcomer: "",
+  reason: "5 人までの小さな会社が、チームの値段では入りにくいため",
+  steps: [
+    "プラン「スタート」v1 ができる（¥8,000 ／月・税別・5 人まで）",
+    "いまの顧客は居ないので、お知らせは出ない",
+    "決めたらすぐ、運営のプランの一覧と、顧客の「プランを変える」にスタートが出る",
+  ],
+};
 
 export function MockView({ id, theme }: { id: string; theme: Theme }): ReactNode {
   switch (id) {
@@ -200,6 +233,38 @@ export function MockView({ id, theme }: { id: string; theme: Theme }): ReactNode
           ]}
         >
           <TemplateEditPage />
+        </Ops>
+      );
+    case "oq-operation-version":
+      return (
+        <Ops
+          screen="ops-skills"
+          crumbs={[{ label: "配るもの", href: "/dev/mock/f12-ops2/oq-plans" }, { label: "操作" }]}
+        >
+          <OperationsPage onVersion={() => undefined} />
+          <OperationVersionDialog />
+        </Ops>
+      );
+    case "oq-plan-add":
+      return (
+        <Ops screen="ops-skills" crumbs={[{ label: "配るもの" }]}>
+          <PlansPage />
+          <PlanAddDialog />
+        </Ops>
+      );
+    case "oq-plans-add-waiting":
+      return (
+        <Ops screen="ops-skills" crumbs={PLANS.slice(0, 1).concat({ label: "プラン" })}>
+          <PlansPage
+            adds={[ADD_CARD]}
+            status="新しいプランの案を出しました。「値段を決める」ができる別の人が決めると増えます"
+          />
+        </Ops>
+      );
+    case "oq-plan-add-review":
+      return (
+        <Ops screen="ops-skills" crumbs={[...PLANS, { label: "新しいプランの案" }]}>
+          <PlanReviewPage proposal={ADD_REVIEW} added={ADD_ROWS} />
         </Ops>
       );
     case "oq-operations":

@@ -82,14 +82,15 @@ export function BillsScreen() {
         <NoAccess />
       </Frame>
     );
-  return <BillsBody q={q} now={now} />;
+  return <BillsBody q={q} now={now} payId={sp.get("pay")} />;
 }
 
 type Issue = { draft: BillDraft | null; error: BillsAlert | null } | null;
 type Pay = { id: string; form: PayForm; error: BillsAlert | null } | null;
 type Job<T> = () => Promise<BillWrite<T>>;
 
-function BillsBody({ q, now }: { q: BillsQuery; now: Date }) {
+/** payId：URL の pay（1 社の画面の［入金を記録］から来た請求書の id・K-1931）。一覧が読めたら、その行の入金の小窓を 1 回だけ開く */
+function BillsBody({ q, now, payId }: { q: BillsQuery; now: Date; payId: string | null }) {
   const router = useRouter();
   const pathname = usePathname();
   const qc = useQueryClient();
@@ -104,6 +105,15 @@ function BillsBody({ q, now }: { q: BillsQuery; now: Date }) {
   const needStepUp = useRef(false);
   const pending = useRef<(() => Promise<void>) | null>(null);
   const sending = useRef(false);
+
+  // URL の pay の行を 1 回だけ開く（描く間に比べて開く。閉じた後・読み直しでは開き直さない。行が無い・記録できない行は開かない）
+  const [askedPay, setAskedPay] = useState<string | null>(null);
+  const loaded = list.data?.kind === "ok" ? list.data.rows : null;
+  if (payId && loaded && askedPay !== payId) {
+    setAskedPay(payId);
+    const r = loaded.find((x) => x.id === payId);
+    if (r?.can_record_payment) setPay({ id: payId, form: payFormOf(r, now), error: null });
+  }
 
   const relogin = list.data?.kind === "login";
   useEffect(() => {

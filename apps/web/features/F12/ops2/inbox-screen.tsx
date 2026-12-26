@@ -63,6 +63,12 @@ function Failed({ onRetry }: { onRetry: () => void }) {
   );
 }
 
+/** 右の様子：［中を見る］の行き先は「中を見る」ができる人だけ（できない人には押せない形・K-1931） */
+function sideOf(d: InqDetail, canPeek: boolean) {
+  const { peekHref, ...side } = sideView(d);
+  return canPeek ? { ...side, peekHref } : side;
+}
+
 export function InboxScreen() {
   const router = useRouter();
   const pathname = usePathname();
@@ -209,7 +215,7 @@ export function InboxScreen() {
       onRow={(rid) => go({ ...q, id: rid })}
       {...(thread ? { thread } : {})}
       {...(threadState ? { threadState } : {})}
-      side={detail ? sideView(detail) : null}
+      side={detail ? sideOf(detail, s?.caps.includes("peek") ?? false) : null}
     />
   );
 }

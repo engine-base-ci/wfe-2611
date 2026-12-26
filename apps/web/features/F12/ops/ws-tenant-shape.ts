@@ -243,6 +243,8 @@ export interface BillView {
   state: string;
   tone: BillTone;
   paid: string | null;
+  /** ［入金を記録］の行き先（請求の画面でその請求書の入金の小窓を開く・K-1931）。払われた行は無い */
+  payHref?: string;
 }
 export interface BillingView {
   plan: string;
@@ -257,6 +259,9 @@ const BILL_STATE: Record<string, [string, BillTone]> = {
   paid: ["払われた", "success"],
   overdue: ["期限を過ぎた", "danger"],
 };
+/** 請求の画面でその月を開き、その請求書の入金の小窓を開く道（K-1931） */
+export const billPayHref = (i: Pick<WsInvoice, "id" | "month">): string =>
+  `/ops/billing?month=${encodeURIComponent(i.month)}&pay=${encodeURIComponent(i.id)}`;
 function billView(i: WsInvoice): BillView {
   const [state, tone] = BILL_STATE[i.state] ?? BILL_STATE["unpaid"]!;
   const month = /^\d{4}-(\d{2})$/.exec(i.month);
@@ -268,6 +273,7 @@ function billView(i: WsInvoice): BillView {
     state,
     tone,
     paid: i.state === "paid" ? md(i.paid_on) : null,
+    ...(i.state === "paid" ? {} : { payHref: billPayHref(i) }),
   };
 }
 export function billingView(b: WsBilling): BillingView {

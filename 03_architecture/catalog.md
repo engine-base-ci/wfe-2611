@@ -2,7 +2,7 @@
 
 > 生成物（`python3 scripts/ci/build_catalog.py`）。手で直さない。チケットを切るときは、まずここを探す。使えるなら依存として書き、無いときだけ作る（D-128.125・D-128.129）。
 
-API 367（作った 325・後のフェーズの行為だけ 20）・前の道すじ 16・表 172・画面の部品 30・共通の処理 13・エラー 541・部品 85・設定 49
+API 371（作った 331・後のフェーズの行為だけ 20）・前の道すじ 16・表 172・画面の部品 30・共通の処理 13・エラー 542・部品 85・設定 49
 
 ## 共通の処理
 
@@ -191,7 +191,7 @@ API 367（作った 325・後のフェーズの行為だけ 20）・前の道す
 | `setMyPassword` | POST /api/v1/me/password | 作成・実行（me）— パスキーを設定する（パスワードの人は 2 段階認証を設定 | F1 | 作った | K-312 |
 | `changePassword` | PATCH /api/v1/me/password | 更新（me）— パスキーを設定する（パスワードの人は 2 段階認証を設定 | F1 | 作った | K-312 |
 | `getMySecurity` | GET /api/v1/me/security | 取得（me）— 2段階認証を設定する／パスキーを設定する（パスワードの人は 2 段階認証を設定 | F1 | 作った | K-308 |
-| `createMyWorkspace` | POST /api/v1/me/workspaces | 作成・実行（me）— アカウントを作る（会社名が空なら本人の名前で個人のテナン | F1 | 作った |  |
+| `createMyWorkspace` | POST /api/v1/me/workspaces | 作成・実行（me）— アカウントを作る（会社名が空なら本人の名前で個人のテナン | F1 | 作った | K-1917 |
 | `listAiConnections` | GET /api/v1/ai-connections | 取得（ai-connections）— 人を招く（層・権限の束） | F10 | 作った | K-1524 |
 | `revokeAiConnection` | DELETE /api/v1/ai-connections/:id | 削除（ai-connections）— 人を招く（層・権限の束） | F10 | 作った | K-1524 |
 | `listAuditEvents` | GET /api/v1/audit_events | 取得（audit_events）— 会社の記録を新しい順に読む（札・人・チケット・期間で絞る・50 件ずつ。会社全体は管理者・マネージャーは自分のグループの分） | F10 | 作った | K-823 |
@@ -212,6 +212,7 @@ API 367（作った 325・後のフェーズの行為だけ 20）・前の道す
 | `revokeMyAiConnection` | DELETE /api/v1/me/ai-connections/:id | 削除（me）— 自分のアカウント・端末・テナント・使用量を整える | F10 | 作った | K-1524 |
 | `uploadAvatar` | POST /api/v1/me/avatar | 作成・実行（me）— 自分のアカウント・端末・テナント・使用量を整える | F10 | 作った | K-70,K-834 |
 | `requestEmailChange` | POST /api/v1/me/email-change | 作成・実行（me）— 自分のアカウント・端末・テナント・使用量を整える | F10 | 作った | K-70,K-835 |
+| `cancelEmailChange` | DELETE /api/v1/me/email-change | 削除（me）— 自分のアカウント・端末・テナント・使用量を整える | F10 | 作った | K-1941 |
 | `verifyEmailChange` | POST /api/v1/me/email-change/verify | 作成・実行（me）— 自分のアカウント・端末・テナント・使用量を整える | F10 | 作った | K-70,K-835 |
 | `listMyInvitations` | GET /api/v1/me/invitations | 取得（me）— 自分のアカウント・端末・テナント・使用量を整える | F10 | 作った | K-70,K-851 |
 | `getNotificationSettings` | GET /api/v1/me/notification-settings | 取得（me）— 自分のアカウント・端末・テナント・使用量を整える | F10 | 作った | K-70,K-837 |
@@ -294,6 +295,7 @@ API 367（作った 325・後のフェーズの行為だけ 20）・前の道す
 | `publishOpsNotice` | POST /api/v1/ops/notices/:id/publish | 作成・実行（ops）— お知らせを出す | F12 | 作った | K-978 |
 | `addIncidentUpdate` | POST /api/v1/ops/notices/:id/updates | 作成・実行（ops）— お知らせを出す | F12 | 作った | K-979 |
 | `listOperations` | GET /api/v1/ops/operations | 取得（ops）— 操作の版を見る（読むだけ） | F12 | 作った | K-72,K-1010 |
+| `getOpsPeekItem` | GET /api/v1/ops/peek_items/:id | 取得（ops）— ワークスペースの 1 社を扱う（いまの状態・メンバー・プ | F12 | 作った | K-1934 |
 | `closePeek` | DELETE /api/v1/ops/peeks/:id | 削除（ops）— ワークスペースの 1 社を扱う（いまの状態・メンバー・プ | F12 | 作った | K-969 |
 | `listPlanHistory` | GET /api/v1/ops/plan_history | 取得（ops）— プランの値段・中身を変える案を作り、別の人が決める | F12 | 作った | K-72,K-987 |
 | `listPlanProposals` | GET /api/v1/ops/plan_proposals | 取得（ops）— プランの値段・中身を変える案を作り、別の人が決める | F12 | 作った | K-72,K-987 |
@@ -304,6 +306,7 @@ API 367（作った 325・後のフェーズの行為だけ 20）・前の道す
 | `returnPlanProposal` | POST /api/v1/ops/plan_proposals/:id/return | 作成・実行（ops）— プランの値段・中身を変える案を作り、別の人が決める | F12 | 作った | K-72,K-990 |
 | `submitPlanProposal` | POST /api/v1/ops/plan_proposals/:id/submit | 作成・実行（ops）— プランの値段・中身を変える案を作り、別の人が決める | F12 | 作った | K-72,K-988 |
 | `listOpsPlans` | GET /api/v1/ops/plans | 取得（ops）— プランの値段・中身を変える案を作り、別の人が決める | F12 | 作った | K-72,K-987 |
+| `proposeOpsPlanAdd` | POST /api/v1/ops/plans | 作成・実行（ops）— プランの値段・中身を変える案を作り、別の人が決める | F12 | 作った | K-1935 |
 | `listOpsPwned` | GET /api/v1/ops/pwned | 取得（security_events）— 照合が使えなかった登録の会社を新しい順に見る（日時・ワークスペース・人・件数。確かめていない会社だけ） | F12 | 作った | K-72,K-995 |
 | `ackOpsPwnedPending` | POST /api/v1/ops/pwned/pending/ack | 作成・実行（ops）— パスワードの照合が使えなかった登録を確かめる（件数・一覧 | F12 | 作った | K-72,K-1110 |
 | `getOpsShell` | GET /api/v1/ops/shell | 取得（ops）— 各ワークスペースの様子を見る（気にかける） | F12 | 作った | K-963 |
@@ -318,6 +321,7 @@ API 367（作った 325・後のフェーズの行為だけ 20）・前の道す
 | `listOpsWorkspaceMembers` | GET /api/v1/ops/workspaces/:id/members | 取得（ops）— ワークスペースの 1 社を扱う（いまの状態・メンバー・プ | F12 | 作った | K-966 |
 | `resendOpsVerification` | POST /api/v1/ops/workspaces/:id/members/:mid/resend-verification | 作成・実行（ops）— ワークスペースの 1 社を扱う（いまの状態・メンバー・プ | F12 | 作った | K-967 |
 | `sendWorkspaceNotice` | POST /api/v1/ops/workspaces/:id/notices | 作成・実行（ops）— ワークスペースの 1 社を扱う（いまの状態・メンバー・プ | F12 | 作った | K-978 |
+| `listOpsPeekItems` | GET /api/v1/ops/workspaces/:id/peek_items | 取得（support_access_grants）— 中を見ている間の、その会社のチケット・承認待ち・分身の実行の記録（kind で選ぶ・新しい順・50 件まで） | F12 | 作った | K-1934 |
 | `openPeek` | POST /api/v1/ops/workspaces/:id/peeks | 作成・実行（ops）— ワークスペースの 1 社を扱う（いまの状態・メンバー・プ | F12 | 作った | K-969 |
 | `changeOpsWorkspacePlan` | POST /api/v1/ops/workspaces/:id/plan | 作成・実行（ops）— ワークスペースの 1 社を扱う（いまの状態・メンバー・プ | F12 | 作った | K-968 |
 | `ackOpsPwned` | POST /api/v1/ops/workspaces/:id/pwned/ack | 作成・実行（ops）— パスワードの照合が使えなかった登録を確かめる（件数・一覧 | F12 | 作った | K-72,K-995 |
@@ -330,7 +334,7 @@ API 367（作った 325・後のフェーズの行為だけ 20）・前の道す
 | `listWorkspacePlans` | GET /api/v1/workspace/plans | 取得（workspace）— プラン・利用量・請求書を見る | F12 | 作った | K-72,K-961 |
 | `getInvitation` | GET /api/v1/auth/invitations/:token | 取得（auth）— 招待を受けて参加する（今のアカウントで別のテナントにも） | F2 | 作った | K-331 |
 | `requestInvitationResend` | POST /api/v1/auth/invitations/:token/resend-request | 作成・実行（auth）— 招待を受けて参加する（今のアカウントで別のテナントにも） | F2 | 作った | K-334 |
-| `acceptMyInvitation` | POST /api/v1/me/invitations/:id/accept | 作成・実行（me）— 招待を受けて参加する（今のアカウントで別のテナントにも） | F2 | 作った |  |
+| `acceptMyInvitation` | POST /api/v1/me/invitations/:id/accept | 作成・実行（me）— 招待を受けて参加する（今のアカウントで別のテナントにも） | F2 | 作った | K-1916 |
 | `setBridgeBrowser` | POST /api/v1/bridge/browser | 作成・実行（bridge）— 自分の PC をつなぐ | F3 | 作った | K-366 |
 | `claimPairingCode` | POST /api/v1/bridge/claim | 作成・実行（bridge）— 自分の PC をつなぐ | F3 | 作った | K-57 |
 | `reportCredentialCheck` | POST /api/v1/bridge/credentials/:id/check-result | 作成・実行（bridge）— 設定（ログイン情報・API キー・決まった値）を整える | F3 | 作った | K-355 |
@@ -449,8 +453,8 @@ API 367（作った 325・後のフェーズの行為だけ 20）・前の道す
 | `createSavedView` | POST /api/v1/saved_views | 作成・実行（saved_views）— 見え方を切り替える（一覧と詳細・カレンダー・ガント） | F7 | 作った | K-67,K-475 |
 | `updateSavedView` | PATCH /api/v1/saved_views/:id | 更新（saved_views）— 見え方を切り替える（一覧と詳細・カレンダー・ガント） | F7 | 作った | K-476 |
 | `deleteSavedView` | DELETE /api/v1/saved_views/:id | 削除（saved_views）— 見え方を切り替える（一覧と詳細・カレンダー・ガント） | F7 | 作った | K-476 |
-| `setScopeFavorite` | PUT /api/v1/scopes/:id/favorite | 置き換え（scopes）— 見え方を切り替える（一覧と詳細・カレンダー・ガント） | F7 | 作った |  |
-| `unsetScopeFavorite` | DELETE /api/v1/scopes/:id/favorite | 削除（scopes）— 見え方を切り替える（一覧と詳細・カレンダー・ガント） | F7 | 作った |  |
+| `setScopeFavorite` | PUT /api/v1/scopes/:id/favorite | 置き換え（scopes）— 見え方を切り替える（一覧と詳細・カレンダー・ガント） | F7 | 作った | K-1918 |
+| `unsetScopeFavorite` | DELETE /api/v1/scopes/:id/favorite | 削除（scopes）— 見え方を切り替える（一覧と詳細・カレンダー・ガント） | F7 | 作った | K-1918 |
 | `getScopeOverview` | GET /api/v1/scopes/:id/overview | 取得（scopes）— 見え方を切り替える（一覧と詳細・カレンダー・ガント） | F7 | 作った | K-67,K-477 |
 | `search` | GET /api/v1/search | 取得（search）— 探す（チケット・決定・自分の会話・ナレッジのページ）。種類ごとに上位の分だけ。総数・続きは返さない | F7 | 作った | K-468 |
 | `getShell` | GET /api/v1/shell | 取得（shell）— 見え方を切り替える（一覧と詳細・カレンダー・ガント） | F7 | 作った | K-465 |
@@ -528,8 +532,8 @@ API 367（作った 325・後のフェーズの行為だけ 20）・前の道す
 | `deleteConversation` | DELETE /api/v1/conversations/:id | 削除（conversations）— 自分のAIとの会話を分けて始める・一覧から選んで続きを話 | （後のフェーズ） | 作った | K-73 |
 | `createConversationAttachment` | POST /api/v1/conversations/:id/attachments | 作成・実行（conversations）— 資料や画像を付けて自分のAIに渡す | （後のフェーズ） | 契約だけ（501） | K-73 |
 | `answerAgentPermission` | POST /api/v1/conversations/:id/permissions/:pid | 作成・実行（conversations）— 自分のAIの許可に答える・許可のモードを選ぶ | （後のフェーズ） | 契約だけ（501） | K-73 |
-| `regenerateBackupCodes` | POST /api/v1/me/backup-codes | 作成・実行（me）— 2段階認証を設定する | （後のフェーズ） | 契約だけ（501） | K-73 |
-| `disableTwoFactor` | DELETE /api/v1/me/two-factor | 削除（me）— 2段階認証を設定する | （後のフェーズ） | 契約だけ（501） | K-73 |
+| `regenerateBackupCodes` | POST /api/v1/me/backup-codes | 作成・実行（me）— 2段階認証を設定する | （後のフェーズ） | 作った | K-73 |
+| `disableTwoFactor` | DELETE /api/v1/me/two-factor | 削除（me）— 2段階認証を設定する | （後のフェーズ） | 作った | K-73 |
 | `confirmTwoFactor` | POST /api/v1/me/two-factor/confirm | 作成・実行（me）— 2段階認証を設定する | （後のフェーズ） | 作った | K-311 |
 | `startTwoFactor` | POST /api/v1/me/two-factor/enable | 作成・実行（me）— 2段階認証を設定する | （後のフェーズ） | 作った | K-311 |
 | `getMyUsage` | GET /api/v1/me/usage | 取得（me）— 自分のAIの使用量（サブスクの 5 時間の枠・週の枠とい | （後のフェーズ） | 契約だけ（501） | K-73 |

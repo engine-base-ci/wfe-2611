@@ -4,6 +4,7 @@
 //   401 は顧客のログインへ送らない（keepOn401・運営のログインへ移すのは画面）。答えの形は K-987・K-989・K-1104（契約の型が追いつくまで読む欄だけを持つ）
 import { useQuery } from "@tanstack/react-query";
 import { call, type CallErr } from "@/lib/api/call";
+import type { PlanAddBody } from "./plan-add-shape";
 import type { PlanHistoryRow, PlanImpact, PlanOps, PlanProposal } from "./plans-shape";
 
 const SCREEN = "ops-skills";
@@ -88,6 +89,8 @@ export const decideProposal = (id: string, notice_body: string) =>
   call("decidePlanProposal", { ...w({ notice_body }), params: { id } });
 export const returnProposal = (id: string, reason: string) =>
   call("returnPlanProposal", { ...w({ reason }), params: { id } });
+/** 新しいプランの案を出す（K-1935・proposeOpsPlanAdd）。答えは案の 1 行（待っている） */
+export const proposePlanAdd = (body: PlanAddBody) => call("proposeOpsPlanAdd", w(body));
 
 /** 決めた・差し戻した後に一覧で出す知らせ（頁を移っても 1 回だけ読む・道に字を載せない） */
 let flash: string | null = null;

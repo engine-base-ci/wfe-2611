@@ -97,6 +97,14 @@ export const MOCKS: readonly MockEntry[] = [
     leaf: "K-971",
   },
   {
+    id: "op-ws-plan",
+    no: "8-5b",
+    screen: "ops-tenant",
+    label: "代わりにプランを変える小窓（変える先・頼まれた問い合わせ・本人確認）",
+    ticket: "K-1931",
+    leaf: "K-1931",
+  },
+  {
     id: "op-peek",
     no: "8-6",
     screen: "ops-tenant",
@@ -111,6 +119,22 @@ export const MOCKS: readonly MockEntry[] = [
     label: "中を見ている間（残り時間・閉じる）",
     ticket: "K-972",
     leaf: "K-972",
+  },
+  {
+    id: "op-peek-list",
+    no: "8-7b",
+    screen: "ops-tenant",
+    label: "中を見ている間：［開く（見るだけ）］で開く一覧の小窓（行の［開く］で 1 件へ）",
+    ticket: "K-1932",
+    leaf: "K-1932",
+  },
+  {
+    id: "op-peek-item",
+    no: "8-7c",
+    screen: "ops-tenant",
+    label: "中を見ている間：一覧から開いた 1 件の小窓（本文まで・見るだけ）",
+    ticket: "K-1934",
+    leaf: "K-1934",
   },
   {
     id: "op-stop",

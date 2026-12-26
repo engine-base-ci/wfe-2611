@@ -321,17 +321,24 @@ test("K840-UI-014 確かめ待ちの［送り直す］：待っている宛て�
   await expect(mailRow(page)).toContainText(NEW);
 });
 
-test("K840-UI-015 ［やめる］は口が無いので押せない形（aria-disabled・title「まだ使えません」・押しても口を呼ばない・隠さない）", async ({
+test("K840-UI-015 ［やめる］（K-1941）：押すと cancelEmailChange を 1 回・行が「変える」に戻り（確かめ待ちの札が消え今のメールが出る）・「メールの変更をやめました」（role=status）。503 は行に字を出し、確かめ待ちのまま", async ({
   page,
 }) => {
   const mk = await mockOps(page, { me: PENDING });
+  mk.queue("emailCancel", err(503, "E-PAGE-003"));
   await openAt(page, owner.token, PATH);
   const b = mailRow(page).getByRole("button", { name: "やめる", exact: true });
-  await expect(b).toHaveAttribute("aria-disabled", "true");
-  await expect(b).toHaveAttribute("title", "まだ使えません");
-  await b.click({ force: true });
-  await expect.poll(() => mk.calls.map((c) => c.op)).toEqual(["me"]);
+  await expect(b).not.toHaveAttribute("aria-disabled", "true");
+  await b.click();
+  await expect.poll(() => mk.count("emailCancel")).toBe(1);
+  await expect(mailRow(page).locator(".k-err")).toBeVisible();
   await expect(mailRow(page)).toContainText("確かめ待ち");
+  await b.click();
+  await expect.poll(() => mk.count("emailCancel")).toBe(2);
+  await expect(page.getByRole("status").filter({ hasText: "メールの変更をやめました" })).toBeVisible();
+  await expect(mailRow(page)).not.toContainText("確かめ待ち");
+  await expect(mailRow(page)).toContainText(OLD);
+  await expect(mailRow(page).getByRole("button", { name: "変える", exact: true })).toBeVisible();
 });
 
 test("K840-UI-016 確かめのリンクを押した先（変わった）：/account/email-confirm?token=… は verifyEmailChange を {token} で 1 回・札「✓」・題「メールを変えました」・「これからは新しいメールで入れます。知らせも新しいメールに届きます」・［自分の設定へ戻る］。外枠の外の画面（左のバーが無い）", async ({

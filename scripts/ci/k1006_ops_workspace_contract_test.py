@@ -33,9 +33,10 @@ class Workspaces(unittest.TestCase):
         self.assertNotIn("summary", k.meta_fields("listOpsWorkspaces"))
 
     def test_K1006_DC_003_list_ranges(self) -> None:
-        """K1006-DC-003 問い合わせの値：view は all・attention・stopped・closing／plan は free・team・business／sort は attention・members・runs（気にかけるを上に・人数・今月の実行・D-156.47）／q は 100 字まで"""
+        """K1006-DC-003 問い合わせの値：view は all・attention・stopped・closing／plan はプランの鍵の形（足したプランも受ける・K-1936。在るプランでない鍵は口が 422）／sort は attention・members・runs（気にかけるを上に・人数・今月の実行・D-156.47）／q は 100 字まで"""
         self.assertEqual(k.query_param("listOpsWorkspaces", "view").get("enum"), ["all", "attention", "stopped", "closing"])
-        self.assertEqual(k.query_param("listOpsWorkspaces", "plan").get("enum"), ["free", "team", "business"])
+        self.assertEqual(k.query_param("listOpsWorkspaces", "plan").get("pattern"), "^[a-z][a-z0-9_]{0,39}$")
+        self.assertNotIn("enum", k.query_param("listOpsWorkspaces", "plan"))
         self.assertEqual(k.query_param("listOpsWorkspaces", "sort").get("enum"), ["attention", "members", "runs"])
         self.assertEqual(k.query_param("listOpsWorkspaces", "q").get("maxLength"), 100)
 

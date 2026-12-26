@@ -5,14 +5,14 @@
   "D-128.129"
  ],
  "counts": {
-  "api": 367,
-  "api_built": 325,
+  "api": 371,
+  "api_built": 331,
   "api_only_later_phase": 20,
   "legacy_routes": 16,
   "db": 172,
   "ui": 30,
   "packages": 13,
-  "errors": 541,
+  "errors": 542,
   "stack": 85,
   "env": 49
  },
@@ -2626,7 +2626,7 @@
    "tables": [
     "security_events"
    ],
-   "status": "契約だけ（501）",
+   "status": "作った",
    "owner_tickets": [
     "K-73"
    ]
@@ -2647,6 +2647,23 @@
    "owner_tickets": [
     "K-70",
     "K-835"
+   ]
+  },
+  {
+   "op": "cancelEmailChange",
+   "method": "DELETE",
+   "path": "/api/v1/me/email-change",
+   "what": "削除（me）— 自分のアカウント・端末・テナント・使用量を整える",
+   "flows": [
+    "F10"
+   ],
+   "only_later_phase": false,
+   "tables": [
+    "security_events"
+   ],
+   "status": "作った",
+   "owner_tickets": [
+    "K-1941"
    ]
   },
   {
@@ -2698,7 +2715,9 @@
     "invitations"
    ],
    "status": "作った",
-   "owner_tickets": []
+   "owner_tickets": [
+    "K-1916"
+   ]
   },
   {
    "op": "getNotificationSettings",
@@ -2971,7 +2990,7 @@
    "tables": [
     "security_events"
    ],
-   "status": "契約だけ（501）",
+   "status": "作った",
    "owner_tickets": [
     "K-73"
    ]
@@ -3034,7 +3053,9 @@
     "tenants"
    ],
    "status": "作った",
-   "owner_tickets": []
+   "owner_tickets": [
+    "K-1917"
+   ]
   },
   {
    "op": "leaveWorkspace",
@@ -3739,6 +3760,23 @@
    ]
   },
   {
+   "op": "getOpsPeekItem",
+   "method": "GET",
+   "path": "/api/v1/ops/peek_items/:id",
+   "what": "取得（ops）— ワークスペースの 1 社を扱う（いまの状態・メンバー・プ",
+   "flows": [
+    "F12"
+   ],
+   "only_later_phase": false,
+   "tables": [
+    "support_access_grants"
+   ],
+   "status": "作った",
+   "owner_tickets": [
+    "K-1934"
+   ]
+  },
+  {
    "op": "closePeek",
    "method": "DELETE",
    "path": "/api/v1/ops/peeks/:id",
@@ -3915,6 +3953,23 @@
    "owner_tickets": [
     "K-72",
     "K-987"
+   ]
+  },
+  {
+   "op": "proposeOpsPlanAdd",
+   "method": "POST",
+   "path": "/api/v1/ops/plans",
+   "what": "作成・実行（ops）— プランの値段・中身を変える案を作り、別の人が決める",
+   "flows": [
+    "F12"
+   ],
+   "only_later_phase": false,
+   "tables": [
+    "ops_plan_proposals"
+   ],
+   "status": "作った",
+   "owner_tickets": [
+    "K-1935"
    ]
   },
   {
@@ -4158,6 +4213,23 @@
    "status": "作った",
    "owner_tickets": [
     "K-978"
+   ]
+  },
+  {
+   "op": "listOpsPeekItems",
+   "method": "GET",
+   "path": "/api/v1/ops/workspaces/:id/peek_items",
+   "what": "取得（support_access_grants）— 中を見ている間の、その会社のチケット・承認待ち・分身の実行の記録（kind で選ぶ・新しい順・50 件まで）",
+   "flows": [
+    "F12"
+   ],
+   "only_later_phase": false,
+   "tables": [
+    "support_access_grants"
+   ],
+   "status": "作った",
+   "owner_tickets": [
+    "K-1934"
    ]
   },
   {
@@ -4535,7 +4607,9 @@
     "scopes"
    ],
    "status": "作った",
-   "owner_tickets": []
+   "owner_tickets": [
+    "K-1918"
+   ]
   },
   {
    "op": "unsetScopeFavorite",
@@ -4550,7 +4624,9 @@
     "scopes"
    ],
    "status": "作った",
-   "owner_tickets": []
+   "owner_tickets": [
+    "K-1918"
+   ]
   },
   {
    "op": "getScopeOverview",

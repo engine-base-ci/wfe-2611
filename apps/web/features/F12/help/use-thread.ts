@@ -69,15 +69,18 @@ export function useInquiry(id: string) {
 const refresh = (qc: ReturnType<typeof useQueryClient>, id: string): Promise<unknown> =>
   Promise.all([qc.invalidateQueries({ queryKey: inquiryKey(id) }), qc.invalidateQueries({ queryKey: INQUIRIES_KEY })]);
 
-/** 返事を書く（体は body だけ）。済みの後に書くと口が開き直す（state waiting・D-156.25） */
+/** 返事を書く（体は body と、付けたファイルがあれば attachment_ids・K-1942）。済みの後に書くと口が開き直す（state waiting・D-156.25） */
 export function useReply(id: string) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (body: string) =>
+    mutationFn: (d: { body: string; attachmentIds: readonly string[] }) =>
       ask<unknown>(() =>
         call("postInquiryMessage", {
           params: { id },
-          body: { body } as unknown as Ops["postInquiryMessage"]["body"],
+          body: {
+            body: d.body,
+            ...(d.attachmentIds.length ? { attachment_ids: [...d.attachmentIds] } : {}),
+          } as unknown as Ops["postInquiryMessage"]["body"],
           screenId: SCREEN,
         }),
       ),

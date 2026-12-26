@@ -16521,6 +16521,37 @@
     "D-191.9",
     "D-191.10"
    ]
+  },
+  {
+   "id": "E-AUTH-026",
+   "class": "conflict",
+   "where": {
+    "screen": "mfa-setup",
+    "state": "sec-remove-last"
+   },
+   "when": "パスキーを 1 つも持たない人（パスワードだけで入る人）が、2 段階認証を外そうとした",
+   "false_when": "パスキーを 1 つ以上持っている・2 段階認証が付いていない",
+   "message": "パスワードだけで入る人は、2 段階認証を外せません。先にパスキーを付けてください",
+   "action": "パスキーを付けてから外す",
+   "undo": false,
+   "layers": [
+    "API",
+    "UI"
+   ],
+   "must_not": true,
+   "reproduce": {
+    "setup": "パスワードで入り、2 段階認証を付けた人（パスキーなし）",
+    "steps": [
+     "本人確認を取り直す",
+     "DELETE /api/v1/me/two-factor を呼ぶ（画面は、この人には「外す」を出さない）"
+    ],
+    "needs": "なし"
+   },
+   "severity": "high",
+   "source": [
+    "D-128.61"
+   ],
+   "support_code": "AUTH-026"
   }
  ],
  "meta": {

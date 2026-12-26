@@ -24,6 +24,7 @@ import { addPasskey, defaultPasskeyName, NETWORK_FAIL, passkeyFailText } from ".
 import { StepUp } from "./step-up";
 import { removeBlockOf, passkeyRows, toState, type MySecurityAnswer } from "./to-state";
 import { useTwoFactor } from "./two-factor";
+import { useTwoFactorManage } from "./two-factor-manage";
 import {
   AddPasskeyDialog,
   PASSKEY_NAME_MAX,
@@ -122,6 +123,11 @@ export function SecurityScreen({ add, next }: { add: boolean; next: string | nul
       if (noCodes) forcedSeen.current = false;
       void load();
     },
+  });
+
+  const manage = useTwoFactorManage({
+    reload: load,
+    notify: notifyText,
   });
 
   // ログインしていなければ、問いを付けたままログインへ（口は呼ばない）
@@ -344,6 +350,7 @@ export function SecurityScreen({ add, next }: { add: boolean; next: string | nul
   const dialogs = (
     <>
       {twoFactor.ui}
+      {manage.ui}
       {password.ui}
       <AddPasskeyDialog
         open={addOpen}
@@ -409,6 +416,8 @@ export function SecurityScreen({ add, next }: { add: boolean; next: string | nul
         onRemove={openRemove}
         onPassword={password.open}
         onTwoFactor={twoFactor.start}
+        onDisableTwoFactor={manage.disable}
+        onRegenerateCodes={manage.regenerate}
         sessionCards={<SessionsArea twoFactor={state.twoFactor} hasPassword={state.hasPassword} />}
       />
       {dialogs}

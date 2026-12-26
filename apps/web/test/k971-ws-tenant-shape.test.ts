@@ -87,6 +87,8 @@ describe("K-971 タブの字", () => {
       state: "お支払い待ち",
       tone: "warning",
       paid: null,
+      // K-1931：お支払い待ちの行は、請求の画面でその請求書の入金の小窓を開く道を持つ（払われた行は持たない）
+      payHref: `/ops/billing?month=2026-10&pay=${wsBillingOf().invoices[0]!.id}`,
     });
     expect(b.bills[1]).toEqual({
       month: "9 月分",

@@ -1012,7 +1012,7 @@ RESPONSES = {
     "startTwoFactor": ("TwoFactorSetup", {"otpauth_uri": "string", "secret": "string"}),
     # K-311：バックアップコード 10 個はこの答えの 1 回だけ。部品がセッションを作り直したら token に新しい印（無ければ null・画面は差し替える）
     "confirmTwoFactor": ("TwoFactorEnabled", {"backup_codes": "string[]", "token": "string?"}),
-    "regenerateBackupCodes": ("BackupCodes", {"codes": "array"}),
+    "regenerateBackupCodes": ("BackupCodes", {"codes": "string[]"}),   # この 1 回だけ渡す 10 個（K-1940）
     "stepUp": ("StepUp", {"step_up_at": "string", "valid_until": "string"}),
     # K-312：revoked は切った Kaname のセッションの数（今の画面のほか・全部のワークスペースの端末と PC）
     "changePassword": ("PasswordChanged", {"revoked": "integer"}),

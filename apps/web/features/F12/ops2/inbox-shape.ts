@@ -137,6 +137,8 @@ export interface SideView {
   context: string | null;
   /** 1 社の画面 */
   href: string;
+  /** 1 社の画面で、この問い合わせを理由に選んだ「中を見る」の小窓を開く道（K-1931） */
+  peekHref: string;
 }
 export function sideView(d: InqDetail): SideView {
   const s = d.workspace_status;
@@ -155,6 +157,7 @@ export function sideView(d: InqDetail): SideView {
       ? `付いてきた情報：画面 ${c.path} ・ ${c.browser} ・ PC ${c.pc ? "つながっている" : "つながっていない"}`
       : null,
     href: `/ops/tenants/${encodeURIComponent(d.workspace.id)}`,
+    peekHref: `/ops/tenants/${encodeURIComponent(d.workspace.id)}?peek=${encodeURIComponent(d.id)}`,
   };
 }
 

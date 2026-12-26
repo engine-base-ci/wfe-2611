@@ -336,6 +336,51 @@ function KindField({ kind, onKind }: { kind: string; onKind?: ((v: string) => vo
   );
 }
 
+/** ファイルを選ぶボタン（隠した input を開く）。onPickFiles が無ければ押せない形（下絵・読むだけ） */
+function FilePick({ label, onPickFiles }: { label: string; onPickFiles?: (files: File[]) => void }) {
+  const picker = useRef<HTMLInputElement>(null);
+  const button = (
+    <Button
+      variant="outlined"
+      size="sm"
+      {...(onPickFiles
+        ? { onClick: () => picker.current?.click() }
+        : { tabIndex: -1, "aria-disabled": "true" as const })}
+    >
+      {label}
+    </Button>
+  );
+  if (!onPickFiles) return <Inert>{button}</Inert>;
+  return (
+    <>
+      {button}
+      <input
+        ref={picker}
+        type="file"
+        multiple
+        accept={ACCEPT}
+        hidden
+        onChange={(e) => {
+          const picked = Array.from(e.target.files ?? []);
+          e.target.value = "";
+          if (picked.length) onPickFiles(picked);
+        }}
+      />
+    </>
+  );
+}
+
+function FileList({ files }: { files: readonly AskFile[] }) {
+  if (!files.length) return null;
+  return (
+    <ul className="k-uh-list" aria-label="付けたファイル">
+      {files.map((f, i) => (
+        <AskFileRow key={`${i}-${f.name}`} f={f} />
+      ))}
+    </ul>
+  );
+}
+
 function AskFileRow({ f }: { f: AskFile }) {
   const why = f.error ?? (f.tooBig ? TOO_BIG : null);
   return (
@@ -373,18 +418,6 @@ export function AskDialog({
   notice,
 }: AskDialogProps) {
   const live = Boolean(onSend);
-  const picker = useRef<HTMLInputElement>(null);
-  const pickButton = (
-    <Button
-      variant="outlined"
-      size="sm"
-      {...(onPickFiles
-        ? { onClick: () => picker.current?.click() }
-        : { tabIndex: -1, "aria-disabled": "true" as const })}
-    >
-      ＋ ファイル・画面の写し
-    </Button>
-  );
   return (
     <Dialog
       open={open}
@@ -436,32 +469,8 @@ export function AskDialog({
           </>
         )}
         <div className="k-uh-attach">
-          {onPickFiles ? (
-            <>
-              {pickButton}
-              <input
-                ref={picker}
-                type="file"
-                multiple
-                accept={ACCEPT}
-                hidden
-                onChange={(e) => {
-                  const picked = Array.from(e.target.files ?? []);
-                  e.target.value = "";
-                  if (picked.length) onPickFiles(picked);
-                }}
-              />
-            </>
-          ) : (
-            <Inert>{pickButton}</Inert>
-          )}
-          {files.length ? (
-            <ul className="k-uh-list" aria-label="付けたファイル">
-              {files.map((f, i) => (
-                <AskFileRow key={`${i}-${f.name}`} f={f} />
-              ))}
-            </ul>
-          ) : null}
+          <FilePick label="＋ ファイル・画面の写し" {...(onPickFiles ? { onPickFiles } : {})} />
+          <FileList files={files} />
         </div>
         <Checkbox
           className="k-uh-check"
@@ -512,6 +521,9 @@ export interface ThreadProps {
   onDraft?: (v: string) => void;
   onSend?: () => void;
   onResolve?: () => void;
+  /** 返事に付けるファイル（K-1942）。onPickFiles が無ければ「＋ ファイル」は押せない形 */
+  files?: readonly AskFile[];
+  onPickFiles?: (files: File[]) => void;
   /** 書く答えを待っている間（「送る」「解決したので済みにする」を押せない） */
   sending?: boolean;
   /** 済みにする答えを待っている間（同上） */
@@ -549,6 +561,8 @@ export function Thread({
   onDraft,
   onSend,
   onResolve,
+  files = [],
+  onPickFiles,
   sending = false,
   resolving = false,
   replyError,
@@ -619,12 +633,9 @@ export function Thread({
                 description="返事は運営の受信箱に届く"
               />
             )}
+            <FileList files={files} />
             <div className="k-uh-compose-foot">
-              <Inert>
-                <Button variant="outlined" size="sm" tabIndex={-1} aria-disabled="true">
-                  ＋ ファイル
-                </Button>
-              </Inert>
+              <FilePick label="＋ ファイル" {...(onPickFiles ? { onPickFiles } : {})} />
               <Button variant="primary" disabled={busy} {...(onSend ? { onClick: onSend } : {})}>
                 {shown === "done" ? "もう一度聞く" : "送る"}
               </Button>

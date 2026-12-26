@@ -248,3 +248,39 @@ export function noticeBody(form: NoticeForm): NoticeBody | null {
   }
   return { title, body, placements: [...placements] };
 }
+
+// ---------------------------------------------------------------- 代わりにプランを変える（K-1931）
+/** 変える先のプラン（口の plan_key と画面の名前） */
+export const PLAN_CHOICES: readonly PeekOption[] = [
+  { value: "free", label: "無料" },
+  { value: "team", label: "チーム" },
+  { value: "business", label: "ビジネス" },
+];
+export interface PlanForm {
+  /** 変える先（プランの鍵。足したプランも・K-1936）。選ぶ前は空 */
+  plan: string;
+  /** 頼まれた問い合わせの id。選ぶ前は空 */
+  inquiry: string;
+}
+export interface PlanBody {
+  plan_key: string;
+  inquiry_id: string;
+}
+/** 頼まれた問い合わせの選び肢：その会社の済みでない問い合わせ（題・聞いた人・日） */
+export function planInquiries(inquiries: readonly WsInquiry[]): PeekOption[] {
+  return peekReasons(inquiries)
+    .filter((o) => o.value.startsWith(INQ))
+    .map((o) => ({ value: o.value.slice(INQ.length), label: o.label }));
+}
+/** 小窓の値 → 変える口の体。変える先か問い合わせが選べていなければ null（送らない） */
+export function planBody(
+  form: PlanForm,
+  inquiries: readonly WsInquiry[],
+  choices: readonly PeekOption[] = PLAN_CHOICES,
+): PlanBody | null {
+  if (!choices.some((o) => o.value === form.plan)) return null;
+  if (!inquiries.some((q) => q.id === form.inquiry && q.state !== "done")) return null;
+  return { plan_key: form.plan, inquiry_id: form.inquiry };
+}
+/** 中を見るの理由の選び肢の値（問い合わせを最初から選んで開く・K-1931） */
+export const peekChoiceOf = (inquiryId: string): string => `${INQ}${inquiryId}`;

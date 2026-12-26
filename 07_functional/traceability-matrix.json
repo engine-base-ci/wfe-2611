@@ -2164,6 +2164,7 @@
     "GET /api/ops/mcp_plan_caps",
     "POST /api/ops/mcp_plan_caps/impact",
     "PUT /api/ops/mcp_plan_caps",
+    "POST /api/ops/plans",
     "navigate /account",
     "navigate /settings/close",
     "navigate /ai",
@@ -2668,7 +2669,10 @@
     "E-074 inquiries",
     "E-059 account_events",
     "E-075 notices",
-    "E-076 notice_deliveries"
+    "E-076 notice_deliveries",
+    "E-106 tickets",
+    "E-038 approvals",
+    "E-107 ticket_sections"
    ],
    "related_apis": [
     "GET /api/ops/workspaces/:id",
@@ -2683,6 +2687,8 @@
     "POST /api/ops/workspaces/:id/stop",
     "POST /api/ops/workspaces/:id/resume",
     "POST /api/ops/workspaces/:id/notices",
+    "GET /api/ops/workspaces/:id/peek_items",
+    "GET /api/ops/peek_items/:id",
     "navigate /account",
     "navigate /settings/close",
     "navigate /ai",
@@ -3052,7 +3058,8 @@
     "POST /api/me/invitations/:id/accept",
     "POST /api/me/workspaces",
     "PUT /api/scopes/:id/favorite",
-    "DELETE /api/scopes/:id/favorite"
+    "DELETE /api/scopes/:id/favorite",
+    "DELETE /api/me/email-change"
    ],
    "access_roles": [
     "R1",
@@ -8121,6 +8128,12 @@
      "path_draft": "/api/ops/mcp_plan_caps"
     },
     {
+     "act": "A133",
+     "role": "action",
+     "method": "POST",
+     "path_draft": "/api/ops/plans"
+    },
+    {
      "role": "transition",
      "method": "navigate",
      "path_draft": "/account",
@@ -10011,6 +10024,18 @@
      "path_draft": "/api/ops/workspaces/:id/notices"
     },
     {
+     "act": "A64",
+     "role": "data_fetch",
+     "method": "GET",
+     "path_draft": "/api/ops/workspaces/:id/peek_items"
+    },
+    {
+     "act": "A64",
+     "role": "data_fetch",
+     "method": "GET",
+     "path_draft": "/api/ops/peek_items/:id"
+    },
+    {
      "role": "transition",
      "method": "navigate",
      "path_draft": "/account",
@@ -11245,6 +11270,12 @@
      "role": "action",
      "method": "DELETE",
      "path_draft": "/api/scopes/:id/favorite"
+    },
+    {
+     "act": "A74",
+     "role": "action",
+     "method": "DELETE",
+     "path_draft": "/api/me/email-change"
     }
    ]
   },
@@ -12440,6 +12471,7 @@
     "clone-thread",
     "ai-activity",
     "account",
+    "ops-tenant",
     "member-detail",
     "tickets"
    ],
@@ -12450,6 +12482,7 @@
     "F-006",
     "F-010",
     "F-013",
+    "F-016",
     "F-017",
     "F-021",
     "F-023",
@@ -13842,6 +13875,7 @@
     "ai-activity",
     "audit",
     "account",
+    "ops-tenant",
     "member-detail",
     "tickets",
     "masters",
@@ -13857,6 +13891,7 @@
     "F-011",
     "F-012",
     "F-013",
+    "F-016",
     "F-017",
     "F-021",
     "F-022",
@@ -13868,6 +13903,7 @@
    "entity_id": "E-107",
    "entity_name": "ticket_sections",
    "used_by_screens": [
+    "ops-tenant",
     "tickets",
     "requests",
     "portal"
@@ -13879,6 +13915,7 @@
     "F-006",
     "F-010",
     "F-013",
+    "F-016",
     "F-021",
     "F-022",
     "F-023",
@@ -15755,6 +15792,7 @@
    "entities": [
     "E-001",
     "E-004",
+    "E-038",
     "E-039",
     "E-042",
     "E-043",
@@ -15788,6 +15826,8 @@
     "E-101",
     "E-104",
     "E-105",
+    "E-106",
+    "E-107",
     "E-129",
     "E-132",
     "E-133",

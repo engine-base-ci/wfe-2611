@@ -92,7 +92,7 @@ _EXCLUDED_BY_REASON: dict[str, tuple[str, ...]] = {
         "listOpsTemplates", "getOpsTemplate", "releaseOpsTemplate", "listOpsWorkspaces", "getOpsWorkspace",
         "listOpsWorkspaceAudit", "getOpsWorkspaceBilling", "listOpsWorkspaceInquiries", "listOpsWorkspaceMembers",
         "resendOpsVerification", "sendWorkspaceNotice", "openPeek", "changeOpsWorkspacePlan", "ackOpsPwned",
-        "resumeWorkspace", "stopWorkspace",
+        "resumeWorkspace", "stopWorkspace", "listOpsPeekItems", "getOpsPeekItem",
     ),
     "ログイン・認証（範囲の外。MCP は OAuth で入る）": (
         "getInvitation", "acceptInvitation", "requestInvitationResend", "confirmInvitationJoin", "startOpsSetup",
@@ -145,7 +145,7 @@ _EXCLUDED_BY_REASON: dict[str, tuple[str, ...]] = {
         "suggestTestSpecs",
     ),
     "ログイン・認証・本人確認（範囲の外）": (
-        "regenerateBackupCodes", "requestEmailChange", "verifyEmailChange", "renamePasskey", "deletePasskey",
+        "regenerateBackupCodes", "requestEmailChange", "verifyEmailChange", "cancelEmailChange", "renamePasskey", "deletePasskey",
         "setMyPassword", "changePassword", "getMySecurity", "listMySessions", "revokeMySession",
         "revokeOtherSessions", "disableTwoFactor", "confirmTwoFactor", "startTwoFactor",
     ),

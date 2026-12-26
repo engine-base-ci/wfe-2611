@@ -11,11 +11,13 @@ import type { MeAnswer } from "./me-shape";
 import type { ProfileDialogProps } from "./profile-dialogs";
 import {
   RESENT,
+  CANCELLED,
   SAME,
   SEND_FAILED,
   STEP_UP_REASON,
   TAKEN,
   TOO_MANY,
+  cancelChange,
   cleanEmail,
   downText,
   emailProblem,
@@ -177,4 +179,30 @@ export function useEmailResend(me: MeAnswer | undefined): {
       />
     ),
   };
+}
+
+/** 確かめ待ちの［やめる］（K-1941）。口を 1 回（処理中の二度押しは 1 回）→ 自分を読み直す（行が「変える」に戻る）。落ちたら行に字を出す */
+export function useEmailCancel(reloadMe: () => Promise<void>): { onCancel: () => void; notice: ReactNode } {
+  const [notice, setNotice] = useState<ReactNode>(null);
+  const busy = useRef(false);
+  const onCancel = () => {
+    if (busy.current) return;
+    busy.current = true;
+    setNotice(null);
+    void cancelChange()
+      .then(async (r) => {
+        if (r.kind === "ok") {
+          await reloadMe();
+          setNotice(
+            <span className="k-f10a-ok" role="status">
+              {CANCELLED}
+            </span>,
+          );
+        } else if (r.kind === "down") setNotice(<span className="k-err">{downText()}</span>);
+      })
+      .finally(() => {
+        busy.current = false;
+      });
+  };
+  return { onCancel, notice };
 }

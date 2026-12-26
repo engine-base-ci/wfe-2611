@@ -4,7 +4,7 @@
  "frozen_at": "2026-12-11",
  "summary": {
   "total_screens": 34,
-  "total_apis": 367,
+  "total_apis": 371,
   "coverage_rate": 1.0,
   "uncovered_screens": [],
   "static_screens": [
@@ -1611,6 +1611,11 @@
      "role": "action",
      "endpoint": "PUT /api/v1/ops/mcp_plan_caps",
      "act": "A133"
+    },
+    {
+     "role": "action",
+     "endpoint": "POST /api/v1/ops/plans",
+     "act": "A133"
     }
    ],
    "transitions": [
@@ -2121,6 +2126,16 @@
     {
      "role": "action",
      "endpoint": "POST /api/v1/ops/workspaces/:id/notices",
+     "act": "A64"
+    },
+    {
+     "role": "data_fetch",
+     "endpoint": "GET /api/v1/ops/workspaces/:id/peek_items",
+     "act": "A64"
+    },
+    {
+     "role": "data_fetch",
+     "endpoint": "GET /api/v1/ops/peek_items/:id",
      "act": "A64"
     }
    ],
@@ -2779,6 +2794,11 @@
      "role": "action",
      "endpoint": "DELETE /api/v1/scopes/:id/favorite",
      "act": "A58"
+    },
+    {
+     "role": "action",
+     "endpoint": "DELETE /api/v1/me/email-change",
+     "act": "A74"
     }
    ],
    "transitions": [],

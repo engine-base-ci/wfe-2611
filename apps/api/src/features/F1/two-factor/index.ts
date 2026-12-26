@@ -9,10 +9,14 @@
 //           付いた → 201 { backup_codes, token }・security_events に two_factor_enabled・app.settle_mfa_pending（その人の全部のセッションの印を下ろす）。
 //           部品が作り直したセッションの印を token で返す。新しいセッションのログインの時刻と写しの始まりの時刻は前のまま引き継ぎ（付けた操作で
 //           15 分の枠も最長の長さも延ばさない）、前のセッションの写し（public.sessions）は閉じる
+//   外す（K-1940・disableTwoFactor）：取り直しは入口（契約の x-step-up）が先に確かめる。パスキーを持たない人（パスワードだけで入る人）は外せない
+//           → 409・E-AUTH-026（D-128.61）。付いていない → 409・CONFLICT。外した → 200 { two_factor: false }・security_events に two_factor_disabled
+//   コードを作り直す（K-1940・regenerateBackupCodes）：取り直しは入口。付いていない → 409・CONFLICT。
+//           作り直した → 201 { codes: string[10] }（この 1 回だけ）・前のコードは使えない・security_events に backup_codes_regenerated
 //   ログに鍵の文字・otpauth の URI・6 けた・バックアップコード・パスワードを出さない（例外は種類だけ）。鍵とコードは部品が包んで持つ（関門 C8）
 import type pg from "pg";
 import type { Auth } from "@kaname/auth";
-import { confirmTotpSetup, startTotpSetup } from "@kaname/auth/two_factor";
+import { confirmTotpSetup, removeTotp, renewBackupCodes, startTotpSetup } from "@kaname/auth/two_factor";
 import { kanameError } from "@kaname/errors";
 import type { HookArgs, HookReply } from "../../../contract/deps.js";
 
@@ -48,7 +52,10 @@ const str = (v: unknown): string => (typeof v === "string" ? v : "");
 
 export function twoFactorFeature(d: TwoFactorDeps) {
   /** security_events に残す（今いる会社・本人の行・中身は空。鍵やコードを入れない） */
-  const record = (a: HookArgs, kind: "two_factor_started" | "two_factor_enabled") =>
+  const record = (
+    a: HookArgs,
+    kind: "two_factor_started" | "two_factor_enabled" | "two_factor_disabled" | "backup_codes_regenerated",
+  ) =>
     d.appPool.query("select app.record_security_event($1, $2, $3, null, '{}'::jsonb)", [
       a.ctx.tenantId,
       kind,
@@ -126,7 +133,41 @@ export function twoFactorFeature(d: TwoFactorDeps) {
     }
   };
 
-  return { start, confirm };
+  const NOT_ON = "2 段階認証は付いていません";
+  const BUSY = "2 段階認証の操作がほかで進んでいます";
+
+  const disable = async (a: HookArgs): Promise<HookReply> => {
+    try {
+      const s = await d.auth.api.getSession({ headers: a.c.req.raw.headers });
+      if (!s) return unauthenticated;
+      const m = await d.appPool.query<{ passkeys: number }>("select passkeys from app.login_methods($1)", [s.user.id]);
+      // パスワードだけで入る人は 2 段階が必ず要る（D-128.61）。パスキーを 1 つも持たない人は外せない
+      if ((m.rows[0]?.passkeys ?? 0) < 1) return fromCatalog(409, "E-AUTH-026");
+      const r = await removeTotp(d.authPool, s.user.id);
+      if (!r.ok) return conflict(r.reason === "busy" ? BUSY : NOT_ON);
+      await settle(() => record(a, "two_factor_disabled"), "外した記録");
+      return { status: 200, body: { data: { two_factor: false } } };
+    } catch (e) {
+      console.error(`[two-factor] 2 段階を外せなかった（${kindOf(e)}）`);
+      return fromCatalog(503, "E-PAGE-003");
+    }
+  };
+
+  const regenerate = async (a: HookArgs): Promise<HookReply> => {
+    try {
+      const s = await d.auth.api.getSession({ headers: a.c.req.raw.headers });
+      if (!s) return unauthenticated;
+      const r = await renewBackupCodes(d.auth, d.authPool, s.user.id);
+      if (!r.ok) return conflict(r.reason === "busy" ? BUSY : NOT_ON);
+      await settle(() => record(a, "backup_codes_regenerated"), "作り直した記録");
+      return { status: 201, body: { data: { codes: r.backupCodes } } };
+    } catch (e) {
+      console.error(`[two-factor] バックアップコードを作り直せなかった（${kindOf(e)}）`);
+      return fromCatalog(503, "E-PAGE-003");
+    }
+  };
+
+  return { start, confirm, disable, regenerate };
 }
 
 /** 付いた後の後片付け：落ちても答えは止めない（種類だけをログに出す） */
@@ -134,6 +175,6 @@ async function settle(fn: () => Promise<unknown>, what: string): Promise<void> {
   try {
     await fn();
   } catch (e) {
-    console.error(`[two-factor] 付いた後の${what}を書けなかった（${kindOf(e)}）`);
+    console.error(`[two-factor] 後片付けの${what}を書けなかった（${kindOf(e)}）`);
   }
 }

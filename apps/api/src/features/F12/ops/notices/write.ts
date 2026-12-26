@@ -19,6 +19,15 @@ const REFUSALS: Readonly<Record<string, HookReply>> = {
   published_locked: { status: 409, body: { error: "conflict", code: "E-OPS-009" } },
 };
 
+/** 届け先のプランの鍵が、在るプランでない（契約は鍵の形だけを見る・K-1936）。関数を呼ぶ前に同じ取引で確かめる */
+const PLAN_UNKNOWN = "plan_unknown";
+const plansOk = (n: number): string => {
+  const v = `$${n}::jsonb -> 'audience_plans'`;
+  return `app.ops_plan_keys_known(array(select jsonb_array_elements_text(case when jsonb_typeof(${v}) = 'array' then ${v} else '[]'::jsonb end)))`;
+};
+const guarded = (n: number, call: string): string =>
+  `select case when ${plansOk(n)} then ${call} else jsonb_build_object('error', '${PLAN_UNKNOWN}') end as j`;
+
 /** DB の断りを答えにする。関数の実行の許可が外れている（aclcheck_error）は落ちているとみなして 503 */
 function writeErrorReply(e: unknown): HookReply {
   const err = e as { code?: unknown; routine?: unknown } | null;
@@ -35,6 +44,15 @@ function toReply(out: unknown, okStatus: number): HookReply {
   if (typeof o.error === "string") {
     const refusal = REFUSALS[o.error];
     if (refusal) return refusal;
+    if (o.error === PLAN_UNKNOWN)
+      return {
+        status: 422,
+        body: {
+          error: "validation_failed",
+          code: "VALIDATION_ERROR",
+          details: [{ field: "audience_plans", message: "知らないプラン" }],
+        },
+      };
     console.error(`[${WHERE}] 運営のお知らせを書けなかった（知らない断り）`);
     return { status: 503, body: { error: "unavailable", code: "E-PAGE-003" } };
   }
@@ -61,7 +79,7 @@ async function callFn(
 
 /** 作る（下書き）：201 { data }（OpsNoticeDetail の 16 欄） */
 export function createCreateOpsNotice(appPool: pg.Pool): (a: HookArgs) => Promise<HookReply> {
-  return (a) => callFn(appPool, a, "select app.ops_notice_create($1::jsonb) as j", [JSON.stringify(a.input)], 201);
+  return (a) => callFn(appPool, a, guarded(1, "app.ops_notice_create($1::jsonb)"), [JSON.stringify(a.input)], 201);
 }
 
 /** 直す（送った欄だけ）：200 { data }。:id の形は入口が確かめ済み・ここでも見る（2 層目） */
@@ -80,7 +98,7 @@ export function createUpdateOpsNotice(appPool: pg.Pool): (a: HookArgs) => Promis
     return callFn(
       appPool,
       a,
-      "select app.ops_notice_update($1::uuid, $2::jsonb) as j",
+      guarded(2, "app.ops_notice_update($1::uuid, $2::jsonb)"),
       [id, JSON.stringify(a.input)],
       200,
     );
