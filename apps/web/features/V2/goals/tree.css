@@ -196,19 +196,57 @@
   font-weight: var(--k-fw-section-title);
   color: var(--k-on-surface);
 }
-.k-v2tree-num progress {
+/* 進みの棒（木・配分と実績の図・効き目の棒で共通）。本番の一覧の棒と同じ太さ・丸み・下地 */
+.k-v2tree-num progress,
+.k-v2flow-bar,
+.k-v2hyp-rail progress {
+  display: block;
+  appearance: none;
+  overflow: hidden;
   width: 100%;
-  height: var(--k-s-xs);
-  accent-color: var(--k-primary);
+  height: var(--k-c-list-progress-height);
+  border: 0;
+  border-radius: var(--k-c-list-progress-radius);
+  background: var(--k-c-list-progress-bg);
 }
-.k-v2tree-num[data-tone="success"] progress {
-  accent-color: var(--k-st-success);
+.k-v2tree-num progress::-webkit-progress-bar,
+.k-v2flow-bar::-webkit-progress-bar,
+.k-v2hyp-rail progress::-webkit-progress-bar {
+  background: var(--k-c-list-progress-bg);
 }
-.k-v2tree-num[data-tone="warning"] progress {
-  accent-color: var(--k-st-warning);
+.k-v2tree-num progress::-webkit-progress-value,
+.k-v2flow-bar::-webkit-progress-value,
+.k-v2hyp-rail progress::-webkit-progress-value {
+  background: var(--k-primary);
 }
-.k-v2tree-num[data-tone="danger"] progress {
-  accent-color: var(--k-st-danger);
+.k-v2tree-num progress::-moz-progress-bar,
+.k-v2flow-bar::-moz-progress-bar,
+.k-v2hyp-rail progress::-moz-progress-bar {
+  background: var(--k-primary);
+}
+.k-v2tree-num[data-tone="success"] progress::-webkit-progress-value,
+.k-v2flow-bar[data-tone="success"]::-webkit-progress-value {
+  background: var(--k-st-success);
+}
+.k-v2tree-num[data-tone="success"] progress::-moz-progress-bar,
+.k-v2flow-bar[data-tone="success"]::-moz-progress-bar {
+  background: var(--k-st-success);
+}
+.k-v2tree-num[data-tone="warning"] progress::-webkit-progress-value,
+.k-v2flow-bar[data-tone="warning"]::-webkit-progress-value {
+  background: var(--k-st-warning);
+}
+.k-v2tree-num[data-tone="warning"] progress::-moz-progress-bar,
+.k-v2flow-bar[data-tone="warning"]::-moz-progress-bar {
+  background: var(--k-st-warning);
+}
+.k-v2tree-num[data-tone="danger"] progress::-webkit-progress-value,
+.k-v2flow-bar[data-tone="danger"]::-webkit-progress-value {
+  background: var(--k-st-danger);
+}
+.k-v2tree-num[data-tone="danger"] progress::-moz-progress-bar,
+.k-v2flow-bar[data-tone="danger"]::-moz-progress-bar {
+  background: var(--k-st-danger);
 }
 .k-v2tree-num[data-tone="danger"] .k-v2tree-pct {
   color: var(--k-st-danger);

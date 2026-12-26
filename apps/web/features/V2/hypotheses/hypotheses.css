@@ -41,16 +41,29 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
   min-width: 0;
 }
-.k-v2hyp-rail progress {
-  width: 100%;
-  accent-color: var(--k-st-success);
+.k-v2hyp-eff .k-v2hyp-rail progress {
+  border-radius: 0;
 }
-.k-v2hyp-rail progress:first-child {
+.k-v2hyp-eff .k-v2hyp-rail progress::-webkit-progress-value {
+  background: var(--k-st-success);
+}
+.k-v2hyp-eff .k-v2hyp-rail progress::-moz-progress-bar {
+  background: var(--k-st-success);
+}
+.k-v2hyp-eff .k-v2hyp-rail progress:first-child {
   direction: rtl;
-  accent-color: var(--k-st-danger);
 }
-.k-v2hyp-eff[data-tone="warning"] progress {
-  accent-color: var(--k-st-warning);
+.k-v2hyp-eff .k-v2hyp-rail progress:first-child::-webkit-progress-value {
+  background: var(--k-st-danger);
+}
+.k-v2hyp-eff .k-v2hyp-rail progress:first-child::-moz-progress-bar {
+  background: var(--k-st-danger);
+}
+.k-v2hyp-eff[data-tone="warning"] .k-v2hyp-rail progress:nth-child(n)::-webkit-progress-value {
+  background: var(--k-st-warning);
+}
+.k-v2hyp-eff[data-tone="warning"] .k-v2hyp-rail progress:nth-child(n)::-moz-progress-bar {
+  background: var(--k-st-warning);
 }
 .k-v2hyp-steps {
   display: grid;

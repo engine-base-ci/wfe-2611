@@ -180,20 +180,6 @@
 .k-v2flow-nums[data-tone="success"] .k-v2flow-pct {
   color: var(--k-st-success);
 }
-.k-v2flow-bar {
-  width: 100%;
-  height: var(--k-s-sm);
-  accent-color: var(--k-primary);
-}
-.k-v2flow-bar[data-tone="success"] {
-  accent-color: var(--k-st-success);
-}
-.k-v2flow-bar[data-tone="warning"] {
-  accent-color: var(--k-st-warning);
-}
-.k-v2flow-bar[data-tone="danger"] {
-  accent-color: var(--k-st-danger);
-}
 .k-v2flow-sub {
   font-size: var(--k-text-body-sm);
   line-height: var(--k-lh-body-sm);
