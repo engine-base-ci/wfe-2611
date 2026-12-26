@@ -161,7 +161,7 @@ export interface SharedDealData {
 /** 閲覧のみの人：共有された案件の進みだけ（目標・タスク・金額は出ない） */
 export function MyProgressViewerView({ deals, note }: { deals: readonly SharedDealData[]; note: string }) {
   const cols: ListColumn<SharedDealData>[] = [
-    { key: "deal", header: "案件", cell: (r) => r.deal },
+    { key: "deal", header: "案件", wrap: true, cell: (r) => r.deal },
     { key: "stage", header: "段階", cell: (r) => r.stage },
     { key: "next", header: "次の予定", cell: (r) => r.next },
   ];
