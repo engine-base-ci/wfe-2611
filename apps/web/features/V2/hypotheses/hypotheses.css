@@ -169,10 +169,3 @@
   gap: var(--k-s-sm);
   align-items: center;
 }
-
-/* 検証の表：題名の列は潰さない（768 から。狭い幅は折り返す）。判定の日は「日付／判定」の 2 段で読む */
-@media (min-width: 768px) {
-  .k-v2hyp-cell[data-col="title"] {
-    min-width: var(--k-c-create-pick-width);
-  }
-}

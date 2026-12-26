@@ -147,7 +147,7 @@ export function TablePanel(p: HypTableProps) {
       key: "title",
       header: "仮説 · どこから",
       cell: (h) => (
-        <span className="k-v2hyp-cell" data-col="title">
+        <span className="k-v2hyp-cell">
           <button
             type="button"
             className="k-v2hyp-pick"
