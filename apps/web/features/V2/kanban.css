@@ -8,6 +8,8 @@
   gap: var(--k-s-md);
   align-items: start;
   min-width: 0;
+  max-width: 100%;
+  contain: inline-size;
   overflow-x: auto;
   padding-bottom: var(--k-s-md);
 }
@@ -146,10 +148,23 @@
   font-variant-numeric: tabular-nums;
 }
 .k-v2kb-prog progress {
+  appearance: none;
   flex: 1 1 0;
   min-width: 0;
+  border: 0;
   height: var(--k-s-xs);
-  accent-color: var(--k-primary);
+  border-radius: var(--k-c-list-progress-radius);
+  background: var(--k-c-list-progress-bg);
+  overflow: hidden;
+}
+.k-v2kb-prog progress::-webkit-progress-bar {
+  background: var(--k-c-list-progress-bg);
+}
+.k-v2kb-prog progress::-webkit-progress-value {
+  background: var(--k-primary);
+}
+.k-v2kb-prog progress::-moz-progress-bar {
+  background: var(--k-primary);
 }
 .k-v2kb-chips {
   display: flex;
