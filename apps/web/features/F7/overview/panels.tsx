@@ -17,7 +17,7 @@ export interface UpdateItem {
   verb: string;
   tag: string;
   /** 更新の種類（札の色は種類で決まる・overview.css） */
-  kind: "post" | "change" | "system";
+  kind: "post" | "change" | "system" | "decision";
   when: string;
   number: string;
   title: string;
@@ -40,6 +40,8 @@ export interface UpdateFilter {
 export interface UpdateFeedProps {
   filters: readonly UpdateFilter[];
   days: readonly UpdateDay[];
+  /** 0 件のときの 1 行（無ければ「最近の更新はありません」） */
+  none?: string;
 }
 
 function Box({
@@ -76,7 +78,7 @@ function Box({
 }
 
 /** 最近の更新：日ごとの見出しと、1 件 3 行（誰が・どのチケット・変更の 1 行） */
-export function UpdateFeed({ filters, days }: UpdateFeedProps) {
+export function UpdateFeed({ filters, days, none }: UpdateFeedProps) {
   return (
     <section className="k-f7-overview-box" aria-labelledby="k-f7-overview-feed">
       <div className="k-f7-overview-box-title">
@@ -100,13 +102,13 @@ export function UpdateFeed({ filters, days }: UpdateFeedProps) {
           ))}
         </span>
       </div>
-      {days.length === 0 ? <p className="k-f7-overview-none">最近の更新はありません</p> : null}
+      {days.length === 0 ? <p className="k-f7-overview-none">{none ?? "最近の更新はありません"}</p> : null}
       {days.map((d) => (
         <div key={d.label}>
           <h3 className="k-f7-overview-day-label">{d.label}</h3>
           <ul className="k-f7-overview-events">
-            {d.items.map((e) => (
-              <li key={`${e.number}-${e.tag}`} className="k-f7-overview-event">
+            {d.items.map((e, i) => (
+              <li key={`${e.number}-${e.tag}-${i}`} className="k-f7-overview-event">
                 <span
                   className="k-f7-overview-avatar"
                   data-f7-tone={e.personId ? personTone(e.personId) : "hold"}

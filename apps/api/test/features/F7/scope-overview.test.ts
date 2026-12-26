@@ -43,6 +43,12 @@ interface Overview {
     text: string;
     count: number;
   }[];
+  decisions: {
+    ticket: { id: string; number: string; title: string };
+    at: string;
+    by: { id: string; display_name: string } | null;
+    text: string;
+  }[];
   total: number;
 }
 const overview = (who: Person, scope: string) => f.req("GET", `/scopes/${scope}/overview`, { headers: who.auth });
@@ -158,6 +164,22 @@ async function message(
   );
 }
 
+/** 決定を 1 件入れる（管理者の接続で直に。決めた時刻は「何日前・何分前」）。返すのは決定の id */
+async function decision(
+  w: World,
+  t: { id: string },
+  o: { by?: Person | null; text?: string; daysAgo?: number; minutesAgo?: number; deleted?: boolean } = {},
+): Promise<string> {
+  const by = o.by === undefined ? w.a : o.by;
+  const r = await f.admin.query<{ id: string }>(
+    `insert into ticket_decisions (tenant_id, ticket_id, text, decided_by, decided_at, deleted_at)
+     values ($1, $2, $3, $4, now() - make_interval(days => $5::int, mins => $6::int), case when $7::boolean then now() else null end)
+     returning id`,
+    [w.tenantId, t.id, o.text ?? "決めました", by?.id ?? null, o.daysAgo ?? 0, o.minutesAgo ?? 0, o.deleted === true],
+  );
+  return r.rows[0]!.id;
+}
+
 beforeAll(async () => {
   f = await makeFixture([]);
   f.limits["getScopeOverview"] = 10_000;
@@ -179,14 +201,14 @@ afterAll(async () => {
 });
 
 describe("K-477 グループの概要を読む（getScopeOverview・本物の DB）", () => {
-  it("K477-API-001 答えの形：鍵は by_stage・milestones・recent・total ちょうど／by_stage の 1 件は {stage:{id,key,name}, count}／recent の 1 件は {ticket:{id,number,title}, at, by, kind, text, count}／Cache-Control に private と no-store", async () => {
+  it("K477-API-001 答えの形：鍵は by_stage・decisions・milestones・recent・total ちょうど／by_stage の 1 件は {stage:{id,key,name}, count}／recent の 1 件は {ticket:{id,number,title}, at, by, kind, text, count}／Cache-Control に private と no-store", async () => {
     const w = await world("形");
     const t = await ticket(w, { scope: w.g1, title: "形を見る" });
     await message(w, t, { by: w.a, body: "書いた" });
     const r = await overview(w.a, w.g1);
     expect(r.status, await r.clone().text()).toBe(200);
     const d = await dataOf(r);
-    expect(Object.keys(d).sort()).toEqual(["by_stage", "milestones", "recent", "total"]);
+    expect(Object.keys(d).sort()).toEqual(["by_stage", "decisions", "milestones", "recent", "total"]);
     expect(Object.keys(d.by_stage[0]!).sort()).toEqual(["count", "stage"]);
     expect(Object.keys(d.by_stage[0]!.stage).sort()).toEqual(["color_key", "id", "key", "name"]);
     expect(d.recent).toHaveLength(1);
@@ -390,6 +412,7 @@ describe("K-477 グループの概要を読む（getScopeOverview・本物の DB
     const d = await overviewOk(w.a2, w.g1a);
     expect(d.total).toBe(0);
     expect(d.recent).toEqual([]);
+    expect(d.decisions).toEqual([]);
     expect(d.milestones).toEqual([]);
     expect(d.by_stage.length).toBeGreaterThan(0);
     expect(d.by_stage.every((x) => x.count === 0)).toBe(true);
@@ -471,5 +494,63 @@ describe("K-477 グループの概要を読む（getScopeOverview・本物の DB
     expect(hits.filter((x) => /^\s*begin\b/i.test(x))).toHaveLength(1);
     expect(hits.length, hits.join("\n")).toBeGreaterThanOrEqual(1);
     expect(hits.length, hits.join("\n")).toBeLessThanOrEqual(12);
+  });
+});
+
+describe("K-1944 グループの概要：直近の決定（getScopeOverview の decisions・本物の DB）", () => {
+  it("K1944-API-001 形と並び：decisions の 1 件は {ticket:{id,number,title}, at, by, text} ちょうど。新しい順で、同じチケットの決定も 1 件ずつ出す。by は決めた人（居なければ null）", async () => {
+    const w = await world("決定の形");
+    const t1 = await ticket(w, { scope: w.g1, title: "見積を出す" });
+    const t2 = await ticket(w, { scope: w.g1a, title: "下のグループ" });
+    await decision(w, t1, { text: "古い決定", minutesAgo: 30 });
+    await decision(w, t1, { text: "新しい決定", minutesAgo: 10 });
+    await decision(w, t2, { text: "人のいない決定", by: null, minutesAgo: 20 });
+    const d = await overviewOk(w.a, w.g1);
+    expect(d.decisions.map((x) => x.text)).toEqual(["新しい決定", "人のいない決定", "古い決定"]);
+    const first = d.decisions[0]!;
+    expect(Object.keys(first).sort()).toEqual(["at", "by", "text", "ticket"]);
+    expect(Object.keys(first.ticket).sort()).toEqual(["id", "number", "title"]);
+    expect([first.ticket.id, first.ticket.title]).toEqual([t1.id, "見積を出す"]);
+    expect(first.by).toEqual({ id: w.a.id, display_name: expect.any(String) as unknown as string });
+    expect(Number.isNaN(Date.parse(first.at))).toBe(false);
+    expect(d.decisions[1]!.by).toBeNull();
+  });
+
+  it("K1944-API-002 出さない物：改められた決定（改めた新しい決定は出す）・消した決定・15 日前の決定（13 日前は出す）・消したチケット・ほかのグループ・他の人の取り込みの下書き", async () => {
+    const w = await world("決定の外");
+    const t = await ticket(w, { scope: w.g1, title: "出す" });
+    const old = await decision(w, t, { text: "改められた", minutesAgo: 50 });
+    const next = await decision(w, t, { text: "改めた", minutesAgo: 40 });
+    await f.admin.query("update ticket_decisions set superseded_by_id = $2 where id = $1", [old, next]);
+    await decision(w, t, { text: "消した", deleted: true });
+    await decision(w, t, { text: "15 日前", daysAgo: 15 });
+    await decision(w, t, { text: "13 日前", daysAgo: 13 });
+    await decision(w, await ticket(w, { scope: w.g1, title: "消したチケット", deleted: true }), {
+      text: "消したチケットの",
+    });
+    await decision(w, await ticket(w, { scope: w.g2, title: "別のグループ" }), { text: "別のグループの" });
+    await decision(w, await ticket(w, { scope: w.g1, title: "下書き", draftBy: w.a }), { text: "下書きの" });
+    const d = await overviewOk(w.top, w.g1);
+    expect(d.decisions.map((x) => x.text)).toEqual(["改めた", "13 日前"]);
+  });
+
+  it("K1944-API-003 10 件まで・text は先頭 80 文字：12 件あれば新しい 10 件。81 文字の決定は先頭 80 文字＋「…」", async () => {
+    const w = await world("決定の数");
+    const t = await ticket(w, { scope: w.g1 });
+    for (let i = 0; i < 12; i++) await decision(w, t, { text: `決定 ${i}`, minutesAgo: i + 1 });
+    await decision(w, t, { text: "あ".repeat(81), minutesAgo: 0 });
+    const d = await overviewOk(w.a, w.g1);
+    expect(d.decisions).toHaveLength(10);
+    expect(d.decisions[0]!.text).toBe(`${"あ".repeat(80)}…`);
+    expect(d.decisions.slice(1).map((x) => x.text)).toEqual(Array.from({ length: 9 }, (_, i) => `決定 ${i}`));
+  });
+
+  it("K1944-API-004 最近の更新は変わらない：決定だけのチケットは recent に出ない（recent はやり取りだけ）", async () => {
+    const w = await world("決定と更新");
+    const t = await ticket(w, { scope: w.g1, title: "決定だけ" });
+    await decision(w, t, {});
+    const d = await overviewOk(w.a, w.g1);
+    expect(d.recent).toEqual([]);
+    expect(d.decisions).toHaveLength(1);
   });
 });

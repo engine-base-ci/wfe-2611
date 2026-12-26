@@ -1,0 +1,24 @@
+{
+ "data_links": [
+  {
+   "paths": [
+    "apps/api/src/hooks/test-specs-order.ts",
+    "apps/api/src/features/F4/test-spec/**",
+    "packages/db/migrations/20261226020000_test_spec_order.sql"
+   ],
+   "tests": [
+    "apps/api/test/features/F4/test-spec-order.test.ts"
+   ]
+  },
+  {
+   "paths": [
+    "apps/api/test/features/F4/test-spec-order.test.ts",
+    "apps/api/test/features/contract/k144-contract.test.ts",
+    "apps/api/test/features/F1/terms.test.ts"
+   ],
+   "tests": [
+    "apps/api/test/generated/post_tickets_id_test_specs_order.test.ts"
+   ]
+  }
+ ]
+}

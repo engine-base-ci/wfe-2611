@@ -44,6 +44,8 @@ interface RecentRow {
   cnt: number;
 }
 
+type DecisionRow = Omit<RecentRow, "kind" | "cnt">;
+
 // 見えるグループ（$1）とその下のグループ。消したグループはたどらない
 const DOWN = `
 with recursive down(id) as (
@@ -108,6 +110,20 @@ select t.id as ticket_id, t.number, t.title, m.created_at as at, a.id as by_id, 
  order by m.created_at desc, t.id asc
  limit ${RECENT_MAX}`;
 
+// 直近の決定（K-1944）：見えるチケットの、改められていない決定を新しい順（同じ時刻は id の順）に 10 件まで。本文は最近の更新と同じ切り方
+const DECISIONS_SQL = `${DOWN}
+select t.id as ticket_id, t.number, t.title, d.decided_at as at, a.id as by_id, a.display_name as by_name,
+       case when char_length(d.text) > ${TEXT_MAX} then left(d.text, ${TEXT_MAX}) || '…' else d.text end as text
+  from ticket_decisions d
+  join t on t.id = d.ticket_id
+  left join members a on a.id = d.decided_by
+ where d.tenant_id = app.tenant_id()
+   and d.deleted_at is null
+   and d.superseded_by_id is null
+   and d.decided_at >= now() - interval '${RECENT_DAYS} days'
+ order by d.decided_at desc, d.id asc
+ limit ${RECENT_MAX}`;
+
 /** 見つからない（無い・消した・席の木の外は同じ答え。件数も返さない・存在を教えない）。画面は状態コード 404 で出し分ける */
 const notFound = (): HookReply => ({ status: 404, body: kanameError("E-PAGE-001").toJSON() });
 
@@ -121,7 +137,8 @@ export function createGetScopeOverview(appPool: pg.Pool): (a: HookArgs) => Promi
       const stages = (await cl.query<StageRow>(BY_STAGE_SQL, [scopeId])).rows;
       const milestones = (await cl.query<MilestoneRow>(MILESTONE_SQL, [scopeId])).rows;
       const recent = (await cl.query<RecentRow>(RECENT_SQL, [scopeId])).rows;
-      return { stages, milestones, recent };
+      const decisions = (await cl.query<DecisionRow>(DECISIONS_SQL, [scopeId])).rows;
+      return { stages, milestones, recent, decisions };
     });
     if (!data) return notFound();
     return {
@@ -144,6 +161,12 @@ export function createGetScopeOverview(appPool: pg.Pool): (a: HookArgs) => Promi
             kind: r.kind,
             text: r.text,
             count: r.cnt,
+          })),
+          decisions: data.decisions.map((r) => ({
+            ticket: { id: r.ticket_id, number: r.number, title: r.title },
+            at: r.at.toISOString(),
+            by: r.by_id ? { id: r.by_id, display_name: r.by_name ?? "" } : null,
+            text: r.text,
           })),
           total: data.stages.reduce((sum, s) => sum + s.n, 0),
         },

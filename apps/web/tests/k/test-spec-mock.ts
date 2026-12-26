@@ -89,7 +89,7 @@ export const FORBIDDEN_TEXT = "この操作をする権限がありません。�
 export const notFound = (): Reply => err(404, "E-PAGE-001", msg("E-PAGE-001"));
 
 // ---------------------------------------------------------------- 口の差し替え
-type Op = "list" | "add" | "update" | "remove";
+type Op = "list" | "add" | "update" | "remove" | "order";
 export interface SpecMock {
   /** 口が今持っている行（足す・直す・外すで替わる） */
   specs: SpecApi[];
@@ -100,6 +100,8 @@ export interface SpecMock {
   adds: Record<string, unknown>[];
   updates: { id: string; body: Record<string, unknown> }[];
   deletes: string[];
+  /** 並べ替えの口に送られた並び（K-1945） */
+  orders: string[][];
   /** 次に返す答え（空なら普通に答える）。口ごとに先頭から 1 つずつ使う */
   force: Record<Op, Reply[]>;
   /** 書く口の答えを止めておく。返した関数を呼ぶと答える（時間で待たない） */
@@ -125,7 +127,8 @@ export async function mockTestSpecs(page: Page, o: SpecMockOptions = {}): Promis
     adds: [],
     updates: [],
     deletes: [],
-    force: { list: [], add: [], update: [], remove: [] },
+    orders: [],
+    force: { list: [], add: [], update: [], remove: [], order: [] },
     gate: Promise.resolve(),
     hold: () => {
       let open = () => {};
@@ -148,6 +151,18 @@ export async function mockTestSpecs(page: Page, o: SpecMockOptions = {}): Promis
       else if (m.readStatus !== 200) r = failed();
       else
         r = { status: 200, body: { data: m.specs, meta: { count: m.specs.length, limit: 500, can_edit: m.canEdit } } };
+    } else if (p === `/api/v1/tickets/${ticket}/test-specs/order` && method === "POST") {
+      const ids = ((req.postDataJSON() as Record<string, unknown>)["spec_ids"] as string[] | undefined) ?? [];
+      m.orders.push(ids);
+      await m.gate;
+      const forced = m.force.order.shift();
+      const same = ids.length === m.specs.length && m.specs.every((s) => ids.includes(s.id));
+      if (forced) r = forced;
+      else if (!same) r = conflict("E-SPEC-020");
+      else {
+        m.specs = renumber(ids.map((id) => m.specs.find((s) => s.id === id)!));
+        r = { status: 200, body: { data: m.specs } };
+      }
     } else if (p === `/api/v1/tickets/${ticket}/test-specs` && method === "POST") {
       const b = req.postDataJSON() as Record<string, unknown>;
       m.adds.push(b);

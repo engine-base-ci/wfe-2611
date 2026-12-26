@@ -9,6 +9,7 @@ import { useCallback, useRef, useState, type RefObject } from "react";
 import { Button, Callout } from "@/components/k";
 import "@/features/F4/doc/doc.css";
 import "@/features/F4/doc/extra.css";
+import { gripLive, useGripOrder } from "@/features/F9/settings/use-grip-order";
 import { SpecAddDialog } from "./spec-add-dialog";
 import { SpecRow } from "./spec-row";
 import { MAX_SPECS, TEXT, refusalText } from "./spec-text";
@@ -153,6 +154,13 @@ function DetailSpecs({
     setOpened(true);
     void specs.load();
   };
+  const ids = specs.rows.map((s) => s.id);
+  const grip = useGripOrder({
+    ids,
+    canMove: (to, size) => to >= 0 && to < size,
+    onDrop: (id, toIndex) => specs.reorder(id, toIndex),
+    busy: specs.ordering,
+  });
 
   const dialog = <SpecAddDialog open={dialogOpen} onOpenChange={setDialog} onAdd={specs.add} />;
 
@@ -172,6 +180,10 @@ function DetailSpecs({
 
   const failed = specs.state === "error";
   const addOff = specs.state !== "ok" || !specs.canEdit;
+  // つまみで並べ替える（K-1945）：書ける人だけ。つかんでいる間は並べ替えた並びで行を出す
+  const shown = (grip.order ?? ids).map((id) => specs.rows.find((s) => s.id === id)).filter((s) => s !== undefined);
+  const lines = shown.length === specs.rows.length ? shown : specs.rows;
+  const live = specs.canEdit && specs.rows.length > 1 ? gripLive(grip, specs.ordering) : undefined;
   return (
     <div
       className="k-f4d-specs"
@@ -193,9 +205,11 @@ function DetailSpecs({
         <p className="k-f4d-hint">{TEXT.hint}</p>
       ) : specs.rows.length > 0 ? (
         <ul className="k-f4d-spec-list" aria-label="確認項目">
-          {specs.rows.map((row) => (
+          {lines.map((row) => (
             <SpecRow
               key={row.id}
+              id={row.id}
+              {...(live ? { grip: live } : {})}
               line={row}
               mode="detail"
               canEdit={specs.canEdit}

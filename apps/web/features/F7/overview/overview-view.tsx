@@ -51,6 +51,9 @@ function PickGroup() {
   );
 }
 
+/** 「決定」で 0 件のときの 1 行（口が返すのは直近 14 日の決定・K-1944） */
+const NO_DECISIONS = "この 14 日の決定はありません";
+
 export function OverviewView({ scopeId, waiting = false }: { scopeId: string | null; waiting?: boolean }) {
   const { read, retry } = useScopeOverview(scopeId);
   const [filter, setFilter] = useState<FeedFilter>("all");
@@ -71,7 +74,11 @@ export function OverviewView({ scopeId, waiting = false }: { scopeId: string | n
   const now = Date.now();
   return (
     <OverviewPanels
-      feed={{ filters: filtersOf(filter, setFilter), days: feedDaysOf(read.data.recent, now, filter) }}
+      feed={{
+        filters: filtersOf(filter, setFilter),
+        days: feedDaysOf(read.data, now, filter),
+        none: filter === "decision" ? NO_DECISIONS : undefined,
+      }}
       status={statusOf(read.data.stages, read.data.total)}
       milestones={milestoneRowsOf(read.data.milestones, scopeId ?? "")}
     />

@@ -12,7 +12,7 @@ CI-010〜012 は本物のリポジトリを読む。テストはチケットを�
       apps/api/src/mcp/tools/all.generated.ts の MCP_TOOL_MODULES に並べる。tools の無いファイル・TS の名前にならない名前は止めて何も書かない
   python3 scripts/ci/mcp_tools_cover.py check [--require-all] [--root DIR]
       packages/contracts/src/registry.ts の ENDPOINTS と、道具のファイルの name・operationIds を照らす。赤の行は「[mcp-tools-cover] NG …」
-  モジュールの名前：IN_SCOPE（frozenset・158）・EXCLUDED（dict 口 → 訳・189）・AUTO_EXCLUDED_PATHS
+  モジュールの名前：IN_SCOPE（frozenset・159）・EXCLUDED（dict 口 → 訳・189）・AUTO_EXCLUDED_PATHS
 """
 from __future__ import annotations
 
@@ -92,7 +92,7 @@ EXPECTED_IN_SCOPE = frozenset({
     "listTicketReferences", "createTicketAttachment", "listMyTicketDrafts", "saveMyTicketDraft",
     "listTicketTimeline", "createTicketMessage", "updateTicketMessage", "deleteTicketMessage", "starTicketMessage",
     "listTicketDecisions", "createTicketDecision", "updateTicketDecision", "listTestSpecs", "createTestSpec",
-    "updateTestSpec", "deleteTestSpec", "lintTestSpecs", "listTicketHandovers", "createTicketHandover",
+    "updateTestSpec", "deleteTestSpec", "reorderTestSpecs", "lintTestSpecs", "listTicketHandovers", "createTicketHandover",
     "previewTicketHandover", "answerTicketHandover", "claimTicketHandover", "remindTicketHandover",
     "withdrawTicketHandover", "listHandoverRules", "listTicketGuestShares", "updateTicketGuestShares",
     "getActionRun", "stopActionRun", "listTicketRuns", "listTicketArtifacts", "getArtifactVersion", "updateArtifact",
@@ -401,7 +401,7 @@ class Constants(unittest.TestCase):
     def test_K1516_CI_010_scope_and_excluded_lists(self) -> None:
         m = load()
         self.assertEqual(set(m.IN_SCOPE), set(EXPECTED_IN_SCOPE))
-        self.assertEqual(len(m.IN_SCOPE), 158)
+        self.assertEqual(len(m.IN_SCOPE), 159)
         want_ex = {op: reason for reason, ops in EXPECTED_EXCLUDED.items() for op in ops}
         self.assertEqual(len(want_ex), 196)
         self.assertEqual(dict(m.EXCLUDED), want_ex)

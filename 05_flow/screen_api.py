@@ -968,7 +968,7 @@ REF_SITES = {
     "MilestoneRef": ["getTicket: milestone", "getScopeOverview: milestones[].milestone", "listTicketMilestones: data[]"],
 }
 RESPONSES = {
-    "getScopeOverview": ("ScopeOverview", {"by_stage": "array", "milestones": "array", "recent": "array", "total": "integer"}),
+    "getScopeOverview": ("ScopeOverview", {"by_stage": "array", "milestones": "array", "recent": "array", "decisions": "array", "total": "integer"}),   # decisions：直近 14 日の改められていない決定（新しい順 10 件・{ticket, at, by, text}・K-1944）
     "previewTicketKindChange": ("TicketKindChangePreview", {"added_sections": "array", "removed_sections": "array", "moved_to_body": "array", "checks_reset": "boolean"}),
     "previewTicketDelete": ("TicketDeletePreview", {"children": "integer", "descendants": "integer", "attachments": "integer", "artifacts": "integer", "pending_approvals": "integer", "links": "integer", "running_runs": "integer", "descendant_pending_approvals": "integer", "descendant_running_runs": "integer", "restorable_until": "string"}),
     "search": ("SearchHit", {"kind": "string", "id": "string", "title": "string", "snippet": "string", "url": "string", "color_key": "string?"}),   # color_key：チケットの当たりだけ状態の色の鍵・ほかは null（K-1621）
