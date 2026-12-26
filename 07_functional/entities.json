@@ -12325,6 +12325,10 @@
     {
      "name": "source_ref_id",
      "note": "出どころのページなど・任意"
+    },
+    {
+     "name": "sort_no",
+     "note": "並べ替えた番号・1 から・任意。無い行は最後に作った順 ← 守り test_specs_sort_no_check・K-1945"
     }
    ],
    "relations": [

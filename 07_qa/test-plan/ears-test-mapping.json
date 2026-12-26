@@ -5,12 +5,12 @@
  "_doc": "08_api/ears-ac-seed.json の 1 文 = 1 test。05_flow/build_testplan.py が生成。tickets の tier_2 と同じ文なので、実装者は tasks の列で自分の分を引く",
  "generator": "packages/api/test/generate_from_ears.ts（EARS の文 → vitest/jest の骨組み。EVENT-DRIVEN=正常・UNWANTED=異常・UBIQUITOUS=契約の形）",
  "counts": {
-  "endpoints": 371,
-  "tests": 4396,
+  "endpoints": 372,
+  "tests": 4411,
   "by_form": {
-   "EVENT-DRIVEN": 400,
-   "UNWANTED": 3645,
-   "UBIQUITOUS": 351
+   "EVENT-DRIVEN": 401,
+   "UNWANTED": 3658,
+   "UBIQUITOUS": 352
   }
  },
  "mappings": [
@@ -161441,6 +161441,502 @@
   },
   {
    "test_id": "TC-4204",
+   "endpoint": "POST /api/v1/tickets/:id/test-specs/order",
+   "feature_id": "F-006",
+   "acts": [
+    "A102"
+   ],
+   "screens": [
+    "tickets"
+   ],
+   "ears_form": "EVENT-DRIVEN",
+   "http_code": "",
+   "ears_text": "EVENT-DRIVEN: WHEN POST /api/v1/tickets/:id/test-specs/order が「確認項目を見て直す・OFF にするなら理由を書く」として呼ばれたとき THEN Kaname は「項目と版を残す」を行い 2xx を返す（自動側：案を出し、抜けを点検し、①機械 ②AI ③人 の種類と判定の型を提案する）",
+   "test_file": "apps/api/test/generated/post_tickets_id_test_specs_order.test.ts",
+   "test_function": "test_post_tickets_id_test_specs_order_ok",
+   "test_level": "contract+integration",
+   "gate": "backend-coverage",
+   "ladder": "L1",
+   "tasks": []
+  },
+  {
+   "test_id": "TC-4205",
+   "endpoint": "POST /api/v1/tickets/:id/test-specs/order",
+   "feature_id": "F-006",
+   "acts": [
+    "A102"
+   ],
+   "screens": [
+    "tickets"
+   ],
+   "ears_form": "UNWANTED",
+   "http_code": "401",
+   "ears_text": "UNWANTED: IF セッションが無いか失効しているなら、Kaname は 401 を返し入り直しを促す（発行済みトークンの期限に頼らない）",
+   "test_file": "apps/api/test/generated/post_tickets_id_test_specs_order.test.ts",
+   "test_function": "test_post_tickets_id_test_specs_order_rejected_401",
+   "test_level": "access",
+   "gate": "backend-access-matrix",
+   "ladder": "L1",
+   "tasks": [
+    "T-A-01",
+    "T-A-01",
+    "T-A-01",
+    "T-A-01",
+    "T-A-01",
+    "T-A-01",
+    "T-A-03",
+    "T-A-04",
+    "T-A-04",
+    "T-A-04",
+    "T-A-04",
+    "T-A-04",
+    "T-A-04",
+    "T-A-04",
+    "T-A-04",
+    "T-A-04",
+    "T-A-05",
+    "T-A-05",
+    "T-A-05",
+    "T-A-05",
+    "T-A-05",
+    "T-A-05",
+    "T-A-05",
+    "T-A-05",
+    "T-A-06",
+    "T-A-06",
+    "T-A-07",
+    "T-A-07",
+    "T-A-07",
+    "T-A-07",
+    "T-A-07",
+    "T-A-07",
+    "T-A-08",
+    "T-A-08",
+    "T-A-08",
+    "T-A-08",
+    "T-A-08",
+    "T-A-08",
+    "T-A-08",
+    "T-A-09",
+    "T-A-09",
+    "T-A-09",
+    "T-A-09",
+    "T-A-09",
+    "T-A-09",
+    "T-A-09",
+    "T-A-10",
+    "T-A-10",
+    "T-A-10",
+    "T-A-10",
+    "T-A-10",
+    "T-A-10",
+    "T-A-10",
+    "T-A-10",
+    "T-A-11",
+    "T-A-11",
+    "T-A-11",
+    "T-A-11",
+    "T-A-11",
+    "T-A-11",
+    "T-A-11",
+    "T-A-12",
+    "T-A-12",
+    "T-A-12",
+    "T-A-12",
+    "T-A-12",
+    "T-A-13",
+    "T-A-13",
+    "T-A-13",
+    "T-A-13",
+    "T-A-13",
+    "T-A-13",
+    "T-A-14",
+    "T-A-14",
+    "T-A-14",
+    "T-A-14",
+    "T-A-14",
+    "T-A-14",
+    "T-A-15",
+    "T-A-15",
+    "T-A-15",
+    "T-A-15",
+    "T-A-15",
+    "T-A-16",
+    "T-A-16",
+    "T-A-16",
+    "T-A-16",
+    "T-A-16",
+    "T-A-16",
+    "T-A-16",
+    "T-A-16",
+    "T-A-17",
+    "T-A-17",
+    "T-A-17",
+    "T-A-17",
+    "T-A-17",
+    "T-A-17",
+    "T-A-17",
+    "T-A-17",
+    "T-A-17",
+    "T-A-18",
+    "T-A-18",
+    "T-A-18",
+    "T-A-19",
+    "T-A-19",
+    "T-A-19",
+    "T-A-19",
+    "T-A-19",
+    "T-A-19",
+    "T-A-20",
+    "T-A-20",
+    "T-A-20",
+    "T-A-20",
+    "T-A-20",
+    "T-A-20",
+    "T-A-21",
+    "T-A-21",
+    "T-A-21",
+    "T-A-21",
+    "T-A-21",
+    "T-A-21",
+    "T-A-22",
+    "T-A-22",
+    "T-A-22",
+    "T-A-22",
+    "T-A-22",
+    "T-A-22",
+    "T-A-23",
+    "T-A-23",
+    "T-A-23",
+    "T-A-23",
+    "T-A-23",
+    "T-A-24",
+    "T-A-24",
+    "T-A-24",
+    "T-A-24",
+    "T-A-24",
+    "T-A-24",
+    "T-A-25",
+    "T-A-25",
+    "T-A-25",
+    "T-A-26",
+    "T-A-26",
+    "T-A-27",
+    "T-A-27",
+    "T-A-27",
+    "T-A-27",
+    "T-A-28",
+    "T-A-28",
+    "T-A-28",
+    "T-A-28",
+    "T-U-07",
+    "T-U-09",
+    "T-U-10",
+    "T-U-11",
+    "T-U-13",
+    "T-U-13",
+    "T-U-14",
+    "T-U-15",
+    "T-U-17",
+    "T-U-21",
+    "T-U-21",
+    "T-U-24",
+    "T-U-25",
+    "T-U-26",
+    "T-U-27",
+    "T-U-28",
+    "T-U-29",
+    "T-U-29",
+    "T-U-32",
+    "T-U-33",
+    "T-U-34",
+    "T-U-37",
+    "T-U-38",
+    "T-U-39",
+    "T-U-42",
+    "T-U-45",
+    "T-U-46",
+    "T-U-47",
+    "T-U-48",
+    "T-U-49",
+    "T-U-50",
+    "T-U-51",
+    "T-U-52",
+    "T-U-53",
+    "T-U-55",
+    "T-U-56",
+    "T-U-57",
+    "T-U-60",
+    "T-U-61",
+    "T-U-62",
+    "T-U-63",
+    "T-U-64"
+   ]
+  },
+  {
+   "test_id": "TC-4206",
+   "endpoint": "POST /api/v1/tickets/:id/test-specs/order",
+   "feature_id": "F-006",
+   "acts": [
+    "A102"
+   ],
+   "screens": [
+    "tickets"
+   ],
+   "ears_form": "UNWANTED",
+   "http_code": "403",
+   "ears_text": "UNWANTED: IF チケットを書けない人なら、Kaname は 403 を返し、並びも証跡も変えない",
+   "test_file": "apps/api/test/generated/post_tickets_id_test_specs_order.test.ts",
+   "test_function": "test_post_tickets_id_test_specs_order_rejected_403",
+   "test_level": "access",
+   "gate": "backend-access-matrix",
+   "ladder": "L1",
+   "tasks": []
+  },
+  {
+   "test_id": "TC-4207",
+   "endpoint": "POST /api/v1/tickets/:id/test-specs/order",
+   "feature_id": "F-006",
+   "acts": [
+    "A102"
+   ],
+   "screens": [
+    "tickets"
+   ],
+   "ears_form": "UNWANTED",
+   "http_code": "404",
+   "ears_text": "UNWANTED: IF チケットが無いか見えないなら、Kaname は 404 を返し、在るかを漏らさず並びも証跡も変えない",
+   "test_file": "apps/api/test/generated/post_tickets_id_test_specs_order.test.ts",
+   "test_function": "test_post_tickets_id_test_specs_order_not_found",
+   "test_level": "unit",
+   "gate": "backend-coverage",
+   "ladder": "L1",
+   "tasks": []
+  },
+  {
+   "test_id": "TC-4208",
+   "endpoint": "POST /api/v1/tickets/:id/test-specs/order",
+   "feature_id": "F-006",
+   "acts": [
+    "A102"
+   ],
+   "screens": [
+    "tickets"
+   ],
+   "ears_form": "UNWANTED",
+   "http_code": "409",
+   "ears_text": "UNWANTED: IF チケットが完了しているなら、Kaname は 409 と E-SPEC-001 を返し、並びも証跡も変えない",
+   "test_file": "apps/api/test/generated/post_tickets_id_test_specs_order.test.ts",
+   "test_function": "test_post_tickets_id_test_specs_order_conflict",
+   "test_level": "unit（冪等）",
+   "gate": "backend-coverage",
+   "ladder": "L1",
+   "tasks": []
+  },
+  {
+   "test_id": "TC-4209",
+   "endpoint": "POST /api/v1/tickets/:id/test-specs/order",
+   "feature_id": "F-006",
+   "acts": [
+    "A102"
+   ],
+   "screens": [
+    "tickets"
+   ],
+   "ears_form": "UNWANTED",
+   "http_code": "422",
+   "ears_text": "UNWANTED: IF 入力が決まりに合わないなら、Kaname は 422 と欄ごとの理由を返し、並びも証跡も変えない",
+   "test_file": "apps/api/test/generated/post_tickets_id_test_specs_order.test.ts",
+   "test_function": "test_post_tickets_id_test_specs_order_rejected_422",
+   "test_level": "unit（検証・表記ゆらぎ）",
+   "gate": "backend-coverage",
+   "ladder": "L1",
+   "tasks": []
+  },
+  {
+   "test_id": "TC-4210",
+   "endpoint": "POST /api/v1/tickets/:id/test-specs/order",
+   "feature_id": "F-006",
+   "acts": [
+    "A102"
+   ],
+   "screens": [
+    "tickets"
+   ],
+   "ears_form": "UNWANTED",
+   "http_code": "409",
+   "ears_text": "UNWANTED: IF 渡した並びが今の確認項目の全部と合わないなら、Kaname は 409 と E-SPEC-020 を返し、並びも証跡も変えない",
+   "test_file": "apps/api/test/generated/post_tickets_id_test_specs_order.test.ts",
+   "test_function": "test_post_tickets_id_test_specs_order_conflict_2",
+   "test_level": "unit（冪等）",
+   "gate": "backend-coverage",
+   "ladder": "L1",
+   "tasks": []
+  },
+  {
+   "test_id": "TC-4211",
+   "endpoint": "POST /api/v1/tickets/:id/test-specs/order",
+   "feature_id": "F-006",
+   "acts": [
+    "A102"
+   ],
+   "screens": [
+    "tickets"
+   ],
+   "ears_form": "UNWANTED",
+   "http_code": "503",
+   "ears_text": "UNWANTED: IF 書けないなら、Kaname は 503 と E-PAGE-003 を返し、並びも証跡も前のまま残す",
+   "test_file": "apps/api/test/generated/post_tickets_id_test_specs_order.test.ts",
+   "test_function": "test_post_tickets_id_test_specs_order_session_unresolved",
+   "test_level": "unit（入口でセッションを解けない・止める側に倒す・K-53）",
+   "gate": "backend-coverage",
+   "ladder": "L1",
+   "tasks": []
+  },
+  {
+   "test_id": "TC-4212",
+   "endpoint": "POST /api/v1/tickets/:id/test-specs/order",
+   "feature_id": "F-006",
+   "acts": [
+    "A102"
+   ],
+   "screens": [
+    "tickets"
+   ],
+   "ears_form": "UNWANTED",
+   "http_code": "413",
+   "ears_text": "UNWANTED: IF 1 回に送る内容が 1MB（1,048,576 バイト）を超えたなら、Kaname は 413 と PAYLOAD_TOO_LARGE を返し、振る舞いに届かず何も書かない",
+   "test_file": "apps/api/test/generated/post_tickets_id_test_specs_order.test.ts",
+   "test_function": "test_post_tickets_id_test_specs_order_too_large",
+   "test_level": "unit（送る量の守り・1MB・D-130.1）",
+   "gate": "backend-coverage",
+   "ladder": "L1",
+   "tasks": []
+  },
+  {
+   "test_id": "TC-4213",
+   "endpoint": "POST /api/v1/tickets/:id/test-specs/order",
+   "feature_id": "F-006",
+   "acts": [
+    "A102"
+   ],
+   "screens": [
+    "tickets"
+   ],
+   "ears_form": "UNWANTED",
+   "http_code": "429",
+   "ears_text": "UNWANTED: IF 30/min/user を超えたら、Kaname は 429 と retry_after_sec を返す",
+   "test_file": "apps/api/test/generated/post_tickets_id_test_specs_order.test.ts",
+   "test_function": "test_post_tickets_id_test_specs_order_rate_limited",
+   "test_level": "unit",
+   "gate": "backend-coverage",
+   "ladder": "L1",
+   "tasks": []
+  },
+  {
+   "test_id": "TC-4214",
+   "endpoint": "POST /api/v1/tickets/:id/test-specs/order",
+   "feature_id": "F-006",
+   "acts": [
+    "A102"
+   ],
+   "screens": [
+    "tickets"
+   ],
+   "ears_form": "UNWANTED",
+   "http_code": "502",
+   "ears_text": "UNWANTED: IF 外部が失敗したか完了信号が無いなら、Kaname は成功扱いにせず 502 と次の一手（人へのハンドオフ）を返す",
+   "test_file": "apps/api/test/generated/post_tickets_id_test_specs_order.test.ts",
+   "test_function": "test_post_tickets_id_test_specs_order_upstream_failed",
+   "test_level": "integration（外部を切る・G-15）",
+   "gate": "backend-coverage",
+   "ladder": "L1",
+   "tasks": [
+    "T-A-02"
+   ]
+  },
+  {
+   "test_id": "TC-4215",
+   "endpoint": "POST /api/v1/tickets/:id/test-specs/order",
+   "feature_id": "F-006",
+   "acts": [
+    "A102"
+   ],
+   "screens": [
+    "tickets"
+   ],
+   "ears_form": "UNWANTED",
+   "http_code": "403",
+   "ears_text": "UNWANTED: IF 同意し直しが要るセッションなら、Kaname は 403 と E-AUTH-010 を返し、副作用を起こさない",
+   "test_file": "apps/api/test/generated/post_tickets_id_test_specs_order.test.ts",
+   "test_function": "test_post_tickets_id_test_specs_order_terms_pending",
+   "test_level": "access（同意し直し・K-53）",
+   "gate": "backend-access-matrix",
+   "ladder": "L1",
+   "tasks": []
+  },
+  {
+   "test_id": "TC-4216",
+   "endpoint": "POST /api/v1/tickets/:id/test-specs/order",
+   "feature_id": "F-006",
+   "acts": [
+    "A102"
+   ],
+   "screens": [
+    "tickets"
+   ],
+   "ears_form": "UNWANTED",
+   "http_code": "403",
+   "ears_text": "UNWANTED: IF 付けるまで進めないの印が立ったセッションなら、Kaname は 403 と MFA_REQUIRED を返し、副作用を起こさない",
+   "test_file": "apps/api/test/generated/post_tickets_id_test_specs_order.test.ts",
+   "test_function": "test_post_tickets_id_test_specs_order_mfa_pending",
+   "test_level": "access（付けるまで進めない・K-321）",
+   "gate": "backend-access-matrix",
+   "ladder": "L1",
+   "tasks": []
+  },
+  {
+   "test_id": "TC-4217",
+   "endpoint": "POST /api/v1/tickets/:id/test-specs/order",
+   "feature_id": "F-006",
+   "acts": [
+    "A102"
+   ],
+   "screens": [
+    "tickets"
+   ],
+   "ears_form": "UNWANTED",
+   "http_code": "503",
+   "ears_text": "UNWANTED: IF 入口でセッションを解く所が落ちたなら、Kaname は 503 と E-PAGE-003 を返し、止める側に倒して副作用を起こさない",
+   "test_file": "apps/api/test/generated/post_tickets_id_test_specs_order.test.ts",
+   "test_function": "test_post_tickets_id_test_specs_order_session_unresolved_2",
+   "test_level": "unit（入口でセッションを解けない・止める側に倒す・K-53）",
+   "gate": "backend-coverage",
+   "ladder": "L1",
+   "tasks": []
+  },
+  {
+   "test_id": "TC-4218",
+   "endpoint": "POST /api/v1/tickets/:id/test-specs/order",
+   "feature_id": "F-006",
+   "acts": [
+    "A102"
+   ],
+   "screens": [
+    "tickets"
+   ],
+   "ears_form": "UBIQUITOUS",
+   "http_code": "",
+   "ears_text": "UBIQUITOUS: POST /api/v1/tickets/:id/test-specs/order の副作用は関門 C2・C3 を経由し、認可 → ポリシー → 承認 → 副作用 → 記録 の順で行う",
+   "test_file": "apps/api/test/generated/post_tickets_id_test_specs_order.test.ts",
+   "test_function": "test_post_tickets_id_test_specs_order_shape",
+   "test_level": "contract",
+   "gate": "backend-coverage",
+   "ladder": "L1",
+   "tasks": []
+  },
+  {
+   "test_id": "TC-4219",
    "endpoint": "POST /api/v1/tickets/:id/test-specs/suggest",
    "feature_id": "F-006",
    "acts": [
@@ -161460,7 +161956,7 @@
    "tasks": []
   },
   {
-   "test_id": "TC-4205",
+   "test_id": "TC-4220",
    "endpoint": "POST /api/v1/tickets/:id/test-specs/suggest",
    "feature_id": "F-006",
    "acts": [
@@ -161674,7 +162170,7 @@
    ]
   },
   {
-   "test_id": "TC-4206",
+   "test_id": "TC-4221",
    "endpoint": "POST /api/v1/tickets/:id/test-specs/suggest",
    "feature_id": "F-006",
    "acts": [
@@ -161745,7 +162241,7 @@
    ]
   },
   {
-   "test_id": "TC-4207",
+   "test_id": "TC-4222",
    "endpoint": "POST /api/v1/tickets/:id/test-specs/suggest",
    "feature_id": "F-006",
    "acts": [
@@ -161765,7 +162261,7 @@
    "tasks": []
   },
   {
-   "test_id": "TC-4208",
+   "test_id": "TC-4223",
    "endpoint": "POST /api/v1/tickets/:id/test-specs/suggest",
    "feature_id": "F-006",
    "acts": [
@@ -161785,7 +162281,7 @@
    "tasks": []
   },
   {
-   "test_id": "TC-4209",
+   "test_id": "TC-4224",
    "endpoint": "POST /api/v1/tickets/:id/test-specs/suggest",
    "feature_id": "F-006",
    "acts": [
@@ -161805,7 +162301,7 @@
    "tasks": []
   },
   {
-   "test_id": "TC-4210",
+   "test_id": "TC-4225",
    "endpoint": "POST /api/v1/tickets/:id/test-specs/suggest",
    "feature_id": "F-006",
    "acts": [
@@ -161825,7 +162321,7 @@
    "tasks": []
   },
   {
-   "test_id": "TC-4211",
+   "test_id": "TC-4226",
    "endpoint": "POST /api/v1/tickets/:id/test-specs/suggest",
    "feature_id": "F-006",
    "acts": [
@@ -161845,7 +162341,7 @@
    "tasks": []
   },
   {
-   "test_id": "TC-4212",
+   "test_id": "TC-4227",
    "endpoint": "POST /api/v1/tickets/:id/test-specs/suggest",
    "feature_id": "F-006",
    "acts": [
@@ -161867,7 +162363,7 @@
    ]
   },
   {
-   "test_id": "TC-4213",
+   "test_id": "TC-4228",
    "endpoint": "POST /api/v1/tickets/:id/test-specs/suggest",
    "feature_id": "F-006",
    "acts": [
@@ -161887,7 +162383,7 @@
    "tasks": []
   },
   {
-   "test_id": "TC-4214",
+   "test_id": "TC-4229",
    "endpoint": "POST /api/v1/tickets/:id/test-specs/suggest",
    "feature_id": "F-006",
    "acts": [
@@ -161907,7 +162403,7 @@
    "tasks": []
   },
   {
-   "test_id": "TC-4215",
+   "test_id": "TC-4230",
    "endpoint": "POST /api/v1/tickets/:id/test-specs/suggest",
    "feature_id": "F-006",
    "acts": [
@@ -161927,7 +162423,7 @@
    "tasks": []
   },
   {
-   "test_id": "TC-4216",
+   "test_id": "TC-4231",
    "endpoint": "POST /api/v1/tickets/:id/test-specs/suggest",
    "feature_id": "F-006",
    "acts": [
@@ -161947,7 +162443,7 @@
    "tasks": []
   },
   {
-   "test_id": "TC-4217",
+   "test_id": "TC-4232",
    "endpoint": "GET /api/v1/tickets/:id/timeline",
    "feature_id": "F-010",
    "acts": [
@@ -161967,7 +162463,7 @@
    "tasks": []
   },
   {
-   "test_id": "TC-4218",
+   "test_id": "TC-4233",
    "endpoint": "GET /api/v1/tickets/:id/timeline",
    "feature_id": "F-010",
    "acts": [
@@ -162181,7 +162677,7 @@
    ]
   },
   {
-   "test_id": "TC-4219",
+   "test_id": "TC-4234",
    "endpoint": "GET /api/v1/tickets/:id/timeline",
    "feature_id": "F-010",
    "acts": [
@@ -162252,7 +162748,7 @@
    ]
   },
   {
-   "test_id": "TC-4220",
+   "test_id": "TC-4235",
    "endpoint": "GET /api/v1/tickets/:id/timeline",
    "feature_id": "F-010",
    "acts": [
@@ -162272,7 +162768,7 @@
    "tasks": []
   },
   {
-   "test_id": "TC-4221",
+   "test_id": "TC-4236",
    "endpoint": "GET /api/v1/tickets/:id/timeline",
    "feature_id": "F-010",
    "acts": [
@@ -162292,7 +162788,7 @@
    "tasks": []
   },
   {
-   "test_id": "TC-4222",
+   "test_id": "TC-4237",
    "endpoint": "GET /api/v1/tickets/:id/timeline",
    "feature_id": "F-010",
    "acts": [
@@ -162312,7 +162808,7 @@
    "tasks": []
   },
   {
-   "test_id": "TC-4223",
+   "test_id": "TC-4238",
    "endpoint": "GET /api/v1/tickets/:id/timeline",
    "feature_id": "F-010",
    "acts": [
@@ -162332,7 +162828,7 @@
    "tasks": []
   },
   {
-   "test_id": "TC-4224",
+   "test_id": "TC-4239",
    "endpoint": "GET /api/v1/tickets/:id/timeline",
    "feature_id": "F-010",
    "acts": [
@@ -162352,7 +162848,7 @@
    "tasks": []
   },
   {
-   "test_id": "TC-4225",
+   "test_id": "TC-4240",
    "endpoint": "GET /api/v1/tickets/:id/timeline",
    "feature_id": "F-010",
    "acts": [
@@ -162372,7 +162868,7 @@
    "tasks": []
   },
   {
-   "test_id": "TC-4226",
+   "test_id": "TC-4241",
    "endpoint": "GET /api/v1/tickets/:id/timeline",
    "feature_id": "F-010",
    "acts": [
@@ -162392,7 +162888,7 @@
    "tasks": []
   },
   {
-   "test_id": "TC-4227",
+   "test_id": "TC-4242",
    "endpoint": "POST /api/v1/tickets/:id/timeline/seen",
    "feature_id": "F-010",
    "acts": [
@@ -162412,7 +162908,7 @@
    "tasks": []
   },
   {
-   "test_id": "TC-4228",
+   "test_id": "TC-4243",
    "endpoint": "POST /api/v1/tickets/:id/timeline/seen",
    "feature_id": "F-010",
    "acts": [
@@ -162626,7 +163122,7 @@
    ]
   },
   {
-   "test_id": "TC-4229",
+   "test_id": "TC-4244",
    "endpoint": "POST /api/v1/tickets/:id/timeline/seen",
    "feature_id": "F-010",
    "acts": [
@@ -162697,7 +163193,7 @@
    ]
   },
   {
-   "test_id": "TC-4230",
+   "test_id": "TC-4245",
    "endpoint": "POST /api/v1/tickets/:id/timeline/seen",
    "feature_id": "F-010",
    "acts": [
@@ -162717,7 +163213,7 @@
    "tasks": []
   },
   {
-   "test_id": "TC-4231",
+   "test_id": "TC-4246",
    "endpoint": "POST /api/v1/tickets/:id/timeline/seen",
    "feature_id": "F-010",
    "acts": [
@@ -162737,7 +163233,7 @@
    "tasks": []
   },
   {
-   "test_id": "TC-4232",
+   "test_id": "TC-4247",
    "endpoint": "POST /api/v1/tickets/:id/timeline/seen",
    "feature_id": "F-010",
    "acts": [
@@ -162757,7 +163253,7 @@
    "tasks": []
   },
   {
-   "test_id": "TC-4233",
+   "test_id": "TC-4248",
    "endpoint": "POST /api/v1/tickets/:id/timeline/seen",
    "feature_id": "F-010",
    "acts": [
@@ -162777,7 +163273,7 @@
    "tasks": []
   },
   {
-   "test_id": "TC-4234",
+   "test_id": "TC-4249",
    "endpoint": "POST /api/v1/tickets/:id/timeline/seen",
    "feature_id": "F-010",
    "acts": [
@@ -162797,7 +163293,7 @@
    "tasks": []
   },
   {
-   "test_id": "TC-4235",
+   "test_id": "TC-4250",
    "endpoint": "POST /api/v1/tickets/:id/timeline/seen",
    "feature_id": "F-010",
    "acts": [
@@ -162817,7 +163313,7 @@
    "tasks": []
   },
   {
-   "test_id": "TC-4236",
+   "test_id": "TC-4251",
    "endpoint": "POST /api/v1/tickets/:id/timeline/seen",
    "feature_id": "F-010",
    "acts": [
@@ -162837,7 +163333,7 @@
    "tasks": []
   },
   {
-   "test_id": "TC-4237",
+   "test_id": "TC-4252",
    "endpoint": "POST /api/v1/tickets/:id/timeline/seen",
    "feature_id": "F-010",
    "acts": [
@@ -162857,7 +163353,7 @@
    "tasks": []
   },
   {
-   "test_id": "TC-4238",
+   "test_id": "TC-4253",
    "endpoint": "POST /api/v1/tickets/:id/timeline/seen",
    "feature_id": "F-010",
    "acts": [
@@ -162877,7 +163373,7 @@
    "tasks": []
   },
   {
-   "test_id": "TC-4239",
+   "test_id": "TC-4254",
    "endpoint": "POST /api/v1/tickets/:id/timeline/seen",
    "feature_id": "F-010",
    "acts": [
@@ -162897,7 +163393,7 @@
    "tasks": []
   },
   {
-   "test_id": "TC-4240",
+   "test_id": "TC-4255",
    "endpoint": "GET /api/v1/tickets/:id/versions",
    "feature_id": "F-004",
    "acts": [
@@ -162917,7 +163413,7 @@
    "tasks": []
   },
   {
-   "test_id": "TC-4241",
+   "test_id": "TC-4256",
    "endpoint": "GET /api/v1/tickets/:id/versions",
    "feature_id": "F-004",
    "acts": [
@@ -163131,7 +163627,7 @@
    ]
   },
   {
-   "test_id": "TC-4242",
+   "test_id": "TC-4257",
    "endpoint": "GET /api/v1/tickets/:id/versions",
    "feature_id": "F-004",
    "acts": [
@@ -163202,7 +163698,7 @@
    ]
   },
   {
-   "test_id": "TC-4243",
+   "test_id": "TC-4258",
    "endpoint": "GET /api/v1/tickets/:id/versions",
    "feature_id": "F-004",
    "acts": [
@@ -163222,7 +163718,7 @@
    "tasks": []
   },
   {
-   "test_id": "TC-4244",
+   "test_id": "TC-4259",
    "endpoint": "GET /api/v1/tickets/:id/versions",
    "feature_id": "F-004",
    "acts": [
@@ -163242,7 +163738,7 @@
    "tasks": []
   },
   {
-   "test_id": "TC-4245",
+   "test_id": "TC-4260",
    "endpoint": "GET /api/v1/tickets/:id/versions",
    "feature_id": "F-004",
    "acts": [
@@ -163262,7 +163758,7 @@
    "tasks": []
   },
   {
-   "test_id": "TC-4246",
+   "test_id": "TC-4261",
    "endpoint": "GET /api/v1/tickets/:id/versions",
    "feature_id": "F-004",
    "acts": [
@@ -163282,7 +163778,7 @@
    "tasks": []
   },
   {
-   "test_id": "TC-4247",
+   "test_id": "TC-4262",
    "endpoint": "GET /api/v1/tickets/:id/versions",
    "feature_id": "F-004",
    "acts": [
@@ -163302,7 +163798,7 @@
    "tasks": []
   },
   {
-   "test_id": "TC-4248",
+   "test_id": "TC-4263",
    "endpoint": "GET /api/v1/tickets/:id/versions",
    "feature_id": "F-004",
    "acts": [
@@ -163322,7 +163818,7 @@
    "tasks": []
   },
   {
-   "test_id": "TC-4249",
+   "test_id": "TC-4264",
    "endpoint": "GET /api/v1/tickets/:id/versions",
    "feature_id": "F-004",
    "acts": [
@@ -163342,7 +163838,7 @@
    "tasks": []
   },
   {
-   "test_id": "TC-4250",
+   "test_id": "TC-4265",
    "endpoint": "GET /api/v1/tickets/:id/versions",
    "feature_id": "F-004",
    "acts": [
@@ -163362,7 +163858,7 @@
    "tasks": []
   },
   {
-   "test_id": "TC-4251",
+   "test_id": "TC-4266",
    "endpoint": "GET /api/v1/tickets/:id/versions",
    "feature_id": "F-004",
    "acts": [
@@ -163382,7 +163878,7 @@
    "tasks": []
   },
   {
-   "test_id": "TC-4252",
+   "test_id": "TC-4267",
    "endpoint": "POST /api/v1/tickets/:id/versions/:v/restore",
    "feature_id": "F-004",
    "acts": [
@@ -163402,7 +163898,7 @@
    "tasks": []
   },
   {
-   "test_id": "TC-4253",
+   "test_id": "TC-4268",
    "endpoint": "POST /api/v1/tickets/:id/versions/:v/restore",
    "feature_id": "F-004",
    "acts": [
@@ -163616,7 +164112,7 @@
    ]
   },
   {
-   "test_id": "TC-4254",
+   "test_id": "TC-4269",
    "endpoint": "POST /api/v1/tickets/:id/versions/:v/restore",
    "feature_id": "F-004",
    "acts": [
@@ -163636,7 +164132,7 @@
    "tasks": []
   },
   {
-   "test_id": "TC-4255",
+   "test_id": "TC-4270",
    "endpoint": "POST /api/v1/tickets/:id/versions/:v/restore",
    "feature_id": "F-004",
    "acts": [
@@ -163656,7 +164152,7 @@
    "tasks": []
   },
   {
-   "test_id": "TC-4256",
+   "test_id": "TC-4271",
    "endpoint": "POST /api/v1/tickets/:id/versions/:v/restore",
    "feature_id": "F-004",
    "acts": [
@@ -163676,7 +164172,7 @@
    "tasks": []
   },
   {
-   "test_id": "TC-4257",
+   "test_id": "TC-4272",
    "endpoint": "POST /api/v1/tickets/:id/versions/:v/restore",
    "feature_id": "F-004",
    "acts": [
@@ -163696,7 +164192,7 @@
    "tasks": []
   },
   {
-   "test_id": "TC-4258",
+   "test_id": "TC-4273",
    "endpoint": "POST /api/v1/tickets/:id/versions/:v/restore",
    "feature_id": "F-004",
    "acts": [
@@ -163716,7 +164212,7 @@
    "tasks": []
   },
   {
-   "test_id": "TC-4259",
+   "test_id": "TC-4274",
    "endpoint": "POST /api/v1/tickets/:id/versions/:v/restore",
    "feature_id": "F-004",
    "acts": [
@@ -163736,7 +164232,7 @@
    "tasks": []
   },
   {
-   "test_id": "TC-4260",
+   "test_id": "TC-4275",
    "endpoint": "POST /api/v1/tickets/:id/versions/:v/restore",
    "feature_id": "F-004",
    "acts": [
@@ -163756,7 +164252,7 @@
    "tasks": []
   },
   {
-   "test_id": "TC-4261",
+   "test_id": "TC-4276",
    "endpoint": "POST /api/v1/tickets/:id/versions/:v/restore",
    "feature_id": "F-004",
    "acts": [
@@ -163776,7 +164272,7 @@
    "tasks": []
   },
   {
-   "test_id": "TC-4262",
+   "test_id": "TC-4277",
    "endpoint": "POST /api/v1/tickets/:id/versions/:v/restore",
    "feature_id": "F-004",
    "acts": [
@@ -163796,7 +164292,7 @@
    "tasks": []
   },
   {
-   "test_id": "TC-4263",
+   "test_id": "TC-4278",
    "endpoint": "POST /api/v1/tickets/:id/versions/:v/restore",
    "feature_id": "F-004",
    "acts": [
@@ -163816,7 +164312,7 @@
    "tasks": []
   },
   {
-   "test_id": "TC-4264",
+   "test_id": "TC-4279",
    "endpoint": "POST /api/v1/tickets/:id/versions/:v/restore",
    "feature_id": "F-004",
    "acts": [
@@ -163836,7 +164332,7 @@
    "tasks": []
   },
   {
-   "test_id": "TC-4265",
+   "test_id": "TC-4280",
    "endpoint": "POST /api/v1/tickets/:id/versions/:v/restore",
    "feature_id": "F-004",
    "acts": [
@@ -163856,7 +164352,7 @@
    "tasks": []
   },
   {
-   "test_id": "TC-4266",
+   "test_id": "TC-4281",
    "endpoint": "POST /api/v1/tickets/:id/versions/:v/restore",
    "feature_id": "F-004",
    "acts": [
@@ -163876,7 +164372,7 @@
    "tasks": []
   },
   {
-   "test_id": "TC-4267",
+   "test_id": "TC-4282",
    "endpoint": "POST /api/v1/tickets/:id/versions/:v/restore",
    "feature_id": "F-004",
    "acts": [
@@ -163896,7 +164392,7 @@
    "tasks": []
   },
   {
-   "test_id": "TC-4268",
+   "test_id": "TC-4283",
    "endpoint": "POST /api/v1/tickets/bulk",
    "feature_id": "F-004",
    "acts": [
@@ -163917,7 +164413,7 @@
    "tasks": []
   },
   {
-   "test_id": "TC-4269",
+   "test_id": "TC-4284",
    "endpoint": "POST /api/v1/tickets/bulk",
    "feature_id": "F-004",
    "acts": [
@@ -163938,7 +164434,7 @@
    "tasks": []
   },
   {
-   "test_id": "TC-4270",
+   "test_id": "TC-4285",
    "endpoint": "POST /api/v1/tickets/bulk",
    "feature_id": "F-004",
    "acts": [
@@ -164153,7 +164649,7 @@
    ]
   },
   {
-   "test_id": "TC-4271",
+   "test_id": "TC-4286",
    "endpoint": "POST /api/v1/tickets/bulk",
    "feature_id": "F-004",
    "acts": [
@@ -164225,7 +164721,7 @@
    ]
   },
   {
-   "test_id": "TC-4272",
+   "test_id": "TC-4287",
    "endpoint": "POST /api/v1/tickets/bulk",
    "feature_id": "F-004",
    "acts": [
@@ -164246,7 +164742,7 @@
    "tasks": []
   },
   {
-   "test_id": "TC-4273",
+   "test_id": "TC-4288",
    "endpoint": "POST /api/v1/tickets/bulk",
    "feature_id": "F-004",
    "acts": [
@@ -164267,7 +164763,7 @@
    "tasks": []
   },
   {
-   "test_id": "TC-4274",
+   "test_id": "TC-4289",
    "endpoint": "POST /api/v1/tickets/bulk",
    "feature_id": "F-004",
    "acts": [
@@ -164288,7 +164784,7 @@
    "tasks": []
   },
   {
-   "test_id": "TC-4275",
+   "test_id": "TC-4290",
    "endpoint": "POST /api/v1/tickets/bulk",
    "feature_id": "F-004",
    "acts": [
@@ -164309,7 +164805,7 @@
    "tasks": []
   },
   {
-   "test_id": "TC-4276",
+   "test_id": "TC-4291",
    "endpoint": "POST /api/v1/tickets/bulk",
    "feature_id": "F-004",
    "acts": [
@@ -164330,7 +164826,7 @@
    "tasks": []
   },
   {
-   "test_id": "TC-4277",
+   "test_id": "TC-4292",
    "endpoint": "POST /api/v1/tickets/bulk",
    "feature_id": "F-004",
    "acts": [
@@ -164351,7 +164847,7 @@
    "tasks": []
   },
   {
-   "test_id": "TC-4278",
+   "test_id": "TC-4293",
    "endpoint": "POST /api/v1/tickets/bulk",
    "feature_id": "F-004",
    "acts": [
@@ -164372,7 +164868,7 @@
    "tasks": []
   },
   {
-   "test_id": "TC-4279",
+   "test_id": "TC-4294",
    "endpoint": "POST /api/v1/tickets/bulk",
    "feature_id": "F-004",
    "acts": [
@@ -164393,7 +164889,7 @@
    "tasks": []
   },
   {
-   "test_id": "TC-4280",
+   "test_id": "TC-4295",
    "endpoint": "GET /api/v1/workspace",
    "feature_id": "F-011",
    "acts": [
@@ -164413,7 +164909,7 @@
    "tasks": []
   },
   {
-   "test_id": "TC-4281",
+   "test_id": "TC-4296",
    "endpoint": "GET /api/v1/workspace",
    "feature_id": "F-011",
    "acts": [
@@ -164627,7 +165123,7 @@
    ]
   },
   {
-   "test_id": "TC-4282",
+   "test_id": "TC-4297",
    "endpoint": "GET /api/v1/workspace",
    "feature_id": "F-011",
    "acts": [
@@ -164647,7 +165143,7 @@
    "tasks": []
   },
   {
-   "test_id": "TC-4283",
+   "test_id": "TC-4298",
    "endpoint": "GET /api/v1/workspace",
    "feature_id": "F-011",
    "acts": [
@@ -164667,7 +165163,7 @@
    "tasks": []
   },
   {
-   "test_id": "TC-4284",
+   "test_id": "TC-4299",
    "endpoint": "GET /api/v1/workspace",
    "feature_id": "F-011",
    "acts": [
@@ -164687,7 +165183,7 @@
    "tasks": []
   },
   {
-   "test_id": "TC-4285",
+   "test_id": "TC-4300",
    "endpoint": "GET /api/v1/workspace",
    "feature_id": "F-011",
    "acts": [
@@ -164707,7 +165203,7 @@
    "tasks": []
   },
   {
-   "test_id": "TC-4286",
+   "test_id": "TC-4301",
    "endpoint": "GET /api/v1/workspace",
    "feature_id": "F-011",
    "acts": [
@@ -164727,7 +165223,7 @@
    "tasks": []
   },
   {
-   "test_id": "TC-4287",
+   "test_id": "TC-4302",
    "endpoint": "GET /api/v1/workspace",
    "feature_id": "F-011",
    "acts": [
@@ -164747,7 +165243,7 @@
    "tasks": []
   },
   {
-   "test_id": "TC-4288",
+   "test_id": "TC-4303",
    "endpoint": "GET /api/v1/workspace",
    "feature_id": "F-011",
    "acts": [
@@ -164767,7 +165263,7 @@
    "tasks": []
   },
   {
-   "test_id": "TC-4289",
+   "test_id": "TC-4304",
    "endpoint": "PATCH /api/v1/workspace",
    "feature_id": "F-011",
    "acts": [
@@ -164787,7 +165283,7 @@
    "tasks": []
   },
   {
-   "test_id": "TC-4290",
+   "test_id": "TC-4305",
    "endpoint": "PATCH /api/v1/workspace",
    "feature_id": "F-011",
    "acts": [
@@ -165001,7 +165497,7 @@
    ]
   },
   {
-   "test_id": "TC-4291",
+   "test_id": "TC-4306",
    "endpoint": "PATCH /api/v1/workspace",
    "feature_id": "F-011",
    "acts": [
@@ -165021,7 +165517,7 @@
    "tasks": []
   },
   {
-   "test_id": "TC-4292",
+   "test_id": "TC-4307",
    "endpoint": "PATCH /api/v1/workspace",
    "feature_id": "F-011",
    "acts": [
@@ -165041,7 +165537,7 @@
    "tasks": []
   },
   {
-   "test_id": "TC-4293",
+   "test_id": "TC-4308",
    "endpoint": "PATCH /api/v1/workspace",
    "feature_id": "F-011",
    "acts": [
@@ -165061,7 +165557,7 @@
    "tasks": []
   },
   {
-   "test_id": "TC-4294",
+   "test_id": "TC-4309",
    "endpoint": "PATCH /api/v1/workspace",
    "feature_id": "F-011",
    "acts": [
@@ -165081,7 +165577,7 @@
    "tasks": []
   },
   {
-   "test_id": "TC-4295",
+   "test_id": "TC-4310",
    "endpoint": "PATCH /api/v1/workspace",
    "feature_id": "F-011",
    "acts": [
@@ -165101,7 +165597,7 @@
    "tasks": []
   },
   {
-   "test_id": "TC-4296",
+   "test_id": "TC-4311",
    "endpoint": "PATCH /api/v1/workspace",
    "feature_id": "F-011",
    "acts": [
@@ -165121,7 +165617,7 @@
    "tasks": []
   },
   {
-   "test_id": "TC-4297",
+   "test_id": "TC-4312",
    "endpoint": "PATCH /api/v1/workspace",
    "feature_id": "F-011",
    "acts": [
@@ -165141,7 +165637,7 @@
    "tasks": []
   },
   {
-   "test_id": "TC-4298",
+   "test_id": "TC-4313",
    "endpoint": "PATCH /api/v1/workspace",
    "feature_id": "F-011",
    "acts": [
@@ -165161,7 +165657,7 @@
    "tasks": []
   },
   {
-   "test_id": "TC-4299",
+   "test_id": "TC-4314",
    "endpoint": "GET /api/v1/workspace/billing",
    "feature_id": "F-015",
    "acts": [
@@ -165181,7 +165677,7 @@
    "tasks": []
   },
   {
-   "test_id": "TC-4300",
+   "test_id": "TC-4315",
    "endpoint": "GET /api/v1/workspace/billing",
    "feature_id": "F-015",
    "acts": [
@@ -165395,7 +165891,7 @@
    ]
   },
   {
-   "test_id": "TC-4301",
+   "test_id": "TC-4316",
    "endpoint": "GET /api/v1/workspace/billing",
    "feature_id": "F-015",
    "acts": [
@@ -165466,7 +165962,7 @@
    ]
   },
   {
-   "test_id": "TC-4302",
+   "test_id": "TC-4317",
    "endpoint": "GET /api/v1/workspace/billing",
    "feature_id": "F-015",
    "acts": [
@@ -165486,7 +165982,7 @@
    "tasks": []
   },
   {
-   "test_id": "TC-4303",
+   "test_id": "TC-4318",
    "endpoint": "GET /api/v1/workspace/billing",
    "feature_id": "F-015",
    "acts": [
@@ -165506,7 +166002,7 @@
    "tasks": []
   },
   {
-   "test_id": "TC-4304",
+   "test_id": "TC-4319",
    "endpoint": "GET /api/v1/workspace/billing",
    "feature_id": "F-015",
    "acts": [
@@ -165526,7 +166022,7 @@
    "tasks": []
   },
   {
-   "test_id": "TC-4305",
+   "test_id": "TC-4320",
    "endpoint": "GET /api/v1/workspace/billing",
    "feature_id": "F-015",
    "acts": [
@@ -165546,7 +166042,7 @@
    "tasks": []
   },
   {
-   "test_id": "TC-4306",
+   "test_id": "TC-4321",
    "endpoint": "GET /api/v1/workspace/billing",
    "feature_id": "F-015",
    "acts": [
@@ -165566,7 +166062,7 @@
    "tasks": []
   },
   {
-   "test_id": "TC-4307",
+   "test_id": "TC-4322",
    "endpoint": "PATCH /api/v1/workspace/billing-contact",
    "feature_id": "F-015",
    "acts": [
@@ -165586,7 +166082,7 @@
    "tasks": []
   },
   {
-   "test_id": "TC-4308",
+   "test_id": "TC-4323",
    "endpoint": "PATCH /api/v1/workspace/billing-contact",
    "feature_id": "F-015",
    "acts": [
@@ -165800,7 +166296,7 @@
    ]
   },
   {
-   "test_id": "TC-4309",
+   "test_id": "TC-4324",
    "endpoint": "PATCH /api/v1/workspace/billing-contact",
    "feature_id": "F-015",
    "acts": [
@@ -165871,7 +166367,7 @@
    ]
   },
   {
-   "test_id": "TC-4310",
+   "test_id": "TC-4325",
    "endpoint": "PATCH /api/v1/workspace/billing-contact",
    "feature_id": "F-015",
    "acts": [
@@ -165891,7 +166387,7 @@
    "tasks": []
   },
   {
-   "test_id": "TC-4311",
+   "test_id": "TC-4326",
    "endpoint": "PATCH /api/v1/workspace/billing-contact",
    "feature_id": "F-015",
    "acts": [
@@ -165911,7 +166407,7 @@
    "tasks": []
   },
   {
-   "test_id": "TC-4312",
+   "test_id": "TC-4327",
    "endpoint": "PATCH /api/v1/workspace/billing-contact",
    "feature_id": "F-015",
    "acts": [
@@ -165931,7 +166427,7 @@
    "tasks": []
   },
   {
-   "test_id": "TC-4313",
+   "test_id": "TC-4328",
    "endpoint": "PATCH /api/v1/workspace/billing-contact",
    "feature_id": "F-015",
    "acts": [
@@ -165951,7 +166447,7 @@
    "tasks": []
   },
   {
-   "test_id": "TC-4314",
+   "test_id": "TC-4329",
    "endpoint": "PATCH /api/v1/workspace/billing-contact",
    "feature_id": "F-015",
    "acts": [
@@ -165971,7 +166467,7 @@
    "tasks": []
   },
   {
-   "test_id": "TC-4315",
+   "test_id": "TC-4330",
    "endpoint": "PATCH /api/v1/workspace/billing-contact",
    "feature_id": "F-015",
    "acts": [
@@ -165991,7 +166487,7 @@
    "tasks": []
   },
   {
-   "test_id": "TC-4316",
+   "test_id": "TC-4331",
    "endpoint": "PATCH /api/v1/workspace/billing-contact",
    "feature_id": "F-015",
    "acts": [
@@ -166011,7 +166507,7 @@
    "tasks": []
   },
   {
-   "test_id": "TC-4317",
+   "test_id": "TC-4332",
    "endpoint": "POST /api/v1/workspace/deletion",
    "feature_id": "F-011",
    "acts": [
@@ -166031,7 +166527,7 @@
    "tasks": []
   },
   {
-   "test_id": "TC-4318",
+   "test_id": "TC-4333",
    "endpoint": "POST /api/v1/workspace/deletion",
    "feature_id": "F-011",
    "acts": [
@@ -166245,7 +166741,7 @@
    ]
   },
   {
-   "test_id": "TC-4319",
+   "test_id": "TC-4334",
    "endpoint": "POST /api/v1/workspace/deletion",
    "feature_id": "F-011",
    "acts": [
@@ -166265,7 +166761,7 @@
    "tasks": []
   },
   {
-   "test_id": "TC-4320",
+   "test_id": "TC-4335",
    "endpoint": "POST /api/v1/workspace/deletion",
    "feature_id": "F-011",
    "acts": [
@@ -166285,7 +166781,7 @@
    "tasks": []
   },
   {
-   "test_id": "TC-4321",
+   "test_id": "TC-4336",
    "endpoint": "POST /api/v1/workspace/deletion",
    "feature_id": "F-011",
    "acts": [
@@ -166305,7 +166801,7 @@
    "tasks": []
   },
   {
-   "test_id": "TC-4322",
+   "test_id": "TC-4337",
    "endpoint": "POST /api/v1/workspace/deletion",
    "feature_id": "F-011",
    "acts": [
@@ -166325,7 +166821,7 @@
    "tasks": []
   },
   {
-   "test_id": "TC-4323",
+   "test_id": "TC-4338",
    "endpoint": "POST /api/v1/workspace/deletion",
    "feature_id": "F-011",
    "acts": [
@@ -166345,7 +166841,7 @@
    "tasks": []
   },
   {
-   "test_id": "TC-4324",
+   "test_id": "TC-4339",
    "endpoint": "POST /api/v1/workspace/deletion",
    "feature_id": "F-011",
    "acts": [
@@ -166365,7 +166861,7 @@
    "tasks": []
   },
   {
-   "test_id": "TC-4325",
+   "test_id": "TC-4340",
    "endpoint": "POST /api/v1/workspace/deletion",
    "feature_id": "F-011",
    "acts": [
@@ -166385,7 +166881,7 @@
    "tasks": []
   },
   {
-   "test_id": "TC-4326",
+   "test_id": "TC-4341",
    "endpoint": "POST /api/v1/workspace/deletion",
    "feature_id": "F-011",
    "acts": [
@@ -166405,7 +166901,7 @@
    "tasks": []
   },
   {
-   "test_id": "TC-4327",
+   "test_id": "TC-4342",
    "endpoint": "POST /api/v1/workspace/deletion",
    "feature_id": "F-011",
    "acts": [
@@ -166425,7 +166921,7 @@
    "tasks": []
   },
   {
-   "test_id": "TC-4328",
+   "test_id": "TC-4343",
    "endpoint": "POST /api/v1/workspace/deletion",
    "feature_id": "F-011",
    "acts": [
@@ -166445,7 +166941,7 @@
    "tasks": []
   },
   {
-   "test_id": "TC-4329",
+   "test_id": "TC-4344",
    "endpoint": "POST /api/v1/workspace/deletion",
    "feature_id": "F-011",
    "acts": [
@@ -166465,7 +166961,7 @@
    "tasks": []
   },
   {
-   "test_id": "TC-4330",
+   "test_id": "TC-4345",
    "endpoint": "DELETE /api/v1/workspace/deletion",
    "feature_id": "F-011",
    "acts": [
@@ -166485,7 +166981,7 @@
    "tasks": []
   },
   {
-   "test_id": "TC-4331",
+   "test_id": "TC-4346",
    "endpoint": "DELETE /api/v1/workspace/deletion",
    "feature_id": "F-011",
    "acts": [
@@ -166699,7 +167195,7 @@
    ]
   },
   {
-   "test_id": "TC-4332",
+   "test_id": "TC-4347",
    "endpoint": "DELETE /api/v1/workspace/deletion",
    "feature_id": "F-011",
    "acts": [
@@ -166719,7 +167215,7 @@
    "tasks": []
   },
   {
-   "test_id": "TC-4333",
+   "test_id": "TC-4348",
    "endpoint": "DELETE /api/v1/workspace/deletion",
    "feature_id": "F-011",
    "acts": [
@@ -166739,7 +167235,7 @@
    "tasks": []
   },
   {
-   "test_id": "TC-4334",
+   "test_id": "TC-4349",
    "endpoint": "DELETE /api/v1/workspace/deletion",
    "feature_id": "F-011",
    "acts": [
@@ -166759,7 +167255,7 @@
    "tasks": []
   },
   {
-   "test_id": "TC-4335",
+   "test_id": "TC-4350",
    "endpoint": "DELETE /api/v1/workspace/deletion",
    "feature_id": "F-011",
    "acts": [
@@ -166779,7 +167275,7 @@
    "tasks": []
   },
   {
-   "test_id": "TC-4336",
+   "test_id": "TC-4351",
    "endpoint": "DELETE /api/v1/workspace/deletion",
    "feature_id": "F-011",
    "acts": [
@@ -166799,7 +167295,7 @@
    "tasks": []
   },
   {
-   "test_id": "TC-4337",
+   "test_id": "TC-4352",
    "endpoint": "DELETE /api/v1/workspace/deletion",
    "feature_id": "F-011",
    "acts": [
@@ -166819,7 +167315,7 @@
    "tasks": []
   },
   {
-   "test_id": "TC-4338",
+   "test_id": "TC-4353",
    "endpoint": "DELETE /api/v1/workspace/deletion",
    "feature_id": "F-011",
    "acts": [
@@ -166839,7 +167335,7 @@
    "tasks": []
   },
   {
-   "test_id": "TC-4339",
+   "test_id": "TC-4354",
    "endpoint": "DELETE /api/v1/workspace/deletion",
    "feature_id": "F-011",
    "acts": [
@@ -166859,7 +167355,7 @@
    "tasks": []
   },
   {
-   "test_id": "TC-4340",
+   "test_id": "TC-4355",
    "endpoint": "DELETE /api/v1/workspace/deletion",
    "feature_id": "F-011",
    "acts": [
@@ -166879,7 +167375,7 @@
    "tasks": []
   },
   {
-   "test_id": "TC-4341",
+   "test_id": "TC-4356",
    "endpoint": "POST /api/v1/workspace/logo",
    "feature_id": "F-011",
    "acts": [
@@ -166899,7 +167395,7 @@
    "tasks": []
   },
   {
-   "test_id": "TC-4342",
+   "test_id": "TC-4357",
    "endpoint": "POST /api/v1/workspace/logo",
    "feature_id": "F-011",
    "acts": [
@@ -167113,7 +167609,7 @@
    ]
   },
   {
-   "test_id": "TC-4343",
+   "test_id": "TC-4358",
    "endpoint": "POST /api/v1/workspace/logo",
    "feature_id": "F-011",
    "acts": [
@@ -167133,7 +167629,7 @@
    "tasks": []
   },
   {
-   "test_id": "TC-4344",
+   "test_id": "TC-4359",
    "endpoint": "POST /api/v1/workspace/logo",
    "feature_id": "F-011",
    "acts": [
@@ -167153,7 +167649,7 @@
    "tasks": []
   },
   {
-   "test_id": "TC-4345",
+   "test_id": "TC-4360",
    "endpoint": "POST /api/v1/workspace/logo",
    "feature_id": "F-011",
    "acts": [
@@ -167173,7 +167669,7 @@
    "tasks": []
   },
   {
-   "test_id": "TC-4346",
+   "test_id": "TC-4361",
    "endpoint": "POST /api/v1/workspace/logo",
    "feature_id": "F-011",
    "acts": [
@@ -167193,7 +167689,7 @@
    "tasks": []
   },
   {
-   "test_id": "TC-4347",
+   "test_id": "TC-4362",
    "endpoint": "POST /api/v1/workspace/logo",
    "feature_id": "F-011",
    "acts": [
@@ -167213,7 +167709,7 @@
    "tasks": []
   },
   {
-   "test_id": "TC-4348",
+   "test_id": "TC-4363",
    "endpoint": "POST /api/v1/workspace/logo",
    "feature_id": "F-011",
    "acts": [
@@ -167233,7 +167729,7 @@
    "tasks": []
   },
   {
-   "test_id": "TC-4349",
+   "test_id": "TC-4364",
    "endpoint": "POST /api/v1/workspace/logo",
    "feature_id": "F-011",
    "acts": [
@@ -167253,7 +167749,7 @@
    "tasks": []
   },
   {
-   "test_id": "TC-4350",
+   "test_id": "TC-4365",
    "endpoint": "POST /api/v1/workspace/logo",
    "feature_id": "F-011",
    "acts": [
@@ -167273,7 +167769,7 @@
    "tasks": []
   },
   {
-   "test_id": "TC-4351",
+   "test_id": "TC-4366",
    "endpoint": "POST /api/v1/workspace/logo",
    "feature_id": "F-011",
    "acts": [
@@ -167293,7 +167789,7 @@
    "tasks": []
   },
   {
-   "test_id": "TC-4352",
+   "test_id": "TC-4367",
    "endpoint": "POST /api/v1/workspace/logo",
    "feature_id": "F-011",
    "acts": [
@@ -167313,7 +167809,7 @@
    "tasks": []
   },
   {
-   "test_id": "TC-4353",
+   "test_id": "TC-4368",
    "endpoint": "POST /api/v1/workspace/logo",
    "feature_id": "F-011",
    "acts": [
@@ -167333,7 +167829,7 @@
    "tasks": []
   },
   {
-   "test_id": "TC-4354",
+   "test_id": "TC-4369",
    "endpoint": "POST /api/v1/workspace/logo",
    "feature_id": "F-011",
    "acts": [
@@ -167353,7 +167849,7 @@
    "tasks": []
   },
   {
-   "test_id": "TC-4355",
+   "test_id": "TC-4370",
    "endpoint": "POST /api/v1/workspace/logo",
    "feature_id": "F-011",
    "acts": [
@@ -167373,7 +167869,7 @@
    "tasks": []
   },
   {
-   "test_id": "TC-4356",
+   "test_id": "TC-4371",
    "endpoint": "GET /api/v1/workspace/members",
    "feature_id": "F-010",
    "acts": [
@@ -167393,7 +167889,7 @@
    "tasks": []
   },
   {
-   "test_id": "TC-4357",
+   "test_id": "TC-4372",
    "endpoint": "GET /api/v1/workspace/members",
    "feature_id": "F-010",
    "acts": [
@@ -167607,7 +168103,7 @@
    ]
   },
   {
-   "test_id": "TC-4358",
+   "test_id": "TC-4373",
    "endpoint": "GET /api/v1/workspace/members",
    "feature_id": "F-010",
    "acts": [
@@ -167627,7 +168123,7 @@
    "tasks": []
   },
   {
-   "test_id": "TC-4359",
+   "test_id": "TC-4374",
    "endpoint": "GET /api/v1/workspace/members",
    "feature_id": "F-010",
    "acts": [
@@ -167647,7 +168143,7 @@
    "tasks": []
   },
   {
-   "test_id": "TC-4360",
+   "test_id": "TC-4375",
    "endpoint": "GET /api/v1/workspace/members",
    "feature_id": "F-010",
    "acts": [
@@ -167667,7 +168163,7 @@
    "tasks": []
   },
   {
-   "test_id": "TC-4361",
+   "test_id": "TC-4376",
    "endpoint": "GET /api/v1/workspace/members",
    "feature_id": "F-010",
    "acts": [
@@ -167687,7 +168183,7 @@
    "tasks": []
   },
   {
-   "test_id": "TC-4362",
+   "test_id": "TC-4377",
    "endpoint": "GET /api/v1/workspace/members",
    "feature_id": "F-010",
    "acts": [
@@ -167707,7 +168203,7 @@
    "tasks": []
   },
   {
-   "test_id": "TC-4363",
+   "test_id": "TC-4378",
    "endpoint": "GET /api/v1/workspace/members",
    "feature_id": "F-010",
    "acts": [
@@ -167727,7 +168223,7 @@
    "tasks": []
   },
   {
-   "test_id": "TC-4364",
+   "test_id": "TC-4379",
    "endpoint": "GET /api/v1/workspace/members",
    "feature_id": "F-010",
    "acts": [
@@ -167747,7 +168243,7 @@
    "tasks": []
   },
   {
-   "test_id": "TC-4365",
+   "test_id": "TC-4380",
    "endpoint": "PATCH /api/v1/workspace/permissions",
    "feature_id": "F-011",
    "acts": [
@@ -167767,7 +168263,7 @@
    "tasks": []
   },
   {
-   "test_id": "TC-4366",
+   "test_id": "TC-4381",
    "endpoint": "PATCH /api/v1/workspace/permissions",
    "feature_id": "F-011",
    "acts": [
@@ -167981,7 +168477,7 @@
    ]
   },
   {
-   "test_id": "TC-4367",
+   "test_id": "TC-4382",
    "endpoint": "PATCH /api/v1/workspace/permissions",
    "feature_id": "F-011",
    "acts": [
@@ -168001,7 +168497,7 @@
    "tasks": []
   },
   {
-   "test_id": "TC-4368",
+   "test_id": "TC-4383",
    "endpoint": "PATCH /api/v1/workspace/permissions",
    "feature_id": "F-011",
    "acts": [
@@ -168021,7 +168517,7 @@
    "tasks": []
   },
   {
-   "test_id": "TC-4369",
+   "test_id": "TC-4384",
    "endpoint": "PATCH /api/v1/workspace/permissions",
    "feature_id": "F-011",
    "acts": [
@@ -168041,7 +168537,7 @@
    "tasks": []
   },
   {
-   "test_id": "TC-4370",
+   "test_id": "TC-4385",
    "endpoint": "PATCH /api/v1/workspace/permissions",
    "feature_id": "F-011",
    "acts": [
@@ -168061,7 +168557,7 @@
    "tasks": []
   },
   {
-   "test_id": "TC-4371",
+   "test_id": "TC-4386",
    "endpoint": "PATCH /api/v1/workspace/permissions",
    "feature_id": "F-011",
    "acts": [
@@ -168081,7 +168577,7 @@
    "tasks": []
   },
   {
-   "test_id": "TC-4372",
+   "test_id": "TC-4387",
    "endpoint": "PATCH /api/v1/workspace/permissions",
    "feature_id": "F-011",
    "acts": [
@@ -168101,7 +168597,7 @@
    "tasks": []
   },
   {
-   "test_id": "TC-4373",
+   "test_id": "TC-4388",
    "endpoint": "PATCH /api/v1/workspace/permissions",
    "feature_id": "F-011",
    "acts": [
@@ -168121,7 +168617,7 @@
    "tasks": []
   },
   {
-   "test_id": "TC-4374",
+   "test_id": "TC-4389",
    "endpoint": "PATCH /api/v1/workspace/permissions",
    "feature_id": "F-011",
    "acts": [
@@ -168141,7 +168637,7 @@
    "tasks": []
   },
   {
-   "test_id": "TC-4375",
+   "test_id": "TC-4390",
    "endpoint": "PATCH /api/v1/workspace/permissions",
    "feature_id": "F-011",
    "acts": [
@@ -168161,7 +168657,7 @@
    "tasks": []
   },
   {
-   "test_id": "TC-4376",
+   "test_id": "TC-4391",
    "endpoint": "PATCH /api/v1/workspace/permissions",
    "feature_id": "F-011",
    "acts": [
@@ -168181,7 +168677,7 @@
    "tasks": []
   },
   {
-   "test_id": "TC-4377",
+   "test_id": "TC-4392",
    "endpoint": "POST /api/v1/workspace/plan",
    "feature_id": "F-015",
    "acts": [
@@ -168201,7 +168697,7 @@
    "tasks": []
   },
   {
-   "test_id": "TC-4378",
+   "test_id": "TC-4393",
    "endpoint": "POST /api/v1/workspace/plan",
    "feature_id": "F-015",
    "acts": [
@@ -168415,7 +168911,7 @@
    ]
   },
   {
-   "test_id": "TC-4379",
+   "test_id": "TC-4394",
    "endpoint": "POST /api/v1/workspace/plan",
    "feature_id": "F-015",
    "acts": [
@@ -168486,7 +168982,7 @@
    ]
   },
   {
-   "test_id": "TC-4380",
+   "test_id": "TC-4395",
    "endpoint": "POST /api/v1/workspace/plan",
    "feature_id": "F-015",
    "acts": [
@@ -168506,7 +169002,7 @@
    "tasks": []
   },
   {
-   "test_id": "TC-4381",
+   "test_id": "TC-4396",
    "endpoint": "POST /api/v1/workspace/plan",
    "feature_id": "F-015",
    "acts": [
@@ -168526,7 +169022,7 @@
    "tasks": []
   },
   {
-   "test_id": "TC-4382",
+   "test_id": "TC-4397",
    "endpoint": "POST /api/v1/workspace/plan",
    "feature_id": "F-015",
    "acts": [
@@ -168546,7 +169042,7 @@
    "tasks": []
   },
   {
-   "test_id": "TC-4383",
+   "test_id": "TC-4398",
    "endpoint": "POST /api/v1/workspace/plan",
    "feature_id": "F-015",
    "acts": [
@@ -168566,7 +169062,7 @@
    "tasks": []
   },
   {
-   "test_id": "TC-4384",
+   "test_id": "TC-4399",
    "endpoint": "POST /api/v1/workspace/plan",
    "feature_id": "F-015",
    "acts": [
@@ -168586,7 +169082,7 @@
    "tasks": []
   },
   {
-   "test_id": "TC-4385",
+   "test_id": "TC-4400",
    "endpoint": "POST /api/v1/workspace/plan",
    "feature_id": "F-015",
    "acts": [
@@ -168606,7 +169102,7 @@
    "tasks": []
   },
   {
-   "test_id": "TC-4386",
+   "test_id": "TC-4401",
    "endpoint": "POST /api/v1/workspace/plan",
    "feature_id": "F-015",
    "acts": [
@@ -168626,7 +169122,7 @@
    "tasks": []
   },
   {
-   "test_id": "TC-4387",
+   "test_id": "TC-4402",
    "endpoint": "POST /api/v1/workspace/plan",
    "feature_id": "F-015",
    "acts": [
@@ -168646,7 +169142,7 @@
    "tasks": []
   },
   {
-   "test_id": "TC-4388",
+   "test_id": "TC-4403",
    "endpoint": "POST /api/v1/workspace/plan",
    "feature_id": "F-015",
    "acts": [
@@ -168666,7 +169162,7 @@
    "tasks": []
   },
   {
-   "test_id": "TC-4389",
+   "test_id": "TC-4404",
    "endpoint": "GET /api/v1/workspace/plans",
    "feature_id": "F-015",
    "acts": [
@@ -168686,7 +169182,7 @@
    "tasks": []
   },
   {
-   "test_id": "TC-4390",
+   "test_id": "TC-4405",
    "endpoint": "GET /api/v1/workspace/plans",
    "feature_id": "F-015",
    "acts": [
@@ -168900,7 +169396,7 @@
    ]
   },
   {
-   "test_id": "TC-4391",
+   "test_id": "TC-4406",
    "endpoint": "GET /api/v1/workspace/plans",
    "feature_id": "F-015",
    "acts": [
@@ -168971,7 +169467,7 @@
    ]
   },
   {
-   "test_id": "TC-4392",
+   "test_id": "TC-4407",
    "endpoint": "GET /api/v1/workspace/plans",
    "feature_id": "F-015",
    "acts": [
@@ -168991,7 +169487,7 @@
    "tasks": []
   },
   {
-   "test_id": "TC-4393",
+   "test_id": "TC-4408",
    "endpoint": "GET /api/v1/workspace/plans",
    "feature_id": "F-015",
    "acts": [
@@ -169011,7 +169507,7 @@
    "tasks": []
   },
   {
-   "test_id": "TC-4394",
+   "test_id": "TC-4409",
    "endpoint": "GET /api/v1/workspace/plans",
    "feature_id": "F-015",
    "acts": [
@@ -169031,7 +169527,7 @@
    "tasks": []
   },
   {
-   "test_id": "TC-4395",
+   "test_id": "TC-4410",
    "endpoint": "GET /api/v1/workspace/plans",
    "feature_id": "F-015",
    "acts": [
@@ -169051,7 +169547,7 @@
    "tasks": []
   },
   {
-   "test_id": "TC-4396",
+   "test_id": "TC-4411",
    "endpoint": "GET /api/v1/workspace/plans",
    "feature_id": "F-015",
    "acts": [
