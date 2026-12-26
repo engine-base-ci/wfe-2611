@@ -198,6 +198,22 @@ export const MOCKS: readonly MockEntry[] = [
     leaf: "K-1932",
   },
   {
+    id: "oq-plans-add-waiting",
+    no: "13-11",
+    screen: "ops-skills",
+    label: "配るもの › プラン：新しいプランの案が決める人を待っている（箱と［案を見る］）",
+    ticket: "K-1935",
+    leaf: "K-1935",
+  },
+  {
+    id: "oq-plan-add-review",
+    no: "13-12",
+    screen: "ops-skills",
+    label: "決める人の画面：新しいプランの案（足すプラン・決めると増える）",
+    ticket: "K-1935",
+    leaf: "K-1935",
+  },
+  {
     id: "oq-template-update",
     no: "13-9",
     screen: "settings",

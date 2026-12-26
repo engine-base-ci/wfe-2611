@@ -3,7 +3,8 @@
 #   回す＝作った人だけ・下書きを「決める人を待っている」に。答えは 3 本とも K-987 の案の 20 欄（PlanProposal）。
 #   振る舞いの本体は apps/api/src/features/F12/ops/plans/write.ts（値の決まりは同じ字）と DB の関数 app.ops_plan_proposal_*（20261128012800_ops_plans_write.sql）
 
-_PLAN_KEYS = ["free", "team", "business"]
+# プランの鍵は 3 つの決め打ちでなく鍵の形（運営がプランを足せる・K-1935・D-192.18。在るかは DB の関数が見る）
+_PLAN_KEY = "^[a-z][a-z0-9_]{0,39}$"
 _POLICIES = ["after_days", "keep"]   # N 日たってから・ずっと今の値段（D-128.72）
 _EDITABLE = ["price_monthly", "member_limit", "trial_days", "existing_policy", "notice_days", "new_from", "reason"]
 
@@ -33,7 +34,7 @@ _RANGES = {
     "reason": {"minLength": 1, "pattern": "\\S"},
 }
 VALUE_RANGES = {
-    "createPlanProposal": {"plan_key": {"enum": list(_PLAN_KEYS)}, **{k: dict(v) for k, v in _RANGES.items()}},
+    "createPlanProposal": {"plan_key": {"pattern": _PLAN_KEY}, **{k: dict(v) for k, v in _RANGES.items()}},
     "updatePlanProposal": {k: dict(v) for k, v in _RANGES.items()},
 }
 

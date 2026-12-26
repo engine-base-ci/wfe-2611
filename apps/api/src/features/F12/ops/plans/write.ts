@@ -12,7 +12,8 @@ import { opsErrorReply, opsTx } from "../db.js";
 const WHERE = "plans";
 
 /** 契約の VALUE_RANGES と同じ字（05_flow/screen_api.d/K-988.py） */
-export const PLAN_KEYS: readonly string[] = ["free", "team", "business"];
+/** プランの鍵の形。3 つの決め打ちでない（運営がプランを足せる・K-1935）。在るかは DB の関数が見る（無ければ 422） */
+export const PLAN_KEY = /^[a-z][a-z0-9_]{0,39}$/;
 export const POLICIES: readonly string[] = ["after_days", "keep"];
 export const PRICE_MAX = 10_000_000;
 export const MEMBERS_MIN = 1;
@@ -58,7 +59,7 @@ const isDate = (v: string): boolean => {
 
 /** 1 つの欄の値の決まり。合えば null・外れれば欄の名前 */
 function badValue(k: string, v: unknown): string | null {
-  if (k === "plan_key") return typeof v === "string" && PLAN_KEYS.includes(v) ? null : k;
+  if (k === "plan_key") return typeof v === "string" && PLAN_KEY.test(v) ? null : k;
   if (k === "price_monthly") return isInt(v, 0, PRICE_MAX) ? null : k;
   if (k === "member_limit") return isInt(v, MEMBERS_MIN, MEMBERS_MAX) ? null : k;
   if (k === "trial_days") return isInt(v, TRIAL_MIN, TRIAL_MAX) ? null : k;
@@ -142,7 +143,15 @@ export function createCreatePlanProposal(appPool: pg.Pool): (a: HookArgs) => Pro
   return async (a) => {
     const c = checkCreate(a.input);
     if ("reply" in c) return c.reply;
-    return call(appPool, a, "select app.ops_plan_proposal_create($1::jsonb) as v", [JSON.stringify(c.body)], 201);
+    const r = await call(
+      appPool,
+      a,
+      "select app.ops_plan_proposal_create($1::jsonb) as v",
+      [JSON.stringify(c.body)],
+      201,
+    );
+    // 形は合うが在らないプランの鍵（関数の P0002）は、前と同じ 422（作るで 404 になる所はほかに無い）
+    return r.status === 404 ? invalid([{ field: "plan_key", message: "値の決まりの外" }]) : r;
   };
 }
 

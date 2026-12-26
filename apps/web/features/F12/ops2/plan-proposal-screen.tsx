@@ -24,6 +24,7 @@ import {
   type PlanOps,
   type PlanProposal,
 } from "./plans-shape";
+import { ADD_NOTICE, addFacts, addSteps, addTitle, isAddProposal } from "./plan-add-shape";
 import { PLANS_PATH, PlansFallback, openProposals, plansHrefs, proposalPath, useRelogin } from "./plans-screen";
 import {
   PLANS_KEY,
@@ -337,7 +338,9 @@ function ProposalReview({
     if (r.code === SELF_REFUSED) return setRefused(true);
     setAlert(failText(r));
   };
-  const body = notice;
+  // 新しいプランの案（K-1935）：顧客が居ないのでお知らせは出ない。口の欄は必須なので決まった字を送る
+  const added = isAddProposal(p);
+  const body = added ? ADD_NOTICE : notice;
   const onDecide = () => {
     setAlert(null);
     void w.send(
@@ -362,8 +365,9 @@ function ProposalReview({
       <PlanReviewPage
         self={self}
         locked={!p.can_decide}
+        {...(added ? { added: addFacts(p) } : {})}
         proposal={{
-          title: `${p.plan_name} v${p.from_version} → v${p.to_version} の案`,
+          title: added ? addTitle(p) : `${p.plan_name} v${p.from_version} → v${p.to_version} の案`,
           head: reviewHead(p, me),
           price: facts.price,
           members: facts.members,
@@ -371,7 +375,7 @@ function ProposalReview({
           existing: facts.existing,
           newcomer: facts.newcomer,
           reason: p.reason,
-          steps: decideSteps(p, data),
+          steps: added ? addSteps(p) : decideSteps(p, data),
         }}
         impact={impactOf(impact, { price_monthly: p.changes.price_monthly ?? 0, name: p.plan_name })}
         {...(data ? {} : { impactNote: IMPACT_FAILED })}

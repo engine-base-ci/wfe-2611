@@ -13,7 +13,8 @@ import { useOpsPlans, usePlanHistory } from "./use-ops-plans";
 import { PlanLogPage, type PlanLogKind } from "./views-plans";
 
 const HISTORY_PATH = `${PLANS_PATH}/history`;
-const PLAN_KEYS = new Set(["free", "team", "business"]);
+/** プランの鍵の形（契約の QUERY_RANGES と同じ字）。在るプランかは一覧の答えで見る（運営がプランを足せる・K-1935） */
+const PLAN_KEY = /^[a-z][a-z0-9_]{0,39}$/;
 
 /** 記録の頁の道（?plan=<key>&kind=<k> の順・無い物は書かない） */
 function historyHref(plan: string | null, kind: PlanLogKind | null): Route {
@@ -26,7 +27,7 @@ function historyHref(plan: string | null, kind: PlanLogKind | null): Route {
 
 export function PlanHistoryScreen({ plan, kind = null }: { plan: string | null; kind?: PlanLogKind | null }) {
   const router = useRouter();
-  const key = plan && PLAN_KEYS.has(plan) ? plan : null;
+  const key = plan && PLAN_KEY.test(plan) ? plan : null;
   const log = usePlanHistory(key);
   const caps = useMcpCaps(); // 可否の記録（記録と同時に読む）
   const plans = useOpsPlans(); // 変える案の札の数と行き先だけ（記録と同時に読む）
@@ -65,6 +66,7 @@ export function PlanHistoryScreen({ plan, kind = null }: { plan: string | null; 
       onKind={(k) => router.push(historyHref(key, k))}
       hrefs={plansHrefs(open.first)}
       proposals={open.count}
+      {...(plans.data?.kind === "ok" ? { plans: plans.data.data.map((p) => [p.plan_key, p.name] as const) } : {})}
       {...(ok ? {} : { fallback: <ErrorState code={PAGE_ERROR.loadFailed} acts={[retry]} /> })}
     />
   );

@@ -13,7 +13,8 @@ import { opsErrorReply, opsTx } from "../db.js";
 /** 返す件数の上限 */
 export const LIST_MAX = 100;
 export const PROPOSAL_STATES = ["draft", "waiting", "decided", "returned"] as const;
-export const PLAN_KEYS = ["free", "team", "business"] as const;
+/** プランの鍵の形（契約の QUERY_RANGES と同じ字・05_flow/screen_api.d/K-987.py）。3 つの決め打ちでない（運営がプランを足せる・K-1935）。在るかは DB の関数が見る */
+export const PLAN_KEY = /^[a-z][a-z0-9_]{0,39}$/;
 /** 一覧の口が受ける問い合わせの名前（絞り込みのほか、入口が形を確かめる cursor・limit・sort） */
 const PAGING = ["cursor", "limit", "sort"] as const;
 
@@ -31,14 +32,16 @@ const invalid = (details: Issue[]): HookReply => ({
 function parseFilter<T extends string>(
   raw: Record<string, string>,
   field: string,
-  allowed: readonly T[],
+  allowed: readonly T[] | RegExp,
 ): { ok: true; value: T | null } | { ok: false; details: Issue[] } {
+  const fits = (x: string): boolean =>
+    allowed instanceof RegExp ? allowed.test(x) : (allowed as readonly string[]).includes(x);
+  const hint = allowed instanceof RegExp ? "プランの鍵" : allowed.join("・");
   const issues: Issue[] = Object.keys(raw)
     .filter((k) => k !== field && !(PAGING as readonly string[]).includes(k))
     .map((k) => ({ field: k, message: "この一覧では受けない" }));
   const v = raw[field];
-  if (v !== undefined && v !== "" && !(allowed as readonly string[]).includes(v))
-    issues.push({ field, message: allowed.join("・") });
+  if (v !== undefined && v !== "" && !fits(v)) issues.push({ field, message: hint });
   if (issues.length) return { ok: false, details: issues };
   return { ok: true, value: v === undefined || v === "" ? null : (v as T) };
 }
@@ -98,12 +101,15 @@ export function createListPlanProposals(appPool: pg.Pool): (a: HookArgs) => Prom
 
 export function createListPlanHistory(appPool: pg.Pool): (a: HookArgs) => Promise<HookReply> {
   return async (a) => {
-    const parsed = parseFilter(a.c.req.query(), "plan_key", PLAN_KEYS);
+    const parsed = parseFilter(a.c.req.query(), "plan_key", PLAN_KEY);
     if (!parsed.ok) return invalid(parsed.details);
     try {
       const rows = await callList(appPool, a, "select app.ops_plan_history($1, $2) as j", [parsed.value, LIST_MAX + 1]);
       return { status: 200, body: { data: cut(rows) } };
     } catch (e) {
+      // 形は合うが在らないプランの鍵（関数の 22023）は、前と同じ 422
+      if ((e as { code?: unknown } | null)?.code === "22023")
+        return invalid([{ field: "plan_key", message: "知らないプラン" }]);
       return readErrorReply(e);
     }
   };
