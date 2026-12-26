@@ -1,8 +1,0 @@
-/* 外部サービスの連携（K-2009）。値は --k-* だけ。三画面の箱は features/V2/detail.css・表は features/V2/company-model/list-table.css */
-
-/* 左に表が 2 つ入るので、左の一覧を広めに取る（タスクのリストと同じ割合） */
-@media (min-width: 1024px) {
-  .k-v2d-panes:has(.k-v2svc-list) {
-    grid-template-columns: minmax(var(--k-c-calendar-tray-width), 5fr) minmax(0, 6fr);
-  }
-}

@@ -1,18 +1,16 @@
 "use client";
 // タスクの一覧（K-2001）：チケットの一覧と同じ出し方（表・親子の木・状態は色のタグ・期限切れは赤と炎・選んだ行の面）。
-//   チケットの一覧の表（features/F4/ticket-list/list-table.tsx の ListTable）は、行が口の答えの形・行き先が /tickets/<id> に決まっていて、
-//   群の見出し（右端の行き先）・行の中の操作・狭い幅の行き先を渡せないので使えない。同じクラス（k-list-table・k-list-tree-*）で同じ見た目に合わせる。
+//   表は下絵の共通の表（features/V2/list-table.tsx の ListTable）。ここはタスクの列（升の中身）・親子の木の題名・群の見出し（右端の行き先）だけ。
 //   群ごとに出す列を変えられる（自分の分は担当を出さない・AI社員の分は担当を出す）。日付の切り替え（今日・明日・日を選ぶ）もここ。
 //   チケットの一覧と違う所：左の一覧は幅が狭いので、題名は切らずに折り返し、子の進み・札・補足は題名の下の行に出す（右の列が切れないように）。
-//   詰まっている・引き継げる仕事・行き先のないタスク・担当者の見え方も同じ表（others.tsx）。絞り込みと検索の行は filter.tsx
-import type { ReactNode } from "react";
+//   詰まっている・引き継げる仕事・行き先のないタスク・担当者の見え方も同じ表（others.tsx）。絞り込みと検索は共通の帯（ListBand）＋ filter.tsx
 import { ChevronRight, Flame } from "lucide-react";
 import { Avatar, Badge, Button, ColorTag, DateField, TextLink } from "@/components/k";
 import { addDays } from "@/features/F4/due/dates";
+import { ListTable, type ListColumn } from "@/features/V2/list-table";
 import { Note } from "@/features/V2/parts";
-import "@/features/F4/ticket-list/ticket-list.css";
 import "@/features/F4/ticket-list/list-tree.css";
-import { Acts, RowLead } from "./rows";
+import { Acts, TaskLead } from "./rows";
 import { type TaskColData, type TaskColKey } from "./rows";
 import { type TaskGroupData, type TaskRowData } from "./rows";
 import "./tasks.css";
@@ -81,111 +79,89 @@ function TitleCell({ r, has }: { r: TaskRowData; has: HasCol }) {
   );
 }
 
-function Cell({ col, r, has }: { col: TaskColKey; r: TaskRowData; has: HasCol }) {
-  switch (col) {
+/** 列の升の中身と、升の決まり（淡い字・題名の升・理由の升・期限切れの印） */
+function columnOf(c: TaskColData, has: HasCol): ListColumn<TaskRowData> {
+  const base = { key: c.key, header: c.label };
+  switch (c.key) {
     case "number":
-      return <td className="k-list-dim">{r.number}</td>;
+      return { ...base, dim: true, cell: (r) => r.number };
     case "title":
-      return (
-        <td className="k-list-title-cell">
-          <TitleCell r={r} has={has} />
-        </td>
-      );
+      return { ...base, title: true, cell: (r) => <TitleCell r={r} has={has} /> };
     case "stage":
-      return <td>{r.stage ? <ColorTag color={r.stage.color}>{r.stage.name}</ColorTag> : null}</td>;
+      return { ...base, cell: (r) => (r.stage ? <ColorTag color={r.stage.color}>{r.stage.name}</ColorTag> : null) };
     case "owner":
-      return (
-        <td>
-          {r.owner ? (
+      return {
+        ...base,
+        cell: (r) =>
+          r.owner ? (
             <span className="k-list-who">
               <Avatar id={r.owner} name={r.owner} />
               {r.owner}
             </span>
-          ) : null}
-        </td>
-      );
+          ) : null,
+      };
     case "reason":
-      return (
-        <td className="k-v2task-reason">
+      return {
+        ...base,
+        cellAttrs: () => ({ "data-reason": "" }),
+        cell: (r) => (
           <span className="k-v2task-sub">
             {r.tag ? <Badge tone={r.tag.tone}>{r.tag.label}</Badge> : null}
             {r.note ? <span className="k-v2task-meta">{r.note}</span> : null}
           </span>
-        </td>
-      );
+        ),
+      };
     case "due":
-      return (
-        <td data-late={r.tone === "danger" ? "" : undefined}>
-          {r.due}
-          {r.tone === "danger" ? (
-            <span className="k-list-late" role="img" aria-label="期限切れ">
-              <Flame aria-hidden="true" />
-            </span>
-          ) : null}
-        </td>
-      );
+      return {
+        ...base,
+        cellAttrs: (r) => ({ "data-late": r.tone === "danger" ? "" : undefined }),
+        cell: (r) => (
+          <>
+            {r.due}
+            {r.tone === "danger" ? (
+              <span className="k-list-late" role="img" aria-label="期限切れ">
+                <Flame aria-hidden="true" />
+              </span>
+            ) : null}
+          </>
+        ),
+      };
     case "time":
-      return <td className="k-list-dim">{r.time}</td>;
+      return { ...base, dim: true, cell: (r) => r.time };
     case "since":
-      return <td className="k-list-dim">{r.since}</td>;
+      return { ...base, dim: true, cell: (r) => r.since };
     default:
-      return <td>{r.acts ? <Acts acts={r.acts} size="sm" /> : null}</td>;
+      return { ...base, cell: (r) => (r.acts ? <Acts acts={r.acts} size="sm" /> : null) };
   }
 }
 
-/** タスクの表（チケットの一覧と同じ見た目）。行の頭は印（終わりの印・AI社員の顔・承認待ちの種類）。
- *  tools＝表の箱の頭に置く絞り込みと検索の行・empty＝行が 1 つも無い時の字。表は箱の中で横に流れる（頁は横にはみ出さない） */
+/** タスクの表（共通の表に、親子の木・行の頭の印・タスクの列を渡す）。行の頭は印（終わりの印・AI社員の顔・承認待ちの種類）。
+ *  empty＝行が 1 つも無い時の字。絞り込みと検索の帯は、外に共通の帯（ListBand）を置く（親子をまとめて絞るため・filter.tsx） */
 export function TaskTable({
   label,
   rows,
   cols = MY_COLS,
-  tools,
   empty = "いまは 0 件です。",
 }: {
   label: string;
   rows: readonly TaskRowData[];
   cols?: readonly TaskColData[];
-  tools?: ReactNode;
   empty?: string;
 }) {
   const has: HasCol = (k) => cols.some((c) => c.key === k);
   return (
-    <div className="k-list-panel">
-      {tools ? <div className="k-list-filter">{tools}</div> : null}
-      <div className="k-list-scroll k-v2task-scroll">
-        <table className="k-list-table k-v2task-table" aria-label={label} data-tree="">
-          <thead>
-            <tr>
-              <td className="k-list-pick" />
-              {cols.map((c) => (
-                <th key={c.key} scope="col">
-                  {c.label}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((r) => (
-              <tr
-                key={r.id}
-                data-ticket={r.id}
-                data-open={r.selected ? "" : undefined}
-                data-depth={r.level === "child" ? 1 : 0}
-                data-done={r.done ? "" : undefined}
-              >
-                <td className="k-list-pick">
-                  <RowLead r={r} ownerShown={has("owner")} />
-                </td>
-                {cols.map((c) => (
-                  <Cell key={c.key} col={c.key} r={r} has={has} />
-                ))}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      {rows.length === 0 ? <p className="k-list-none">{empty}</p> : null}
-    </div>
+    <ListTable
+      className="k-v2task-table"
+      label={label}
+      columns={cols.map((c) => columnOf(c, has))}
+      rows={rows}
+      rowKey={(r) => r.id}
+      openKey={rows.find((r) => r.selected)?.id}
+      none={empty}
+      tree
+      lead={(r) => <TaskLead r={r} ownerShown={has("owner")} />}
+      rowAttrs={(r) => ({ "data-depth": r.level === "child" ? 1 : 0, "data-done": r.done ? "" : undefined })}
+    />
   );
 }
 

@@ -2,7 +2,7 @@
 // 台帳 /records（K-2004・下絵）。見た目だけ（口を呼ばない）。台帳ごとに画面を作らない（D-039）：
 //   列（columns）と段階（stages）は台帳の形から渡され、同じ部品が 案件・請求・問い合わせ を描く。
 //   カンバン：タスクと同じ部品（features/V2/kanban.tsx の Kanban）。列は台帳の形の段階の並びから描く。
-//   リスト：チケットの一覧と同じ表（./list.tsx）。段階は色のタグ。表の上に検索条件の帯（探す欄・絞り込みの札・段階の札）。
+//   リスト：チケットの一覧と同じ表（features/V2/list-table.tsx）。段階は色のタグ。表の上に検索条件の帯（探す欄・絞り込みの札・段階の札）。
 //   その場の切り替え（探す言葉・札・カンバン／リスト）だけ持つ。
 import { useState } from "react";
 import { Bot, ChevronDown, Plus } from "lucide-react";
@@ -11,8 +11,8 @@ import { PageHeader, PersonName, Row, Tabs, TextLink } from "@/components/k";
 import { type ColorKey } from "@/components/k";
 import { Kanban, type KanbanCardData } from "@/features/V2/kanban";
 import { Card, Note, Text } from "@/features/V2/parts";
-import { LIST_ALL, ListBand, ListTable, useListFilter } from "./list";
-import { type ListCol, type ListGroup } from "./list";
+import { LIST_ALL, ListBand, ListTable, RowTitle, listNone, useListFilter } from "@/features/V2/list-table";
+import { type ListColumn, type ListGroup } from "@/features/V2/list-table";
 import "./records.css";
 
 export interface RecordsPerson {
@@ -92,8 +92,8 @@ const isStuck = (r: RecordsRow): boolean => r.stuckDays !== undefined;
 const isMine = (r: RecordsRow): boolean => r.mine === true;
 
 /** 探す言葉が当たる字：題・顧客・担当・台帳の形の列の値 */
-function textOf(r: RecordsRow): string[] {
-  return [r.title, r.sub ?? "", r.owner?.name ?? "", ...Object.values(r.cells)];
+function textOf(r: RecordsRow): string {
+  return [r.title, r.sub ?? "", r.owner?.name ?? "", ...Object.values(r.cells)].join(" ");
 }
 
 /** 絞り込みの札の組：絞り込み（止まっている・自分の担当）と、段階（台帳の形の並び） */
@@ -117,7 +117,7 @@ function groupsOf(p: RecordsViewProps): ListGroup<RecordsRow>[] {
   ];
 }
 
-/** カンバンのカード（共通のカードの口に合わせる）：上の小さい字＝顧客・札＝金額と「止まっている」・右下＝担当 */
+/** カンバンのカード（共通のカード）：上の小さい字＝顧客・題名の下の 1 行＝金額・止まっている物は赤い枠と日数の札・右下＝担当 */
 function cardOf(r: RecordsRow): KanbanCardData {
   return {
     id: r.id,
@@ -126,33 +126,30 @@ function cardOf(r: RecordsRow): KanbanCardData {
     href: `/records/${r.id}`,
     ...(r.sub ? { number: r.sub } : {}),
     ...(r.owner ? { owner: r.owner } : {}),
-    tags: [
-      ...(r.amount ? [{ label: `${r.amount} 円`, tone: "neutral" as const }] : []),
-      ...(r.stuckDays !== undefined ? [{ label: `${r.stuckDays}日 止まっている`, tone: "danger" as const }] : []),
-    ],
+    ...(r.amount ? { line: `${r.amount} 円` } : {}),
+    ...(r.stuckDays !== undefined
+      ? { alert: true, tags: [{ label: `${r.stuckDays}日 止まっている`, tone: "danger" as const }] }
+      : {}),
   };
 }
 
 /** 表の列：題（下に顧客）・段階（色のタグ）・台帳の形の列・止まっている日数 */
-function colsOf(p: RecordsViewProps): ListCol<RecordsRow>[] {
+function colsOf(p: RecordsViewProps): ListColumn<RecordsRow>[] {
   const colorOfStage = (name: string): ColorKey => p.stages.find((s) => s.name === name)?.color ?? "gray";
   return [
     {
       key: "title",
-      label: p.ledgerName,
+      header: p.ledgerName,
       cell: (r) => (
-        <span className="k-v2rec-title">
-          <a className="k-list-link" href={`/records/${r.id}`}>
-            {r.title}
-          </a>
-          {r.sub ? <span className="k-v2rec-sub">{r.sub}</span> : null}
-        </span>
+        <RowTitle href={`/records/${r.id}`} sub={r.sub}>
+          {r.title}
+        </RowTitle>
       ),
     },
-    { key: "stage", label: "段階", cell: (r) => <ColorTag color={colorOfStage(r.stage)}>{r.stage}</ColorTag> },
-    ...p.columns.map((c): ListCol<RecordsRow> => ({
+    { key: "stage", header: "段階", cell: (r) => <ColorTag color={colorOfStage(r.stage)}>{r.stage}</ColorTag> },
+    ...p.columns.map((c): ListColumn<RecordsRow> => ({
       key: c.key,
-      label: c.label,
+      header: c.label,
       cell: (r) =>
         c.key === "owner" && r.owner ? <PersonName id={r.owner.id} name={r.owner.name} /> : (r.cells[c.key] ?? "—"),
       ...(c.num ? { num: true } : {}),
@@ -161,7 +158,7 @@ function colsOf(p: RecordsViewProps): ListCol<RecordsRow>[] {
       ? [
           {
             key: "stuck",
-            label: "止まって",
+            header: "止まって",
             num: true,
             cell: (r: RecordsRow) =>
               r.stuckDays === undefined ? "—" : <Badge tone="danger">{`${r.stuckDays}日`}</Badge>,
@@ -174,12 +171,12 @@ function colsOf(p: RecordsViewProps): ListCol<RecordsRow>[] {
 /** 0 件でない時の中身：検索条件の帯 → 見え方（カンバン／リスト）→ 自分のAI の案・補足 */
 function RecordsBody({ p }: { p: RecordsViewProps }) {
   const [layout, setLayout] = useState<RecordsLayout>(p.layout ?? p.layouts[0] ?? "list");
-  const { shown, picks, band } = useListFilter(
-    p.rows,
-    textOf,
-    groupsOf(p),
-    p.filter && p.filter !== "all" ? { picks: { [SHOW]: p.filter } } : undefined,
-  );
+  const searchLabel = `${p.ledgerName}を探す（題・顧客・担当）`;
+  const { shown, picks, band } = useListFilter(p.rows, {
+    search: { label: searchLabel, text: textOf },
+    groups: groupsOf(p),
+    init: p.filter && p.filter !== "all" ? { picks: { [SHOW]: p.filter } } : undefined,
+  });
   const stuckOnly = (picks[SHOW] ?? LIST_ALL) === "stuck";
 
   const board = (
@@ -191,16 +188,24 @@ function RecordsBody({ p }: { p: RecordsViewProps }) {
         empty="なし"
       />
       <Note>
-        列は台帳の形にある段階です。列を増やす・減らすのは「台帳の形を変える」から。赤い札は 7
+        列は台帳の形にある段階です。列を増やす・減らすのは「台帳の形を変える」から。赤い枠は 7
         日以上止まっているものです。
       </Note>
     </div>
   );
-  const list = <ListTable label={`${p.ledgerName}の一覧`} cols={colsOf(p)} rows={shown} rowKey={(r) => r.id} />;
+  const list = (
+    <ListTable
+      label={`${p.ledgerName}の一覧`}
+      columns={colsOf(p)}
+      rows={shown}
+      rowKey={(r) => r.id}
+      none={listNone(band.narrowed)}
+    />
+  );
 
   return (
     <>
-      <ListBand searchLabel={`${p.ledgerName}を探す（題・顧客・担当）`} band={band} />
+      <ListBand searchLabel={searchLabel} band={band} />
       <Note>{`${p.ledgerName}：${p.summary}`}</Note>
       {stuckOnly ? <Note>段階が 7 日以上動いていないものです。</Note> : null}
       {p.layouts.length > 1 ? (

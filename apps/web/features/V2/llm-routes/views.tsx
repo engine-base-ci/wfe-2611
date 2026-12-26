@@ -5,7 +5,7 @@
 import { Badge, Button, Callout, Dialog, PageBody } from "@/components/k";
 import { PageHeader, PasswordField, Radio, RadioGroup } from "@/components/k";
 import { Row, Section, TextLink, type BadgeTone } from "@/components/k";
-import { ListTable, type ListColumn } from "@/features/V2/company-model/list-table";
+import { ListTable, type ListColumn } from "@/features/V2/list-table";
 import { Bar, Card, KV, Meter, Note, Stack, Text } from "@/features/V2/parts";
 
 export interface RouteOption {

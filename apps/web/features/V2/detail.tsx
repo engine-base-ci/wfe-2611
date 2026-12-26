@@ -123,6 +123,7 @@ export function Lanes({ label, log }: { label: string; log: readonly StepData[] 
 }
 
 /** 三画面の箱：左に一覧（頭は動かない）・中央に選んだ 1 件。広い幅は列ごとに別々にスクロールする（頁の根に PageBody fixed）。
+ *  wide＝左を広めに取る・top＝左右の箱の上の動かない段。
  *  1023 以下は mview の側だけを出す（一覧 → 行を押すと中身 → 「一覧へ」で戻る）。mview が無ければ縦に積む */
 export function Panes({
   label,
@@ -131,8 +132,14 @@ export function Panes({
   detail,
   mview,
   back,
+  wide = false,
+  top,
 }: {
   label: string;
+  /** 左右の箱の上に置く、動かない段（知らせ など。幅いっぱい） */
+  top?: ReactNode;
+  /** 左の一覧を広めに取る（列の多い表を左に入れる時）。true＝左 5：右 6／"half"＝半分ずつ */
+  wide?: boolean | "half";
   /** 一覧の上の、動かない段 */
   head?: ReactNode;
   list: ReactNode;
@@ -142,7 +149,13 @@ export function Panes({
   back?: string;
 }) {
   return (
-    <div className="k-v2d-panes" data-mview={mview}>
+    <div
+      className="k-v2d-panes"
+      data-mview={mview}
+      data-wide={wide === "half" ? "half" : wide ? "" : undefined}
+      data-top={top ? "" : undefined}
+    >
+      {top ? <div className="k-v2d-top">{top}</div> : null}
       <div className="k-v2d-pane" data-pane="list" role="group" aria-label={`${label}の一覧`}>
         {head ? <div className="k-v2d-pane-head">{head}</div> : null}
         <div className="k-v2d-pane-scroll" tabIndex={0}>

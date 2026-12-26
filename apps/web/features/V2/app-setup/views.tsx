@@ -5,7 +5,7 @@
 import { Badge, Button, Callout, Checkbox, PageBody } from "@/components/k";
 import { PageHeader, Row, Section } from "@/components/k";
 import { type BadgeTone } from "@/components/k";
-import { ListTable, type ListColumn } from "@/features/V2/company-model/list-table";
+import { ListTable, type ListColumn } from "@/features/V2/list-table";
 import { Card, Item, KV, List, Note, Stack, Text } from "@/features/V2/parts";
 
 export type DeviceState = "許可あり" | "許可待ち" | "許可なし" | "まだ入れていない";

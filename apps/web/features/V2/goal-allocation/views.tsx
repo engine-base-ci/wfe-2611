@@ -6,7 +6,7 @@ import { Layers, Plus } from "lucide-react";
 import { Badge, Band, Button, Callout, Dialog, Empty } from "@/components/k";
 import { PageBody, PageHeader, Row, Tabs } from "@/components/k";
 import { TextField, TextLink, type BadgeTone } from "@/components/k";
-import { ListTable, type ListColumn } from "@/features/V2/company-model/list-table";
+import { ListTable, type ListColumn } from "@/features/V2/list-table";
 import { ToneBadge } from "@/features/V2/parts";
 import { Card, Grid, Item, List, Meter, Note, Stack, Stat, Text } from "@/features/V2/parts";
 
@@ -161,11 +161,13 @@ function AllocPanel(p: GoalAllocationViewProps) {
         columns={ALLOC_COLUMNS}
         rows={p.rows}
         rowKey={(r) => r.id}
-        filter={{
-          label: "状態",
-          options: [...new Set(p.rows.map((r) => r.status.label))].map((l) => ({ value: l, label: l })),
-          of: (r) => r.status.label,
-        }}
+        groups={[
+          {
+            label: "状態",
+            options: [...new Set(p.rows.map((r) => r.status.label))].map((l) => ({ value: l, label: l })),
+            of: (r) => r.status.label,
+          },
+        ]}
         search={{ label: "配る先を探す", text: (r) => `${r.who} ${r.layer}` }}
       />
       {p.ai ? (

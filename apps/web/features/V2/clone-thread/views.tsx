@@ -7,8 +7,8 @@ import { Bot, Repeat } from "lucide-react";
 import { Badge, Button, Callout, Empty, Row, TextLink, type BadgeTone } from "@/components/k";
 import { PageBody, PageHeader } from "@/components/k";
 import { ChatComposer, Thread, type Entry } from "@/features/F5/room/talk";
-import { RowLead, RowTitle, optionsOf } from "@/features/V2/ai-staff/rows";
-import { ListTable, type ListColumn, type ListFilter, type ListSearch } from "@/features/V2/company-model/list-table";
+import { ListTable, RowLead, RowTitle, optionsOf } from "@/features/V2/list-table";
+import { type ListColumn, type ListGroup, type ListSearch } from "@/features/V2/list-table";
 import { Detail, DetailSection, Facts, Lanes, Panes, Paper, type StepData } from "@/features/V2/detail";
 import { Card, Note, Text } from "@/features/V2/parts";
 
@@ -100,7 +100,7 @@ const SEARCH: ListSearch<ThreadRow> = {
   label: "仕事・AI社員で探す",
   text: (r) => `${r.work} ${r.staff} ${r.now.label}`,
 };
-const FILTER: ListFilter<ThreadRow> = {
+const FILTER: ListGroup<ThreadRow> = {
   label: "進み",
   options: optionsOf([OPEN, DONE]),
   of: (r) => (r.done ? DONE : OPEN),
@@ -133,13 +133,13 @@ function ThreadList({ p }: { p: CloneThreadViewProps }) {
       </div>
     );
   return (
-    <div className="k-v2d-pane-top k-v2air-wide">
+    <div className="k-v2d-pane-top">
       <ListTable
         label="やりとり"
         columns={cols}
         rows={p.rows}
         rowKey={(r) => r.id}
-        filter={FILTER}
+        groups={[FILTER]}
         search={SEARCH}
         {...(picked ? { openKey: picked } : {})}
       />
@@ -201,6 +201,7 @@ export function CloneThreadView(p: CloneThreadViewProps) {
       ) : null}
       <Panes
         label="やりとり"
+        wide
         mview={p.mview}
         back={p.backHref}
         list={<ThreadList p={p} />}

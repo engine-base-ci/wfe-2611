@@ -1,12 +1,12 @@
 "use client";
 // 台帳の形 /settings/ledgers（K-2004・下絵）。見た目だけ（口を呼ばない）。この会社の台帳の項目と段階を決める。
 //   台帳ごとに画面は作らない（D-039）・台帳は「計算しないが、結果は持つ」（D-038）。
-//   段階は色のタグ（台帳のカンバンの列の頭・表の段階と同じ物）。項目の表はチケットの一覧と同じ表（features/V2/records/list.tsx・探す欄と必須の札つき）。
+//   段階は色のタグ（台帳のカンバンの列の頭・表の段階と同じ物）。項目の表はチケットの一覧と同じ表（features/V2/list-table.tsx・探す欄と必須の札つき）。
 import { Bot, Check, Plus, X } from "lucide-react";
 import { Button, Callout, ColorTag, Empty, NoAccess, PageBody } from "@/components/k";
 import { PageHeader, Section, TextLink } from "@/components/k";
 import { Bar, Card, Note, Split, Text } from "@/features/V2/parts";
-import { FilteredList, type ListCol, type ListGroup } from "@/features/V2/records/list";
+import { ListTable, type ListColumn, type ListGroup } from "@/features/V2/list-table";
 import { type RecordsStage } from "@/features/V2/records/views";
 import "./ledger-def.css";
 
@@ -61,12 +61,12 @@ function Stages({ stages }: { stages: readonly RecordsStage[] }) {
   );
 }
 
-const FIELD_COLS: readonly ListCol<LedgerField>[] = [
-  { key: "name", label: "項目", cell: (f) => f.name },
-  { key: "type", label: "種類", cell: (f) => f.type },
+const FIELD_COLS: readonly ListColumn<LedgerField>[] = [
+  { key: "name", header: "項目", cell: (f) => f.name },
+  { key: "type", header: "種類", cell: (f) => f.type },
   {
     key: "required",
-    label: "必須",
+    header: "必須",
     cell: (f) =>
       f.required ? (
         <span className="k-v2ld-mark">
@@ -78,7 +78,7 @@ const FIELD_COLS: readonly ListCol<LedgerField>[] = [
   },
   {
     key: "acts",
-    label: "操作",
+    header: "操作",
     cell: (f) => <Button variant="ghost" size="sm" aria-label={`追加項目「${f.name}」を消す`} icon={<X size={16} />} />,
   },
 ];
@@ -95,13 +95,12 @@ const FIELD_GROUPS: readonly ListGroup<LedgerField>[] = [
 
 function Fields({ fields }: { fields: readonly LedgerField[] }) {
   return (
-    <FilteredList
+    <ListTable
       label="項目の一覧"
-      searchLabel="項目を探す（名前・種類）"
-      cols={FIELD_COLS}
+      search={{ label: "項目を探す（名前・種類）", text: (f) => `${f.name} ${f.type}` }}
+      columns={FIELD_COLS}
       rows={fields}
       rowKey={(f) => f.id}
-      text={(f) => [f.name, f.type]}
       groups={FIELD_GROUPS}
     />
   );

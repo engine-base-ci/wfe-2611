@@ -57,6 +57,24 @@
 .k-v2d-back {
   display: none;
 }
+/* 左右の箱の上の動かない段（知らせ など）：幅いっぱいに置き、頁の本文と同じ左右の間を取る（下の線で箱と分ける） */
+.k-v2d-top {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: var(--k-s-sm);
+  min-width: 0;
+  padding: var(--k-s-md) var(--k-s-lg);
+  border-bottom: var(--k-c-dialog-group-border);
+}
+/* 左の一覧を広めに取る（列の多い表を左に入れる時） */
+@media (min-width: 1024px) {
+  .k-v2d-panes[data-wide] {
+    grid-template-columns: minmax(var(--k-c-calendar-tray-width), 5fr) minmax(0, 6fr);
+  }
+  .k-v2d-panes[data-wide="half"] {
+    grid-template-columns: minmax(var(--k-c-calendar-tray-width), 1fr) minmax(0, 1fr);
+  }
+}
 @media (min-width: 768px) and (min-height: 480px) {
   .k-fixed > .k-v2d-panes {
     flex: 1 1 0;
@@ -68,6 +86,9 @@
   .k-fixed > .k-v2d-panes {
     grid-template-rows: minmax(0, 1fr);
     overflow: hidden;
+  }
+  .k-fixed > .k-v2d-panes[data-top] {
+    grid-template-rows: auto minmax(0, 1fr);
   }
   .k-fixed > .k-v2d-panes .k-v2d-pane-scroll {
     flex: 1 1 0;

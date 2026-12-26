@@ -1,14 +1,14 @@
 "use client";
 // 取り込み /import の見た目だけの部品（K-2005）。入力は props だけ（口を呼ばない）。仮の値は sample.ts
 //   元の下絵 06_mockup/v1/v1-import.html：取り込む（落とす所）→ 読んだ結果（自分のAIの案・人が押すまで本番に入らない）→ 取り込み済み
-//   表（読んだ結果・取り込み済み）はチケットの一覧と同じ表（features/V2/records/list.tsx・探す欄と状態の札つき）
+//   表（読んだ結果・取り込み済み）はチケットの一覧と同じ表（features/V2/list-table.tsx・探す欄と状態の札つき）
 import { Upload } from "lucide-react";
 import { Button, Callout, Empty, NoAccess } from "@/components/k";
 import { PageBody, PageHeader, Row, Section } from "@/components/k";
 import type { BadgeTone } from "@/components/k";
 import { ToneBadge } from "@/features/V2/parts";
 import { Card, KV, Note, Stack, Text } from "@/features/V2/parts";
-import { FilteredList, type ListCol, type ListGroup } from "@/features/V2/records/list";
+import { ListTable, type ListColumn, type ListGroup } from "@/features/V2/list-table";
 import "./import.css";
 
 export type ImportStatus = "waiting" | "queued";
@@ -54,14 +54,14 @@ const STATUS: Record<ImportStatus, { label: string; tone: BadgeTone }> = {
   queued: { label: "読むのを待っています", tone: "neutral" },
 };
 
-const FINDING_COLS: readonly ListCol<ImportFinding>[] = [
-  { key: "file", label: "入れたもの", cell: (r) => r.file },
-  { key: "found", label: "読んで分かったこと", wrap: true, cell: (r) => r.found },
-  { key: "proposal", label: "案", wrap: true, cell: (r) => r.proposal },
-  { key: "status", label: "状態", cell: (r) => <ToneBadge of={STATUS[r.status]} /> },
+const FINDING_COLS: readonly ListColumn<ImportFinding>[] = [
+  { key: "file", header: "入れたもの", cell: (r) => r.file },
+  { key: "found", header: "読んで分かったこと", wrap: true, cell: (r) => r.found },
+  { key: "proposal", header: "案", wrap: true, cell: (r) => r.proposal },
+  { key: "status", header: "状態", cell: (r) => <ToneBadge of={STATUS[r.status]} /> },
   {
     key: "act",
-    label: "操作",
+    header: "操作",
     cell: (r) =>
       r.action ? (
         <Button variant="outlined" size="sm">
@@ -81,11 +81,11 @@ const FINDING_GROUPS: readonly ListGroup<ImportFinding>[] = [
   },
 ];
 
-const DONE_COLS: readonly ListCol<ImportDone>[] = [
-  { key: "when", label: "いつ", dim: true, cell: (r) => r.when },
-  { key: "what", label: "何を", cell: (r) => r.what },
-  { key: "count", label: "件数", num: true, cell: (r) => r.count },
-  { key: "into", label: "入った先", cell: (r) => r.into },
+const DONE_COLS: readonly ListColumn<ImportDone>[] = [
+  { key: "when", header: "いつ", dim: true, cell: (r) => r.when },
+  { key: "what", header: "何を", cell: (r) => r.what },
+  { key: "count", header: "件数", num: true, cell: (r) => r.count },
+  { key: "into", header: "入った先", cell: (r) => r.into },
 ];
 
 function DropZone({ aiName, kinds }: Pick<ImportViewProps, "aiName" | "kinds">) {
@@ -119,13 +119,15 @@ function Findings({ aiName, findings, aiNote }: Pick<ImportViewProps, "aiName" |
     <Section title="読んだ結果">
       <Stack>
         <Note>{`${aiName}の案です。押すと本番に入ります`}</Note>
-        <FilteredList
+        <ListTable
           label="読んだ結果"
-          searchLabel="読んだ結果を探す（入れたもの・分かったこと・案）"
-          cols={FINDING_COLS}
+          search={{
+            label: "読んだ結果を探す（入れたもの・分かったこと・案）",
+            text: (r) => `${r.file} ${r.found} ${r.proposal}`,
+          }}
+          columns={FINDING_COLS}
           rows={findings}
           rowKey={(r) => r.id}
-          text={(r) => [r.file, r.found, r.proposal]}
           groups={FINDING_GROUPS}
         />
         {aiNote ? (
@@ -164,13 +166,12 @@ export function ImportView(p: ImportViewProps) {
       <Findings aiName={p.aiName} findings={p.findings} {...(p.aiNote ? { aiNote: p.aiNote } : {})} />
       {p.done.length > 0 ? (
         <Section title="取り込み済み">
-          <FilteredList
+          <ListTable
             label="取り込み済み"
-            searchLabel="取り込み済みを探す（何を・入った先）"
-            cols={DONE_COLS}
+            search={{ label: "取り込み済みを探す（何を・入った先）", text: (r) => `${r.when} ${r.what} ${r.into}` }}
+            columns={DONE_COLS}
             rows={p.done}
             rowKey={(r) => r.id}
-            text={(r) => [r.when, r.what, r.into]}
           />
         </Section>
       ) : null}

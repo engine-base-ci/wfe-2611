@@ -1,13 +1,13 @@
 "use client";
 // ルール /policies の見た目（K-2007）。入力は props だけ（口を呼ばない）。仮の値は sample.ts
-//   範囲ごとのルールと「いつも許可」は、チケットの一覧と同じ表（company-model/list-table.tsx・絞り込みと検索つき）
+//   範囲ごとのルールと「いつも許可」は、チケットの一覧と同じ表（features/V2/list-table.tsx・絞り込みと検索つき）
 import { Ban, Clock, Flag, Inbox, Lock, Pencil, Plus, ShieldCheck, X } from "lucide-react";
 import type { ReactNode } from "react";
 import { Badge, Button, Callout, ColorTag, Dialog, PageBody, PageHeader } from "@/components/k";
 import { Section, Select, TextArea, TextField, TextLink } from "@/components/k";
 import type { BadgeTone, ColorKey, SelectOption } from "@/components/k";
-import { RowLead, optionsOf } from "@/features/V2/ai-staff/rows";
-import { ListTable, type ListColumn, type ListFilter, type ListSearch } from "@/features/V2/company-model/list-table";
+import { ListTable, RowLead, optionsOf } from "@/features/V2/list-table";
+import { type ListColumn, type ListGroup, type ListSearch } from "@/features/V2/list-table";
 import { ToneBadge } from "@/features/V2/parts";
 import { Bar, Card, KV, Note, Stack, Text } from "@/features/V2/parts";
 import "./policies.css";
@@ -124,7 +124,7 @@ const POLICY_SEARCH: ListSearch<PolicyLine> = {
 /** 範囲ごとのルール：全部の範囲を 1 つの表に並べ、範囲の札と検索で絞る。まだ無い範囲は下に 1 行ずつ */
 function ScopesSection({ layers, scopes }: { layers: string; scopes: readonly PolicyScope[] }) {
   const rows: PolicyLine[] = scopes.flatMap((s) => s.rules.map((r) => ({ ...r, scope: s })));
-  const filter: ListFilter<PolicyLine> = {
+  const filter: ListGroup<PolicyLine> = {
     label: "範囲",
     options: optionsOf(scopes.map((s) => s.name)),
     of: (r) => r.scope.name,
@@ -152,7 +152,7 @@ function ScopesSection({ layers, scopes }: { layers: string; scopes: readonly Po
           columns={POLICY_COLS}
           rows={rows}
           rowKey={(r) => r.id}
-          filter={filter}
+          groups={[filter]}
           search={POLICY_SEARCH}
         />
         {empty.map((s) => (

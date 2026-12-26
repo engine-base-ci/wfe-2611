@@ -5,7 +5,7 @@
 import { Ban, Check } from "lucide-react";
 import { Badge, Band, Button, Callout, PageBody } from "@/components/k";
 import { PageHeader, TextField, TextLink, Row, Tabs } from "@/components/k";
-import { ListTable, type ListColumn } from "@/features/V2/company-model/list-table";
+import { ListTable, type ListColumn } from "@/features/V2/list-table";
 import { Card, Grid, Note, Stack, Text } from "@/features/V2/parts";
 
 export type EditTab = "revise" | "end" | "impact" | "history";
@@ -196,11 +196,13 @@ function EndPanel(p: GoalEditViewProps) {
         columns={LINKED_COLUMNS}
         rows={p.linked}
         rowKey={(r) => r.id}
-        filter={{
-          label: "種類",
-          options: [...new Set(p.linked.map((r) => r.kind))].map((k) => ({ value: k, label: k })),
-          of: (r) => r.kind,
-        }}
+        groups={[
+          {
+            label: "種類",
+            options: [...new Set(p.linked.map((r) => r.kind))].map((k) => ({ value: k, label: k })),
+            of: (r) => r.kind,
+          },
+        ]}
         search={{ label: "内容・担当で探す", text: (r) => `${r.title} ${r.owner}` }}
       />
       {p.end.orphans > 0 ? (

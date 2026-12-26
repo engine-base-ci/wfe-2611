@@ -1,6 +1,7 @@
 // カンバン（K-2001 が作り、ほかの画面も同じ物を使う）。見た目だけ（口を呼ばない・状態を持たない）。値は kanban.css（--k-* だけ）。
 //   列は固定で書かない：状態の一覧（名前・色の鍵・終わりの段か）を受け、その並びのとおりに列を描く（会社が名前を変えても・段を足しても同じ部品）。
-//   列の頭：色の印と名前（色のタグ ColorTag）＋件数。カード：番号・AI社員の印 → 題名 → 親子の進み → 期限（遅れは赤）・見込み・札 → 担当の丸。
+//   列の頭：色の印と名前（色のタグ ColorTag）＋件数。カード：番号・AI社員の印 → 題名 → 自由な 1 行（金額 など）→ 親子の進み → 期限（遅れは赤）・見込み・札 → 担当の丸。
+//   止まっているカード（alert）は赤い枠。
 //   列は横に並び、箱の中で縦にも横にも流れる（頁は横にはみ出さない）。列の頭は流しても上に残る
 import { Bot, CalendarClock, Check, Flame, Timer } from "lucide-react";
 import { Avatar, Badge, ColorTag, type BadgeTone, type ColorKey } from "@/components/k";
@@ -38,6 +39,10 @@ export interface KanbanCardData {
   estimate?: string;
   /** 札（承認待ち・実行中・下書き中 など、意味の色の札） */
   tags?: readonly { label: string; tone: BadgeTone }[];
+  /** 題名の下の自由な 1 行（金額 など。台帳のカンバンが使う） */
+  line?: string;
+  /** 止まっている（赤い枠で目立たせる） */
+  alert?: boolean;
   /** いま開いているカード */
   selected?: boolean;
 }
@@ -51,7 +56,12 @@ function dueTone(due: KanbanDueData): BadgeTone {
 export function KanbanCard({ card, done = false }: { card: KanbanCardData; done?: boolean }) {
   const { due, owner, progress } = card;
   return (
-    <li className="k-v2kb-card" data-done={done ? "true" : undefined} aria-current={card.selected ? "true" : undefined}>
+    <li
+      className="k-v2kb-card"
+      data-done={done ? "true" : undefined}
+      data-alert={card.alert ? "true" : undefined}
+      aria-current={card.selected ? "true" : undefined}
+    >
       <div className="k-v2kb-row">
         <span className="k-v2kb-no">
           {done ? <Check aria-label="終わり" size={14} /> : null}
@@ -73,6 +83,7 @@ export function KanbanCard({ card, done = false }: { card: KanbanCardData; done?
           card.title
         )}
       </p>
+      {card.line ? <p className="k-v2kb-line">{card.line}</p> : null}
       {progress ? (
         <div className="k-v2kb-prog">
           <progress value={progress.done} max={progress.total} aria-label={`${card.title} の子の進み`} />

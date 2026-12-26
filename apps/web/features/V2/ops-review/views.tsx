@@ -3,7 +3,7 @@
 //   ワークスペースが自分で「公開する」と決めたテンプレ・担当業務を、全部のワークスペースをまたいで並べる入口。
 //   匿名化を 4 つの観点で確かめ、承認して公開する・置き換えを頼んで差し戻す・却下する。承認の前には確かめの小窓（Confirm）、
 //   差し戻す・却下するは理由を書く小窓（Dialog）を挟む
-//   形は三画面（features/V2/detail.tsx の Panes）：左に出されたものの一覧（今の運営の画面と同じ表・状態の札と探す欄＝ops-audit/ops-list.tsx の OpsList）、
+//   形は三画面（features/V2/detail.tsx の Panes）：左に出されたものの一覧（今の運営の画面と同じ表・状態の札と探す欄＝features/V2/ops-list.tsx の OpsList）、
 //   右に選んだ 1 件（Detail：何の件か → 何を決めるか → 匿名化の確かめ → 公開したらどうなるか → この件の動き。押す物は下の端）。
 //   1023 以下は一覧 → 行を押すと中身 →「一覧へ」
 import { Check, Undo2, X } from "lucide-react";
@@ -13,7 +13,7 @@ import { TextArea, TextLink, type BadgeTone } from "@/components/k";
 import { type RespColumn } from "@/features/F12/shared/resp-table";
 import { Detail, DetailSection, Facts, Lanes, Panes, Paper } from "@/features/V2/detail";
 import { type StepData, type TagData } from "@/features/V2/detail";
-import { OpsList, type OpsFilter } from "@/features/V2/ops-audit/ops-list";
+import { OpsList, type OpsFilter } from "@/features/V2/ops-list";
 import { Meter, Note, Stack, Text } from "@/features/V2/parts";
 import "./ops-review.css";
 
@@ -272,6 +272,7 @@ export function OpsReviewView(p: OpsReviewViewProps) {
         <div className="k-fixed k-v2opsrev">
           <Panes
             label="公開の審査"
+            wide
             mview={p.mview}
             back={p.backHref}
             list={

@@ -1,12 +1,12 @@
 "use client";
 // 持ち出す /export の見た目だけの部品（K-2005）。入力は props だけ（口を呼ばない）。仮の値は sample.ts
 //   元の下絵 06_mockup/v1/v1-export.html：持ち出す（何を・形式・書き出す）と、書き出しの履歴
-//   書き出しの履歴はチケットの一覧と同じ表（features/V2/records/list.tsx・探す欄と形式の札つき）。表は幅いっぱいに置く（横の細い欄に入れない）
+//   書き出しの履歴はチケットの一覧と同じ表（features/V2/list-table.tsx・探す欄と形式の札つき）。表は幅いっぱいに置く（横の細い欄に入れない）
 import { Download } from "lucide-react";
 import { Button, Callout, Checkbox, NoAccess, PersonName, Select } from "@/components/k";
 import { PageBody, PageHeader, Row, Section, type SelectOption } from "@/components/k";
 import { Card, Note, Stack } from "@/features/V2/parts";
-import { FilteredList, type ListCol, type ListGroup } from "@/features/V2/records/list";
+import { ListTable, type ListColumn, type ListGroup } from "@/features/V2/list-table";
 
 /** 持ち出す物の 1 つ（チェックで選ぶ） */
 export interface ExportTarget {
@@ -40,11 +40,11 @@ export interface ExportViewProps {
 
 const EXPORT_TITLE = "v2-export-title";
 
-const HISTORY_COLS: readonly ListCol<ExportRecord>[] = [
-  { key: "when", label: "日付", dim: true, cell: (r) => r.when },
-  { key: "what", label: "何を", cell: (r) => r.what },
-  { key: "format", label: "形式", cell: (r) => r.format },
-  { key: "who", label: "誰が", cell: (r) => <PersonName id={r.who} name={r.who} /> },
+const HISTORY_COLS: readonly ListColumn<ExportRecord>[] = [
+  { key: "when", header: "日付", dim: true, cell: (r) => r.when },
+  { key: "what", header: "何を", cell: (r) => r.what },
+  { key: "format", header: "形式", cell: (r) => r.format },
+  { key: "who", header: "誰が", cell: (r) => <PersonName id={r.who} name={r.who} /> },
 ];
 
 /** 形式の札：履歴に出てくる形式の分だけ */
@@ -108,13 +108,12 @@ export function ExportView(p: ExportViewProps) {
       </Section>
       <Section title="書き出しの履歴">
         {p.history.length > 0 ? (
-          <FilteredList
+          <ListTable
             label="書き出しの履歴"
-            searchLabel="履歴を探す（何を・誰が）"
-            cols={HISTORY_COLS}
+            search={{ label: "履歴を探す（何を・誰が）", text: (r) => `${r.when} ${r.what} ${r.format} ${r.who}` }}
+            columns={HISTORY_COLS}
             rows={p.history}
             rowKey={(r) => r.id}
-            text={(r) => [r.when, r.what, r.format, r.who]}
             groups={formatGroups(p.history)}
           />
         ) : (

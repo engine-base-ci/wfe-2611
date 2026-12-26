@@ -8,7 +8,7 @@ import type { ReactNode } from "react";
 import { Badge, Band, BandLine, Button, Callout, Checkbox, NoAccess } from "@/components/k";
 import { PageBody, PageHeader, Row, Section, TextField } from "@/components/k";
 import type { BadgeTone } from "@/components/k";
-import { ListTable, type ListColumn } from "@/features/V2/company-model/list-table";
+import { ListTable, type ListColumn } from "@/features/V2/list-table";
 import { DeleteWsDialog } from "@/features/F10/ws/delete-dialog";
 import { Card, Note, Split, Stack, Text } from "@/features/V2/parts";
 import "./account-close.css";
@@ -124,11 +124,13 @@ function FateTable({ label, groups }: { label: string; groups: readonly FateGrou
       columns={FATE_COLUMNS}
       rows={rows}
       rowKey={(r) => r.key}
-      filter={{
-        label: "どうなる",
-        options: FATES.filter((f) => rows.some((r) => r.fate === f)).map((f) => ({ value: f, label: FATE[f].label })),
-        of: (r) => r.fate,
-      }}
+      groups={[
+        {
+          label: "どうなる",
+          options: FATES.filter((f) => rows.some((r) => r.fate === f)).map((f) => ({ value: f, label: FATE[f].label })),
+          of: (r) => r.fate,
+        },
+      ]}
       search={{ label: "名前で探す", text: (r) => `${r.group} ${r.name} ${r.detail}` }}
     />
   );

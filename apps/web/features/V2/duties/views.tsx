@@ -2,13 +2,13 @@
 // 担当業務 /duties の見た目（K-2007）。入力は props だけ（口を呼ばない）。仮の値は sample.ts
 //   全部：三画面（features/V2/detail.tsx の Panes）。左に担当業務の表（絞り込みと検索つき）・右に選んだ 1 件（Detail・押す物は下の端）。
 //   グループごと：カンバン（features/V2/kanban.tsx・列はこの会社のグループ）。効く範囲・1 人で使う会社：同じ表。
-//   テストで動かす：1 件の中身（Detail）と、手順の表。表はチケットの一覧と同じ表（company-model/list-table.tsx）
+//   テストで動かす：1 件の中身（Detail）と、手順の表。表はチケットの一覧と同じ表（features/V2/list-table.tsx）
 import { Bot, Check, Pause, Play, Plus, Route, Users } from "lucide-react";
 import { Badge, Button, Callout, ColorTag, Empty, PageBody, PageHeader, Row } from "@/components/k";
 import { Select, Tabs, TextArea, TextField, TextLink } from "@/components/k";
 import type { BadgeTone, ColorKey, SelectOption } from "@/components/k";
-import { RowLead, RowTitle, optionsOf } from "@/features/V2/ai-staff/rows";
-import { ListTable, type ListColumn, type ListFilter, type ListSearch } from "@/features/V2/company-model/list-table";
+import { ListTable, RowLead, RowTitle, optionsOf } from "@/features/V2/list-table";
+import { type ListColumn, type ListGroup, type ListSearch } from "@/features/V2/list-table";
 import { Detail, DetailSection, Facts, Panes } from "@/features/V2/detail";
 import { Kanban, type KanbanCardData, type KanbanLaneData } from "@/features/V2/kanban";
 import { Card, Item, List, Note, Stack, Text } from "@/features/V2/parts";
@@ -181,7 +181,7 @@ function AllPanel({ p }: { p: DutiesViewProps }) {
     { key: "when", header: "いつ", cell: (r) => r.when },
     { key: "out", header: "外に出る", cell: outCell },
   ];
-  const filter: ListFilter<DutyRow> = {
+  const filter: ListGroup<DutyRow> = {
     label: "グループ",
     options: optionsOf(p.groups.map((g) => g.name)),
     of: (r) => r.group,
@@ -189,16 +189,17 @@ function AllPanel({ p }: { p: DutiesViewProps }) {
   return (
     <Panes
       label="担当業務"
+      wide
       {...(p.detail ? { mview: p.mview ?? "list" } : {})}
       {...(p.backHref ? { back: p.backHref } : {})}
       list={
-        <div className="k-v2d-pane-top k-v2air-wide">
+        <div className="k-v2d-pane-top">
           <ListTable
             label="担当業務"
             columns={cols}
             rows={rowsOf(p.groups)}
             rowKey={(r) => r.id}
-            filter={filter}
+            groups={[filter]}
             search={DUTY_SEARCH}
             {...(picked ? { openKey: picked } : {})}
           />
@@ -239,7 +240,7 @@ const SCOPE_COLS: readonly ListColumn<DutyRow>[] = [
   { key: "staff", header: "AI社員", cell: staffCell },
   { key: "handover", header: "引き継ぎ先", cell: (r) => r.handover ?? "—" },
 ];
-const SCOPE_FILTER: ListFilter<DutyRow> = {
+const SCOPE_FILTER: ListGroup<DutyRow> = {
   label: "効く範囲",
   options: optionsOf(["運営配布", "会社", "グループ", "個人"]),
   of: (r) => scopeKind(r.scope),
@@ -254,7 +255,7 @@ function ScopesPanel({ groups }: { groups: readonly DutyGroup[] }) {
         columns={SCOPE_COLS}
         rows={rowsOf(groups)}
         rowKey={(r) => r.id}
-        filter={SCOPE_FILTER}
+        groups={[SCOPE_FILTER]}
         search={DUTY_SEARCH}
       />
       <Note>
@@ -280,7 +281,7 @@ const SOLO_COLS: readonly ListColumn<DutyRow>[] = [
     ),
   },
 ];
-const SOLO_FILTER: ListFilter<DutyRow> = {
+const SOLO_FILTER: ListGroup<DutyRow> = {
   label: "効く範囲",
   options: optionsOf(["会社", "個人"]),
   of: (r) => scopeKind(r.scope),
@@ -351,7 +352,7 @@ function Body({ p }: { p: DutiesViewProps }) {
           columns={SOLO_COLS}
           rows={rowsOf(p.groups)}
           rowKey={(r) => r.id}
-          filter={SOLO_FILTER}
+          groups={[SOLO_FILTER]}
           search={DUTY_SEARCH}
         />
         <Note>人を招いてグループを作ると、効く範囲に「グループ」が増えます。</Note>

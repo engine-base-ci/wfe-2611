@@ -1,15 +1,15 @@
 "use client";
 // ルールの画面（K-2008・/ai/rules）。置き場（会社・グループ・自分）ごとに、自分のAIが必ず守ることを書く。
 //   見た目だけ（値は props）。元の下絵は無い：画面の定義と決定ログ（D-126.12・D-127.11・D-152.1・D-152.4・D-152.10）から起こした案。
-//   ルールの並びはチケットの一覧と同じ表（company-model/list-table.tsx・検索つき。置き場が 2 つ以上なら札で絞る）。置ける数は進みの棒（parts の Meter）
+//   ルールの並びはチケットの一覧と同じ表（features/V2/list-table.tsx・検索つき。置き場が 2 つ以上なら札で絞る）。置ける数は進みの棒（parts の Meter）
 import { Lock, Pencil, ShieldCheck } from "lucide-react";
 import { Badge, Button, Callout, ColorTag, Dialog } from "@/components/k";
 import { Empty, ErrorState, PAGE_ERROR, PageBody } from "@/components/k";
 import { PageHeader, Select, Tabs, TextArea } from "@/components/k";
 import { TextField, TextLink, type ColorKey } from "@/components/k";
 import { type SelectOption } from "@/components/k";
-import { RowLead, optionsOf } from "@/features/V2/ai-staff/rows";
-import { ListTable, type ListColumn, type ListFilter, type ListSearch } from "@/features/V2/company-model/list-table";
+import { ListTable, RowLead, optionsOf } from "@/features/V2/list-table";
+import { type ListColumn, type ListGroup, type ListSearch } from "@/features/V2/list-table";
 import { Meter, Note, Stack } from "@/features/V2/parts";
 
 export interface RuleRow {
@@ -127,7 +127,7 @@ function ShelfMeter({ s }: { s: RuleShelf }) {
 /** タブの中身：置き場の 1 行ずつ → ルールの表（検索・置き場が 2 つ以上なら札で絞る） */
 function TabPanel({ t }: { t: RuleTab }) {
   const rows: RuleLine[] = t.shelves.flatMap((s) => s.rules.map((r) => ({ ...r, shelf: s })));
-  const filter: ListFilter<RuleLine> = {
+  const filter: ListGroup<RuleLine> = {
     label: "置き場",
     options: optionsOf(t.shelves.map((s) => s.name)),
     of: (r) => r.shelf.name,

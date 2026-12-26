@@ -109,12 +109,6 @@
     min-height: 0;
   }
 }
-/* リスト：表が入るので、左の一覧と右の 1 件を半分ずつに取る（前は 5:6。幅 1440・1280 で左の表の右の列が切れていた） */
-@media (min-width: 1024px) {
-  .k-v2task-views .k-v2d-panes {
-    grid-template-columns: minmax(var(--k-c-calendar-tray-width), 1fr) minmax(0, 1fr);
-  }
-}
 /* ガント：767 以下は出さず、この画面の案内だけを出す（共通の部品の案内は、この画面に無いカレンダーを指す） */
 .k-v2task-gantt-phone {
   display: none;
@@ -132,17 +126,10 @@
   }
 }
 
-/* ---- 一覧の表（チケットの一覧と同じ見た目・足す分だけ）----
+/* ---- 一覧の表（共通の表 features/V2/list-table.tsx に、タスクの升の決まりを足す分だけ）----
    左の一覧は幅が狭いので、題名は切らずに折り返し、子の進み・担当・札・補足は題名の下の行に出す（ほかの列は 1 行のまま・右の列が切れない）。
    それでも入らない幅（スマホ）は、表が箱の中で横に流れる（頁は横にはみ出さない） */
-.k-v2task-scroll {
-  /* 中の「見えない字」（位置が absolute）の基準をこの箱にする。無いと、スマホ幅で頁が横に広がる */
-  position: relative;
-}
-.k-v2task-table .k-list-pick {
-  color: var(--k-on-surface-variant);
-}
-.k-list-table.k-v2task-table[data-tree] .k-list-title-cell {
+.k-v2task-table .k-list-table[data-tree] .k-list-title-cell {
   min-width: var(--k-c-create-pick-width);
   max-width: none;
   padding-block: var(--k-s-xs);
@@ -184,7 +171,7 @@
   line-height: var(--k-lh-body-sm);
 }
 /* 理由の列（詰まっている）：札と補足。補足は折り返す */
-.k-list-table.k-v2task-table td.k-v2task-reason {
+.k-v2task-table .k-list-table td[data-reason] {
   min-width: var(--k-c-create-pick-width);
   padding-block: var(--k-s-xs);
   white-space: normal;
@@ -192,37 +179,6 @@
 .k-v2task-table tr[data-done] .k-list-tree-title {
   color: var(--k-on-surface-variant);
   text-decoration: line-through;
-}
-
-/* ---- 表の上の、絞り込みと検索の行（filter.tsx）：探す欄 → 絞り込み → 件数と「条件を消す」。狭い幅は折り返す ---- */
-.k-v2task-filter {
-  display: flex;
-  flex: 1 1 100%;
-  flex-wrap: wrap;
-  gap: var(--k-s-sm);
-  align-items: center;
-  min-width: 0;
-}
-.k-v2task-q {
-  flex: 1 1 var(--k-c-create-pick-width);
-  min-width: 0;
-}
-.k-v2task-picks {
-  display: inline-flex;
-  flex-wrap: wrap;
-  gap: var(--k-s-xs);
-  align-items: center;
-  min-width: 0;
-}
-.k-v2task-count {
-  display: inline-flex;
-  flex-wrap: wrap;
-  gap: var(--k-s-sm);
-  align-items: center;
-  margin-left: auto;
-  font-size: var(--k-text-body-sm);
-  line-height: var(--k-lh-body-sm);
-  font-variant-numeric: tabular-nums;
 }
 
 /* ---- 一覧の頭：日付の切り替え（今日・明日・日を選ぶ）---- */

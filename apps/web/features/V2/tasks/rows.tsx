@@ -163,7 +163,7 @@ export function AiBox({
 const ROW_ICONS = { mail: Mail, invoice: FileText, post: Megaphone } as const;
 
 /** 行の頭の印：承認待ちの種類・AI社員の顔・ほかの人の丸・自分の分は終わりの印。担当の列が在る表（ownerShown）では、人の丸を重ねて出さない */
-export function RowLead({ r, ownerShown = false }: { r: TaskRowData; ownerShown?: boolean }) {
+export function TaskLead({ r, ownerShown = false }: { r: TaskRowData; ownerShown?: boolean }) {
   if (r.icon) {
     const Icon = ROW_ICONS[r.icon];
     return <Icon aria-hidden="true" size={16} />;

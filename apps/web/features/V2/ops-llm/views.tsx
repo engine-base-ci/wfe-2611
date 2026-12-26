@@ -1,12 +1,12 @@
 "use client";
 // 運営：AI の経路と使用量 /ops/llm（K-2012・D-083.5・D-083.6）。見た目だけ（値は props・口は呼ばない）。キーの中身は出さない
-//   表は 3 つとも、今の運営の画面と同じ表（絞り込みの札・探す欄・幅で出し分ける表＝ops-audit/ops-list.tsx の OpsList）。
+//   表は 3 つとも、今の運営の画面と同じ表（絞り込みの札・探す欄・幅で出し分ける表＝features/V2/ops-list.tsx の OpsList）。
 //   上限に対する使用量は進みの棒（features/V2/parts.tsx の Meter）
 import { Ban, Check } from "lucide-react";
 import { Badge, Button, Callout, Empty, PageBody } from "@/components/k";
 import { PageHeader, Section, TextLink } from "@/components/k";
 import { type RespColumn } from "@/features/F12/shared/resp-table";
-import { OpsList, type OpsFilter } from "@/features/V2/ops-audit/ops-list";
+import { OpsList, type OpsFilter } from "@/features/V2/ops-list";
 import { Meter, Note } from "@/features/V2/parts";
 
 /** 運営のキーの許可：allowed＝許可した／requested＝会社から申請が来ている／unneeded＝運営のキーを使わない経路 */

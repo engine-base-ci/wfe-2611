@@ -1,13 +1,13 @@
 "use client";
 // AI社員（/ai-staff）の見た目だけの部品（K-2006）。入力は props だけ。仮の値は sample.ts
-//   一覧はチケットの一覧と同じ表（company-model/list-table.tsx・絞り込みと検索つき）。体数の枠は進みの棒（parts の Meter）
+//   一覧はチケットの一覧と同じ表（features/V2/list-table.tsx・絞り込みと検索つき）。体数の枠は進みの棒（parts の Meter）
 import { Bot, Plus } from "lucide-react";
 import { Badge, Button, Callout, Dialog, Empty, type BadgeTone } from "@/components/k";
 import { PageBody, PageHeader, Section, TextLink } from "@/components/k";
 import { Radio, RadioGroup, Select, TextField, type SelectOption } from "@/components/k";
 import { Card, Item, List, Meter, Note, Stack, Text } from "@/features/V2/parts";
-import { ListTable, type ListColumn, type ListFilter, type ListSearch } from "@/features/V2/company-model/list-table";
-import { RowLead, RowTitle, optionsOf } from "./rows";
+import { ListTable, RowLead, RowTitle, optionsOf } from "@/features/V2/list-table";
+import { type ListColumn, type ListGroup, type ListSearch } from "@/features/V2/list-table";
 
 export interface AiStaffCard {
   id: string;
@@ -71,7 +71,7 @@ const STAFF_SEARCH: ListSearch<AiStaffCard> = {
   label: "名前・担当業務で探す",
   text: (s) => `${s.name} ${s.duties.join(" ")} ${s.scope} ${s.entrustedTo}`,
 };
-const STAFF_FILTER: ListFilter<AiStaffCard> = {
+const STAFF_FILTER: ListGroup<AiStaffCard> = {
   label: "出どころ",
   options: optionsOf(["運営が配布", "ワークスペースで作成", "個人で作成"]),
   of: (s) => s.source,
@@ -184,7 +184,7 @@ export function AiStaffView(p: AiStaffViewProps) {
                 columns={STAFF_COLS}
                 rows={p.staff}
                 rowKey={(s) => s.id}
-                filter={STAFF_FILTER}
+                groups={[STAFF_FILTER]}
                 search={STAFF_SEARCH}
               />
             </Stack>
@@ -198,7 +198,7 @@ export function AiStaffView(p: AiStaffViewProps) {
                 columns={STAFF_COLS}
                 rows={p.entrusted}
                 rowKey={(s) => s.id}
-                filter={STAFF_FILTER}
+                groups={[STAFF_FILTER]}
                 search={STAFF_SEARCH}
               />
             )}

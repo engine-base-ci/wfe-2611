@@ -1,7 +1,7 @@
 "use client";
 // 会社モデル /company-model（K-2003）。見た目だけ（入力は props・口を呼ばない）。
 //   区画：全体（真ん中の定義・それを読むもの・中身の 7 つ）・版の履歴・テンプレ（タブ）
-//   表はチケットの一覧と同じ表（./list-table の ListTable）。版の履歴は検索つき・テンプレは行が少ないので検索なし
+//   表はチケットの一覧と同じ表（features/V2/list-table.tsx の ListTable）。版の履歴は検索つき・テンプレは行が少ないので検索なし
 import { Bot, Brain, ClipboardList, MonitorSmartphone } from "lucide-react";
 import { ShieldCheck, Table2, Target, Users, Zap } from "lucide-react";
 import { type LucideIcon } from "lucide-react";
@@ -9,7 +9,7 @@ import { Badge, Band, Button, Empty, PageBody } from "@/components/k";
 import { PageHeader, TextLink, Tabs } from "@/components/k";
 import { type BadgeTone } from "@/components/k";
 import { Card, Grid, Item, KV, List, Meter, Note, Split, Stack, Text } from "@/features/V2/parts";
-import { ListTable, type ListColumn } from "./list-table";
+import { ListTable, type ListColumn } from "@/features/V2/list-table";
 
 export type ModelTab = "all" | "versions" | "templates";
 export type ModelIcon = "goal" | "ledger" | "duty" | "staff" | "org" | "rule" | "memory" | "screen" | "auto";

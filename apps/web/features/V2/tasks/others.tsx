@@ -1,12 +1,13 @@
 "use client";
 // タスク /tasks の、一覧のほかの見え方（K-2001）：詰まっている・引き継げる仕事・行き先のないタスク・担当者の見え方・昨日の会話をまとめた・
 //   まだ 1 件も無い・はじめの設定の前・見られない。見た目だけ（口を呼ばない）。仮の値は sample-more.ts・sample-day.ts。
-//   詰まっている・引き継げる仕事・行き先のないタスク・担当者の見え方は、リストと同じ表（list.tsx の TaskTable）と同じ絞り込みと検索の行（filter.tsx）で出す
+//   詰まっている・引き継げる仕事・行き先のないタスク・担当者の見え方は、リストと同じ表（list.tsx の TaskTable）と同じ検索条件の帯（共通の ListBand・絞り方は filter.tsx）で出す
 import { ListTodo, Sunrise } from "lucide-react";
 import { Badge, Button, Empty, NoAccess } from "@/components/k";
 import { PageBody, PageHeader, Section, TextLink } from "@/components/k";
 import { Card, Item, List, Note, Stack } from "@/features/V2/parts";
-import { TaskFilter, narrowRows, useTaskFilter, type TaskPickData } from "./filter";
+import { ListBand } from "@/features/V2/list-table";
+import { narrowRows, taskBand, useTaskFilter, type TaskPickData } from "./filter";
 import { TaskTable } from "./list";
 import { TITLE_ID, TasksNav, type TasksNavData } from "./nav";
 import { Acts, AiBox } from "./rows";
@@ -49,20 +50,12 @@ export function TasksQueueView(p: TasksQueueViewProps) {
       <Stack>
         {p.nav ? <TasksNav nav={p.nav} /> : null}
         <Section title={p.title}>
+          <ListBand searchLabel={p.search} band={taskBand(f, shown.length, p.rows.length, p.picks)} />
           <TaskTable
             label={p.title}
             rows={shown}
             cols={p.cols}
             empty={f.narrowed ? "条件に合うタスクはありません。" : "いまは 0 件です。"}
-            tools={
-              <TaskFilter
-                label={p.search}
-                f={f}
-                shown={shown.length}
-                total={p.rows.length}
-                {...(p.picks ? { picks: p.picks } : {})}
-              />
-            }
           />
           {p.note ? <Note>{p.note}</Note> : null}
         </Section>

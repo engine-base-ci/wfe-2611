@@ -2,14 +2,13 @@
 // 外部サービスの連携 /services（K-2009・下絵）。値を受け取って描くだけ（口は呼ばない）。
 //   三画面（features/V2/detail の Panes）：左に「使っているサービス」の表（絞り込みと検索つき）と「今の接続」の表・右に選んだ 1 件（Detail）。
 //   右の 1 件：自動操作の可否と理由・今の接続・正規連携（範囲・つないだ日・状態）。押す物（つなぐ・外す・覚え直させる）は下の端。
-//   表はチケットの一覧と同じ表（features/V2/company-model/list-table の ListTable）。1023 以下は一覧 → 行を押すと中身 →「一覧へ」
+//   表はチケットの一覧と同じ表（features/V2/list-table の ListTable）。1023 以下は一覧 → 行を押すと中身 →「一覧へ」
 import { Badge, Button, Callout, Empty, PageBody } from "@/components/k";
 import { PageHeader, Section, TextLink } from "@/components/k";
 import { type BadgeTone } from "@/components/k";
-import { ListTable, type ListColumn } from "@/features/V2/company-model/list-table";
+import { ListTable, type ListColumn } from "@/features/V2/list-table";
 import { Detail, DetailSection, Facts, Panes, type TagData } from "@/features/V2/detail";
 import { Note, Text } from "@/features/V2/parts";
-import "./services.css";
 
 /** 自動操作の可否：正規連携／ブラウザ操作してよい／規約をまだ確かめていない／銀行／規約で禁止 */
 export type ServiceRule = "api" | "allowed" | "unspecified" | "bank" | "forbidden";
@@ -213,6 +212,7 @@ export function ServicesView(p: ServicesViewProps) {
       {head}
       <Panes
         label="外部サービス"
+        wide
         {...(p.mview ? { mview: p.mview } : {})}
         {...(p.backHref ? { back: p.backHref } : {})}
         {...(p.stoppedHref
@@ -227,7 +227,7 @@ export function ServicesView(p: ServicesViewProps) {
             }
           : {})}
         list={
-          <div className="k-v2d-pane-top k-v2svc-list">
+          <div className="k-v2d-pane-top">
             <Section title={`使っているサービス（${p.services.length}）`}>
               <Note>禁止と銀行は、AI が下書きまで作り、外に出す操作は人が自分の手で行います。</Note>
               <ListTable
@@ -236,15 +236,17 @@ export function ServicesView(p: ServicesViewProps) {
                 rows={p.services}
                 rowKey={(r) => r.id}
                 {...(selected ? { openKey: selected.id } : {})}
-                filter={{
-                  label: "AI の触り方",
-                  options: [
-                    { value: "api", label: "正規連携" },
-                    { value: "browser", label: "ブラウザ操作" },
-                    { value: "hands-off", label: "触らない" },
-                  ],
-                  of: (r) => RULE_GROUP[r.rule],
-                }}
+                groups={[
+                  {
+                    label: "AI の触り方",
+                    options: [
+                      { value: "api", label: "正規連携" },
+                      { value: "browser", label: "ブラウザ操作" },
+                      { value: "hands-off", label: "触らない" },
+                    ],
+                    of: (r) => RULE_GROUP[r.rule],
+                  },
+                ]}
                 search={{ label: "サービスを探す", text: (r) => `${r.name} ${r.ruleLabel}` }}
               />
             </Section>

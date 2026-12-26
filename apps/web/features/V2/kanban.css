@@ -85,6 +85,10 @@
   border-color: var(--k-primary);
   background: var(--k-primary-soft);
 }
+/* 止まっているカード：赤い枠 */
+.k-v2kb-card[data-alert="true"] {
+  border-color: var(--k-error);
+}
 .k-v2kb-card[data-done="true"] {
   background: var(--k-surface);
 }
@@ -131,6 +135,16 @@
   font-size: var(--k-text-body);
   line-height: var(--k-lh-body);
   font-weight: var(--k-fw-h3);
+  overflow-wrap: anywhere;
+}
+/* 題名の下の自由な 1 行（金額 など） */
+.k-v2kb-line {
+  margin: 0;
+  min-width: 0;
+  font-size: var(--k-text-body);
+  line-height: var(--k-lh-body);
+  font-weight: var(--k-fw-label-md);
+  font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
 }
 .k-v2kb-link {

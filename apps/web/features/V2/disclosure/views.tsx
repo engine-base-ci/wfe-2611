@@ -5,7 +5,7 @@
 import { Building2, Clock, Download, FileText, ListChecks, ShieldCheck, Trash2 } from "lucide-react";
 import { Tabs, TextLink, PageBody, PageHeader } from "@/components/k";
 import { Badge, Button, Callout, type BadgeTone } from "@/components/k";
-import { ListTable, type ListColumn } from "@/features/V2/company-model/list-table";
+import { ListTable, type ListColumn } from "@/features/V2/list-table";
 import { Note, Stack } from "@/features/V2/parts";
 import "./disclosure.css";
 

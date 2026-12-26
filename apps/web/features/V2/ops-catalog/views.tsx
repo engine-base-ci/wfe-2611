@@ -2,14 +2,14 @@
 // 運営：配るもの /ops/catalog（K-2011・D-027・D-037・D-026・D-076.10・D-077.5）。見た目だけ（値は props・口は呼ばない）
 //   運営が配る AI社員・担当業務・ルール・テンプレ・目標スキルを版で持ち、プランごとに出し分ける。プランの定義もここで見る。
 //   版を出す前には確かめの小窓（Confirm）を挟む（全部のワークスペースに効くため）。
-//   6 つの種類はどれも、今の運営の画面と同じ表（絞り込みの札・探す欄・幅で出し分ける表＝ops-audit/ops-list.tsx の OpsList）。AI社員も同じ表で出す
+//   6 つの種類はどれも、今の運営の画面と同じ表（絞り込みの札・探す欄・幅で出し分ける表＝features/V2/ops-list.tsx の OpsList）。AI社員も同じ表で出す
 import { Eye, Lock, Plus, Upload } from "lucide-react";
 import type { ReactNode } from "react";
 import { Badge, Button, Callout, Checkbox, Confirm } from "@/components/k";
 import { Empty, PageBody, PageHeader, Row, Tabs } from "@/components/k";
 import { TextLink } from "@/components/k";
 import { type RespColumn } from "@/features/F12/shared/resp-table";
-import { OpsList, type OpsFilter } from "@/features/V2/ops-audit/ops-list";
+import { OpsList, type OpsFilter } from "@/features/V2/ops-list";
 import { Note, Stack } from "@/features/V2/parts";
 
 export type CatalogTab = "staff" | "duties" | "rules" | "templates" | "skills" | "plans";

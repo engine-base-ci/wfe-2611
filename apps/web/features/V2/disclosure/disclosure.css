@@ -1,4 +1,4 @@
-/* 開示資料（K-2010・disclosure）。値は --k-* だけ。表は features/V2/company-model/list-table.css。ここは資料の名前の頭の絵だけ */
+/* 開示資料（K-2010・disclosure）。値は --k-* だけ。表は features/V2/list-table.css。ここは資料の名前の頭の絵だけ */
 .k-v2dis-doc {
   display: inline-flex;
   gap: var(--k-s-sm);

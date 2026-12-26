@@ -1,0 +1,75 @@
+/* 下絵の一覧の表と検索条件の帯（K-2000・list-table.tsx）。値は --k-* だけ。
+   見た目はチケットの一覧の CSS（features/F4/ticket-list の k-list-*）をそのまま読む。ここは足りない分だけ */
+
+/* 帯と表の 1 組 */
+.k-v2lt {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--k-s-sm);
+  min-width: 0;
+}
+/* 探す欄：広い幅は決まった幅まで・狭い幅は行いっぱいに縮む */
+.k-v2lt-q {
+  flex: 0 1 var(--k-c-create-aside-width);
+  min-width: 0;
+}
+/* 帯の右（件数・条件を消す・押す物）：高さの違う物を真ん中でそろえる */
+.k-v2lt-band .k-list-search-acts {
+  align-items: center;
+}
+.k-v2lt-band .k-list-tool {
+  margin: 0;
+}
+/* 表が横に流れる箱。中の「見えない字」（位置が absolute）の基準をこの箱にする（無いと、スマホ幅で頁が横に広がる） */
+.k-v2lt-scroll {
+  position: relative;
+  min-width: 0;
+  max-width: 100%;
+}
+/* 数の列：右に寄せ、桁をそろえる */
+.k-v2lt-table th[data-num],
+.k-v2lt-table td[data-num] {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+/* 長い文の列は折り返す（1 行に伸ばして表を広げない） */
+.k-list-table.k-v2lt-table td[data-wrap] {
+  min-width: var(--k-c-create-pick-width);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+/* 表の中の進みの棒・入力の欄：列の幅を持たせる */
+.k-v2lt-table td > .k-v2-meter,
+.k-v2lt-table td > .k-field {
+  min-width: var(--k-c-create-pick-width);
+}
+/* 行の頭の印の升 */
+.k-v2lt-table .k-list-pick {
+  color: var(--k-on-surface-variant);
+}
+/* 題の升：題と、その下の小さい字（顧客の名前 など） */
+.k-v2lt-title {
+  display: grid;
+  min-width: 0;
+}
+.k-v2lt-sub {
+  font-size: var(--k-text-body-sm);
+  line-height: var(--k-lh-body-sm);
+  color: var(--k-on-surface-variant);
+}
+/* 行の中の印と字（AI社員の顔と名前 など） */
+.k-v2lt-lead {
+  display: inline-flex;
+  gap: var(--k-s-xs);
+  align-items: center;
+  min-width: 0;
+}
+.k-v2lt-lead > svg {
+  flex: none;
+}
+/* 行の中の押す物の並び */
+.k-v2lt-acts {
+  display: inline-flex;
+  gap: var(--k-s-xs);
+  align-items: center;
+}

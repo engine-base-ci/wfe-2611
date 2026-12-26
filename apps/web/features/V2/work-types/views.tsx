@@ -2,7 +2,7 @@
 // 業務の型の画面（K-2008・/ai/work-types）。置き場（運営の全社向け・運営が作った会社向け・会社・グループ・自分）ごとに、型を見る・作る・広げる。
 //   見せるのは欄（いつ使う・確かめること・書式・注意と禁止・使う操作）と説明だけ（D-126.21）。見た目だけ（値は props）。
 //   元の下絵は無い：画面の定義と決定ログ（D-126.4・D-126.6・D-126.9・D-126.21・D-127.11）から起こした案。
-//   三画面（features/V2/detail.tsx の Panes）：左に型の表（置き場の札で絞る・検索）・右に選んだ型の中身（Detail）。表は company-model/list-table.tsx
+//   三画面（features/V2/detail.tsx の Panes）：左に型の表（置き場の札で絞る・検索）・右に選んだ型の中身（Detail）。表は features/V2/list-table.tsx
 import { Building2, Globe, Send, User, Users } from "lucide-react";
 import type { ReactNode } from "react";
 import { Badge, Button, Callout, Dialog } from "@/components/k";
@@ -10,8 +10,8 @@ import { ErrorState, PAGE_ERROR, PageBody, PageHeader } from "@/components/k";
 import { RadioGroup, Radio, Row, Select } from "@/components/k";
 import { TextArea, TextField, TextLink } from "@/components/k";
 import { type SelectOption } from "@/components/k";
-import { RowLead, RowTitle, optionsOf } from "@/features/V2/ai-staff/rows";
-import { ListTable, type ListColumn, type ListFilter, type ListSearch } from "@/features/V2/company-model/list-table";
+import { ListTable, RowLead, RowTitle, optionsOf } from "@/features/V2/list-table";
+import { type ListColumn, type ListGroup, type ListSearch } from "@/features/V2/list-table";
 import { Detail, DetailSection, Facts, Panes } from "@/features/V2/detail";
 import { Card, Item, KV, List, Note, Stack, Steps, Text } from "@/features/V2/parts";
 
@@ -138,7 +138,7 @@ const TYPE_SEARCH: ListSearch<TypeRow> = {
   label: "型の名前・説明で探す",
   text: (r) => `${r.name} ${r.desc} ${r.usedBy} ${r.placeTitle}`,
 };
-const TYPE_FILTER: ListFilter<TypeRow> = {
+const TYPE_FILTER: ListGroup<TypeRow> = {
   label: "置き場",
   options: optionsOf([
     PLACE_SHORT.mine,
@@ -301,7 +301,7 @@ function TypeList({ p }: { p: WorkTypesViewProps }) {
   ];
   const noneOfOurs = p.groups.every((g) => g.place === "ops-all" || g.types.length === 0);
   return (
-    <div className="k-v2d-pane-top k-v2air-wide">
+    <div className="k-v2d-pane-top">
       {p.requests.length > 0 ? (
         <Card title={`広げたいの申請 ${p.requests.length} 件`} tone="warning">
           <List label="広げたいの申請">
@@ -335,7 +335,7 @@ function TypeList({ p }: { p: WorkTypesViewProps }) {
         columns={cols}
         rows={rowsOf(p.groups)}
         rowKey={(r) => r.id}
-        filter={TYPE_FILTER}
+        groups={[TYPE_FILTER]}
         search={TYPE_SEARCH}
         {...(picked ? { openKey: picked } : {})}
       />
@@ -409,6 +409,7 @@ export function WorkTypesView(p: WorkTypesViewProps) {
       ) : (
         <Panes
           label="業務の型"
+          wide
           mview={p.mview}
           back={p.backHref}
           list={<TypeList p={p} />}

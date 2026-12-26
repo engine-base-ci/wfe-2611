@@ -1,11 +1,11 @@
 "use client";
 // 覚え直させる /automations/:id/repair の見た目（K-2007）。入力は props だけ（口を呼ばない）。仮の値は sample.ts
 //   止まっている 1 件の中身（features/V2/detail.tsx の Detail：札・名前・何をする所か → 止まった訳 → 手順 → 直し方。押す物は下の端）。
-//   手順と版の表はチケットの一覧と同じ表（company-model/list-table.tsx）。どこまで進んだかは進みの棒（parts の Meter）
+//   手順と版の表はチケットの一覧と同じ表（features/V2/list-table.tsx）。どこまで進んだかは進みの棒（parts の Meter）
 import { Play, Wrench } from "lucide-react";
 import { Button, Empty, PageBody, PageHeader, Radio, RadioGroup } from "@/components/k";
 import { TextLink, type BadgeTone } from "@/components/k";
-import { ListTable, type ListColumn } from "@/features/V2/company-model/list-table";
+import { ListTable, type ListColumn } from "@/features/V2/list-table";
 import { Detail, DetailSection, Facts } from "@/features/V2/detail";
 import { ToneBadge } from "@/features/V2/parts";
 import { Card, Meter, Note, Text } from "@/features/V2/parts";

@@ -12,7 +12,7 @@ import { TextField, TextLink } from "@/components/k";
 import { Detail, DetailSection, Facts, Lanes, Panes } from "@/features/V2/detail";
 import { type StepData, type TagData } from "@/features/V2/detail";
 import { Card, Item, List, Meter, Note, Stack, Steps } from "@/features/V2/parts";
-import { ListBand, ListTable, useListFilter, type ListCol } from "@/features/V2/records/list";
+import { ListBand, ListTable, listNone, useListFilter, type ListColumn } from "@/features/V2/list-table";
 
 export type RecordLinkKind = "task" | "approval" | "file" | "audit";
 export interface RecordLink {
@@ -86,17 +86,17 @@ const LINK_ICON: Record<RecordLinkKind, typeof FileText> = {
   audit: ScrollText,
 };
 
-const SIBLING_COLS: readonly ListCol<RecordSibling>[] = [
+const SIBLING_COLS: readonly ListColumn<RecordSibling>[] = [
   {
     key: "title",
-    label: "題",
+    header: "題",
     cell: (r) => (
       <a className="k-list-link" href={`/records/${r.id}`}>
         {r.title}
       </a>
     ),
   },
-  { key: "stage", label: "段階", dim: true, cell: (r) => r.stage },
+  { key: "stage", header: "段階", dim: true, cell: (r) => r.stage },
 ];
 
 function LinkRow({ l }: { l: RecordLink }) {
@@ -206,7 +206,9 @@ export function RecordDetail({ p }: { p: RecordDetailViewProps }) {
 }
 
 export function RecordDetailView(p: RecordDetailViewProps) {
-  const { shown, band } = useListFilter(p.siblings, (r) => [r.title, r.stage], []);
+  const { shown, band } = useListFilter(p.siblings, {
+    search: { label: `${p.ledgerName}を探す`, text: (r) => `${r.title} ${r.stage}` },
+  });
   return (
     <PageBody labelledBy="record-detail-title" fixed>
       <PageHeader
@@ -218,15 +220,17 @@ export function RecordDetailView(p: RecordDetailViewProps) {
             : `${p.ledgerName}の 1 件：渡された範囲の段階と次の予定を見る所です`
         }
       />
-      {p.aiStopped ? (
-        <div className="k-v2rec-top">
-          <Callout tone="warn" title="AI は止まっています">
-            中身を見る・直す・段階を動かすのはそのままできます。段階が動いた後に次の仕事を配る所だけ止まっています。
-            <TextLink href={p.aiStopped.repairHref}>止まっているものを直す</TextLink>
-          </Callout>
-        </div>
-      ) : null}
       <Panes
+        {...(p.aiStopped
+          ? {
+              top: (
+                <Callout tone="warn" title="AI は止まっています">
+                  中身を見る・直す・段階を動かすのはそのままできます。段階が動いた後に次の仕事を配る所だけ止まっています。
+                  <TextLink href={p.aiStopped.repairHref}>止まっているものを直す</TextLink>
+                </Callout>
+              ),
+            }
+          : {})}
         label={p.ledgerName}
         mview="detail"
         back="/records"
@@ -234,10 +238,11 @@ export function RecordDetailView(p: RecordDetailViewProps) {
         list={
           <ListTable
             label={`${p.ledgerName}の一覧`}
-            cols={SIBLING_COLS}
+            columns={SIBLING_COLS}
             rows={shown}
             rowKey={(r) => r.id}
             openKey={p.id}
+            none={listNone(band.narrowed)}
           />
         }
         detail={<RecordDetail p={p} />}

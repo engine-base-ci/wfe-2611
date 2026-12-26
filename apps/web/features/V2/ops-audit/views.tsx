@@ -2,12 +2,12 @@
 // 運営：運営の記録 /ops/audit（K-2011・D-042・D-074.4・D-075.6・D-077.7）。見た目だけ（値は props・口は呼ばない）
 //   全部のワークスペースをまたいで、運営の誰が・どこに・何をしたかと、セキュリティの出来事を見る入口。
 //   行のワークスペースを押すと、そのワークスペースの詳細の「記録」に着く。運営の人のできることを変えるのは「運営の人」の画面
-//   表は 3 つとも、今の運営の画面と同じ表（絞り込みの札・探す欄・幅で出し分ける表＝ops-list.tsx の OpsList）
+//   表は 3 つとも、今の運営の画面と同じ表（絞り込みの札・探す欄・幅で出し分ける表＝features/V2/ops-list.tsx の OpsList）
 import { Download } from "lucide-react";
 import { Badge, Button, Empty, PageBody, PageHeader, Tabs, TextLink, type BadgeTone } from "@/components/k";
 import { type RespColumn } from "@/features/F12/shared/resp-table";
 import { Note, Stack } from "@/features/V2/parts";
-import { OpsList, type OpsFilter } from "./ops-list";
+import { OpsList, type OpsFilter } from "@/features/V2/ops-list";
 
 export type OpsAuditTab = "log" | "security" | "people";
 

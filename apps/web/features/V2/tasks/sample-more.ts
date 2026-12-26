@@ -181,7 +181,7 @@ export const TASKS_ORPHAN: TasksQueueViewProps = {
   cols: QUEUE_COLS,
   search: "題名・担当・理由で探す",
   picks: [
-    { key: "all", label: "全部" },
+    { key: "all", label: "すべて" },
     { key: "late", label: "期限切れ" },
     { key: "ai", label: "AI社員の分" },
   ],
@@ -281,7 +281,7 @@ export const TASKS_MEMBER: TasksQueueViewProps = {
   cols: MEMBER_COLS,
   search: "番号・題名・次の一手で探す",
   picks: [
-    { key: "all", label: "全部" },
+    { key: "all", label: "すべて" },
     { key: "open", label: "まだの分" },
     { key: "done", label: "終わった分" },
   ],

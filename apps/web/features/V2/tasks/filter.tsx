@@ -1,12 +1,11 @@
 "use client";
-// タスクの表の上の、絞り込みと検索の行（K-2001）。リスト・詰まっている・引き継げる仕事・行き先のないタスク・担当者の見え方が同じ物を使う。
-//   言葉で探す（番号・題名・担当・補足・札）＋誰の分かの絞り込み＋件数。親子はまとまりで残す（子が当たれば親も出す・親が当たれば子も出す）。
+// タスクの絞り込みの決まり（K-2001）。リスト・詰まっている・引き継げる仕事・行き先のないタスク・担当者の見え方が同じ物を使う。
+//   言葉で探す（番号・題名・担当・補足・札）＋誰の分かの絞り込み。親子はまとまりで残す（子が当たれば親も出す・親が当たれば子も出す）。
+//   帯の見た目は共通の帯（features/V2/list-table.tsx の ListBand）。ここは絞り方と、帯に渡す物（taskBand）だけ。
 //   見た目だけ（口を呼ばない）。絞り込んだ結果は、その場の状態で持つ
 import { useState } from "react";
-import { Button, SearchField } from "@/components/k";
-import "@/features/F4/ticket-list/ticket-list.css";
+import { type ListBandData } from "@/features/V2/list-table";
 import { type TaskGroupData, type TaskRowData } from "./rows";
-import "./tasks.css";
 
 /** 絞り込みの鍵：全部・人の分・AI社員の分・期限切れ・まだの分・終わった分 */
 export type TaskPickKey = "all" | "human" | "ai" | "late" | "open" | "done";
@@ -16,7 +15,7 @@ export interface TaskPickData {
 }
 /** いつもの絞り込み（誰の分か） */
 export const PICKS_WHO: readonly TaskPickData[] = [
-  { key: "all", label: "全部" },
+  { key: "all", label: "すべて" },
   { key: "human", label: "人の分" },
   { key: "ai", label: "AI社員の分" },
 ];
@@ -96,48 +95,24 @@ export function useTaskFilter(): TaskFilterState {
   };
 }
 
-/** 絞り込みと検索の行：探す欄 → 絞り込み → 件数と「条件を消す」 */
-export function TaskFilter({
-  label,
-  picks = PICKS_WHO,
-  f,
-  shown,
-  total,
-}: {
-  /** 探す欄の字（何で探せるか） */
-  label: string;
-  picks?: readonly TaskPickData[];
-  f: TaskFilterState;
-  /** いま出ている行の数・絞り込む前の行の数 */
-  shown: number;
-  total: number;
-}) {
-  return (
-    <div className="k-v2task-filter" role="group" aria-label="絞り込みと検索">
-      <SearchField className="k-v2task-q" label={label} value={f.query} onChange={(e) => f.setQuery(e.target.value)} />
-      <span className="k-v2task-picks" role="group" aria-label="絞り込み">
-        {picks.map((p) => (
-          <Button
-            key={p.key}
-            variant={f.pick === p.key ? "outlined" : "ghost"}
-            size="sm"
-            aria-pressed={f.pick === p.key}
-            onClick={() => f.setPick(p.key)}
-          >
-            {p.label}
-          </Button>
-        ))}
-      </span>
-      <span className="k-v2task-count">
-        <span className="k-list-dim" role="status">
-          {f.narrowed ? `${shown} 件（全部で ${total} 件）` : `${shown} 件`}
-        </span>
-        {f.narrowed ? (
-          <button type="button" className="k-list-tool" onClick={f.reset}>
-            条件を消す
-          </button>
-        ) : null}
-      </span>
-    </div>
-  );
+/** 共通の帯（features/V2/list-table.tsx の ListBand）に渡す物を作る。札はタスクの絞り込み（誰の分か など）・件数は親子をまとめた後の数 */
+export function taskBand(
+  f: TaskFilterState,
+  shown: number,
+  total: number,
+  picks: readonly TaskPickData[] = PICKS_WHO,
+): ListBandData {
+  const isPick = (v: string): v is TaskPickKey => picks.some((p) => p.key === v);
+  return {
+    query: f.query,
+    onQuery: f.setQuery,
+    groups: [
+      { key: "pick", label: "絞り込み", value: f.pick, chips: picks.map((p) => ({ value: p.key, text: p.label })) },
+    ],
+    onPick: (_group, value) => f.setPick(isPick(value) ? value : "all"),
+    shown,
+    total,
+    narrowed: f.narrowed,
+    onReset: f.reset,
+  };
 }

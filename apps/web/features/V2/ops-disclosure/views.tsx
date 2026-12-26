@@ -1,6 +1,6 @@
 "use client";
 // 運営：開示資料 /ops/disclosure（K-2012・D-085）。見た目だけ（値は props・口は呼ばない）
-//   表は 2 つとも、今の運営の画面と同じ表（絞り込みの札・探す欄・幅で出し分ける表＝ops-audit/ops-list.tsx の OpsList）。
+//   表は 2 つとも、今の運営の画面と同じ表（絞り込みの札・探す欄・幅で出し分ける表＝features/V2/ops-list.tsx の OpsList）。
 //   新しい版が全社に届くまでの流れは、レーンの流れ図（features/V2/detail.tsx の Lanes）
 import { Plus, Send, Undo2, Upload } from "lucide-react";
 import { Badge, Button, Callout, Empty, PageBody } from "@/components/k";
@@ -8,7 +8,7 @@ import { PageHeader, Section, TextLink } from "@/components/k";
 import { type BadgeTone } from "@/components/k";
 import { type RespColumn } from "@/features/F12/shared/resp-table";
 import { Lanes, type StepData } from "@/features/V2/detail";
-import { OpsList, type OpsFilter } from "@/features/V2/ops-audit/ops-list";
+import { OpsList, type OpsFilter } from "@/features/V2/ops-list";
 import { ToneBadge } from "@/features/V2/parts";
 import { KV, Note, Stack } from "@/features/V2/parts";
 

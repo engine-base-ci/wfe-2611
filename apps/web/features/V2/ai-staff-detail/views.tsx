@@ -1,14 +1,14 @@
 "use client";
 // AI社員の1体（/ai-staff/:id）の見た目だけの部品（K-2006）。入力は props だけ。仮の値は sample.ts
 //   三画面（features/V2/detail.tsx の Panes）：左に AI社員の一覧（表・検索つき）・右に選んだ 1 体（Detail：札・名前・何をする所か → 中身 → 押す物は下の端）。
-//   表はチケットの一覧と同じ表（company-model/list-table.tsx）。直近の動きはレーンの流れ図（Lanes）。決めた数は進みの棒（Meter）
+//   表はチケットの一覧と同じ表（features/V2/list-table.tsx）。直近の動きはレーンの流れ図（Lanes）。決めた数は進みの棒（Meter）
 import { Check, Plus, ScrollText } from "lucide-react";
 import { Badge, Button, Callout, Tabs, type BadgeTone } from "@/components/k";
 import { PageBody, PageHeader, Row, TextLink } from "@/components/k";
 import { Detail, DetailSection, Facts, Lanes, Panes, type StepData } from "@/features/V2/detail";
 import { Card, Item, List, Meter, Note, Stack, Text } from "@/features/V2/parts";
-import { optionsOf } from "@/features/V2/ai-staff/rows";
-import { ListTable, type ListColumn, type ListFilter, type ListSearch } from "@/features/V2/company-model/list-table";
+import { ListTable, RowActs, optionsOf } from "@/features/V2/list-table";
+import { type ListColumn, type ListGroup, type ListSearch } from "@/features/V2/list-table";
 import { StaffName } from "@/features/V2/ai-staff/views";
 
 interface Mark {
@@ -156,7 +156,7 @@ const MEANS_SEARCH: ListSearch<StaffMeans> = {
   label: "手段・使い道で探す",
   text: (r) => `${r.name} ${r.use} ${r.limit}`,
 };
-const MEANS_FILTER: ListFilter<StaffMeans> = {
+const MEANS_FILTER: ListGroup<StaffMeans> = {
   label: "このAI社員",
   options: optionsOf(["使う", "まだ使えません"]),
   of: (r) => r.status.label,
@@ -170,7 +170,7 @@ function Means({ p }: { p: AiStaffDetailViewProps }) {
         columns={MEANS_COLS}
         rows={p.means}
         rowKey={(r) => r.key}
-        filter={MEANS_FILTER}
+        groups={[MEANS_FILTER]}
         search={MEANS_SEARCH}
       />
       <Callout>{p.meansNote}</Callout>
@@ -182,7 +182,7 @@ const TYPES_SEARCH: ListSearch<StaffWorkType> = {
   label: "業務の型で探す",
   text: (r) => `${r.name} ${r.kind} ${r.version} ${r.route}`,
 };
-const TYPES_FILTER: ListFilter<StaffWorkType> = {
+const TYPES_FILTER: ListGroup<StaffWorkType> = {
   label: "種類",
   options: optionsOf(["目標", "業務", "作り方"]),
   of: (r) => r.kind,
@@ -213,7 +213,7 @@ function Types({ p }: { p: AiStaffDetailViewProps }) {
         columns={cols}
         rows={p.types}
         rowKey={(r) => r.key}
-        filter={TYPES_FILTER}
+        groups={[TYPES_FILTER]}
         search={TYPES_SEARCH}
       />
       {p.canDetach ? null : <Note>業務の型を外す・戻すのは、ワークスペースの権限のある人だけです。</Note>}
@@ -318,7 +318,7 @@ const EFFECT_COLS: readonly ListColumn<DeleteEffect>[] = [
   { key: "result", header: "中身", wrap: true, cell: (r) => r.result },
 ];
 const EFFECT_SEARCH: ListSearch<DeleteEffect> = { label: "何が・中身で探す", text: (r) => `${r.what} ${r.result}` };
-const EFFECT_FILTER: ListFilter<DeleteEffect> = {
+const EFFECT_FILTER: ListGroup<DeleteEffect> = {
   label: "どうなる",
   options: optionsOf(["消える", "移る", "止まる", "残る"]),
   of: (r) => KIND[r.kind].label,
@@ -334,13 +334,13 @@ const HAND_COLS: readonly ListColumn<DeleteHandover>[] = [
       r.decided ? (
         <Badge tone="success">決めた</Badge>
       ) : (
-        <span className="k-v2air-acts">
+        <RowActs>
           {r.acts.map((a) => (
             <Button key={a} variant="outlined" size="sm">
               {a}
             </Button>
           ))}
-        </span>
+        </RowActs>
       ),
   },
 ];
@@ -396,7 +396,7 @@ export function AiStaffDeleteView(p: AiStaffDeleteViewProps) {
                 columns={EFFECT_COLS}
                 rows={p.effects}
                 rowKey={(r) => r.what}
-                filter={EFFECT_FILTER}
+                groups={[EFFECT_FILTER]}
                 search={EFFECT_SEARCH}
               />
               <Note>

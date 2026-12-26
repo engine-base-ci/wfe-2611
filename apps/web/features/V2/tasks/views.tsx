@@ -13,10 +13,11 @@ import { GanttChart, type GanttRow } from "@/features/F7/gantt/views";
 import { type GanttScale, type LegendStage } from "@/features/F7/gantt/views";
 import { Panes } from "@/features/V2/detail";
 import { Kanban, type KanbanCardData, type KanbanLaneData } from "@/features/V2/kanban";
+import { ListBand } from "@/features/V2/list-table";
 import { Bar, Note, Stack } from "@/features/V2/parts";
 import { DayEvening, DayHead, DayTop, type TaskDayParts } from "./day";
 import { TaskDetail } from "./detail";
-import { TaskFilter, narrowGroups, useTaskFilter } from "./filter";
+import { narrowGroups, taskBand, useTaskFilter } from "./filter";
 import { TaskGroups, type TaskDayData } from "./list";
 import { TITLE_ID, TasksNav, type TasksNavData } from "./nav";
 import { AiBox } from "./rows";
@@ -198,12 +199,13 @@ function ListPanel({ p }: { p: TasksViewProps }) {
   return (
     <Panes
       label="タスク"
+      wide="half"
       mview={p.mview}
       back={p.backHref}
       head={
         <>
           <DayHead aiName={p.aiName} day={p.day} parts={p.parts} {...(p.onDay ? { onDay: p.onDay } : {})} />
-          <TaskFilter label="番号・題名・担当で探す" f={f} shown={count(groups)} total={count(all)} />
+          <ListBand searchLabel="番号・題名・担当で探す" band={taskBand(f, count(groups), count(all))} />
         </>
       }
       list={

@@ -5,7 +5,7 @@
 import { ArrowRight, Building2, Check, Download, Laptop, Sparkles, X } from "lucide-react";
 import { Badge, Button, Callout, PageBody, PageHeader } from "@/components/k";
 import { Row, Section, TextLink, type BadgeTone } from "@/components/k";
-import { ListTable, type ListColumn } from "@/features/V2/company-model/list-table";
+import { ListTable, type ListColumn } from "@/features/V2/list-table";
 import { ToneBadge } from "@/features/V2/parts";
 import { Card, Grid, Item, List, Note, Stack, Stat, Text } from "@/features/V2/parts";
 import "./security-brief.css";
@@ -207,13 +207,15 @@ export function SecurityBriefView(p: SecurityBriefViewProps) {
               columns={COLUMNS}
               rows={p.rows}
               rowKey={(r) => r.key}
-              filter={{
-                label: "AI モデルへ",
-                options: (["yes", "partial", "no", "none"] as const)
-                  .filter((k) => p.rows.some((r) => r.model.kind === k))
-                  .map((k) => ({ value: k, label: SEND_LABEL[k] })),
-                of: (r) => r.model.kind,
-              }}
+              groups={[
+                {
+                  label: "AI モデルへ",
+                  options: (["yes", "partial", "no", "none"] as const)
+                    .filter((k) => p.rows.some((r) => r.model.kind === k))
+                    .map((k) => ({ value: k, label: SEND_LABEL[k] })),
+                  of: (r) => r.model.kind,
+                },
+              ]}
               search={{ label: "データ・根拠で探す", text: (r) => `${r.data} ${r.reason}` }}
             />
             <Note>
