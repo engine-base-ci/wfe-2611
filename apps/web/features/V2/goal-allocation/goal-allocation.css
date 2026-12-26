@@ -1,0 +1,22 @@
+/* 目標の配分（K-2003）。値は --k-* だけ */
+
+/* 配る先の表：入力の欄が行の境目にくっつかないよう、升の上下に余白を取る */
+.k-v2alloc .k-list-table.k-v2lt-table td {
+  padding-block: var(--k-s-sm);
+}
+/* 配る数：入力の欄と単位を横 1 行に（欄が左・単位が右） */
+.k-v2alloc .k-v2lt-table td > .k-field {
+  flex-direction: row-reverse;
+  justify-content: flex-end;
+  align-items: center;
+  gap: var(--k-s-sm);
+}
+.k-v2alloc .k-v2lt-table td > .k-field > .k-input {
+  flex: none;
+  width: var(--k-c-create-assign-label-width);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.k-v2alloc .k-v2lt-table td > .k-field > .k-label {
+  white-space: nowrap;
+}
