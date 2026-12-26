@@ -10,6 +10,8 @@
   min-width: 0;
   max-width: 100%;
   contain: inline-size;
+  /* 中の「見えない字」（位置が absolute）の基準をこの箱にする。無いと、スマホ幅で頁が横に広がる */
+  position: relative;
   overflow-x: auto;
   padding-bottom: var(--k-s-md);
 }
