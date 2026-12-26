@@ -1,98 +1,105 @@
+"use client";
 // 自分の目標 /my-progress の見た目だけの部品（K-2001）。入力は props だけ（口を呼ばない）。仮の値は sample.ts
+//   本文は共通の部品（features/V2/goals/tree の TreeSplit）：左に 1 本の木（ほかの人の分は薄く・自分の分に「あなた」の札）、右の細い面に選んだ行の中身。
+//   この画面が足す物：木の上の自分の数の要約・木の上の道具（全員／自分の分だけ・期・検索）・右の面の「自分の AI社員への配分」。
 import { Target } from "lucide-react";
-import { Table, type Column, Section, PageBody } from "@/components/k";
-import { PageHeader, Empty, Callout, Badge, Button } from "@/components/k";
-import { Checkbox, Row, TextLink } from "@/components/k";
-import { Card, Grid, Item, KV, List, Meter, Note, Stack } from "@/features/V2/parts";
+import { Badge, Button, Callout, Empty, PageBody, PageHeader, SearchField, Section } from "@/components/k";
+import { Table, TextLink, type Column } from "@/components/k";
+import { TreeSplit, type NodeDetail, type TreeNode } from "@/features/V2/goals/tree";
+import { Bar, Card, Grid, Note, Stack, Stat } from "@/features/V2/parts";
 
 const TITLE_ID = "my-progress-title";
 
-/** 配られた目標の 1 行（グループの分と、その中の自分の分） */
-export interface HandedGoalData {
+/** 木の上に出す、自分の数の要約の 1 つ */
+export interface SummaryStatData {
   id: string;
-  /** 誰の（例「グループ 営業」「個人 高本」） */
-  owner: string;
-  /** 見ている本人の分 */
-  mine?: boolean;
-  goal: string;
-  target: string;
-  actual: string;
-  /** 進み（0〜100 を超えてもよい） */
-  pct: number;
-  shown: string;
-  facts: readonly { k: string; v: string }[];
-  links: readonly { label: string; href: string }[];
+  label: string;
+  value: string;
+  note?: string;
+  tone?: "danger" | "success" | "warning";
 }
-export interface OwnGoalData {
-  id: string;
-  title: string;
-  now: string;
-  unit: string;
-}
+/** 自分の AI社員に配った 1 行 */
 export interface AiStaffShareData {
   id: string;
   name: string;
   goal: string;
-  given: string;
+  target: string;
   actual: string;
 }
-export interface MyTaskData {
-  id: string;
-  title: string;
-  due: string;
+/** 右の面に足す「自分の AI社員への配分」（行の id ごと）。rows が空なら empty の説明を出す */
+export interface AiShareData {
+  rows: readonly AiStaffShareData[];
+  /** 配り直す先（本物の道） */
+  href: string;
+  /** 自分の AI社員がいない時の説明 */
+  empty: string;
 }
 export interface MyProgressViewProps {
   /** 見ている人の立場の説明 */
   lead: string;
-  handed: readonly HandedGoalData[];
-  own: readonly OwnGoalData[];
-  aiStaff: readonly AiStaffShareData[];
-  /** 自分の AI社員がいない時の説明 */
-  aiStaffEmpty: string;
-  tasks: readonly MyTaskData[];
+  /** 期の字（「今期 2026 年 7〜9月 · 9/10 時点」） */
+  period: string;
+  /** 木に載せている範囲：全員の分／自分の分だけ */
+  scope: "all" | "mine";
+  summary: readonly SummaryStatData[];
+  nodes: readonly TreeNode[];
+  details: Readonly<Record<string, NodeDetail>>;
+  /** 最初に選ばれている行 */
+  selectedId: string;
+  /** 最初に閉じている親 */
+  closedIds: readonly string[];
+  /** 行の「…」の中身 */
+  rowMenu: readonly string[];
+  aiShares: Readonly<Record<string, AiShareData>>;
   /** AI が止まっている時の知らせ */
   stopped?: { text: string; link: { label: string; href: string } };
 }
 
-/** 自分の目標：配られた分の進み・自主目標・自分の AI社員への配分・自分のタスク */
+const AI_COLS: Column<AiStaffShareData>[] = [
+  { key: "name", header: "AI社員", cell: (r) => r.name },
+  { key: "goal", header: "目標", cell: (r) => r.goal },
+  { key: "target", header: "目標値", cell: (r) => r.target, num: true },
+  { key: "actual", header: "実績", cell: (r) => r.actual, num: true },
+];
+
+/** 右の面に足す：自分の AI社員への配分（表と「配り直す」。いなければ説明） */
+function AiShare({ share }: { share: AiShareData }) {
+  if (share.rows.length === 0)
+    return (
+      <Card tone="quiet" title="自分の AI社員はまだいません">
+        <Note>{share.empty}</Note>
+      </Card>
+    );
+  return (
+    <Card title="自分の AI社員への配分" acts={<TextLink href={share.href}>配り直す</TextLink>}>
+      <Table caption="自分の AI社員に配った分" columns={AI_COLS} rows={[...share.rows]} rowKey={(r) => r.id} />
+    </Card>
+  );
+}
+
+/** 木の上の道具：全員／自分の分だけ・期・検索 */
+function Tools({ scope, period }: { scope: MyProgressViewProps["scope"]; period: string }) {
+  return (
+    <Bar
+      left={
+        <>
+          <Button size="sm" variant={scope === "all" ? "secondary" : "ghost"} aria-pressed={scope === "all"}>
+            全員
+          </Button>
+          <Button size="sm" variant={scope === "mine" ? "secondary" : "ghost"} aria-pressed={scope === "mine"}>
+            自分の分だけ
+          </Button>
+          <Note>{period}</Note>
+        </>
+      }
+      right={<SearchField label="目標・タスクを探す" />}
+    />
+  );
+}
+
+/** 自分の目標：1 本の木の中の自分の分（配られた分・月のゴール・自主目標・AI社員への配分・タスク）と、選んだ行の中身 */
 export function MyProgressView(p: MyProgressViewProps) {
-  const handedCols: Column<HandedGoalData>[] = [
-    {
-      key: "owner",
-      header: "誰の",
-      cell: (r) => (
-        <Row>
-          {r.owner}
-          {r.mine ? <Badge tone="progress">あなた</Badge> : null}
-        </Row>
-      ),
-    },
-    { key: "goal", header: "目標", cell: (r) => r.goal },
-    { key: "target", header: "配られた数", cell: (r) => r.target, num: true },
-    { key: "actual", header: "積み上がった", cell: (r) => r.actual, num: true },
-    { key: "pct", header: "進み", cell: (r) => `${r.pct}%`, num: true },
-    { key: "shown", header: "見せる相手", cell: (r) => r.shown },
-  ];
-  const ownCols: Column<OwnGoalData>[] = [
-    { key: "title", header: "目標", cell: (r) => r.title },
-    { key: "now", header: "いま", cell: (r) => r.now, num: true },
-    { key: "unit", header: "単位", cell: (r) => r.unit },
-    {
-      key: "edit",
-      header: "操作",
-      cell: (r) => (
-        <Button variant="ghost" size="sm" aria-label={`${r.title} を直す`}>
-          直す
-        </Button>
-      ),
-    },
-  ];
-  const aiCols: Column<AiStaffShareData>[] = [
-    { key: "name", header: "AI社員", cell: (r) => r.name },
-    { key: "goal", header: "目標", cell: (r) => r.goal },
-    { key: "given", header: "配った", cell: (r) => r.given, num: true },
-    { key: "actual", header: "実績", cell: (r) => r.actual, num: true },
-  ];
+  const cols = p.summary.length >= 4 ? 4 : p.summary.length === 3 ? 3 : 2;
   return (
     <PageBody labelledBy={TITLE_ID}>
       <PageHeader
@@ -107,60 +114,36 @@ export function MyProgressView(p: MyProgressViewProps) {
             {p.stopped.text} <TextLink href={p.stopped.link.href}>{p.stopped.link.label}</TextLink>
           </Callout>
         ) : null}
-        <Section title="配られた分">
-          <Note>{p.lead}</Note>
-          <Table caption="上から配られた目標" columns={handedCols} rows={[...p.handed]} rowKey={(r) => r.id} />
-          <Grid cols={2}>
-            {p.handed.map((g) => (
-              <Card key={g.id} title={`${g.owner} · ${g.goal}`}>
-                <Meter
-                  label={`${g.actual} ／ ${g.target}`}
-                  value={Math.min(g.pct, 100)}
-                  text={`${g.pct}%`}
-                  {...(g.pct >= 100 ? { tone: "success" as const } : {})}
+        <Stack gap="sm">
+          <Card label="自分の数の要約">
+            <Grid cols={cols}>
+              {p.summary.map((s) => (
+                <Stat
+                  key={s.id}
+                  label={s.label}
+                  value={s.value}
+                  {...(s.note ? { note: s.note } : {})}
+                  {...(s.tone ? { tone: s.tone } : {})}
                 />
-                <KV items={g.facts} />
-                <Row>
-                  {g.links.map((l) => (
-                    <TextLink key={l.label} href={l.href}>
-                      {l.label}
-                    </TextLink>
-                  ))}
-                </Row>
-              </Card>
-            ))}
-          </Grid>
-        </Section>
-        <Section title="自主目標">
-          <Note>上と関係なく自分で決めた目標です。本人だけが直せます。</Note>
-          <Table caption="自主目標" columns={ownCols} rows={[...p.own]} rowKey={(r) => r.id} />
-        </Section>
-        <Section title="自分の AI社員">
-          {p.aiStaff.length > 0 ? (
-            <>
-              <Table caption="自分の AI社員に配った分" columns={aiCols} rows={[...p.aiStaff]} rowKey={(r) => r.id} />
-              <Row>
-                <Button variant="outlined">配り直す</Button>
-              </Row>
-            </>
-          ) : (
-            <Card tone="quiet" title="自分の AI社員はまだいません">
-              <Note>{p.aiStaffEmpty}</Note>
-            </Card>
-          )}
-        </Section>
-        <Section title="自分のタスク">
-          <List label="自分のタスク">
-            {p.tasks.map((t) => (
-              <Item
-                key={t.id}
-                lead={<Checkbox aria-label={`${t.title} を終わりにする`} defaultChecked={false} />}
-                title={<TextLink href="/tasks">{t.title}</TextLink>}
-                side={<Badge>{t.due}</Badge>}
-              />
-            ))}
-          </List>
-        </Section>
+              ))}
+            </Grid>
+          </Card>
+          <Note>{p.lead}</Note>
+        </Stack>
+        <TreeSplit
+          label="自分の目標の木"
+          nodes={p.nodes}
+          details={p.details}
+          selectedId={p.selectedId}
+          closedIds={p.closedIds}
+          dimOthers
+          tools={<Tools scope={p.scope} period={p.period} />}
+          rowMenu={p.rowMenu}
+          extra={(node) => {
+            const share = p.aiShares[node.id];
+            return share ? <AiShare share={share} /> : null;
+          }}
+        />
       </Stack>
     </PageBody>
   );
