@@ -122,15 +122,6 @@ export function Lanes({ label, log }: { label: string; log: readonly StepData[] 
   );
 }
 
-function DetailSection({ title, acts, children }: { title: string; acts?: ReactNode; children: ReactNode }) {
-  return (
-    <section className="k-v2task-dsec" aria-label={title}>
-      <Bar left={<h3 className="k-v2task-h">{title}</h3>} right={acts} />
-      {children}
-    </section>
-  );
-}
-
 /** 三画面の箱：左に一覧（頭は動かない）・中央に選んだ 1 件。広い幅は列ごとに別々にスクロールする（頁の根に PageBody fixed）。
  *  1023 以下は mview の側だけを出す（一覧 → 行を押すと中身 → 「一覧へ」で戻る）。mview が無ければ縦に積む */
 export function Panes({
