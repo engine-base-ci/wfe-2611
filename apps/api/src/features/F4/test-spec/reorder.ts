@@ -10,6 +10,8 @@ import { conflictDone, conflictVersion, forbidden, invalid, kindOf, notFound, un
 import { toSpecItem, type SpecItem } from "./shape.js";
 
 const REORDER_SQL = "select app.test_spec_reorder($1, $2::uuid[]) as v";
+/** 1 回に渡せる行の数（契約 spec_ids の maxItems・05_flow/screen_api.d/K-1945.py） */
+const MAX_IDS = 500;
 
 type Outcome = { ok: true; rows: SpecItem[] } | { error: "not_found" | "forbidden" | "done" | "mismatch" };
 
@@ -19,6 +21,7 @@ export function createReorderTestSpecs(appPool: pg.Pool): (a: HookArgs) => Promi
     const ids = a.input["spec_ids"];
     if (!Array.isArray(ids) || ids.length === 0)
       return invalid("spec_ids", "今の全部の確認項目の id を新しい順に渡してください");
+    if (ids.length > MAX_IDS) return invalid("spec_ids", `一度に並べ替えられるのは ${MAX_IDS} 個までです`);
     let v: Outcome | undefined;
     try {
       v = await withTenant(

@@ -97,8 +97,9 @@ describe("K-1945 確認項目を並べ替える（reorderTestSpecs）", () => {
     expect((await order(w.writer, t.id, { spec_ids: [c, b, a] })).status).toBe(200);
     const made = await h.call(w.writer, "POST", `/tickets/${t.id}/test-specs`, { body: { title: "後から足した行" } });
     expect(made.status, await made.clone().text()).toBe(201);
-    const n = ((await h.json(made)).data as Item).id;
-    expect(((await h.json(made.clone())).data as Item).position).toBe(4);
+    const madeItem = (await h.json(made)).data as Item;
+    const n = madeItem.id;
+    expect(madeItem.position).toBe(4);
     expect(idsOf(await list(w.writer, t.id))).toEqual([c, b, a, n]);
     expect((await h.call(w.writer, "DELETE", `/test_specs/${a}`)).status).toBe(200);
     expect((await list(w.writer, t.id)).map((x) => [x.id, x.position])).toEqual([
