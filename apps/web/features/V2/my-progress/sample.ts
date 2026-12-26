@@ -146,7 +146,7 @@ const MEMBER_DETAILS: Readonly<Record<string, NodeDetail>> = {
       { id: "t1", title: "京蟻 ガチャ演出の実装", done: false, note: "今日" },
       { id: "t2", title: "セイコー 提案書の図を直す", done: false, note: "9/17" },
     ],
-    acts: ASK_AI,
+    acts: [{ label: "直す" }, ...ASK_AI],
   },
   "sato-task-gacha": {
     facts: [

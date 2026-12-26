@@ -139,6 +139,7 @@ export function MyProgressView(p: MyProgressViewProps) {
           dimOthers
           tools={<Tools scope={p.scope} period={p.period} />}
           rowMenu={p.rowMenu}
+          addLabel="下に足す"
           extra={(node) => {
             const share = p.aiShares[node.id];
             return share ? <AiShare share={share} /> : null;
