@@ -2,24 +2,26 @@
 // タスク /tasks の見た目だけの部品（K-2001）。入力は props だけ（口を呼ばない）。仮の値は sample.ts・sample-day.ts。
 //   前の「今日」の画面はここにまとめた（申し送り・朝の計画・朝の候補・夕方の整理・承認待ちの群は一覧の中・day.tsx）。
 //   動かない段：見出し（タスクと補足の行）・道しるべ・知らせ・見え方の切り替え（リスト／カンバン／ガント）。その下だけが流れる（PageBody fixed・k-fixed）。
-//   リスト：三画面（左に一覧・中央に選んだ 1 件・列ごとに別々に流れる・1023 以下は一覧 → 行を押すと中身 →「一覧へ」）
+//   リスト：見え方のタブのすぐ下に、区画のタブ（今日のタスク・承認待ち・高本AIの候補 など。件数つき・同じ Tabs）。選んだ区画の表だけを出す。
+//     その下が三画面（左に一覧・右に選んだ 1 件・列ごとに別々に流れる・1023 以下は一覧 → 行を押すと中身 →「一覧へ」）
 //   カンバン：状態の一覧から列を描く（features/V2/kanban.tsx）／ガント：チケットのガントと同じ部品（features/F7/gantt の GanttChart）。
 //   767 以下はガントを出さず「リストかカンバンで見てください」の案内を出す（この画面にカレンダーは無い）
 import { useState } from "react";
 import { Plus } from "lucide-react";
 import { Button, Callout, Dialog, PageBody, PageHeader } from "@/components/k";
 import { Radio, RadioGroup, Select, Tabs } from "@/components/k";
-import { TextArea, TextField, TextLink } from "@/components/k";
+import { TextArea, TextField, TextLink, type TabItem } from "@/components/k";
 import { GanttChart, type GanttRow } from "@/features/F7/gantt/views";
 import { type GanttScale, type LegendStage } from "@/features/F7/gantt/views";
 import { Panes } from "@/features/V2/detail";
 import { Kanban, type KanbanCardData, type KanbanLaneData } from "@/features/V2/kanban";
 import { ListBand } from "@/features/V2/list-table";
 import { Bar, Note, Stack } from "@/features/V2/parts";
-import { DayEvening, DayHead, DayTop, type TaskDayParts } from "./day";
+import { TabsScroll } from "@/features/V2/tabs-scroll";
+import { DayAfter, DayHead, DayTop, type TaskDayParts } from "./day";
 import { TaskDetail } from "./detail";
 import { narrowGroups, taskBand, useTaskFilter } from "./filter";
-import { TaskGroups, type TaskDayData } from "./list";
+import { TaskGroupBody, type TaskDayData } from "./list";
 import { TITLE_ID, TasksNav, type TasksNavData } from "./nav";
 import { AiBox } from "./rows";
 import { type AiSayData, type TaskDetailData } from "./rows";
@@ -191,33 +193,59 @@ function GanttPanel({ g }: { g: TasksGanttData }) {
   );
 }
 
-/** リスト：左に一覧（頭に日付の切り替え・絞り込みと検索・申し送り）・右に選んだ 1 件。絞り込みはここで持つ */
+/** リスト：区画のタブ（見え方のタブと同じ部品）→ 選んだ区画の三画面（左に表・右に選んだ 1 件）。絞り込みはここで持つ（タブを替えても残る）。
+ *  最初に開くタブ：選んだ行の在る区画（承認待ちの行を開いた状態なら「承認待ち」）。無ければ先頭の区画 */
 function ListPanel({ p }: { p: TasksViewProps }) {
   const f = useTaskFilter();
   const all = withOpen(p.groups, p.openHref);
   const groups = narrowGroups(all, f.query, f.pick);
-  const count = (gs: readonly TaskGroupData[]): number => gs.reduce((n, g) => n + g.rows.length, 0);
+  const first = all.find((g) => g.rows.some((r) => r.selected)) ?? all[0];
+  const detail = p.detail ? (
+    <TaskDetail aiName={p.aiName} d={p.detail} />
+  ) : (
+    <Note>行を選ぶと、ここに中身が出ます。</Note>
+  );
+  const items: TabItem[] = groups.map((g, i) => ({
+    value: g.key,
+    label: `${g.title} ${g.count}`,
+    panel: (
+      <div className="k-fixed">
+        <Panes
+          label={g.title}
+          wide="half"
+          mview={p.mview}
+          back={p.backHref}
+          head={
+            <>
+              <DayHead aiName={p.aiName} day={p.day} parts={p.parts} {...(p.onDay ? { onDay: p.onDay } : {})} />
+              <div className="k-v2task-band">
+                <ListBand
+                  searchLabel="番号・題名で探す"
+                  band={taskBand(f, g.rows.length, all[i]?.rows.length ?? g.rows.length)}
+                  acts={g.link ? <TextLink href={g.link.href}>{g.link.label}</TextLink> : null}
+                />
+              </div>
+            </>
+          }
+          list={
+            <div className="k-v2task-tabbody">
+              {i === 0 ? <DayTop parts={p.parts} /> : null}
+              <TaskGroupBody group={g} narrowed={f.narrowed} />
+              {i === 0 ? <DayAfter parts={p.parts} /> : null}
+            </div>
+          }
+          detail={detail}
+        />
+      </div>
+    ),
+  }));
+  if (!first) return <Note>いまは 0 件です。</Note>;
   return (
-    <Panes
-      label="タスク"
-      wide="half"
-      mview={p.mview}
-      back={p.backHref}
-      head={
-        <>
-          <DayHead aiName={p.aiName} day={p.day} parts={p.parts} {...(p.onDay ? { onDay: p.onDay } : {})} />
-          <ListBand searchLabel="番号・題名・担当で探す" band={taskBand(f, count(groups), count(all))} />
-        </>
-      }
-      list={
-        <>
-          <DayTop parts={p.parts} />
-          <TaskGroups groups={groups} narrowed={f.narrowed} />
-          {p.parts.evening ? <DayEvening evening={p.parts.evening} /> : null}
-        </>
-      }
-      detail={p.detail ? <TaskDetail aiName={p.aiName} d={p.detail} /> : <Note>行を選ぶと、ここに中身が出ます。</Note>}
-    />
+    <div className="k-fixed k-v2task-secs" data-mview={p.mview}>
+      <TabsScroll>
+        <Tabs label="区画" defaultValue={first.key} items={items} />
+      </TabsScroll>
+    </div>
   );
 }
 

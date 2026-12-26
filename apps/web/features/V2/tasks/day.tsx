@@ -1,8 +1,8 @@
 "use client";
 // 一日の流れの部品（K-2001）。前の「今日」の画面に在った物を、タスクの一覧の中の置き場に移した。
-//   一覧の頭（動かない段）：日付の切り替え・朝の計画の確定と直す・自分のAIの申し送り（畳んだ 1 行）
-//   一覧の上（流れる）：夕方のまとめ・朝の見込みと使える時間・昨日の会話をまとめる
-//   一覧の下（流れる）：夕方の整理の予告
+//   一覧の頭（動かない段・低く保つ）：日付の切り替え・朝の計画の確定と直す・自分のAIの申し送り（畳んだ 1 行）
+//   先頭の区画の表の上（流れる）：夕方のまとめ・朝の見込みと使える時間
+//   先頭の区画の表の下（流れる・小さい 1 行ずつ）：昨日の会話をまとめる・夕方の整理の予告
 import { Bot } from "lucide-react";
 import { Button, Callout, TextLink } from "@/components/k";
 import { Bar, Card, Grid, Note, Stat, Text } from "@/features/V2/parts";
@@ -45,9 +45,10 @@ function LetterFold({ aiName, h }: { aiName: string; h: LetterData }) {
     <details className="k-v2task-letter">
       <summary>
         <Bot aria-hidden="true" size={16} />
-        <span>{`${aiName} · 申し送り · ${h.at}`}</span>
+        <span>{`${aiName} · 申し送り`}</span>
         {h.lead ? <strong>{h.lead}</strong> : null}
       </summary>
+      <Note>{h.at}</Note>
       <Text>
         {h.text}{" "}
         {h.links.map((l) => (
@@ -92,12 +93,12 @@ export function DayHead({
   );
 }
 
-/** 一覧の上（流れる）：夕方のまとめ・朝の見込みと使える時間・昨日の会話をまとめる */
+/** 先頭の区画の表の上（流れる）：夕方のまとめ・朝の見込みと使える時間 */
 export function DayTop({ parts }: { parts: TaskDayParts }) {
-  const { capacity, digest, summary } = parts;
-  if (!capacity && !digest && !summary) return null;
+  const { capacity, summary } = parts;
+  if (!capacity && !summary) return null;
   return (
-    <div className="k-v2d-pane-top">
+    <>
       {summary ? <Callout title="今日のまとめ">{summary}</Callout> : null}
       {capacity ? (
         <Card label="見込みと使える時間">
@@ -117,28 +118,36 @@ export function DayTop({ parts }: { parts: TaskDayParts }) {
           />
         </Card>
       ) : null}
-      {digest ? (
-        <Card tone="quiet" title="昨日の会話をまとめる" acts={<Button variant="outlined">まとめる</Button>}>
-          <Note>{digest}</Note>
-        </Card>
-      ) : null}
-    </div>
+    </>
   );
 }
 
-/** 一覧の下（流れる）：夕方の整理の予告 */
-export function DayEvening({ evening }: { evening: { at: string; text: string } }) {
+/** 表の下の小さい 1 行：何の事か（太字）と補足 → 右に押す物 */
+function AfterRow({ title, text, act }: { title: string; text: string; act: string }) {
   return (
-    <Card
-      tone="quiet"
-      title={`夕方 ${evening.at}`}
-      acts={
+    <Bar
+      left={
+        <Note>
+          <strong>{title}</strong> {text}
+        </Note>
+      }
+      right={
         <Button variant="ghost" size="sm">
-          今すぐ整理する
+          {act}
         </Button>
       }
-    >
-      <Note>{evening.text}</Note>
-    </Card>
+    />
+  );
+}
+
+/** 先頭の区画の表の下（流れる）：昨日の会話をまとめる・夕方の整理の予告。表の場所を取らないよう、小さい 1 行ずつ */
+export function DayAfter({ parts }: { parts: TaskDayParts }) {
+  const { digest, evening } = parts;
+  if (!digest && !evening) return null;
+  return (
+    <div className="k-v2task-after">
+      {digest ? <AfterRow title="昨日の会話をまとめる" text={digest} act="まとめる" /> : null}
+      {evening ? <AfterRow title={`夕方 ${evening.at}`} text={evening.text} act="今すぐ整理する" /> : null}
+    </div>
   );
 }

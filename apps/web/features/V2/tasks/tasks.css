@@ -13,51 +13,83 @@
   gap: var(--k-s-xs);
   align-items: center;
 }
-/* 群の見出しの行：左に題名と件数・右の端にその群の行き先 */
-.k-v2task-groups {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--k-s-lg);
+/* ---- リストの見え方：区画のタブ（見え方のタブのすぐ下の 2 段目・同じ Tabs）と、選んだ区画の三画面 ----
+   タブの並びは動かず、選んだ区画の三画面だけが高さいっぱいに広がる（中の左右の箱が別々に流れる）。
+   タブの並びの見た目と、タブの中身の箱の決まりは、下の k-v2task-views の決まりがそのまま効く（2 段目も同じ見た目） */
+.k-v2task-secs {
   min-width: 0;
 }
-.k-v2task-group {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--k-s-sm);
-  min-width: 0;
-}
-.k-v2task-ghead {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--k-s-xs) var(--k-s-md);
-  align-items: center;
-  justify-content: space-between;
-  min-width: 0;
-  padding: var(--k-s-sm) 0 var(--k-s-xs);
-  border-bottom: var(--k-c-section-title-border);
-  background: var(--k-surface);
-  font-size: var(--k-text-body-sm);
-  line-height: var(--k-lh-body-sm);
-}
-.k-v2task-gtitle {
-  display: inline-flex;
-  gap: var(--k-s-sm);
-  align-items: center;
-  margin: 0;
-  min-width: 0;
-  font-size: var(--k-c-section-title-text);
-  line-height: var(--k-c-section-title-lh);
-  font-weight: var(--k-c-section-title-fw);
-  color: var(--k-on-surface);
-}
-
-/* 三画面の中では、群の見出しが上に貼り付く */
-@media (min-width: 1024px) and (min-height: 480px) {
-  .k-fixed > .k-v2d-panes .k-v2task-ghead {
-    position: sticky;
-    top: 0;
-    z-index: 1;
+@media (min-width: 768px) and (min-height: 480px) {
+  .k-fixed.k-v2task-secs > .k-v2ts,
+  .k-fixed.k-v2task-secs > .k-v2ts > * {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 0;
+    min-height: 0;
+    min-width: 0;
   }
+}
+@media (min-width: 1024px) {
+  /* 左右の割り：一覧の側を広く取る（左 4：右 3）。右の詳細は左右の間を詰めて、押す物 3 つが 1 段に入る幅を残す */
+  .k-v2task-secs .k-v2d-panes[data-wide="half"] {
+    grid-template-columns: minmax(var(--k-c-calendar-tray-width), 4fr) minmax(0, 3fr);
+  }
+  .k-v2task-secs .k-v2d-pane[data-pane="detail"] > .k-v2d-pane-scroll {
+    padding-inline: var(--k-s-lg);
+  }
+}
+@media (max-width: 1023px) {
+  /* 行を押して中身を開いた所では、区画のタブを出さない（「一覧へ」で戻ると出る） */
+  .k-v2task-secs[data-mview="detail"] .k-tabs-list {
+    display: none;
+  }
+}
+/* 選んだ区画の中身：表の上の物（朝の見込み・夕方のまとめ）→ 表 → 表の下の小さい行 */
+.k-v2task-tabbody {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--k-s-sm);
+  min-width: 0;
+  padding-top: var(--k-s-sm);
+}
+/* 表の下の小さい行（昨日の会話をまとめる・夕方の整理の予告）：表の場所を取らない */
+.k-v2task-after {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--k-s-xs);
+  min-width: 0;
+  padding: var(--k-s-xs) var(--k-s-sm);
+  border-radius: var(--k-r-card);
+  background: var(--k-surface-variant);
+}
+.k-v2task-after strong {
+  color: var(--k-on-surface);
+  font-weight: var(--k-fw-label-md);
+}
+/* 探す欄・件数・絞り込みの札を 1 行に（共通の帯 ListBand の中身は同じ。並べ方と余白だけを詰める）。入らない幅は折り返す */
+.k-v2task-band {
+  min-width: 0;
+}
+.k-v2task-band .k-list-search {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--k-s-xs) var(--k-s-md);
+  padding: var(--k-s-xs) var(--k-s-sm);
+}
+.k-v2task-band .k-list-search-row {
+  flex: 0 1 auto;
+  gap: var(--k-s-sm);
+  min-width: 0;
+}
+.k-v2task-band .k-v2lt-q {
+  flex: 0 1 var(--k-c-create-pick-width);
+}
+.k-v2task-band .k-list-search-acts {
+  margin-left: 0;
+}
+.k-v2task-band .k-list-search-chips {
+  margin-left: auto;
 }
 
 /* ---- 動かない段と流れる箱（components/k/fixed.css の k-fixed に合わせる）----
@@ -186,22 +218,25 @@
   display: flex;
   flex-wrap: wrap;
   gap: var(--k-s-sm);
-  align-items: flex-end;
+  align-items: center;
   min-width: 0;
 }
+/* 日を選ぶ欄の名前は出さない（今日・明日の横に在り、何の欄かは並びで分かる。読み上げの名前は aria-labelledby で残る）。行を低く保つ */
+.k-v2task-day .k-datefield > .k-label {
+  display: none;
+}
 
-/* 申し送り（畳んだ形）：まず何をするかの 1 行。開くと全文 */
+/* 申し送り（畳んだ形）：名前と「まず何をするか」を 1 行に（入らない分は … で切る）。開くと全文 */
 .k-v2task-letter {
   min-width: 0;
-  padding: var(--k-s-sm) var(--k-s-md);
+  padding: var(--k-s-xs) var(--k-s-md);
   border-radius: var(--k-r-card);
   background: var(--k-ai-container);
   color: var(--k-on-surface);
 }
 .k-v2task-letter summary {
   display: flex;
-  flex-wrap: wrap;
-  gap: var(--k-s-xs) var(--k-s-sm);
+  gap: var(--k-s-sm);
   align-items: center;
   min-width: 0;
   cursor: pointer;
@@ -209,16 +244,38 @@
   line-height: var(--k-lh-body-sm);
   color: var(--k-on-surface-variant);
 }
+.k-v2task-letter summary > svg,
+.k-v2task-letter summary > span {
+  flex: none;
+}
 .k-v2task-letter summary strong {
-  flex-basis: 100%;
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
   color: var(--k-on-surface);
-  font-size: var(--k-text-body);
-  line-height: var(--k-lh-body);
   font-weight: var(--k-fw-label-md);
-  overflow-wrap: anywhere;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .k-v2task-letter[open] summary {
-  margin-bottom: var(--k-s-sm);
+  margin-bottom: var(--k-s-xs);
+}
+.k-v2task-letter[open] summary strong {
+  overflow: visible;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+/* スマホ幅：1 行に切ると読めないので、名前の下に折り返して全部出す */
+@media (max-width: 767px) {
+  .k-v2task-letter summary {
+    flex-wrap: wrap;
+  }
+  .k-v2task-letter summary strong {
+    flex-basis: 100%;
+    overflow: visible;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
 }
 
 /* ---- 選んだ 1 件の中身：送る文面の頭（宛先・件名）と、期限切れの字 ---- */
@@ -246,6 +303,18 @@
   min-width: 0;
   font-weight: var(--k-fw-label-md);
   overflow-wrap: anywhere;
+}
+/* つながる目標・見込みと実績：2 本の棒を 1 つの区画に横に並べる（狭ければ縦に積む）。名前と数が入らなければ数を下の行へ */
+.k-v2task-meters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(var(--k-c-create-pick-width), 1fr));
+  gap: var(--k-s-sm) var(--k-s-lg);
+  align-items: end;
+  min-width: 0;
+}
+.k-v2task-meters .k-v2-meter-row {
+  flex-wrap: wrap;
+  gap: 0 var(--k-s-sm);
 }
 .k-v2task-late {
   display: inline-flex;

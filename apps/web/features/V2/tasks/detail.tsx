@@ -1,8 +1,8 @@
 "use client";
 // 選んだ 1 件の中身（K-2001・D-072 の型）。枠は features/V2/detail.tsx の Detail（札・題名・何をする所かの 1 行・下の端に残る押す物）。
 //   承認の中身：種類・宛先・期限・作った人・経路 → 本文全部 → 自分のAIの確認メモ → この件の動き（誰が何をしたか）。押す物（承認して送る／直してから送る／AI社員に戻す）は下の端
-//   タスクの中身：次の一手 → 状態・担当・期限 → つながる目標と進み → 見込みと実績 → 子タスク → この件の動き。押す物（終わりにする／引き継いでもらう／明日へ）は下の端。
-//   押す物は 3 つまで（右の箱は幅 1280 で約 430。4 つ並べると 2 段になり、帯が中身に掛かる）
+//   タスクの中身：次の一手 → 状態・担当・期限 → つながる目標と進み・見込みと実績（1 つの区画に横並び）→ 子タスク → この件の動き。押す物（終わりにする／引き継いでもらう／明日へ）は下の端。
+//   押す物は 3 つまで（右の箱は一覧より狭い。4 つ並べると 2 段になり、帯が中身に掛かる）
 import { Flame } from "lucide-react";
 import { Avatar, Badge, ColorTag, Prose } from "@/components/k";
 import { Detail, DetailSection, Facts, Lanes, Paper } from "@/features/V2/detail";
@@ -33,6 +33,12 @@ function FactValue({ f }: { f: TaskFactData }) {
   return f.v;
 }
 
+/** 目標と時間の区画の題（2 つを 1 つの区画に横に並べる。片方だけの時はその名前） */
+function meterTitle(d: TaskDetailData): string {
+  if (d.goal && d.time) return "つながる目標・見込みと実績";
+  return d.goal ? "つながる目標" : "見込みと実績";
+}
+
 /** 選んだ 1 件：何の件か（番号・札・題名）→ 何をする所か → 中身（区切りごとの小さい見出し）→ この件の動き。押す物は下の端に残る */
 export function TaskDetail({ aiName, d }: { aiName: string; d: TaskDetailData }) {
   const tags: readonly TagData[] = d.number ? [{ label: d.number, tone: "neutral" }, ...d.tags] : d.tags;
@@ -41,15 +47,13 @@ export function TaskDetail({ aiName, d }: { aiName: string; d: TaskDetailData })
       <DetailSection title={d.factsTitle ?? "この件について"}>
         <Facts items={d.facts.map((f) => ({ k: f.k, v: <FactValue f={f} /> }))} />
       </DetailSection>
-      {d.goal ? (
-        <DetailSection title="つながる目標">
-          <Meter label={d.goal.title} value={d.goal.value} max={d.goal.max} text={d.goal.text} />
-          {d.goal.note ? <Note>{d.goal.note}</Note> : null}
-        </DetailSection>
-      ) : null}
-      {d.time ? (
-        <DetailSection title="見込みと実績">
-          <Meter label="かかった時間" value={d.time.value} max={d.time.max} text={d.time.text} />
+      {d.goal || d.time ? (
+        <DetailSection title={meterTitle(d)}>
+          <div className="k-v2task-meters">
+            {d.goal ? <Meter label={d.goal.title} value={d.goal.value} max={d.goal.max} text={d.goal.text} /> : null}
+            {d.time ? <Meter label="かかった時間" value={d.time.value} max={d.time.max} text={d.time.text} /> : null}
+          </div>
+          {d.goal?.note ? <Note>{d.goal.note}</Note> : null}
         </DetailSection>
       ) : null}
       {d.body ? (

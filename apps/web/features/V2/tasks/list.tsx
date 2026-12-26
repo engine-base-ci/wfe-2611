@@ -1,11 +1,11 @@
 "use client";
 // タスクの一覧（K-2001）：チケットの一覧と同じ出し方（表・親子の木・状態は色のタグ・期限切れは赤と炎・選んだ行の面）。
-//   表は下絵の共通の表（features/V2/list-table.tsx の ListTable）。ここはタスクの列（升の中身）・親子の木の題名・群の見出し（右端の行き先）だけ。
-//   群ごとに出す列を変えられる（自分の分は担当を出さない・AI社員の分は担当を出す）。日付の切り替え（今日・明日・日を選ぶ）もここ。
+//   表は下絵の共通の表（features/V2/list-table.tsx の ListTable）。ここはタスクの列（升の中身）・親子の木の題名・区画 1 つの中身だけ。
+//   区画ごとに出す列を変えられる（自分の分は担当を出さない・AI社員の分は担当を出す）。日付の切り替え（今日・明日・日を選ぶ）もここ。
 //   チケットの一覧と違う所：左の一覧は幅が狭いので、題名は切らずに折り返し、子の進み・札・補足は題名の下の行に出す（右の列が切れないように）。
 //   詰まっている・引き継げる仕事・行き先のないタスク・担当者の見え方も同じ表（others.tsx）。絞り込みと検索は共通の帯（ListBand）＋ filter.tsx
 import { ChevronRight, Flame } from "lucide-react";
-import { Avatar, Badge, Button, ColorTag, DateField, TextLink } from "@/components/k";
+import { Avatar, Badge, Button, ColorTag, DateField } from "@/components/k";
 import { addDays } from "@/features/F4/due/dates";
 import { ListTable, type ListColumn } from "@/features/V2/list-table";
 import { Note } from "@/features/V2/parts";
@@ -165,29 +165,11 @@ export function TaskTable({
   );
 }
 
-/** まとまりごとの表（承認待ち・今日のタスク・AI社員が進めている・完了 など）。見出しの行の右端に、その群の行き先。
- *  narrowed＝絞り込んでいる間（行の無い群の字が変わる） */
-export function TaskGroups({ groups, narrowed = false }: { groups: readonly TaskGroupData[]; narrowed?: boolean }) {
-  return (
-    <div className="k-v2task-groups">
-      {groups.map((g) => (
-        <section key={g.key} className="k-v2task-group" aria-label={g.title}>
-          <div className="k-v2task-ghead">
-            <h2 className="k-v2task-gtitle">
-              {g.title}
-              <Badge>{g.count}</Badge>
-            </h2>
-            {g.link ? <TextLink href={g.link.href}>{g.link.label}</TextLink> : null}
-          </div>
-          {g.rows.length > 0 ? (
-            <TaskTable label={g.title} rows={g.rows} {...(g.cols ? { cols: g.cols } : {})} />
-          ) : (
-            <Note>{narrowed ? "条件に合うタスクはありません。" : "いまは 0 件です。"}</Note>
-          )}
-        </section>
-      ))}
-    </div>
-  );
+/** 区画 1 つの中身（承認待ち・今日のタスク・AI社員が進めている・完了 など）。区画の名前と件数は上のタブに出す（views.tsx）。
+ *  narrowed＝絞り込んでいる間（行の無い時の字が変わる） */
+export function TaskGroupBody({ group, narrowed = false }: { group: TaskGroupData; narrowed?: boolean }) {
+  if (group.rows.length === 0) return <Note>{narrowed ? "条件に合うタスクはありません。" : "いまは 0 件です。"}</Note>;
+  return <TaskTable label={group.title} rows={group.rows} {...(group.cols ? { cols: group.cols } : {})} />;
 }
 
 /** いつの分を出すか（value・today は YYYY-MM-DD）。open＝日を選ぶカレンダーを開いた形（下絵） */

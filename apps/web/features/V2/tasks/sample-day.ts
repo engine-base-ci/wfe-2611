@@ -126,7 +126,7 @@ export const TASKS: TasksViewProps = {
     digest: "溜まっている分：2 日分・会話 7（記憶に使わない会話は読みません）",
     evening: { at: "18:00", text: "高本AIが残りの振り分け案（消す／明日へ／引き継いでもらう）を出します。" },
   },
-  groups: [G_WAIT, G_TODAY, G_AI, G_DONE],
+  groups: [G_TODAY, G_WAIT, G_AI, G_DONE],
   detail: DETAIL_TASK,
   board: BOARD,
   gantt: GANTT,
@@ -138,12 +138,12 @@ export const TASKS_GANTT: TasksViewProps = { ...TASKS, view: "gantt" };
 
 const unpick = (g: TaskGroupData): TaskGroupData => ({ ...g, rows: g.rows.map((r) => ({ ...r, selected: false })) });
 
-/** 承認待ちの行を開いた所（右に承認の中身） */
+/** 承認待ちの行を開いた所（区画のタブは「承認待ち」が開く・右に承認の中身） */
 export const TASKS_APPROVAL: TasksViewProps = {
   ...TASKS,
   groups: [
-    { ...G_WAIT, rows: APPROVAL_ROWS.map((r) => (r.id === "w1" ? { ...r, selected: true } : r)) },
     unpick(G_TODAY),
+    { ...G_WAIT, rows: APPROVAL_ROWS.map((r) => (r.id === "w1" ? { ...r, selected: true } : r)) },
     G_AI,
     G_DONE,
   ],
@@ -224,7 +224,7 @@ export const TASKS_MORNING: TasksViewProps = {
       act: "SOICO も今日に入れる",
     },
   },
-  groups: [G_WAIT, { key: "cand", title: "高本AIの候補", count: 5, rows: CANDIDATES }],
+  groups: [{ key: "cand", title: "高本AIの候補", count: 5, rows: CANDIDATES }, G_WAIT],
   detail: {
     ...DETAIL_TASK,
     tags: [
@@ -284,7 +284,7 @@ export const TASKS_EVENING_DETAIL: TasksViewProps = { ...TASKS_EVENING, mview: "
 // ---- 終わりにした直後・AI が止まっている・小窓 ----
 export const TASKS_FINISHED: TasksViewProps = {
   ...TASKS,
-  groups: [G_WAIT, ...GROUPS_FINISHED],
+  groups: [...GROUPS_FINISHED.slice(0, 1), G_WAIT, ...GROUPS_FINISHED.slice(1)],
   detail: {
     ...DETAIL_TASK,
     tags: [
@@ -320,7 +320,7 @@ export const TASKS_FINISHED: TasksViewProps = {
 
 export const TASKS_STOPPED: TasksViewProps = {
   ...TASKS,
-  groups: [G_WAIT, G_TODAY, G_AI_STOPPED, G_DONE],
+  groups: [G_TODAY, G_WAIT, G_AI_STOPPED, G_DONE],
   stopped: {
     text: "人が見る・押す物はそのままです。AI が拾う・配る・一次確認する部分だけが止まっています。",
     link: { label: "止まっているものを直す", href: REPAIR_HREF },
