@@ -1,5 +1,5 @@
 // タスク /tasks の仮の値（K-2001）。顧客は ENGINE BASE・見ている人は 高本 聖斗（営業）・今日は 9月9日（水）。
-//   今日 /today も同じ行を使う（数のつじつま：今日やる分 3 件＝30分＋45分＋20分＝1h35・受注は 高本 3/7・営業 4/10）
+//   今日 /today も同じ行を使う（数のつじつま：今日のタスク 3 件＝30分＋45分＋20分＝1h35・受注は 高本 3/7・営業 4/10）
 import type {
   ActData,
   BlockedRowData,
@@ -21,7 +21,7 @@ import type {
 export const AI_NAME = "高本AI";
 export const REPAIR_HREF = "/automations/hnavi-check/repair";
 
-/** 今日やる分（親 2 件とその子・分けていない 1 件） */
+/** 今日のタスク（親 2 件とその子・分けていない 1 件） */
 export const TODAY_ROWS: readonly TaskRowData[] = [
   {
     id: "t1",
@@ -59,7 +59,7 @@ export const TODAY_ROWS: readonly TaskRowData[] = [
 export const AI_ROWS: readonly TaskRowData[] = [
   {
     id: "a1",
-    title: "発注ナビ 新着の確認（今日ぶん）",
+    title: "発注ナビ 新着の確認（今日分）",
     level: "single",
     owner: "AI営業社員",
     tag: { label: "実行中", tone: "progress" },
@@ -86,18 +86,18 @@ export const G_AI: TaskGroupData = {
 };
 
 export const GROUPS: readonly TaskGroupData[] = [
-  { key: "today", title: "今日やる分", count: 3, rows: TODAY_ROWS },
+  { key: "today", title: "今日のタスク", count: 3, rows: TODAY_ROWS },
   G_AI,
-  { key: "done", title: "終わった", count: 1, rows: DONE_ROWS },
+  { key: "done", title: "完了", count: 1, rows: DONE_ROWS },
 ];
 
 /** 1 件目を終わりにした直後（今日の分が全部終わった形） */
 const GROUPS_FINISHED: readonly TaskGroupData[] = [
-  { key: "today", title: "今日やる分", count: 0, rows: [] },
+  { key: "today", title: "今日のタスク", count: 0, rows: [] },
   G_AI,
   {
     key: "done",
-    title: "終わった",
+    title: "完了",
     count: 4,
     rows: [
       { id: "t1", title: "セイコー様へ提案の一次返信を取りに行く", level: "single", done: true, time: "実 12分" },
@@ -109,13 +109,13 @@ const GROUPS_FINISHED: readonly TaskGroupData[] = [
 ];
 
 const GROUPS_STOPPED: readonly TaskGroupData[] = [
-  { key: "today", title: "今日やる分", count: 3, rows: TODAY_ROWS },
+  { key: "today", title: "今日のタスク", count: 3, rows: TODAY_ROWS },
   {
     ...G_AI,
     rows: AI_ROWS.map((r) => ({ ...r, tag: { label: "止まっている", tone: "danger" as const } })),
     link: { label: "止まっているものを直す", href: REPAIR_HREF },
   },
-  { key: "done", title: "終わった", count: 1, rows: DONE_ROWS },
+  { key: "done", title: "完了", count: 1, rows: DONE_ROWS },
 ];
 
 const TASK_ACTS: readonly ActData[] = [
@@ -143,7 +143,7 @@ export const DETAIL_TASK: TaskDetailData = {
   },
   facts: [
     { k: "次の一手", v: "山田様に電話（11:00 の商談前）。出なければ追いメールの承認へ" },
-    { k: "状態", v: "作業中（今日やる分）" },
+    { k: "状態", v: "作業中（今日のタスク）" },
     { k: "つながる目標", v: "あなたの受注 7件（いま 3件・残り 4件）。終えると案件の段階「提案」が動く" },
     { k: "担当", v: "高本" },
     { k: "見込み・実時間", v: "30分（実 12分）" },
@@ -346,7 +346,7 @@ export const TASKS: TasksViewProps = {
       { label: "会議", value: "2h00" },
     ],
     days: DAYS,
-    note: "タスクは見込み時間の分だけ置きます。動かすと、今日やる分かどうかが変わります。会議は予定として出ます（カレンダーの連携は後の版）。",
+    note: "タスクは見込み時間の分だけ置きます。動かすと、今日のタスクかどうかが変わります。会議は予定として出ます（カレンダーの連携は後の版）。",
   },
   gantt: {
     days: [
@@ -368,7 +368,7 @@ export const TASKS_FINISHED: TasksViewProps = {
   groups: GROUPS_FINISHED,
   detail: {
     ...DETAIL_TASK,
-    kicker: "タスク · 終わった",
+    kicker: "タスク · 完了",
     acts: [{ label: "取り消す", variant: "ghost" }],
     now: "終わりにした（実 12分）",
   },
@@ -423,7 +423,7 @@ const HANDOVER: TaskHandoverData = {
     { value: "ai-keiri", label: "AI経理社員", load: "なし", free: "今すぐ", how: "そのまま渡る" },
   ],
   word: "押印欄を足して送るところまでお願いします。",
-  note: "引き継いでもらうと、田中さんに合意待ちが届きます。受けたらタスクは田中さんの今日やる分に並び、終えた時の実績はあなたの受注 7件に積まれます。",
+  note: "引き継いでもらうと、田中さんに合意待ちが届きます。受けたらタスクは田中さんの今日のタスクに並び、終えた時の実績はあなたの受注 7件に積まれます。",
 };
 
 export const TASKS_ADD: TasksViewProps = { ...TASKS, add: ADD };
@@ -511,7 +511,7 @@ export const TASKS_POOL: TasksQueueViewProps = {
     },
     {
       id: "p3",
-      title: "発注ナビ 新着の確認（今日ぶん）",
+      title: "発注ナビ 新着の確認（今日分）",
       level: "single",
       note: "新規リード 60件／月",
       owner: "AI営業社員",
@@ -590,7 +590,7 @@ const MEMBER_ROWS: readonly MemberTaskData[] = [
     due: "9/17",
     estimate: "1h",
   },
-  { id: "m3", title: "京蟻 β の不具合 2 件", nextMove: "終わった", due: "済み", estimate: "2h", done: true },
+  { id: "m3", title: "京蟻 β の不具合 2 件", nextMove: "完了", due: "済み", estimate: "2h", done: true },
 ];
 
 export const TASKS_MEMBER: TasksMemberViewProps = {

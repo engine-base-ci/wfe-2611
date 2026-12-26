@@ -1,5 +1,5 @@
 // 今日 /today の仮の値（K-2001）。顧客は ENGINE BASE・見ている人は 高本 聖斗（営業）・今日は 9月9日（水）。
-//   タスクの行はタスクの画面の仮の値をそのまま使う（数のつじつま：今日やる分 3 件・見込み 1h35・会議 2h00・使える 4h00）
+//   タスクの行はタスクの画面の仮の値をそのまま使う（数のつじつま：今日のタスク 3 件・見込み 1h35・会議 2h00・使える 4h00）
 import { AI_NAME, DETAIL_TASK, DONE_ROWS, G_AI, REPAIR_HREF, TODAY_ROWS } from "@/features/V2/tasks/sample";
 import type { ActData, TaskDetailData, TaskRowData } from "@/features/V2/tasks/views";
 import type {
@@ -14,11 +14,11 @@ const DATE = "9月9日（水）";
 
 const HANDOVER: HandoverNoteData = {
   at: "9/9（水）7:30",
-  text: "おはようございます。夜のうちに AI社員 3 体が動きました。まずセイコー様です。山田様への追いメールが承認待ちで、先方の検討期限が明後日なので、今日中に押してもらえると間に合います。京蟻の請求書は税込の表示になっていなかったので、私が差し戻して直させました。今は問題ありません。今週の成約はあと 1 件で目標です。今日やる分は 3 件・見込み 1 時間 35 分。会議が 2 時間あるので、13 時から 15 時が空きます。",
+  text: "おはようございます。夜のうちに AI社員 3 体が動きました。まずセイコー様です。山田様への追いメールが承認待ちで、先方の検討期限が明後日なので、今日中に押してもらえると間に合います。京蟻の請求書は税込の表示になっていなかったので、私が差し戻して直させました。今は問題ありません。今週の成約はあと 1 件で目標です。今日のタスクは 3 件・見込み 1 時間 35 分。会議が 2 時間あるので、13 時から 15 時が空きます。",
   links: [{ label: "AI社員の動きを見る", href: "/ai" }],
 };
 
-/** 押してほしいもの（承認待ち 3 件）。1 件目を右に開いている */
+/** 承認待ち（3 件）。1 件目を右に開いている */
 const APPROVAL_ROWS: readonly TaskRowData[] = [
   {
     id: "w1",
@@ -89,14 +89,14 @@ export const TODAY: TodayViewProps = {
   groups: [
     {
       key: "wait",
-      title: "押してほしいもの",
+      title: "承認待ち",
       count: 3,
       rows: APPROVAL_ROWS,
       link: { label: "承認待ちへ", href: "/approvals" },
     },
-    { key: "today", title: "今日やる分", count: 3, rows: TODAY_ROWS.map((r) => ({ ...r, selected: false })) },
+    { key: "today", title: "今日のタスク", count: 3, rows: TODAY_ROWS.map((r) => ({ ...r, selected: false })) },
     G_AI,
-    { key: "done", title: "終わった", count: 1, rows: DONE_ROWS },
+    { key: "done", title: "完了", count: 1, rows: DONE_ROWS },
   ],
   detail: DETAIL_APPROVAL,
   evening: { at: "18:00", text: "高本AIが残りの振り分け案（消す／明日へ／引き継いでもらう）を出します。" },
@@ -116,7 +116,7 @@ const CANDIDATES: readonly TaskRowData[] = [
   },
 ];
 
-/** 朝：候補から今日やる分を決める */
+/** 朝：候補から今日のタスクを決める */
 export const TODAY_MORNING: TodayViewProps = {
   date: DATE,
   aiName: AI_NAME,

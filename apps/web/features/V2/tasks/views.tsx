@@ -167,7 +167,7 @@ export function TaskRows({ label, rows }: { label: string; rows: readonly TaskRo
   );
 }
 
-/** まとまりごとの行（今日やる分・AI社員が進めている・終わった など） */
+/** まとまりごとの行（今日のタスク・AI社員が進めている・終わった など） */
 export function TaskGroups({ groups }: { groups: readonly TaskGroupData[] }) {
   return (
     <Stack gap="lg">

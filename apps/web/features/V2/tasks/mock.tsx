@@ -11,7 +11,7 @@ export const SCREEN: V2Screen = {
   frame: "work",
   crumbs: [{ label: "タスク" }],
   states: [
-    { key: "default", label: "リスト（今日やる分・1 件を開いている）", render: () => <TasksView {...TASKS} /> },
+    { key: "default", label: "リスト（今日のタスク・1 件を開いている）", render: () => <TasksView {...TASKS} /> },
     { key: "board", label: "カンバン", render: () => <TasksView {...TASKS} view="board" /> },
     { key: "calendar", label: "カレンダー", render: () => <TasksView {...TASKS} view="calendar" /> },
     { key: "gantt", label: "ガント", render: () => <TasksView {...TASKS} view="gantt" /> },

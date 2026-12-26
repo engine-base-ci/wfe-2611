@@ -12,7 +12,7 @@ export const SCREEN: V2Screen = {
   crumbs: [{ label: "今日" }],
   states: [
     { key: "default", label: "いつもの形（今日を確定した後の日中）", render: () => <TodayView {...TODAY} /> },
-    { key: "morning", label: "朝：候補から今日やる分を決める", render: () => <TodayView {...TODAY_MORNING} /> },
+    { key: "morning", label: "朝：候補から今日のタスクを決める", render: () => <TodayView {...TODAY_MORNING} /> },
     { key: "evening", label: "夕方：残りを整理する", render: () => <TodayView {...TODAY_EVENING} /> },
     { key: "digest", label: "昨日の会話をまとめた", render: () => <TodayDigestView {...TODAY_DIGEST} /> },
     { key: "member", label: "担当者の見え方（配られた分だけ）", render: () => <TodayMemberView {...TODAY_MEMBER} /> },
