@@ -1,11 +1,11 @@
-// K-825「記録の画面（/audit）を口 listAuditEvents につなぐ：開いた直後・ことばで探す・札で絞る・消した（戻すは押せない形）・見つからない・読めない・マネージャーの分だけ」の画面の試験（実 Chrome・実装より先に積む）。
+// K-825「記録の画面（/audit）を口 listAuditEvents につなぐ：開いた直後・ことばで探す・札で絞る・消した（戻すは K-1943 で押せる）・見つからない・読めない・マネージャーの分だけ」の画面の試験（実 Chrome・実装より先に積む）。
 //   正のモック：/dev/mock/f10 の lg-list・lg-search・lg-filter・lg-deleted・lg-empty・lg-failed・lg-manager（本番と同じ部品 features/F10/ws/log.tsx・代表 OK 2026-11-22）。
 //   ログイン・外枠・役は本物。listAuditEvents（K-823・K-850）だけを網の手前で差し替える（f10-ops-kit.ts）。書き出しは作らない（D-154.4）・自分の記録の入口は作らない（D-154.2）。
 //   テストはチケットを作る人が書き、実装する人は変えない（D-128.125）
 import { expect, test, type Page } from "@playwright/test";
 import { signupViaApi, viewerViaApi } from "../_lib/api";
 import { ID, MOCK_BASE, WS_NAME, openAt, overflowX } from "./f10-kit";
-import { DELETED, ENTRIES, LOG_PAIRS, MORE, auditBody, entry, err, jst, mockOps } from "./f10-ops-kit";
+import { DELETED, ENTRIES, LOG_PAIRS, MORE, auditBody, entry, err, jst, mockOps, ok } from "./f10-ops-kit";
 import { MATCH_WIDTHS, matchMock } from "./stage2-match";
 import { expectArrived } from "../_lib/arrive";
 
@@ -122,18 +122,24 @@ test("K825-UI-006 札は 6 つ（権限が変わった・外に出した・新�
   await expect(page.getByText("ダウンロード", { exact: false })).toHaveCount(0);
 });
 
-test("K825-UI-007 「消した」の行：札 deleted で読む・各行に「戻す」があるが押せない形（aria-disabled・title「まだ使えません」・押しても口を呼ばない）", async ({
+test("K825-UI-007 「消した」の行：札 deleted で読む・各行に「戻す」があり押せる（K-1943）。押すと restoreTicket をその行のチケットの id で 1 回・行に「戻しました」（role=status）・記録を読み直す。断られた（409 E-DEL-042）ら行に口の文（role=alert）", async ({
   page,
 }) => {
   const mk = await mockOps(page, { entries: DELETED });
+  mk.queue("ticketRestore", ok({ id: ID.EG, restored_count: 1 }, 201), err(409, "E-DEL-042"));
   await openAt(page, owner.token, "/audit?kind=deleted");
   const back = page.getByRole("button", { name: "戻す", exact: true });
   await expect(back).toHaveCount(2);
-  await expect(back.first()).toHaveAttribute("aria-disabled", "true");
-  await expect(back.first()).toHaveAttribute("title", "まだ使えません");
-  await back.first().click({ force: true });
-  await expect.poll(() => mk.calls.map((c) => c.op)).toEqual(["audit"]);
+  await expect(back.first()).not.toHaveAttribute("aria-disabled", "true");
   await expect(rows(page).first()).toContainText("鈴木 一郎 が チケット EG-120 を消した");
+  await back.first().click();
+  await expect.poll(() => mk.count("ticketRestore")).toBe(1);
+  await expect.poll(() => mk.last("ticketRestore")?.id).toBe(ID.EG);
+  await expect(rows(page).first().getByRole("status")).toHaveText("戻しました");
+  await expect.poll(() => mk.count("audit")).toBe(2);
+  await back.nth(1).click();
+  await expect.poll(() => mk.count("ticketRestore")).toBe(2);
+  await expect(rows(page).nth(1).getByRole("alert")).toContainText("30 日を過ぎている");
 });
 
 test("K825-UI-008 ことばで探す：Enter で q を（前後の空白を削って）送る・URL に q・「N 件見つかりました」。欄を空にして Enter で絞りなしに戻る。欄は 100 字まで", async ({

@@ -1,7 +1,7 @@
 "use client";
 // ワークスペースの管理 › 記録（キャンバス WsLog）。記録は追記だけ（消せない・直せない）。値を受け取って描くだけ（口は呼ばない）。
 //   書き出し（持ち出し）は作らない（D-154.4）。記録を開けるのは管理者と、自分のグループの分を見るマネージャーだけ（D-154.2・.11）。
-//   「運営がしたこと」「消した」の行の「戻す」は後のフェーズなので、出すが押せない形（D-145.9）。キャンバスに無い状態の字は仮
+//   「消した」の行の「戻す」は、消したチケットなら押せる（K-1943・口 restoreTicket）。相手の無い行と下絵は押せない形。キャンバスに無い状態の字は仮
 //   本番の画面（K-825）は任意の props（onTab・onSearch・searchLabel・filterNote・more・onRetry・emptyHint・stale・content）を渡す。渡さない呼び方（下絵）は今の見た目のまま
 //   ことばの欄は打ちながら絞る（K-1399・部品 useLiveQuery）。新しい答えを待つ間（stale）は前の記録・0 件の文・件数の字を出したまま薄くする（D-128.216）
 import type { ReactNode } from "react";
@@ -42,8 +42,17 @@ export interface LogEntry {
   reason?: string;
   device?: string;
   stepUp?: boolean;
-  /** 消したものの行（戻すは押せない形） */
+  /** 消したものの行（「戻す」を出す） */
   deleted?: boolean;
+  /** 戻せる相手（消したチケットの id）。無い行の「戻す」は押せない形（K-1943） */
+  restoreId?: string;
+}
+
+/** 「戻す」の結果を行に出す字（id はその行） */
+export interface RestoreNote {
+  id: string;
+  text: string;
+  ok: boolean;
 }
 
 export interface LogPageProps {
@@ -73,6 +82,11 @@ export interface LogPageProps {
   onRetry?: () => void;
   /** 見つからないときの下の字（無ければ「ことばを変えるか…」） */
   emptyHint?: string;
+  /** 消した行の「戻す」を押したとき（K-1943）。無ければ押せない形（下絵） */
+  onRestore?: (e: LogEntry) => void;
+  /** 戻す答えを待っている行の id（その間はどの「戻す」も押せない） */
+  restoring?: string | null;
+  restoreNote?: RestoreNote | null;
   /** 渡したら見出しの帯と道具の下はこれだけ（読み込み中の棒。並び・空・失敗・続き・知らせは出さない・K-1405） */
   content?: ReactNode;
 }
@@ -106,7 +120,14 @@ function SearchBox({ query, onSearch }: { query: string; onSearch?: (q: string) 
 const staleMark = (stale: boolean) =>
   stale ? ({ "data-stale": "", "aria-busy": true } as const) : ({} as Record<string, never>);
 
-function Entry({ e }: { e: LogEntry }) {
+interface RestoreProps {
+  onRestore?: ((e: LogEntry) => void) | undefined;
+  restoring?: string | null | undefined;
+  note?: RestoreNote | null | undefined;
+}
+
+function Entry({ e, onRestore, restoring, note }: { e: LogEntry } & RestoreProps) {
+  const mine = note && note.id === e.id ? note : null;
   const sub = [e.reason ? `理由：${e.reason}` : null, e.device ?? null, e.stepUp ? "本人確認を取り直した" : null]
     .filter(Boolean)
     .join(" ・ ");
@@ -128,11 +149,22 @@ function Entry({ e }: { e: LogEntry }) {
           が {e.text}
         </p>
         {sub ? <p className="k-inv-sub">{sub}</p> : null}
+        {mine ? (
+          <p className={mine.ok ? "k-inv-sub" : "k-inv-sub k-err"} role={mine.ok ? "status" : "alert"}>
+            {mine.text}
+          </p>
+        ) : null}
       </div>
       {e.deleted ? (
-        <Button variant="outlined" size="sm" {...inert}>
-          戻す
-        </Button>
+        onRestore && e.restoreId ? (
+          <Button variant="outlined" size="sm" disabled={restoring != null} onClick={() => onRestore(e)}>
+            戻す
+          </Button>
+        ) : (
+          <Button variant="outlined" size="sm" {...inert}>
+            戻す
+          </Button>
+        )
       ) : null}
     </li>
   );
@@ -154,6 +186,9 @@ export function LogPage({
   emptyHint,
   stale = false,
   content,
+  onRestore,
+  restoring,
+  restoreNote,
 }: LogPageProps) {
   const searching = query !== "" || tab !== null || filterNote !== undefined;
   // 待つ間は前の答えの件数の字（渡った searchLabel）だけ出す。今の字から新しい数に見える字を作らない
@@ -222,7 +257,7 @@ export function LogPage({
           ) : null}
           <ul className="k-f10w-entries" {...staleMark(stale)}>
             {entries.map((e) => (
-              <Entry key={e.id} e={e} />
+              <Entry key={e.id} e={e} onRestore={onRestore} restoring={restoring} note={restoreNote} />
             ))}
           </ul>
           {more ? (
