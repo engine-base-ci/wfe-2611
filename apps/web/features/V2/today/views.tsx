@@ -1,22 +1,24 @@
 "use client";
 // 今日 /today の見た目だけの部品（K-2001）。入力は props だけ（口を呼ばない）。仮の値は sample.ts。
 //   タスクの行・1 件の中身・自分のAIの箱は、タスクの画面の部品をそのまま使う（features/V2/tasks/views.tsx）
-import { Sunrise } from "lucide-react";
+import { Bot, Sunrise } from "lucide-react";
 import { Badge, Button, Callout, Empty, PageBody } from "@/components/k";
-import { PageHeader, Row, Section, Table, TextLink } from "@/components/k";
+import { PageHeader, Section, Table, TextLink } from "@/components/k";
 import { type Column } from "@/components/k";
 import { Bar, Card, Grid, Item, List, Note, Split, Stack, Stat, Text } from "@/features/V2/parts";
-import { Acts, AiBox, TaskDetail, TaskGroups } from "@/features/V2/tasks/views";
-import { TaskRows, type ActData } from "@/features/V2/tasks/views";
-import { type TaskDetailData } from "@/features/V2/tasks/views";
-import { type TaskGroupData } from "@/features/V2/tasks/views";
-import { type TaskRowData } from "@/features/V2/tasks/views";
+import { Acts, AiBox, Panes, TaskDetail } from "@/features/V2/tasks/rows";
+import { TaskGroups, TaskRows } from "@/features/V2/tasks/rows";
+import { type ActData, type TaskDetailData } from "@/features/V2/tasks/rows";
+import { type TaskGroupData, type TaskRowData } from "@/features/V2/tasks/rows";
+import "./today.css";
 
 const TITLE_ID = "today-title";
 
 /** 自分のAIからの申し送り（朝の 1 通） */
 export interface HandoverNoteData {
   at: string;
+  /** 畳んだ時に見える 1 行（まず何をするか） */
+  lead?: string;
   text: string;
   links: readonly { label: string; href: string }[];
 }
@@ -41,6 +43,11 @@ export interface TodayViewProps {
   detail: TaskDetailData;
   /** 夕方に出る整理の予告（day の時） */
   evening?: { at: string; text: string };
+  /** 1023 以下でどちらを出すか（一覧 → 行を押すと中身）。広い幅は両方出る */
+  mview: "list" | "detail";
+  /** 選んだ行を押して中身を開く先・中身から一覧へ戻る先（1023 以下） */
+  openHref: string;
+  backHref: string;
 }
 
 function Handover({ aiName, h }: { aiName: string; h: HandoverNoteData }) {
@@ -76,27 +83,38 @@ function headActions(mode: TodayViewProps["mode"], aiName: string) {
   return <Button variant="outlined">足す</Button>;
 }
 
-/** 今日：朝に候補から決める → 日中に片づける → 夕方に残りを整理する */
-export function TodayView(p: TodayViewProps) {
+/** 申し送り（畳んだ形）：まず何をするかの 1 行。開くと全文 */
+function HandoverFold({ aiName, h }: { aiName: string; h: HandoverNoteData }) {
   return (
-    <PageBody labelledBy={TITLE_ID}>
-      <PageHeader id={TITLE_ID} title="今日" sub={p.date} actions={headActions(p.mode, p.aiName)} />
-      <Stack>
-        {p.digest ? <DigestWait d={p.digest} /> : null}
-        <Handover aiName={p.aiName} h={p.handover} />
-        {p.plan ? (
-          <Bar
-            left={
-              <>
-                <Note>{p.plan}</Note>
-                <Button variant="ghost" size="sm">
-                  直す
-                </Button>
-              </>
-            }
-            right={<TextLink href="/tasks?view=calendar">時間の割り振りはタスクで</TextLink>}
-          />
-        ) : null}
+    <details className="k-v2today-letter">
+      <summary>
+        <Bot aria-hidden="true" size={16} />
+        <span>{`${aiName} · 申し送り · ${h.at}`}</span>
+        {h.lead ? <strong>{h.lead}</strong> : null}
+      </summary>
+      <Text>
+        {h.text}{" "}
+        {h.links.map((l) => (
+          <TextLink key={l.href} href={l.href}>
+            {l.label}
+          </TextLink>
+        ))}
+      </Text>
+    </details>
+  );
+}
+
+/** 選んだ行に、狭い幅で中身を開く先を付ける */
+function withOpen(groups: readonly TaskGroupData[], href: string): TaskGroupData[] {
+  return groups.map((g) => ({ ...g, rows: g.rows.map((r) => (r.selected ? { ...r, href } : r)) }));
+}
+
+/** 今日：朝に候補から決める → 日中に片づける → 夕方に残りを整理する。三画面（左に一覧・中央に選んだ 1 件・列ごとにスクロール） */
+export function TodayView(p: TodayViewProps) {
+  const top =
+    p.digest || p.capacity || p.summary ? (
+      <div className="k-v2task-pane-top">
+        {p.summary ? <Callout title="今日のまとめ">{p.summary}</Callout> : null}
         {p.capacity ? (
           <Card label="見込みと使える時間">
             <Grid cols={3}>
@@ -105,36 +123,62 @@ export function TodayView(p: TodayViewProps) {
               ))}
             </Grid>
             <Note>{p.capacity.note}</Note>
-            <Row>
-              <Text>{p.capacity.ai}</Text>
-              <Button variant="ghost" size="sm">
-                SOICO も今日に入れる
-              </Button>
-            </Row>
+            <Bar
+              left={<Text>{p.capacity.ai}</Text>}
+              right={
+                <Button variant="ghost" size="sm">
+                  SOICO も今日に入れる
+                </Button>
+              }
+            />
           </Card>
         ) : null}
-        {p.summary ? <Callout title="今日のまとめ">{p.summary}</Callout> : null}
-        <Split
-          main={
-            <>
-              <TaskGroups groups={p.groups} />
-              {p.evening ? (
-                <Card
-                  title={`夕方 ${p.evening.at}`}
-                  acts={
-                    <Button variant="ghost" size="sm">
-                      今すぐ整理する
-                    </Button>
-                  }
-                >
-                  <Note>{p.evening.text}</Note>
-                </Card>
-              ) : null}
-            </>
-          }
-          side={<TaskDetail aiName={p.aiName} d={p.detail} />}
-        />
-      </Stack>
+        {p.digest ? <DigestWait d={p.digest} /> : null}
+      </div>
+    ) : null;
+  return (
+    <PageBody labelledBy={TITLE_ID} fixed>
+      <PageHeader id={TITLE_ID} title="今日" sub={p.date} actions={headActions(p.mode, p.aiName)} />
+      <Panes
+        label="今日"
+        mview={p.mview}
+        back={p.backHref}
+        head={
+          <>
+            <HandoverFold aiName={p.aiName} h={p.handover} />
+            {p.plan ? (
+              <Bar
+                left={<Note>{p.plan}</Note>}
+                right={
+                  <Button variant="ghost" size="sm">
+                    直す
+                  </Button>
+                }
+              />
+            ) : null}
+          </>
+        }
+        list={
+          <>
+            {top}
+            <TaskGroups groups={withOpen(p.groups, p.openHref)} />
+            {p.evening ? (
+              <Card
+                tone="quiet"
+                title={`夕方 ${p.evening.at}`}
+                acts={
+                  <Button variant="ghost" size="sm">
+                    今すぐ整理する
+                  </Button>
+                }
+              >
+                <Note>{p.evening.text}</Note>
+              </Card>
+            ) : null}
+          </>
+        }
+        detail={<TaskDetail aiName={p.aiName} d={p.detail} />}
+      />
     </PageBody>
   );
 }

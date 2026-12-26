@@ -1,224 +1,22 @@
 "use client";
 // タスク /tasks の見た目だけの部品（K-2001）。入力は props だけ（口を呼ばない）。仮の値は sample.ts。
-//   タスクの行（TaskGroups）・1 件の中身（TaskDetail）・自分のAIの箱（AiBox）は、今日 /today も同じ物を使う（写しを作らない）
-import type { ReactNode } from "react";
-import { Bot, ChevronDown, ListTodo } from "lucide-react";
+//   タスクの行・群・1 件の中身・三画面の箱・自分のAIの箱は rows.tsx（今日 /today も同じ物を使う・写しを作らない）
+import { ListTodo } from "lucide-react";
 import { Dialog, Tabs, Badge, Button, Checkbox, Callout } from "@/components/k";
-import { Empty, NoAccess, PageBody, PageHeader, Prose } from "@/components/k";
+import { Empty, NoAccess, PageBody, PageHeader } from "@/components/k";
 import { Radio, RadioGroup, Row, Section, Select, Table } from "@/components/k";
-import { TextArea, TextField, TextLink, type BadgeTone } from "@/components/k";
-import { type ButtonVariant, type Column } from "@/components/k";
-import { Bar, Board, Card, Grid, Item, KV, List, Note, Split, Stack, Stat, Text } from "@/features/V2/parts";
+import { TextArea, TextField, TextLink } from "@/components/k";
+import { type Column } from "@/components/k";
+import { Bar, Board, Card, Grid, Note, Stack, Stat } from "@/features/V2/parts";
+import { Acts, AiBox, Panes, TaskDetail, TaskGroups, TaskRows } from "./rows";
+import { type ActData, type AiSayData, type TagData } from "./rows";
+import { type TaskDetailData, type TaskGroupData } from "./rows";
+import { type TaskRowData } from "./rows";
 import "./tasks.css";
 
-/** 札（字と色の組） */
-export interface TagData {
-  label: string;
-  tone: BadgeTone;
-}
-/** 押せる物（字と形）。行き先が在ればリンクで出す */
-export interface ActData {
-  label: string;
-  variant: ButtonVariant;
-  href?: string;
-}
-/** タスクの 1 行 */
-export interface TaskRowData {
-  id: string;
-  title: string;
-  /** 親・子・分けていない 1 件 */
-  level: "parent" | "child" | "single";
-  /** 親の子の進み（例「0/3」） */
-  progress?: string;
-  done?: boolean;
-  /** AI社員の分は担当の名前を出し、終わりの印を出さない */
-  owner?: string;
-  tag?: TagData;
-  due?: string;
-  /** 見込みの時間か、実際にかかった時間 */
-  time?: string;
-  /** 行の下の小さい字（次の一手・行き先がない理由 など） */
-  note?: string;
-  /** いま右に開いている 1 件 */
-  selected?: boolean;
-  tone?: "danger" | "warning";
-  /** 行の中の操作（目標を選ぶ・引き継ぐ など） */
-  acts?: readonly ActData[];
-}
-export interface TaskGroupData {
-  key: string;
-  title: string;
-  count: number;
-  rows: readonly TaskRowData[];
-  link?: { label: string; href: string };
-}
-export interface TaskLogData {
-  at: string;
-  who: string;
-  what: string;
-}
-/** 選んだ 1 件の中身 */
-export interface TaskDetailData {
-  /** 種類と状態（例「タスク · 今日」） */
-  kicker: string;
-  title: string;
-  /** 送る中身（承認待ちの文面） */
-  body?: string;
-  /** 自分のAIのひとこと */
-  aiNote?: string;
-  sub?: { title: string; rows: readonly TaskRowData[]; acts: readonly ActData[] };
-  facts: readonly { k: string; v: string }[];
-  acts: readonly ActData[];
-  /** いま誰の番か */
-  now?: string;
-  log: readonly TaskLogData[];
-}
-export interface AiSayData {
-  text: string;
-  acts: readonly ActData[];
-}
-
-/** 押せる物の並び（行き先が在ればリンク・無ければボタン） */
-export function Acts({ acts, size = "md" }: { acts: readonly ActData[]; size?: "md" | "sm" }) {
-  return (
-    <Row>
-      {acts.map((a) =>
-        a.href ? (
-          <TextLink key={a.label} href={a.href}>
-            {a.label}
-          </TextLink>
-        ) : (
-          <Button key={a.label} variant={a.variant} size={size}>
-            {a.label}
-          </Button>
-        ),
-      )}
-    </Row>
-  );
-}
-
-/** 自分のAIの箱：自分のAIが言うこと（申し送り・案・止まった理由）と、その場で押す答え */
-export function AiBox({
-  name,
-  kicker,
-  children,
-  acts,
-}: {
-  name: string;
-  kicker?: string;
-  children: ReactNode;
-  acts?: readonly ActData[];
-}) {
-  return (
-    <Card
-      tone="ai"
-      title={
-        <span className="k-v2task-ai">
-          <Bot aria-hidden="true" size={16} />
-          {kicker ? `${name} · ${kicker}` : name}
-        </span>
-      }
-    >
-      <Text>{children}</Text>
-      {acts && acts.length > 0 ? <Acts acts={acts} size="sm" /> : null}
-    </Card>
-  );
-}
-
-function rowLead(r: TaskRowData) {
-  if (r.level === "parent") return <ChevronDown aria-hidden="true" size={16} />;
-  if (r.owner) return <Bot aria-hidden="true" size={16} />;
-  return <Checkbox aria-label={`${r.title} を終わりにする`} defaultChecked={r.done ?? false} />;
-}
-
-/** タスクの行の並び（親の下に子・人と AI社員が同じ並び） */
-export function TaskRows({ label, rows }: { label: string; rows: readonly TaskRowData[] }) {
-  return (
-    <List label={label}>
-      {rows.map((r) => (
-        <Item
-          key={r.id}
-          lead={rowLead(r)}
-          {...(r.tone ? { tone: r.tone } : {})}
-          title={
-            <span
-              className="k-v2task-title"
-              data-level={r.level}
-              data-done={r.done ? "true" : undefined}
-              aria-current={r.selected ? "true" : undefined}
-            >
-              {r.title}
-              {r.progress ? <Badge>{r.progress}</Badge> : null}
-            </span>
-          }
-          note={r.note}
-          side={
-            <>
-              {r.owner ? <span className="k-v2task-meta">{r.owner}</span> : null}
-              {r.tag ? <Badge tone={r.tag.tone}>{r.tag.label}</Badge> : null}
-              {r.due ? <span className="k-v2task-meta">{r.due}</span> : null}
-              {r.time ? <span className="k-v2task-meta">{r.time}</span> : null}
-              {r.acts ? <Acts acts={r.acts} size="sm" /> : null}
-            </>
-          }
-        />
-      ))}
-    </List>
-  );
-}
-
-/** まとまりごとの行（今日のタスク・AI社員が進めている・終わった など） */
-export function TaskGroups({ groups }: { groups: readonly TaskGroupData[] }) {
-  return (
-    <Stack gap="lg">
-      {groups.map((g) => (
-        <Section
-          key={g.key}
-          title={
-            <span className="k-v2task-title">
-              {g.title}
-              <Badge>{g.count}</Badge>
-            </span>
-          }
-        >
-          {g.rows.length > 0 ? <TaskRows label={g.title} rows={g.rows} /> : <Note>いまは 0 件です。</Note>}
-          {g.link ? <TextLink href={g.link.href}>{g.link.label}</TextLink> : null}
-        </Section>
-      ))}
-    </Stack>
-  );
-}
-
-/** 選んだ 1 件：中身・子タスク・目標とのつながり・押す物・この件の動き */
-export function TaskDetail({ aiName, d }: { aiName: string; d: TaskDetailData }) {
-  return (
-    <Card title={d.title}>
-      <Note>{d.kicker}</Note>
-      {d.body ? <Prose>{d.body}</Prose> : null}
-      {d.aiNote ? <AiBox name={aiName}>{d.aiNote}</AiBox> : null}
-      {d.sub ? (
-        <Stack gap="sm">
-          <Bar left={<h4 className="k-v2task-h">{d.sub.title}</h4>} right={<Acts acts={d.sub.acts} size="sm" />} />
-          <TaskRows label={d.sub.title} rows={d.sub.rows} />
-        </Stack>
-      ) : null}
-      <KV items={d.facts} />
-      <Acts acts={d.acts} />
-      <Stack gap="sm">
-        <h4 className="k-v2task-h">{d.now ? `この件の動き（いま：${d.now}）` : "この件の動き"}</h4>
-        <ol className="k-v2task-log">
-          {d.log.map((l) => (
-            <li key={`${l.at}-${l.who}-${l.what}`}>
-              <time>{l.at}</time>
-              <span>{l.who}</span>
-              <span>{l.what}</span>
-            </li>
-          ))}
-        </ol>
-      </Stack>
-    </Card>
-  );
-}
+export type { ActData, AiSayData, TagData } from "./rows";
+export type { TaskDetailData, TaskGroupData, TaskLogData } from "./rows";
+export type { TaskRowData } from "./rows";
 
 // ---- タスクの画面 ----
 
@@ -430,9 +228,10 @@ function HandoverDialog({ h }: { h: TaskHandoverData }) {
 /** タスクの一覧（リスト／カンバン／カレンダー／ガント）。小窓（足す・引き継いでもらう）は開いた形を props で渡す */
 export function TasksView(p: TasksViewProps) {
   const list = (
-    <Split
-      main={<TaskGroups groups={p.groups} />}
-      side={p.detail ? <TaskDetail aiName={p.aiName} d={p.detail} /> : <Note>行を選ぶと、ここに中身が出ます。</Note>}
+    <Panes
+      label="タスク"
+      list={<TaskGroups groups={p.groups} />}
+      detail={p.detail ? <TaskDetail aiName={p.aiName} d={p.detail} /> : <Note>行を選ぶと、ここに中身が出ます。</Note>}
     />
   );
   const board = (

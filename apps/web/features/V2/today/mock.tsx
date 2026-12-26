@@ -1,6 +1,7 @@
 // 今日 /today の下絵（K-2001）。見た目だけの部品 views.tsx に仮の値 sample.ts を渡すだけ
 import type { V2Screen } from "@/features/V2/types";
 import { TODAY, TODAY_DIGEST, TODAY_EVENING, TODAY_MEMBER } from "./sample";
+import { TODAY_DETAIL, TODAY_EVENING_DETAIL, TODAY_MORNING_DETAIL } from "./sample";
 import { TODAY_MORNING, TODAY_SETUP_BODY, TODAY_STOPPED } from "./sample";
 import { TODAY_VIEWER_TEXT } from "./sample";
 import { TodayDigestView, TodayMemberView, TodaySetupView } from "./views";
@@ -27,5 +28,20 @@ export const SCREEN: V2Screen = {
       render: () => <TodaySetupView body={TODAY_SETUP_BODY} />,
     },
     { key: "stopped", label: "自動実行が止まっている", render: () => <TodayStoppedView {...TODAY_STOPPED} /> },
+    {
+      key: "detail",
+      label: "スマホ幅：行を押して中身を開いた所（いつもの形）",
+      render: () => <TodayView {...TODAY_DETAIL} />,
+    },
+    {
+      key: "morning-detail",
+      label: "スマホ幅：行を押して中身を開いた所（朝）",
+      render: () => <TodayView {...TODAY_MORNING_DETAIL} />,
+    },
+    {
+      key: "evening-detail",
+      label: "スマホ幅：行を押して中身を開いた所（夕方）",
+      render: () => <TodayView {...TODAY_EVENING_DETAIL} />,
+    },
   ],
 };

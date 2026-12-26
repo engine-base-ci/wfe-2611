@@ -1,0 +1,32 @@
+/* 今日の画面（K-2001・/today）だけの見た目。値は --k-* だけ。行・中身・三画面の箱はタスクの画面の物（tasks/tasks.css） */
+
+/* 申し送り（畳んだ形）：まず何をするかの 1 行。開くと全文 */
+.k-v2today-letter {
+  min-width: 0;
+  padding: var(--k-s-sm) var(--k-s-md);
+  border-radius: var(--k-r-card);
+  background: var(--k-ai-container);
+  color: var(--k-on-surface);
+}
+.k-v2today-letter summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--k-s-xs) var(--k-s-sm);
+  align-items: center;
+  min-width: 0;
+  cursor: pointer;
+  font-size: var(--k-text-body-sm);
+  line-height: var(--k-lh-body-sm);
+  color: var(--k-on-surface-variant);
+}
+.k-v2today-letter summary strong {
+  flex-basis: 100%;
+  color: var(--k-on-surface);
+  font-size: var(--k-text-body);
+  line-height: var(--k-lh-body);
+  font-weight: var(--k-fw-label-md);
+  overflow-wrap: anywhere;
+}
+.k-v2today-letter[open] summary {
+  margin-bottom: var(--k-s-sm);
+}

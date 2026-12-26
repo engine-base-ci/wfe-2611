@@ -14,6 +14,7 @@ const DATE = "9月9日（水）";
 
 const HANDOVER: HandoverNoteData = {
   at: "9/9（水）7:30",
+  lead: "まず セイコー 山田様への追いメールを今日中に。承認待ちは 3 件です。",
   text: "おはようございます。夜のうちに AI社員 3 体が動きました。まずセイコー様です。山田様への追いメールが承認待ちで、先方の検討期限が明後日なので、今日中に押してもらえると間に合います。京蟻の請求書は税込の表示になっていなかったので、私が差し戻して直させました。今は問題ありません。今週の成約はあと 1 件で目標です。今日のタスクは 3 件・見込み 1 時間 35 分。会議が 2 時間あるので、13 時から 15 時が空きます。",
   links: [{ label: "AI社員の動きを見る", href: "/ai" }],
 };
@@ -24,32 +25,47 @@ const APPROVAL_ROWS: readonly TaskRowData[] = [
     id: "w1",
     title: "セイコー 山田様へ 追いメール",
     level: "single",
+    icon: "mail",
     owner: "AI営業社員",
     tag: { label: "高本AI確認済み", tone: "ai" },
     due: "先方の期限 明後日",
     selected: true,
+    acts: [{ label: "送る", variant: "outlined" }],
   },
   {
     id: "w2",
     title: "京蟻 請求書 1,826,000円（税込）",
     level: "single",
+    icon: "invoice",
     owner: "AI経理社員",
     tag: { label: "高本AI確認済み", tone: "ai" },
     due: "待ち 14 時間",
+    acts: [{ label: "送る", variant: "outlined" }],
   },
   {
     id: "w3",
     title: "X 週次の実績投稿",
     level: "single",
+    icon: "post",
     owner: "AI営業社員",
     tag: { label: "高本AI確認済み", tone: "ai" },
     due: "待ち 1 日",
+    acts: [{ label: "送る", variant: "outlined" }],
   },
 ];
 
 const DETAIL_APPROVAL: TaskDetailData = {
   kicker: "承認待ち · メール送信 · 高本AI確認済み",
+  tags: [
+    { label: "承認待ち", tone: "warning" },
+    { label: "メール送信", tone: "neutral" },
+    { label: "高本AI確認済み", tone: "ai" },
+    { label: "期限 9/11（明後日）", tone: "danger" },
+  ],
   title: "セイコー 山田様へ 追いメール",
+  ask: "このメールを山田様に送ってよいか、決めてください。先方の検討期限が 9/11 なので、今日中に送れば間に合います。",
+  factsTitle: "宛先と期限",
+  bodyTitle: "送る文面（全文）",
   body: "山田様\n\n先日はお時間をいただきありがとうございました。\nご提案した画像編集SaaSについて、もしお時間があればご検討状況をお聞かせください。\nご不明な点や追加でご説明が必要な点があれば、いつでもお声がけください。\n\n高本",
   aiNote:
     "前回のやり取りで山田様はメールを好まれていたので、電話ではなくメールにしました。文面はあなたの過去の追いメール 3 通の書き方に寄せています。金額や期日には触れていません。",
@@ -69,12 +85,16 @@ const DETAIL_APPROVAL: TaskDetailData = {
   now: "あなた · 承認待ち",
   log: [
     { at: "06:20", who: "AI営業社員", what: "下書き" },
-    { at: "06:31", who: "高本AI", what: "差し戻し：柔らかく" },
+    { at: "06:31", who: "高本AI", what: "差し戻し：柔らかく", mark: "back" },
     { at: "06:35", who: "AI営業社員", what: "直した" },
     { at: "06:36", who: "高本AI", what: "一次確認 OK" },
-    { at: "06:36", who: "あなた", what: "承認待ち" },
+    { at: "いま", who: "あなた", what: "承認待ち", mark: "now" },
   ],
 };
+
+/** 1023 以下で、選んだ行を押すと中身・「一覧へ」で戻る（状態の字は mock.tsx の並びと同じ） */
+const narrow = (list: string, detail: string) =>
+  ({ mview: "list", openHref: `?state=${detail}`, backHref: `?state=${list}` }) as const;
 
 const DIGEST = { text: "溜まっている分：2 日分・会話 7（記憶に使わない会話は読みません）" };
 
@@ -100,6 +120,7 @@ export const TODAY: TodayViewProps = {
   ],
   detail: DETAIL_APPROVAL,
   evening: { at: "18:00", text: "高本AIが残りの振り分け案（消す／明日へ／引き継いでもらう）を出します。" },
+  ...narrow("default", "detail"),
 };
 
 const PICKED = { label: "今日の分", tone: "progress" } as const;
@@ -135,14 +156,23 @@ export const TODAY_MORNING: TodayViewProps = {
   detail: {
     ...DETAIL_TASK,
     kicker: "タスク · 今日の候補",
+    tags: [
+      { label: "タスク", tone: "neutral" },
+      { label: "今日の候補", tone: "ai" },
+      { label: "期限 今日", tone: "progress" },
+    ],
     acts: [
       { label: "今日に入れる", variant: "outlined" },
       { label: "明日へ", variant: "ghost" },
       { label: "今日はやらない", variant: "ghost" },
     ],
-    log: [{ at: "07:30", who: "高本AI", what: "今日の候補に入れた" }],
+    log: [
+      { at: "07:30", who: "高本AI", what: "今日の候補に入れた" },
+      { at: "いま", who: "あなた", what: "今日を確定する", mark: "now" },
+    ],
     now: "あなた · 今日を確定する",
   },
+  ...narrow("morning", "morning-detail"),
 };
 
 const LEFT: readonly TaskRowData[] = TODAY_ROWS.map((r) => {
@@ -166,13 +196,24 @@ export const TODAY_EVENING: TodayViewProps = {
   detail: {
     ...DETAIL_TASK,
     kicker: "タスク · 残った",
+    tags: [
+      { label: "タスク", tone: "neutral" },
+      { label: "残った", tone: "warning" },
+      { label: "期限 今日", tone: "progress" },
+    ],
     acts: [
       { label: "明日へ", variant: "outlined" },
       { label: "引き継いでもらう", variant: "outlined" },
       { label: "消す", variant: "ghost" },
     ],
   },
+  ...narrow("evening", "evening-detail"),
 };
+
+/** 1023 以下で行を押して中身を開いた所（広い幅は元の状態と同じ見え方） */
+export const TODAY_DETAIL: TodayViewProps = { ...TODAY, mview: "detail" };
+export const TODAY_MORNING_DETAIL: TodayViewProps = { ...TODAY_MORNING, mview: "detail" };
+export const TODAY_EVENING_DETAIL: TodayViewProps = { ...TODAY_EVENING, mview: "detail" };
 
 const FIX_OR_DROP: readonly ActData[] = [
   { label: "直す", variant: "ghost" },

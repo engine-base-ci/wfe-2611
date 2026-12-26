@@ -128,7 +128,14 @@ const TASK_ACTS: readonly ActData[] = [
 /** 選んだ 1 件（セイコー様へ提案の一次返信）。今日の画面は押す物だけ差し替えて使う */
 export const DETAIL_TASK: TaskDetailData = {
   kicker: "タスク · 今日",
+  tags: [
+    { label: "タスク", tone: "neutral" },
+    { label: "作業中", tone: "progress" },
+    { label: "期限 今日", tone: "progress" },
+  ],
   title: "セイコー様へ提案の一次返信を取りに行く",
+  ask: "次の一手：山田様に電話（11:00 の商談前）。出なければ追いメールの承認へ。",
+  factsTitle: "目標と担当",
   sub: {
     title: "子タスク 0/3",
     acts: [
@@ -142,7 +149,6 @@ export const DETAIL_TASK: TaskDetailData = {
     ],
   },
   facts: [
-    { k: "次の一手", v: "山田様に電話（11:00 の商談前）。出なければ追いメールの承認へ" },
     { k: "状態", v: "作業中（今日のタスク）" },
     { k: "つながる目標", v: "あなたの受注 7件（いま 3件・残り 4件）。終えると案件の段階「提案」が動く" },
     { k: "担当", v: "高本" },
@@ -154,8 +160,8 @@ export const DETAIL_TASK: TaskDetailData = {
   log: [
     { at: "07:30", who: "高本AI", what: "今日の候補に入れた" },
     { at: "07:42", who: "あなた", what: "今日を確定" },
-    { at: "11:00 まで", who: "あなた", what: "山田様に電話" },
-    { at: "この後", who: "高本AI", what: "返事を台帳へ" },
+    { at: "11:00 まで", who: "あなた", what: "山田様に電話", mark: "now" },
+    { at: "この後", who: "高本AI", what: "返事を台帳へ", mark: "wait" },
   ],
 };
 
@@ -369,6 +375,10 @@ export const TASKS_FINISHED: TasksViewProps = {
   detail: {
     ...DETAIL_TASK,
     kicker: "タスク · 完了",
+    tags: [
+      { label: "タスク", tone: "neutral" },
+      { label: "完了", tone: "success" },
+    ],
     acts: [{ label: "取り消す", variant: "ghost" }],
     now: "終わりにした（実 12分）",
   },

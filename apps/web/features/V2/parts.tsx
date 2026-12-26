@@ -150,15 +150,18 @@ export function Item({
   note,
   side,
   tone,
+  current = false,
 }: {
   lead?: ReactNode;
   title: ReactNode;
   note?: ReactNode;
   side?: ReactNode;
   tone?: "danger" | "warning" | "quiet";
+  /** いま開いている行（左の縦線と薄い面） */
+  current?: boolean;
 }) {
   return (
-    <li className="k-v2-item" data-tone={tone}>
+    <li className="k-v2-item" data-tone={tone} aria-current={current ? "true" : undefined}>
       <span className="k-v2-item-lead">{lead}</span>
       <div className="k-v2-item-main">
         <span className="k-v2-item-title">{title}</span>

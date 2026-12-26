@@ -223,6 +223,10 @@
 .k-v2-item[data-tone="quiet"] {
   color: var(--k-on-surface-variant);
 }
+.k-v2-item[aria-current="true"] {
+  background: var(--k-primary-soft);
+  box-shadow: inset var(--k-s-xs) 0 0 var(--k-primary);
+}
 .k-v2-item-lead {
   display: inline-flex;
   align-items: center;
