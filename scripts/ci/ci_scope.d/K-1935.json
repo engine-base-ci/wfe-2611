@@ -1,0 +1,38 @@
+{
+ "data_links": [
+  {
+   "paths": [
+    "packages/db/migrations/20261226002000_ops_plan_add.sql",
+    "apps/api/src/features/F12/ops/plans/add.ts",
+    "apps/api/src/hooks/ops-plans-add.ts",
+    "05_flow/screen_api.d/K-1935.py",
+    "scripts/ci/contract_shape.d/K-1935.py"
+   ],
+   "tests": [
+    "apps/api/test/features/F12/ops-plans-add.test.ts"
+   ]
+  },
+  {
+   "paths": [
+    "apps/api/test/features/F12/ops-plans-add.test.ts",
+    "apps/api/test/features/contract/k144-contract.test.ts"
+   ],
+   "tests": [
+    "apps/api/test/generated/post_ops_plans.test.ts"
+   ]
+  },
+  {
+   "paths": [
+    "apps/web/features/F12/ops2/plan-add-shape.ts",
+    "apps/web/features/F12/ops2/views-add.tsx"
+   ],
+   "tests": [
+    "apps/web/test/k1935-plan-add-shape.test.ts",
+    "apps/web/tests/k/k1935-ops-plan-add.spec.ts"
+   ]
+  }
+ ],
+ "reads_ok": {
+  "apps/web/tests/k/k1935-ops-plan-add.spec.ts": "答えの見本 ops-plans-mock.ts・ops-mock.ts・ops-answers.ts を読む（実ブラウザの試験は web の組が流す）・K-1935"
+ }
+}
