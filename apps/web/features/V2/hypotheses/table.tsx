@@ -181,6 +181,7 @@ export function TablePanel(p: HypTableProps) {
     { key: "effect", header: "効き目 · 確度", cell: (h) => <Effect h={h} /> },
     {
       key: "cost",
+      label: "投資（予算／実コスト）",
       header: (
         <span className="k-v2hyp-cell">
           <span>投資（コスト）</span>
