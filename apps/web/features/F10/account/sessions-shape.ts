@@ -51,6 +51,8 @@ export const EVENT_TEXT: Readonly<Record<string, string>> = {
   passkey_added: "パスキーを足した",
   passkey_removed: "パスキーを外した",
   password_changed: "パスワードを変えた",
+  two_factor_disabled: "2 段階認証を外した",
+  backup_codes_regenerated: "バックアップコードを作り直した",
   step_up: "本人確認を取り直した",
   sessions_revoked: "端末を切った",
   suspicious_connection: "場所か端末が急に変わったので、入り直しにした",

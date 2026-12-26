@@ -569,3 +569,136 @@ describe("K-311 代表の答え（⑭ バックアップコードの字・② �
     await admin.query('delete from kaname_auth.passkey where "userId" = $1', [p.userId]);
   });
 });
+
+// ---- K-1940「2 段階認証を外す・バックアップコードを作り直す」（グレー表示の直し 8 番）。行 ID（K1940-API-…）は 11_tickets/K-1940.md の表と 1 対 1。
+//   disableTwoFactor（DELETE /api/v1/me/two-factor・本人・取り直しがいつも要る）→ 200 { data: { two_factor: false } }
+//     パスキーを 1 つも持たない人は外せない → 409・E-AUTH-026。付いていない → 409・CONFLICT
+//   regenerateBackupCodes（POST /api/v1/me/backup-codes・本人・取り直しがいつも要る・体なし）→ 201 { data: { codes: string[10] } }
+//     前のコードは使えなくなる（部品の表の中身が入れ替わる）。付いていない → 409・CONFLICT
+const DISABLE = "/api/v1/me/two-factor";
+const CODES = "/api/v1/me/backup-codes";
+const NEED_PASSKEY = "E-AUTH-026";
+const MSG_NEED_PASSKEY = "パスワードだけで入る人は、2 段階認証を外せません。先にパスキーを付けてください";
+const passkeyOf = (userId: string) =>
+  admin.query(
+    `insert into kaname_auth.passkey (id, name, "publicKey", "userId", "credentialID", counter, "deviceType", "backedUp", transports, "createdAt")
+     values (gen_random_uuid()::text, 'この Mac', 'pk', $1, gen_random_uuid()::text, 0, 'multiDevice', true, 'internal', now())`,
+    [userId],
+  );
+/** 2 段階を付けた人（付けた後の印と鍵と最初のコード）。直前に 6 けたつきで取り直してある */
+const withTwoFactor = async (tag: string, o: { passkey?: boolean } = {}) => {
+  const p = await person(tag);
+  if (o.passkey) await passkeyOf(p.userId);
+  const t0 = await login(p);
+  await stepUp(t0);
+  const s = await start(t0);
+  const r = await confirm(t0, totp(s.secret));
+  expect(r.status, await r.clone().text()).toBe(201);
+  const d = (await json(r)).data as Confirmed;
+  const token = d.token ?? t0;
+  // 取り直しは、2 段階の付いた人には 6 けたも要る（apps/api/test/step_up.test.ts と同じ形）
+  const again = await req("POST", STEP_UP, { password: PW, code: totp(s.secret) }, { headers: bearer(token) });
+  expect(again.status, await again.clone().text()).toBe(201);
+  return { p, token, secret: s.secret, first: d.backup_codes };
+};
+const eventsOf = async (p: Person, kind: string) =>
+  (
+    await admin.query<{ d: string }>(
+      "select detail::text as d from security_events where tenant_id = $1 and member_id = $2 and kind_id = $3",
+      [p.tenantId, p.memberId, kind],
+    )
+  ).rows;
+const security = async (token: string) =>
+  (await json(await req("GET", SECURITY, undefined, { headers: bearer(token) }))).data as Record<string, unknown>;
+
+describe("K-1940 2 段階認証を外す・バックアップコードを作り直す", () => {
+  it("K1940-API-001 パスキーを持つ人 × 取り直しの内 × 外す：200・{ two_factor: false }。部品の表の行が消え、利用者の印が下り、安全の設定は two_factor false・security_events に two_factor_disabled が 1 行（中身は空）", async () => {
+    const { p, token } = await withTwoFactor("off", { passkey: true });
+    const r = await req("DELETE", DISABLE, undefined, { headers: bearer(token) });
+    expect(r.status, await r.clone().text()).toBe(200);
+    expect((await json(r)).data).toEqual({ two_factor: false });
+    expect(await enabled(p.userId)).toBe(false);
+    expect(await factorRow(p.userId)).toHaveLength(0);
+    expect((await security(token))["two_factor"]).toBe(false);
+    const ev = await eventsOf(p, "two_factor_disabled");
+    expect(ev).toHaveLength(1);
+    expect(ev[0]!.d).toBe("{}");
+    await admin.query('delete from kaname_auth.passkey where "userId" = $1', [p.userId]);
+  });
+
+  it(`K1940-API-002 パスキーを 1 つも持たない人（パスワードだけで入る人）× 外す：409・${NEED_PASSKEY}。付いたまま・記録も増えない`, async () => {
+    const { p, token } = await withTwoFactor("off-pw-only");
+    const r = await req("DELETE", DISABLE, undefined, { headers: bearer(token) });
+    expect(r.status).toBe(409);
+    const j = await json(r);
+    expect(j["code"]).toBe(NEED_PASSKEY);
+    expect(j["message"]).toBe(MSG_NEED_PASSKEY);
+    expect(await enabled(p.userId)).toBe(true);
+    expect(await factorRow(p.userId)).toHaveLength(1);
+    expect(await eventsOf(p, "two_factor_disabled")).toHaveLength(0);
+  });
+
+  it("K1940-API-003 2 段階を付けていない人（パスキーあり・取り直しの内）× 外す・作り直す：どちらも 409・CONFLICT。何も作らない", async () => {
+    const p = await person("off-none");
+    await passkeyOf(p.userId);
+    const t = await login(p);
+    await stepUp(t);
+    for (const r of [
+      await req("DELETE", DISABLE, undefined, { headers: bearer(t) }),
+      await req("POST", CODES, {}, { headers: bearer(t) }),
+    ]) {
+      expect(r.status, await r.clone().text()).toBe(409);
+      expect((await json(r))["code"]).toBe("CONFLICT");
+    }
+    expect(await factorRow(p.userId)).toHaveLength(0);
+    await admin.query('delete from kaname_auth.passkey where "userId" = $1', [p.userId]);
+  });
+
+  it("K1940-API-004 取り直しが 16 分前 × 外す・作り直す：どちらも 403・STEP_UP_REQUIRED。付いたまま・コードは前のまま", async () => {
+    const { p, token } = await withTwoFactor("off-stale", { passkey: true });
+    const before = (await factorRow(p.userId))[0]!.backup_codes;
+    await admin.query(
+      "update sessions set step_up_at = now() - interval '16 minutes' where member_id = $1 and revoked_at is null",
+      [p.memberId],
+    );
+    for (const r of [
+      await req("DELETE", DISABLE, undefined, { headers: bearer(token) }),
+      await req("POST", CODES, {}, { headers: bearer(token) }),
+    ]) {
+      expect(r.status, await r.clone().text()).toBe(403);
+      expect((await json(r))["code"]).toBe("STEP_UP_REQUIRED");
+    }
+    expect(await enabled(p.userId)).toBe(true);
+    expect((await factorRow(p.userId))[0]!.backup_codes).toBe(before);
+    await admin.query('delete from kaname_auth.passkey where "userId" = $1', [p.userId]);
+  });
+
+  it("K1940-API-005 取り直しの内 × 作り直す：201・codes 10 個（重ならない・小文字の英字と数字の 10 文字）・最初の 10 個と 1 つも同じでない。部品の表の中身が入れ替わり平文で持たない・安全の設定は backup_codes_left 10・security_events に backup_codes_regenerated が 1 行（中身は空）", async () => {
+    const { p, token, first } = await withTwoFactor("codes");
+    const before = (await factorRow(p.userId))[0]!.backup_codes;
+    const r = await req("POST", CODES, {}, { headers: bearer(token) });
+    expect(r.status, await r.clone().text()).toBe(201);
+    const codes = ((await json(r)).data as { codes: string[] }).codes;
+    expect(codes).toHaveLength(10);
+    expect(new Set(codes).size).toBe(10);
+    for (const c of codes) expect(c).toMatch(/^[a-z0-9]{10}$/);
+    expect(codes.filter((c) => first.includes(c))).toEqual([]);
+    const after = (await factorRow(p.userId))[0]!.backup_codes;
+    expect(after).not.toBe(before);
+    for (const c of codes) expect(after).not.toContain(c);
+    expect((await security(token))["backup_codes_left"]).toBe(10);
+    const ev = await eventsOf(p, "backup_codes_regenerated");
+    expect(ev).toHaveLength(1);
+    expect(ev[0]!.d).toBe("{}");
+    expect(await enabled(p.userId)).toBe(true);
+  });
+
+  it("K1940-API-006 入口：ログインしていない人の外す・作り直すは 401。作り直すの体に知らない欄は 422（コードは前のまま）", async () => {
+    expect((await req("DELETE", DISABLE)).status).toBe(401);
+    expect((await req("POST", CODES, {})).status).toBe(401);
+    const { p, token } = await withTwoFactor("codes-strict");
+    const before = (await factorRow(p.userId))[0]!.backup_codes;
+    expect((await req("POST", CODES, { count: 20 }, { headers: bearer(token) })).status).toBe(422);
+    expect((await factorRow(p.userId))[0]!.backup_codes).toBe(before);
+  });
+});

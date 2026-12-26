@@ -333,19 +333,20 @@ test("K318-UI-002 パスワードだけの人：まとめは足りない（warn�
   await expect(page.locator(`${SEC} #sec-passkeys`)).toHaveCount(0);
 });
 
-test("K318-UI-003 パスワードと 2 段階：札「付けている」・残り 9 個・「外す」「コードを作り直す」は押せず口を呼ばない", async ({
+test("K318-UI-003 パスワードと 2 段階（パスキーなし）：札「付けている」・残り 9 個・「外す」は出ない（2 段階が必ず要る人）・「コードを作り直す」は押せて確かめの小窓が開き、やめると口を呼ばない（K-1940 で書き替え）", async ({
   page,
 }) => {
   const m = await mockApi(page, PASSWORD_2FA);
   await openList(page);
   await expect(pill(page, "認証アプリ")).toHaveText("付けている");
   await expect(row(page, "認証アプリ")).toContainText("バックアップコード 残り 9 個");
-  for (const name of ["外す", "コードを作り直す"]) {
-    const b = row(page, "認証アプリ").getByRole("button", { name, exact: true });
-    await expectDisabled(b);
-    await b.click({ force: true });
-  }
-  await expect(page.locator(DIALOG)).toHaveCount(0);
+  await expect(row(page, "認証アプリ").getByRole("button", { name: "外す", exact: true })).toHaveCount(0);
+  const b = row(page, "認証アプリ").getByRole("button", { name: "コードを作り直す", exact: true });
+  await expect(b).toBeEnabled();
+  await b.click();
+  await expect(page.getByText("バックアップコードを作り直しますか？")).toBeVisible();
+  await page.getByRole("button", { name: "やめる", exact: true }).click();
+  await expect(page.getByText("バックアップコードを作り直しますか？")).toHaveCount(0);
   await expect.poll(() => m.reads).toBe(1);
 });
 
