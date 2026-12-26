@@ -174,11 +174,12 @@ function AllPanel({ p }: { p: DutiesViewProps }) {
     {
       key: "name",
       header: "担当業務",
+      wrap: true,
       cell: (r) => <RowTitle {...(r.id === picked && p.openHref ? { href: p.openHref } : {})}>{r.name}</RowTitle>,
     },
     { key: "group", header: "グループ", cell: (r) => <ColorTag color={r.color}>{r.group}</ColorTag> },
     { key: "staff", header: "AI社員", cell: staffCell },
-    { key: "when", header: "いつ", cell: (r) => r.when },
+    { key: "when", header: "いつ", wrap: true, cell: (r) => r.when },
     { key: "out", header: "外に出る", cell: outCell },
   ];
   const filter: ListGroup<DutyRow> = {
@@ -189,7 +190,7 @@ function AllPanel({ p }: { p: DutiesViewProps }) {
   return (
     <Panes
       label="担当業務"
-      wide
+      wide="half"
       {...(p.detail ? { mview: p.mview ?? "list" } : {})}
       {...(p.backHref ? { back: p.backHref } : {})}
       list={

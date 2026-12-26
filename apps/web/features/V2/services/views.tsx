@@ -111,6 +111,7 @@ const SERVICE_COLUMNS: ListColumn<ServiceView>[] = [
   {
     key: "connection",
     header: "今の接続",
+    wrap: true,
     cell: (r) => (r.attention ? <Badge tone="warning">{r.connection}</Badge> : r.connection),
   },
 ];
@@ -212,7 +213,7 @@ export function ServicesView(p: ServicesViewProps) {
       {head}
       <Panes
         label="外部サービス"
-        wide
+        wide="half"
         {...(p.mview ? { mview: p.mview } : {})}
         {...(p.backHref ? { back: p.backHref } : {})}
         {...(p.stoppedHref
