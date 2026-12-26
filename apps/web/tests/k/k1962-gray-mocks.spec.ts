@@ -85,6 +85,7 @@ test("K1963-MK-001 案の下絵 v107-gray-member-usage：小窓「鈴木さん�
   const d = page.getByRole("dialog", { name: "鈴木さんの使った量", exact: true });
   await expect(d.getByText("いま 64% ・ 14:10 にまた満ちる", { exact: true })).toBeVisible();
   await expect(d.getByRole("progressbar", { name: "5 時間の枠 64%", exact: true })).toHaveAttribute("value", "64");
-  await expect(d.getByRole("button", { name: "閉じる", exact: true })).toBeVisible();
+  // 閉じる手段は頭の ×（名前「閉じる」）だけ。足に同じ名前のボタンを重ねない（components/k/dialog.tsx の決まり）
+  await expect(d.getByRole("button", { name: "閉じる", exact: true })).toHaveCount(1);
   expect(calls).toEqual([]);
 });
