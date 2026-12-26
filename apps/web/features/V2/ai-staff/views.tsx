@@ -152,11 +152,7 @@ export function AiStaffView(p: AiStaffViewProps) {
         <Empty
           title="まだAI社員がいません"
           icon={<Bot size={24} />}
-          action={
-            <Button variant="outlined" icon={<Plus size={16} />}>
-              AI社員を作る
-            </Button>
-          }
+          action={<Button icon={<Plus size={16} />}>AI社員を作る</Button>}
         >
           最初の 1 体を作るとここに並びます。運営が配っているAI社員から選ぶか、{p.cloneName}
           と一緒に担当業務を決めて作れます。

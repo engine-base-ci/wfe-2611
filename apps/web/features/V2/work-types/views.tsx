@@ -3,7 +3,7 @@
 //   見せるのは欄（いつ使う・確かめること・書式・注意と禁止・使う操作）と説明だけ（D-126.21）。見た目だけ（値は props）。
 //   元の下絵は無い：画面の定義と決定ログ（D-126.4・D-126.6・D-126.9・D-126.21・D-127.11）から起こした案。
 //   三画面（features/V2/detail.tsx の Panes）：左に型の表（置き場の札で絞る・検索）・右に選んだ型の中身（Detail）。表は features/V2/list-table.tsx
-import { Building2, Globe, Send, User, Users } from "lucide-react";
+import { Building2, Globe, Plus, Send, User, Users } from "lucide-react";
 import type { ReactNode } from "react";
 import { Badge, Button, Callout, Dialog } from "@/components/k";
 import { ErrorState, PAGE_ERROR, PageBody, PageHeader } from "@/components/k";
@@ -14,6 +14,7 @@ import { ListTable, RowLead, RowTitle, optionsOf } from "@/features/V2/list-tabl
 import { type ListColumn, type ListGroup, type ListSearch } from "@/features/V2/list-table";
 import { Detail, DetailSection, Facts, Panes } from "@/features/V2/detail";
 import { Card, Item, KV, List, Note, Stack, Steps, Text } from "@/features/V2/parts";
+import "./work-types.css";
 
 export type TypePlace = "ops-all" | "ops-company" | "company" | "group" | "mine";
 
@@ -281,22 +282,26 @@ function DialogView({ d }: { d: WorkTypeDialog }) {
   }
 }
 
-/** 左の一覧：広げたいの申請（確かめる人にだけ）と、型の表 */
+/** 左の一覧：広げたいの申請（確かめる人にだけ）と、型の表。
+ *  列は 3 つ（型と、その下に説明・置き場・印と操作）：左の箱の幅に収め、右端の列を切らない。使える人は右の中身に出す（探す欄では当たる） */
 function TypeList({ p }: { p: WorkTypesViewProps }) {
   const picked = p.open?.id;
   const cols: readonly ListColumn<TypeRow>[] = [
     {
       key: "name",
       header: "型",
-      cell: (r) => <RowTitle {...(r.id === picked ? { href: p.openHref } : {})}>{r.name}</RowTitle>,
+      wrap: true,
+      cell: (r) => (
+        <RowTitle sub={r.desc} {...(r.id === picked ? { href: p.openHref } : {})}>
+          {r.name}
+        </RowTitle>
+      ),
     },
     {
       key: "place",
       header: "置き場",
       cell: (r) => <RowLead icon={PLACE_ICON[r.place]}>{PLACE_SHORT[r.place]}</RowLead>,
     },
-    { key: "desc", header: "説明", wrap: true, cell: (r) => r.desc },
-    { key: "usedBy", header: "使える人", cell: (r) => r.usedBy },
     { key: "side", header: "印・操作", cell: (r) => <RowSide t={r} /> },
   ];
   const noneOfOurs = p.groups.every((g) => g.place === "ops-all" || g.types.length === 0);
@@ -343,7 +348,8 @@ function TypeList({ p }: { p: WorkTypesViewProps }) {
   );
 }
 
-/** 右：開いた型。何の型か → 何をする所か → 置き場と直せる人 → 欄（5 つ）。押す物は下の端に残る */
+/** 右：開いた型。何の型か → 何をする所か → 置き場と直せる人 → 欄（5 つ）。押す物は下の端に残る
+ *  （中身が短い型でも、押す物の帯は箱の下の端に置く：work-types.css の k-v2wt-fill） */
 function TypeDetail({ o, groups }: { o: WorkTypeOpen; groups: readonly WorkTypeGroup[] }) {
   const group = groups.find((g) => g.types.some((t) => t.id === o.id));
   const row = group?.types.find((t) => t.id === o.id);
@@ -402,7 +408,7 @@ export function WorkTypesView(p: WorkTypesViewProps) {
         id="work-types-title"
         title="業務の型"
         sub={`仕事のやり方の型を探して開く・作る・広げる。${p.aiName}がチケットの仕事で使います`}
-        actions={failed ? undefined : <Button>＋ 型を作る</Button>}
+        actions={failed ? undefined : <Button icon={<Plus size={16} aria-hidden="true" />}>型を作る</Button>}
       />
       {failed ? (
         <ErrorState code={PAGE_ERROR.loadFailed} acts={[p.onRetry ?? idle]} />
@@ -414,7 +420,13 @@ export function WorkTypesView(p: WorkTypesViewProps) {
           back={p.backHref}
           list={<TypeList p={p} />}
           detail={
-            p.open ? <TypeDetail o={p.open} groups={p.groups} /> : <Note>行を選ぶと、ここに型の中身が出ます。</Note>
+            p.open ? (
+              <div className="k-v2wt-fill">
+                <TypeDetail o={p.open} groups={p.groups} />
+              </div>
+            ) : (
+              <Note>行を選ぶと、ここに型の中身が出ます。</Note>
+            )
           }
         />
       )}

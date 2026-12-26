@@ -122,7 +122,7 @@ function Findings({ aiName, findings, aiNote }: Pick<ImportViewProps, "aiName" |
         <ListTable
           label="読んだ結果"
           search={{
-            label: "読んだ結果を探す（入れたもの・分かったこと・案）",
+            label: "入れたもの・案で探す",
             text: (r) => `${r.file} ${r.found} ${r.proposal}`,
           }}
           columns={FINDING_COLS}
@@ -160,15 +160,18 @@ export function ImportView(p: ImportViewProps) {
           {p.stopped}
         </Callout>
       ) : null}
-      <Section title="取り込む">
-        <DropZone aiName={p.aiName} kinds={p.kinds} />
-      </Section>
+      {/* 頁の最初の区画：見出しの上の余白を取らない（見出しの帯のすぐ下から始める・import.css） */}
+      <div className="k-v2imp-first">
+        <Section title="取り込む">
+          <DropZone aiName={p.aiName} kinds={p.kinds} />
+        </Section>
+      </div>
       <Findings aiName={p.aiName} findings={p.findings} {...(p.aiNote ? { aiNote: p.aiNote } : {})} />
       {p.done.length > 0 ? (
         <Section title="取り込み済み">
           <ListTable
             label="取り込み済み"
-            search={{ label: "取り込み済みを探す（何を・入った先）", text: (r) => `${r.when} ${r.what} ${r.into}` }}
+            search={{ label: "何を・入った先で探す", text: (r) => `${r.when} ${r.what} ${r.into}` }}
             columns={DONE_COLS}
             rows={p.done}
             rowKey={(r) => r.id}

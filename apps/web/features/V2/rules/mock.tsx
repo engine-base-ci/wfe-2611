@@ -6,7 +6,7 @@ import { RulesView } from "./views";
 export const SCREEN: V2Screen = {
   id: "rules",
   frame: "work",
-  crumbs: [{ label: "AI", href: "/ai" }, { label: "ルール" }],
+  crumbs: [{ label: "ルール" }],
   states: [
     { key: "default", label: "管理者が見た形：会社の置き場（直せる）", render: () => <RulesView {...RULES} /> },
     {
@@ -17,7 +17,7 @@ export const SCREEN: V2Screen = {
     { key: "mine", label: "自分の置き場（高本AI だけに効く）", render: () => <RulesView {...RULES} tab="mine" /> },
     {
       key: "write",
-      label: "「＋ ルールを書く」を押した：置き場を選んで 1 行で書く小窓",
+      label: "「ルールを書く」を押した：置き場を選んで 1 行で書く小窓",
       render: () => <RulesView {...RULES} draft={DRAFT_NEW} />,
     },
     {

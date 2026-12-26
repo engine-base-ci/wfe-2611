@@ -7,7 +7,7 @@ import { WorkTypesView } from "./views";
 export const SCREEN: V2Screen = {
   id: "work-types",
   frame: "work",
-  crumbs: [{ label: "AI", href: "/ai" }, { label: "業務の型" }],
+  crumbs: [{ label: "業務の型" }],
   states: [
     {
       key: "default",
@@ -26,22 +26,22 @@ export const SCREEN: V2Screen = {
     },
     {
       key: "create",
-      label: "「＋ 型を作る」①：高本AIと話して作る",
+      label: "「型を作る」①：高本AIと話して作る",
       render: () => <WorkTypesView {...WORK_TYPES} dialog={CREATE} />,
     },
     {
       key: "create-ticket",
-      label: "「＋ 型を作る」①：終わったチケットから作る",
+      label: "「型を作る」①：終わったチケットから作る",
       render: () => <WorkTypesView {...WORK_TYPES} dialog={CREATE_TICKET} />,
     },
     {
       key: "draft",
-      label: "「＋ 型を作る」②：高本AIが埋めた下書きを欄ごとに直す（検査を通った）",
+      label: "「型を作る」②：高本AIが埋めた下書きを欄ごとに直す（検査を通った）",
       render: () => <WorkTypesView {...WORK_TYPES} dialog={DRAFT} />,
     },
     {
       key: "draft-secret",
-      label: "「＋ 型を作る」②：パスワードらしい字が在って保存できない",
+      label: "「型を作る」②：パスワードらしい字が在って保存できない",
       render: () => <WorkTypesView {...WORK_TYPES} dialog={DRAFT_SECRET} />,
     },
     {

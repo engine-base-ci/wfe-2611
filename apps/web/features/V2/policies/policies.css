@@ -18,3 +18,8 @@
   font-family: var(--k-font-code);
   overflow-wrap: anywhere;
 }
+
+/* 頁の最初の区画：区画の見出しは上に余白（28px）を持つ。頁の頭では、見出しの帯の下の間と重なって約 50px 空くので取らない */
+.k-v2po-first > .k-section > h2 {
+  margin-top: 0;
+}

@@ -123,6 +123,7 @@ const POLICY_SEARCH: ListSearch<PolicyLine> = {
 
 /** 範囲ごとのルール：全部の範囲を 1 つの表に並べ、範囲の札と検索で絞る。まだ無い範囲は下に 1 行ずつ */
 function ScopesSection({ layers, scopes }: { layers: string; scopes: readonly PolicyScope[] }) {
+  // 頁の最初の区画：見出しの上の余白を取らない（policies.css の k-v2po-first）
   const rows: PolicyLine[] = scopes.flatMap((s) => s.rules.map((r) => ({ ...r, scope: s })));
   const filter: ListGroup<PolicyLine> = {
     label: "範囲",
@@ -131,37 +132,39 @@ function ScopesSection({ layers, scopes }: { layers: string; scopes: readonly Po
   };
   const empty = scopes.filter((s) => s.rules.length === 0);
   return (
-    <Section title="範囲ごとのルール">
-      <Stack gap="sm">
-        <Bar
-          left={
-            <Note>
-              {`範囲：${layers}。決まり（やらせない・必ず承認）は上の範囲ほど強く、下の範囲で緩められません。やり方・好みは近い範囲が勝ちます。`}
+    <div className="k-v2po-first">
+      <Section title="範囲ごとのルール">
+        <Stack gap="sm">
+          <Bar
+            left={
+              <Note>
+                {`範囲：${layers}。決まり（やらせない・必ず承認）は上の範囲ほど強く、下の範囲で緩められません。やり方・好みは近い範囲が勝ちます。`}
+              </Note>
+            }
+            right={
+              scopes.some(canAdd) ? (
+                <Button variant="outlined" size="sm" icon={<Plus size={16} />}>
+                  ルールを足す
+                </Button>
+              ) : null
+            }
+          />
+          <ListTable
+            label="範囲ごとのルール"
+            columns={POLICY_COLS}
+            rows={rows}
+            rowKey={(r) => r.id}
+            groups={[filter]}
+            search={POLICY_SEARCH}
+          />
+          {empty.map((s) => (
+            <Note key={s.key}>
+              {`${s.name} のルールはまだありません。${canAdd(s) ? `${s.editor} が足せます。上の範囲のルールはそのまま効きます。` : `足せるのは ${s.editor}`}`}
             </Note>
-          }
-          right={
-            scopes.some(canAdd) ? (
-              <Button variant="outlined" size="sm" icon={<Plus size={14} />}>
-                ルールを足す
-              </Button>
-            ) : null
-          }
-        />
-        <ListTable
-          label="範囲ごとのルール"
-          columns={POLICY_COLS}
-          rows={rows}
-          rowKey={(r) => r.id}
-          groups={[filter]}
-          search={POLICY_SEARCH}
-        />
-        {empty.map((s) => (
-          <Note key={s.key}>
-            {`${s.name} のルールはまだありません。${canAdd(s) ? `${s.editor} が足せます。上の範囲のルールはそのまま効きます。` : `足せるのは ${s.editor}`}`}
-          </Note>
-        ))}
-      </Stack>
-    </Section>
+          ))}
+        </Stack>
+      </Section>
+    </div>
   );
 }
 

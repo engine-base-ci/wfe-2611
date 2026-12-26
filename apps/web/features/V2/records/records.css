@@ -7,3 +7,10 @@
   gap: var(--k-s-md);
   min-width: 0;
 }
+
+/* カンバン：台帳の段階は 7 つ在る（引合〜入金）。共通の列の最小の幅（180）と間（16）のままだと、幅 1440 で最後の列（入金）が横に流れて隠れる。
+   この画面では列の最小の幅（136）と間（8）を詰め、幅 1280 から 7 列が全部 1 画面に入るようにする（それより狭い幅は箱の中で横に流れる） */
+.k-v2rec-body .k-v2kb {
+  grid-auto-columns: minmax(calc(var(--k-c-create-pick-width) - var(--k-s-lg)), 1fr);
+  gap: var(--k-s-sm);
+}

@@ -1,6 +1,7 @@
 "use client";
 // 担当業務 /duties の見た目（K-2007）。入力は props だけ（口を呼ばない）。仮の値は sample.ts
 //   全部：三画面（features/V2/detail.tsx の Panes）。左に担当業務の表（絞り込みと検索つき）・右に選んだ 1 件（Detail・押す物は下の端）。
+//   見方のタブは動かず、タブの中身だけが流れる（タスクの画面と同じ箱：PageBody fixed＋tasks.css の k-v2task-views。写しを作らない）。
 //   グループごと：カンバン（features/V2/kanban.tsx・列はこの会社のグループ）。効く範囲・1 人で使う会社：同じ表。
 //   テストで動かす：1 件の中身（Detail）と、手順の表。表はチケットの一覧と同じ表（features/V2/list-table.tsx）
 import { Bot, Check, Pause, Play, Plus, Route, Users } from "lucide-react";
@@ -12,6 +13,8 @@ import { type ListColumn, type ListGroup, type ListSearch } from "@/features/V2/
 import { Detail, DetailSection, Facts, Panes } from "@/features/V2/detail";
 import { Kanban, type KanbanCardData, type KanbanLaneData } from "@/features/V2/kanban";
 import { Card, Item, List, Note, Stack, Text } from "@/features/V2/parts";
+import "@/features/V2/tasks/tasks.css";
+import "./duties.css";
 
 export interface Duty {
   id: string;
@@ -123,16 +126,20 @@ function DutyDetailView({ x }: { x: DutyDetail }) {
           <Button variant="outlined" icon={<Play size={14} />}>
             テストで動かす
           </Button>
-          <Button variant="outlined" icon={<Users size={14} />}>
-            引き継ぎ先を変える
-          </Button>
           <Button variant="ghost" icon={<Pause size={14} />}>
             止める
           </Button>
         </Row>
       }
     >
-      <DetailSection title="この業務について">
+      <DetailSection
+        title="この業務について"
+        acts={
+          <Button variant="ghost" size="sm" icon={<Users size={14} />}>
+            引き継ぎ先を変える
+          </Button>
+        }
+      >
         <Facts
           items={[
             { k: "グループ", v: x.groupName },
@@ -167,7 +174,8 @@ function DutyDetailView({ x }: { x: DutyDetail }) {
   );
 }
 
-/** 全部：左に担当業務の表（グループの札で絞る・検索）・右に選んだ 1 件の中身 */
+/** 全部：左に担当業務の表（グループの札で絞る・検索）・右に選んだ 1 件の中身。
+ *  列は 4 つ（担当業務と、その下に「いつ」・グループ・AI社員・外に出る）：左の箱の幅（半分）に収め、右端の札を切らない */
 function AllPanel({ p }: { p: DutiesViewProps }) {
   const picked = p.detail?.duty.id;
   const cols: readonly ListColumn<DutyRow>[] = [
@@ -175,11 +183,14 @@ function AllPanel({ p }: { p: DutiesViewProps }) {
       key: "name",
       header: "担当業務",
       wrap: true,
-      cell: (r) => <RowTitle {...(r.id === picked && p.openHref ? { href: p.openHref } : {})}>{r.name}</RowTitle>,
+      cell: (r) => (
+        <RowTitle sub={`いつ：${r.when}`} {...(r.id === picked && p.openHref ? { href: p.openHref } : {})}>
+          {r.name}
+        </RowTitle>
+      ),
     },
     { key: "group", header: "グループ", cell: (r) => <ColorTag color={r.color}>{r.group}</ColorTag> },
     { key: "staff", header: "AI社員", cell: staffCell },
-    { key: "when", header: "いつ", cell: (r) => r.when },
     { key: "out", header: "外に出る", cell: outCell },
   ];
   const filter: ListGroup<DutyRow> = {
@@ -225,13 +236,13 @@ function GroupsPanel({ groups }: { groups: readonly DutyGroup[] }) {
     })),
   );
   return (
-    <Stack gap="sm">
+    <>
       <Note>
         列はこの会社のグループです。札を別の列へ動かすと、そのグループの
         AI社員に引き継がれ、効く範囲もそのグループに変わります。
       </Note>
-      <Kanban label="グループごとの担当業務" lanes={lanes} cards={cards} empty="0 業務" />
-    </Stack>
+      <Kanban label="グループごとの担当業務" lanes={lanes} cards={cards} />
+    </>
   );
 }
 
@@ -308,7 +319,6 @@ function TestBody({ t }: { t: DutyTest }) {
           <Button icon={<Play size={14} />}>テストで 1 回動かす</Button>
           <Button variant="outlined">本番で動かす</Button>
           <Button variant="ghost">条件を直す</Button>
-          <Button variant="ghost">やめる</Button>
         </Row>
       }
     >
@@ -337,11 +347,23 @@ function TestBody({ t }: { t: DutyTest }) {
   );
 }
 
+/** 見方のタブを出す形か（テスト・0 件・1 人で使う会社は、タブを出さず頁全体が流れる） */
+const tabbed = (p: DutiesViewProps): boolean => !p.test && !p.solo && p.groups.length > 0;
+
 function Body({ p }: { p: DutiesViewProps }) {
-  if (p.test) return <TestBody t={p.test} />;
+  if (p.test)
+    return (
+      <div className="k-v2du-flow">
+        <TestBody t={p.test} />
+      </div>
+    );
   if (p.groups.length === 0)
     return (
-      <Empty title="まだ担当業務がありません" icon={<Bot size={24} />} action={<Button>担当業務を足す</Button>}>
+      <Empty
+        title="まだ担当業務がありません"
+        icon={<Bot size={24} />}
+        action={<Button icon={<Plus size={16} />}>担当業務を足す</Button>}
+      >
         AI社員がやる仕事をここで決めます。最初の 1 件を足すと、ここに並びます。
       </Empty>
     );
@@ -364,33 +386,61 @@ function Body({ p }: { p: DutiesViewProps }) {
       label="担当業務の見方"
       defaultValue={p.view}
       items={[
-        { value: "all", label: "全部", panel: <AllPanel p={p} /> },
-        { value: "groups", label: "グループごと", panel: <GroupsPanel groups={p.groups} /> },
-        { value: "scopes", label: "効く範囲", panel: <ScopesPanel groups={p.groups} /> },
+        {
+          value: "all",
+          label: "全部",
+          panel: (
+            <div className="k-fixed">
+              <AllPanel p={p} />
+            </div>
+          ),
+        },
+        {
+          value: "groups",
+          label: "グループごと",
+          panel: (
+            <div className="k-fixed k-v2task-panel">
+              <GroupsPanel groups={p.groups} />
+            </div>
+          ),
+        },
+        {
+          value: "scopes",
+          label: "効く範囲",
+          panel: (
+            <div className="k-fixed-scroll k-v2task-panel">
+              <ScopesPanel groups={p.groups} />
+            </div>
+          ),
+        },
       ]}
     />
   );
 }
 
 export function DutiesView(p: DutiesViewProps) {
-  const add =
-    p.solo && p.groups.length > 0 ? (
-      <Button icon={<Plus size={14} />}>足す</Button>
-    ) : !p.test && p.groups.length > 0 ? (
-      <Button variant="outlined" icon={<Plus size={14} />}>
-        足す
-      </Button>
-    ) : undefined;
+  const add = !p.test && p.groups.length > 0 ? <Button icon={<Plus size={16} />}>担当業務を足す</Button> : undefined;
+  const stopped = p.stoppedHref ? (
+    <Callout tone="warn" title="AI は止まっています">
+      人が見る・押すものはそのままです。AI が拾う・配る・確かめる所だけ止まっています。止まった理由と直し方は{" "}
+      <TextLink href={p.stoppedHref}>覚え直させる</TextLink> にあります。
+    </Callout>
+  ) : null;
+  if (tabbed(p))
+    return (
+      <PageBody labelledBy="duties-title" fixed>
+        <PageHeader id="duties-title" title="担当業務" sub={p.summary} actions={add} />
+        {stopped ? <div className="k-v2task-top">{stopped}</div> : null}
+        <div className="k-fixed k-v2task-views">
+          <Body p={p} />
+        </div>
+      </PageBody>
+    );
   return (
     <PageBody labelledBy="duties-title">
       <PageHeader id="duties-title" title="担当業務" sub={p.summary} actions={add} />
       <Stack>
-        {p.stoppedHref ? (
-          <Callout tone="warn" title="AI は止まっています">
-            人が見る・押すものはそのままです。AI が拾う・配る・確かめる所だけ止まっています。止まった理由と直し方は{" "}
-            <TextLink href={p.stoppedHref}>覚え直させる</TextLink> にあります。
-          </Callout>
-        ) : null}
+        {stopped}
         <Body p={p} />
       </Stack>
     </PageBody>

@@ -22,3 +22,8 @@
   gap: var(--k-s-xs);
   align-items: center;
 }
+
+/* 左の最初の区画：区画の見出しは上に余白（28px）を持つ。右の箱（既存への影響）と頭の位置をそろえるため取らない */
+.k-v2ld-first > .k-section > h2 {
+  margin-top: 0;
+}

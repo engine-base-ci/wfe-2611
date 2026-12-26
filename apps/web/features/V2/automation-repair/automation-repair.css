@@ -3,3 +3,18 @@
   display: grid;
   gap: var(--k-s-sm);
 }
+
+/* 頁全体が流れる形（三画面の箱の外）：押す物の帯は中身の最後にそのまま置く。
+   共通の帯は下の端に貼り付く（position: sticky）ので、頁が流れるこの画面では、流れる中身の字（見立ての箱・手順の表）に重なっていた */
+.k-v2ar-flow .k-v2d-acts {
+  position: relative;
+  background: none;
+}
+/* 帯の上のぼかし（流れる中身が帯に隠れる形のための物）は、貼り付けないこの形では出さない */
+.k-v2ar-flow .k-v2d-acts::before {
+  content: none;
+}
+/* 頁全体が流れる形では、中身を頁の幅いっぱいに取る（ほかの頁全体が流れる画面と同じ。三画面の右の箱の中だけ、読む幅で止める） */
+.k-v2ar-flow .k-v2d {
+  max-width: none;
+}

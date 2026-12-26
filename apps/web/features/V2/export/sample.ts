@@ -10,7 +10,7 @@ const BASE: ExportViewProps = {
     { key: "talk", label: "高本AIとの会話", checked: true },
   ],
   formats: [
-    { value: "json", label: "JSON（会社モデルは、そのまま別の Kaname に読み込める）" },
+    { value: "json", label: "JSON（全部）" },
     { value: "csv", label: "CSV（台帳のデータだけ）" },
     { value: "zip", label: "まとめて ZIP" },
   ],

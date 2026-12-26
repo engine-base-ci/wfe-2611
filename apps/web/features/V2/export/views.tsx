@@ -74,7 +74,13 @@ function ExportForm({ targets, formats, format }: Pick<ExportViewProps, "targets
           </Checkbox>
         ))}
       </Stack>
-      <Select label="形式" name="format" options={[...formats]} defaultValue={format} />
+      <Select
+        label="形式"
+        name="format"
+        options={[...formats]}
+        defaultValue={format}
+        description="JSON の会社モデルは、そのまま別の Kaname に読み込めます"
+      />
       <Row>
         <Button icon={<Download size={16} />}>本人確認して書き出す</Button>
       </Row>

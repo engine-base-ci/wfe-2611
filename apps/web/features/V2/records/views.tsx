@@ -171,7 +171,7 @@ function colsOf(p: RecordsViewProps): ListColumn<RecordsRow>[] {
 /** 0 件でない時の中身：検索条件の帯 → 見え方（カンバン／リスト）→ 自分のAI の案・補足 */
 function RecordsBody({ p }: { p: RecordsViewProps }) {
   const [layout, setLayout] = useState<RecordsLayout>(p.layout ?? p.layouts[0] ?? "list");
-  const searchLabel = `${p.ledgerName}を探す（題・顧客・担当）`;
+  const searchLabel = "題・顧客・担当で探す";
   const { shown, picks, band } = useListFilter(p.rows, {
     search: { label: searchLabel, text: textOf },
     groups: groupsOf(p),
@@ -185,7 +185,6 @@ function RecordsBody({ p }: { p: RecordsViewProps }) {
         label={`${p.ledgerName}のカンバン`}
         lanes={p.stages.map((s) => ({ id: s.name, name: s.name, color: s.color, ...(s.done ? { done: true } : {}) }))}
         cards={shown.map(cardOf)}
-        empty="なし"
       />
       <Note>
         列は台帳の形にある段階です。列を増やす・減らすのは「台帳の形を変える」から。赤い枠は 7
@@ -260,12 +259,8 @@ export function RecordsView(p: RecordsViewProps) {
                 {`台帳を切り替える（いま：${p.ledgerName}）`}
               </Button>
             ) : null}
-            {p.canEdit && !isEmpty ? (
-              <Button variant="outlined" icon={<Plus size={16} />}>
-                足す
-              </Button>
-            ) : null}
             {p.canEdit ? <TextLink href="/settings/ledgers">台帳の形を変える</TextLink> : null}
+            {p.canEdit && !isEmpty ? <Button icon={<Plus size={16} />}>{`${p.ledgerName}を足す`}</Button> : null}
           </>
         }
       />
@@ -282,7 +277,7 @@ export function RecordsView(p: RecordsViewProps) {
             action={
               p.canEdit ? (
                 <Row>
-                  <Button icon={<Plus size={16} />}>足す</Button>
+                  <Button icon={<Plus size={16} />}>{`${p.ledgerName}を足す`}</Button>
                   <TextLink href="/import">まとめて取り込む</TextLink>
                 </Row>
               ) : null

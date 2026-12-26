@@ -1,8 +1,8 @@
 "use client";
 // ルールの画面（K-2008・/ai/rules）。置き場（会社・グループ・自分）ごとに、自分のAIが必ず守ることを書く。
 //   見た目だけ（値は props）。元の下絵は無い：画面の定義と決定ログ（D-126.12・D-127.11・D-152.1・D-152.4・D-152.10）から起こした案。
-//   ルールの並びはチケットの一覧と同じ表（features/V2/list-table.tsx・検索つき。置き場が 2 つ以上なら札で絞る）。置ける数は進みの棒（parts の Meter）
-import { Lock, Pencil, ShieldCheck } from "lucide-react";
+//   ルールの並びはチケットの一覧と同じ表（features/V2/list-table.tsx・検索と絞り込みの札つき。置き場が 2 つ以上なら置き場の札・1 つなら補足の有り無しの札）。置ける数は進みの棒（parts の Meter）
+import { Lock, Pencil, Plus, ShieldCheck } from "lucide-react";
 import { Badge, Button, Callout, ColorTag, Dialog } from "@/components/k";
 import { Empty, ErrorState, PAGE_ERROR, PageBody } from "@/components/k";
 import { PageHeader, Select, Tabs, TextArea } from "@/components/k";
@@ -124,14 +124,22 @@ function ShelfMeter({ s }: { s: RuleShelf }) {
   );
 }
 
-/** タブの中身：置き場の 1 行ずつ → ルールの表（検索・置き場が 2 つ以上なら札で絞る） */
+/** 補足（いつ・なぜ）が書いてあるかで絞る札（置き場が 1 つのタブで出す） */
+const DETAIL_FILTER: ListGroup<RuleLine> = {
+  label: "補足",
+  options: [
+    { value: "yes", label: "補足あり", match: (r) => r.detail !== undefined },
+    { value: "no", label: "補足なし", match: (r) => r.detail === undefined },
+  ],
+};
+
+/** タブの中身：置き場の 1 行ずつ → ルールの表（検索と絞り込みの札。置き場が 2 つ以上なら置き場で・1 つなら補足の有り無しで絞る） */
 function TabPanel({ t }: { t: RuleTab }) {
   const rows: RuleLine[] = t.shelves.flatMap((s) => s.rules.map((r) => ({ ...r, shelf: s })));
-  const filter: ListGroup<RuleLine> = {
-    label: "置き場",
-    options: optionsOf(t.shelves.map((s) => s.name)),
-    of: (r) => r.shelf.name,
-  };
+  const filter: ListGroup<RuleLine> =
+    t.shelves.length > 1
+      ? { label: "置き場", options: optionsOf(t.shelves.map((s) => s.name)), of: (r) => r.shelf.name }
+      : DETAIL_FILTER;
   const canEdit = t.shelves.some((s) => s.canEdit);
   return (
     <Stack>
@@ -150,7 +158,7 @@ function TabPanel({ t }: { t: RuleTab }) {
           columns={RULE_COLS}
           rows={rows}
           rowKey={(r) => r.id}
-          {...(t.shelves.length > 1 ? { filter } : {})}
+          groups={[filter]}
           search={RULE_SEARCH}
         />
       )}
@@ -206,7 +214,9 @@ export function RulesView({ tabs, tab, canWrite, draft, onTab, failed = false, o
         id="rules-title"
         title="ルール"
         sub="自分のAIが仕事のたびに読んで必ず守ることを、探す・書く・直す。置き場は 会社・グループ・自分"
-        actions={canWrite && !failed ? <Button>＋ ルールを書く</Button> : undefined}
+        actions={
+          canWrite && !failed ? <Button icon={<Plus size={16} aria-hidden="true" />}>ルールを書く</Button> : undefined
+        }
       />
       {failed ? (
         <ErrorState code={PAGE_ERROR.loadFailed} acts={[onRetry ?? idle]} />

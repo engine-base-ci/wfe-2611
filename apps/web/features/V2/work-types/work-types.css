@@ -1,0 +1,21 @@
+/* 業務の型（K-2008・views.tsx）。値は --k-* だけ。表と三画面の箱は共通の部品（features/V2/list-table.css・detail.css）。ここは足りない分だけ */
+
+/* 右の中身：型の欄は短いので、そのままだと押す物の帯が中身のすぐ下に来る（タスク・台帳の 1 件・AI社員の 1 体は中身が長く、帯が箱の下の端に残る）。
+   広い幅（列ごとに流れる形）では、中身の箱を右の箱の高さいっぱいに取り、押す物の帯を下の端に寄せる。中身が長い時は今までどおり流れ、帯が下に残る */
+@media (min-width: 1024px) and (min-height: 480px) {
+  .k-v2d-pane-scroll:has(> .k-v2wt-fill) {
+    grid-template-rows: 1fr;
+  }
+  .k-v2wt-fill,
+  .k-v2wt-fill > .k-v2d {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+  .k-v2wt-fill > .k-v2d {
+    flex: 1 1 auto;
+  }
+  .k-v2wt-fill .k-v2d-acts {
+    margin-top: auto;
+  }
+}

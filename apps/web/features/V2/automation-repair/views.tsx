@@ -1,6 +1,7 @@
 "use client";
 // 覚え直させる /automations/:id/repair の見た目（K-2007）。入力は props だけ（口を呼ばない）。仮の値は sample.ts
-//   止まっている 1 件の中身（features/V2/detail.tsx の Detail：札・名前・何をする所か → 止まった訳 → 手順 → 直し方。押す物は下の端）。
+//   止まっている 1 件の中身（features/V2/detail.tsx の Detail：札・名前・何をする所か → 止まった訳 → 手順 → 直し方 → 押す物）。
+//   この画面は三画面の箱でなく頁全体が流れるので、押す物の帯は貼り付けず中身の最後に置く（貼り付けると、流れる中身の字に重なる・automation-repair.css）。
 //   手順と版の表はチケットの一覧と同じ表（features/V2/list-table.tsx）。どこまで進んだかは進みの棒（parts の Meter）
 import { Play, Wrench } from "lucide-react";
 import { Button, Empty, PageBody, PageHeader, Radio, RadioGroup } from "@/components/k";
@@ -76,7 +77,8 @@ const VERSION_COLS: readonly ListColumn<RepairVersion>[] = [
   { key: "by", header: "誰が", cell: (r) => r.by },
 ];
 
-/** 止まっている 1 件：何が止まったか → 何をする所か → 止まった訳 → 覚えた手順 → 直し方を選ぶ。「覚え直させる」は下の端に残る */
+/** 止まっている 1 件：何が止まったか → 何をする所か → 止まった訳 → 覚えた手順 → 直し方を選ぶ → 「覚え直させる」（中身の最後）。
+ *  進みの棒は赤（止まっている＝札の「止まっている」と同じ意味の色） */
 function StoppedBody({ s }: { s: RepairStopped }) {
   const done = s.steps.filter((x) => x.status === "ok").length;
   return (
@@ -128,7 +130,7 @@ function StoppedBody({ s }: { s: RepairStopped }) {
   );
 }
 
-/** 覚え直した後：何を直したか → 版の履歴。「自動実行を再開する」は下の端に残る */
+/** 覚え直した後：何を直したか → 版の履歴 → 「自動実行を再開する」（中身の最後） */
 function DoneBody({ d }: { d: RepairDone }) {
   return (
     <Detail
@@ -158,9 +160,13 @@ export function AutomationRepairView({ stopped, done, dutiesHref }: AutomationRe
         sub="外部サービスの画面が変わって止まったとき、AI に手順を覚え直させます"
       />
       {stopped ? (
-        <StoppedBody s={stopped} />
+        <div className="k-v2ar-flow">
+          <StoppedBody s={stopped} />
+        </div>
       ) : done ? (
-        <DoneBody d={done} />
+        <div className="k-v2ar-flow">
+          <DoneBody d={done} />
+        </div>
       ) : (
         <Empty
           title="止まっているものはありません"
