@@ -3772,7 +3772,9 @@
     "support_access_grants"
    ],
    "status": "作った",
-   "owner_tickets": []
+   "owner_tickets": [
+    "K-1934"
+   ]
   },
   {
    "op": "closePeek",
@@ -3966,7 +3968,9 @@
     "ops_plan_proposals"
    ],
    "status": "作った",
-   "owner_tickets": []
+   "owner_tickets": [
+    "K-1935"
+   ]
   },
   {
    "op": "listOpsPwned",
@@ -4224,7 +4228,9 @@
     "support_access_grants"
    ],
    "status": "作った",
-   "owner_tickets": []
+   "owner_tickets": [
+    "K-1934"
+   ]
   },
   {
    "op": "openPeek",
