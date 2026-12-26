@@ -384,7 +384,7 @@ test("K844-UI-021 二度押し：答えを待つ間、ほかの行も押せず�
   await expect.poll(() => mk.sw.switches).toEqual([KYOTO_ID]);
 });
 
-test("K844-UI-022 届いた招待：開くと listMyInvitations を 1 回・2 件は「届いた招待 2 ›」・0 件は「届いた招待はありません」・どちらも押せない形・新しいワークスペースを作るも押せない形・「準備中」の字が無い", async ({
+test("K844-UI-022 届いた招待：開くと listMyInvitations を 1 回・2 件は「届いた招待 2 ›」・0 件は「届いた招待はありません」・どちらも押せる形・新しいワークスペースを作るも押せる形（K-1916・K-1917）・「準備中」の字が無い", async ({
   page,
 }) => {
   for (const [n, text] of [
@@ -397,12 +397,10 @@ test("K844-UI-022 届いた招待：開くと listMyInvitations を 1 回・2 �
     const inv = orgRow(page, text);
     await expect(inv, text).toBeVisible();
     await expect.poll(() => mk.sw.invReads, { message: text }).toBe(1);
-    const before = page.url();
+    // K-1916・K-1917：どちらの行も押せる（押すと小窓が開く・D-192.14・D-192.15）。押せない形の印は付かない
     for (const row of [inv, orgRow(page, "新しいワークスペースを作る")]) {
-      await expect(row).toHaveAttribute("aria-disabled", "true");
-      await expect(row).toHaveAttribute("title", "まだ使えません");
-      await row.click({ force: true });
-      expect(page.url()).toBe(before);
+      await expect(row).not.toHaveAttribute("aria-disabled", "true");
+      await expect(row).not.toHaveAttribute("title", "まだ使えません");
     }
     expect(mk.sw.switches).toEqual([]);
     expect(await orgMenu(page).innerText()).not.toContain("準備中");

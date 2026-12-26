@@ -211,6 +211,8 @@ const LIVE = [
   "account/me-menu.tsx",
   "account/notify-screen.tsx",
   "account/profile-screen.tsx",
+  // 届いた招待・新しいワークスペースの小窓（K-1916・K-1917）も口につないだ小窓
+  "account/workspace-dialogs.tsx",
 ];
 test("K801-MK-004 部品は見た目だけ：F10 の 4 つの置き場の .tsx は口を呼ばず（fetch・lib/api・useRouter・lib/auth）、生の色や大きさを書かない（style=・#色・px）", () => {
   for (const f of PARTS.flatMap((d) => sources(join(F10, d))).filter((p) => p.endsWith(".tsx"))) {

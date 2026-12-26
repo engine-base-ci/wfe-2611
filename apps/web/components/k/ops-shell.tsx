@@ -125,7 +125,7 @@ function BarSearch({ onSearch }: { onSearch?: ((q: string) => void) | undefined 
     <form role="search" className="k-search" data-disabled={onSearch ? undefined : "true"} onSubmit={submit}>
       <label>
         <Search size={14} aria-hidden="true" />
-        <span className="sr-only">探す</span>
+        <span className="sr-only">ワークスペースを探す</span>
         {onSearch ? (
           <input type="search" name="q" placeholder="ワークスペースを探す" />
         ) : (
