@@ -112,7 +112,8 @@ const SERVICE_COLUMNS: ListColumn<ServiceView>[] = [
     key: "connection",
     header: "今の接続",
     wrap: true,
-    cell: (r) => (r.attention ? <Badge tone="warning">{r.connection}</Badge> : r.connection),
+    cellAttrs: (r) => (r.attention ? { "data-late": "" } : {}),
+    cell: (r) => r.connection,
   },
 ];
 

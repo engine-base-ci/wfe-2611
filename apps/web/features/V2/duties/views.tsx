@@ -179,7 +179,7 @@ function AllPanel({ p }: { p: DutiesViewProps }) {
     },
     { key: "group", header: "グループ", cell: (r) => <ColorTag color={r.color}>{r.group}</ColorTag> },
     { key: "staff", header: "AI社員", cell: staffCell },
-    { key: "when", header: "いつ", wrap: true, cell: (r) => r.when },
+    { key: "when", header: "いつ", cell: (r) => r.when },
     { key: "out", header: "外に出る", cell: outCell },
   ];
   const filter: ListGroup<DutyRow> = {
