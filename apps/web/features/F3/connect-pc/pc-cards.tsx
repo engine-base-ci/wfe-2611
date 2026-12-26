@@ -199,6 +199,21 @@ export function PcList({
  *  値の無い窓（今月は元の値がまだ無い）・読む前は、今までどおり数も帯の長さも出さない（D-145.9）。
  *  読めなかった時は 5 時間の枠の箱に正本の文を 1 行で出す */
 export function Usage({ usage, failed }: { usage?: UsageView | null; failed?: string | null } = {}) {
+  return (
+    <>
+      <UsageMeters {...(usage ? { usage } : {})} {...(failed ? { failed } : {})} />
+      <section className="k-pc-card" aria-labelledby="pc-per-ws-title">
+        <div className="k-pc-card-head">
+          <h2 id="pc-per-ws-title">ワークスペースごとの内訳（今月）</h2>
+        </div>
+      </section>
+      <Limits />
+    </>
+  );
+}
+
+/** 使った量の箱だけ（5 時間の枠・今月）。メンバーの「詳しく」の下絵（K-1963）も同じ箱を使う */
+export function UsageMeters({ usage, failed }: { usage?: UsageView | null; failed?: string | null } = {}) {
   const meter = (title: string, m: UsageMeter | null, note?: string | null) => (
     <div {...(m ? { "data-percent": String(m.percent) } : {})}>
       <h2>{title}</h2>
@@ -215,18 +230,10 @@ export function Usage({ usage, failed }: { usage?: UsageView | null; failed?: st
     </div>
   );
   return (
-    <>
-      <section className="k-pc-card k-pc-usage" aria-label="使った量">
-        {meter("5 時間の枠", usage?.five_hour ?? null, failed ? errorText(failed).entry.message : null)}
-        {meter("今月", usage?.month ?? null)}
-      </section>
-      <section className="k-pc-card" aria-labelledby="pc-per-ws-title">
-        <div className="k-pc-card-head">
-          <h2 id="pc-per-ws-title">ワークスペースごとの内訳（今月）</h2>
-        </div>
-      </section>
-      <Limits />
-    </>
+    <section className="k-pc-card k-pc-usage" aria-label="使った量">
+      {meter("5 時間の枠", usage?.five_hour ?? null, failed ? errorText(failed).entry.message : null)}
+      {meter("今月", usage?.month ?? null)}
+    </section>
   );
 }
 

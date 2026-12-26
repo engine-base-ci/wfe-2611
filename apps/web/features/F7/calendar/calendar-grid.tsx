@@ -113,6 +113,8 @@ export interface CalendarGridProps {
   monthLabel: string;
   /** 月か週か */
   span: "月" | "週";
+  /** 月と週を切り替える（K-1962 の下絵。渡さなければ「週」は押せない形のまま・D-145.9） */
+  onSpan?: (span: "月" | "週") => void;
   /** 並べる日付 */
   basis: "期限" | "開始日〜期限";
   cells: readonly CalCell[];
@@ -133,6 +135,7 @@ export interface CalendarGridProps {
 export function CalendarGrid({
   monthLabel,
   span,
+  onSpan,
   basis,
   cells,
   onOpenDay,
@@ -154,6 +157,7 @@ export function CalendarGrid({
     ...(onDropOn ? { onDropOn } : {}),
     ...(onOpenItem ? { onOpenItem } : {}),
   };
+  const unit = span === "週" ? "週" : "月";
   const weeks: CalCell[][] = [];
   for (let i = 0; i < cells.length; i += 7) weeks.push(cells.slice(i, i + 7));
   return (
@@ -162,11 +166,11 @@ export function CalendarGrid({
         <div className="k-f7-calendar-card">
           <div className="k-f7-calendar-tools" role="group" aria-label="カレンダーの道具">
             <span className="k-f7-calendar-nav">
-              <button type="button" className="k-list-tool" aria-label="前の月" {...act(onPrev)}>
+              <button type="button" className="k-list-tool" aria-label={`前の${unit}`} {...act(onPrev)}>
                 ‹
               </button>
               <b>{monthLabel}</b>
-              <button type="button" className="k-list-tool" aria-label="次の月" {...act(onNext)}>
+              <button type="button" className="k-list-tool" aria-label={`次の${unit}`} {...act(onNext)}>
                 ›
               </button>
             </span>
@@ -174,13 +178,19 @@ export function CalendarGrid({
               今日
             </button>
             <span className="k-f7-calendar-seg" role="group" aria-label="月か週か">
-              {/* 週はまだ作らない（押せない形・D-145.9） */}
+              {/* 週はまだ作らない（押せない形・D-145.9）。onSpan を渡した下絵（K-1962）だけ押せる */}
               {(["月", "週"] as const).map((s) => (
                 <button
                   key={s}
                   type="button"
                   aria-pressed={s === span}
-                  {...(s === "週" ? { className: "k-list-off", "aria-disabled": true } : off ? { disabled: true } : {})}
+                  {...(s === "週" && !onSpan
+                    ? { className: "k-list-off", "aria-disabled": true }
+                    : off
+                      ? { disabled: true }
+                      : onSpan
+                        ? { onClick: () => onSpan(s) }
+                        : {})}
                 >
                   {s}
                 </button>
@@ -202,7 +212,11 @@ export function CalendarGrid({
             content
           ) : (
             <div className="k-f7-calendar-scroll k-fixed-scroll">
-              <table className="k-f7-calendar-table" aria-label={monthLabel}>
+              <table
+                className="k-f7-calendar-table"
+                aria-label={monthLabel}
+                {...(span === "週" ? { "data-span": "week" } : {})}
+              >
                 <thead>
                   <tr>
                     {WEEKDAYS.map((w, i) => (
