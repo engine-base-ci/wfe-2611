@@ -4,9 +4,10 @@
 //   目標につながっていないもの（まだ配っていない目標値と、どの目標にもつながっていないタスク）・投資と成果。
 //   その場の切り替え（見方＝Tabs・木の行を選ぶ・開け閉め）は部品が持つ。
 import { Layers, Sparkles, Target } from "lucide-react";
-import { Badge, Button, Callout, Empty, SearchField, Table, Tabs } from "@/components/k";
+import { Badge, Button, Callout, Empty, SearchField, Tabs } from "@/components/k";
 import { PageBody, PageHeader, Row, Section, TextLink } from "@/components/k";
-import { type BadgeTone, type Column, type TabItem } from "@/components/k";
+import { type BadgeTone, type TabItem } from "@/components/k";
+import { ListTable, type ListColumn } from "@/features/V2/list-table";
 import { Bar, Card, Grid, Meter, Note, Stack, Stat, Text } from "@/features/V2/parts";
 import { GoalGantt, type GoalGanttProps } from "@/features/V2/hypotheses/goal-gantt";
 import { MonthBars, TrendChart, type MonthBar, type TrendData } from "./chart";
@@ -207,15 +208,15 @@ function FlowPanel({ f }: { f: GoalsFlow }) {
   );
 }
 
-const LOOSE_NUMBER_COLUMNS: Column<LooseNumber>[] = [
+const LOOSE_NUMBER_COLUMNS: ListColumn<LooseNumber>[] = [
   { key: "goal", header: "目標", cell: (r) => r.goal },
   { key: "target", header: "目標値", num: true, cell: (r) => r.target },
   { key: "allocated", header: "配った合計", num: true, cell: (r) => r.allocated },
   { key: "rest", header: "まだ配っていない", num: true, cell: (r) => <Badge tone="danger">{r.rest}</Badge> },
 ];
-const LOOSE_TASK_COLUMNS: Column<LooseTask>[] = [
+const LOOSE_TASK_COLUMNS: ListColumn<LooseTask>[] = [
   { key: "title", header: "タスク", cell: (r) => r.title },
-  { key: "why", header: "なぜつながっていないか", cell: (r) => r.why },
+  { key: "why", header: "なぜつながっていないか", wrap: true, cell: (r) => r.why },
   { key: "owner", header: "担当", cell: (r) => r.owner },
   {
     key: "act",
@@ -242,8 +243,8 @@ function LoosePanel({ l }: { l: GoalsLoose }) {
       >
         <Note>上の目標値のうち、まだ下の誰にも配っていない分です（目標値 − 配った合計）。</Note>
         {l.numbers.length > 0 ? (
-          <Table
-            caption="まだ配っていない目標値"
+          <ListTable
+            label="まだ配っていない目標値"
             columns={LOOSE_NUMBER_COLUMNS}
             rows={[...l.numbers]}
             rowKey={(r) => r.key}
@@ -261,8 +262,8 @@ function LoosePanel({ l }: { l: GoalsLoose }) {
         }
       >
         <Note>やる事は在るのに、どの目標のためかが決まっていないタスクです。</Note>
-        <Table
-          caption="どの目標にもつながっていないタスク"
+        <ListTable
+          label="どの目標にもつながっていないタスク"
           columns={LOOSE_TASK_COLUMNS}
           rows={[...l.tasks]}
           rowKey={(r) => r.key}
@@ -273,7 +274,7 @@ function LoosePanel({ l }: { l: GoalsLoose }) {
   );
 }
 
-const SPENT_COLUMNS: Column<SpentRow>[] = [
+const SPENT_COLUMNS: ListColumn<SpentRow>[] = [
   { key: "measure", header: "施策", cell: (r) => r.measure },
   { key: "budget", header: "予算", num: true, cell: (r) => r.budget },
   { key: "cost", header: "実コスト", num: true, cell: (r) => r.cost },
@@ -301,7 +302,7 @@ function SpentPanel({ s }: { s: GoalsSpent }) {
           </Card>
         ))}
       </Grid>
-      <Table caption="施策ごとの投資と成果" columns={SPENT_COLUMNS} rows={[...s.rows]} rowKey={(r) => r.key} />
+      <ListTable label="施策ごとの投資と成果" columns={SPENT_COLUMNS} rows={[...s.rows]} rowKey={(r) => r.key} />
       <Callout tone="info">{s.note}</Callout>
     </Stack>
   );

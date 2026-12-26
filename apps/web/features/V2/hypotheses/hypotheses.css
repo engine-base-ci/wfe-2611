@@ -77,13 +77,6 @@
   display: block;
 }
 
-/* ---- 選んだ行：木の選んだ行と同じ色の面と左の線 ---- */
-.k-table tbody tr[data-picked="true"] > td {
-  background: var(--k-primary-soft);
-}
-.k-table tbody tr[data-picked="true"] > td:first-child {
-  box-shadow: inset var(--k-s-xs) 0 0 0 var(--k-primary);
-}
 /* 表の行を選ぶ字（仮説の題名）。見た目は太字の字・押せる */
 .k-v2hyp-pick {
   margin: 0;
@@ -100,16 +93,6 @@
 .k-v2hyp-pick:hover,
 .k-v2hyp-pick[aria-pressed="true"] {
   color: var(--k-primary);
-}
-.k-v2hyp-none {
-  margin: 0;
-  padding: var(--k-s-lg);
-  border: var(--k-c-dialog-group-border);
-  border-radius: var(--k-r-card);
-  background: var(--k-card);
-  color: var(--k-on-surface-variant);
-  font-size: var(--k-text-body);
-  line-height: var(--k-lh-body);
 }
 
 /* ---- 木の上の道具・検索の欄 ---- */
