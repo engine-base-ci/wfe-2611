@@ -127,7 +127,8 @@
 }
 .k-v2tree-main {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  /* 題名の列は潰さない（深い段で札が多い時は、札の方を折り返す） */
+  grid-template-columns: auto minmax(var(--k-c-create-pick-width), 1fr) auto auto;
   gap: var(--k-s-xs) var(--k-s-sm);
   align-items: center;
   min-width: 0;

@@ -254,7 +254,7 @@ const ALL: readonly TreeNode[] = [
 const HYP_IDS = ROWS.map((h) => h.id);
 /** 仮説を持つ枝だけ：仮説とその下（施策・タスク・検証）と、その上（課題・目標） */
 /** 候補（まだ採っていない）の仮説の下は「案」：採ると何が作られるかを先に見せる（採るまで動かない） */
-const DRAFT = { label: "案（採ると作られます）", tone: "neutral" } as const;
+const DRAFT = { label: "採る前の案", tone: "neutral" } as const;
 const CANDIDATE_IDS = ROWS.filter((r) => r.status === "candidate").map((r) => r.id);
 const DRAFT_IDS = new Set(
   withChildren(ALL, CANDIDATE_IDS)
