@@ -1,4 +1,4 @@
-/* 目標 /goals（K-2002・views.tsx）。値は --k-* だけ。木の段は左の余白で出す */
+/* 目標 /goals（K-2002・views.tsx）。値は --k-* だけ。木は tree.css・配分と実績とグラフは flow.css */
 
 .k-v2goals-h {
   margin: 0;
@@ -7,58 +7,18 @@
   font-weight: var(--k-fw-h2);
   overflow-wrap: anywhere;
 }
-.k-v2goals-who {
-  display: inline-flex;
-  flex-wrap: wrap;
-  gap: var(--k-s-xs) var(--k-s-sm);
-  align-items: center;
-  min-width: 0;
-}
-.k-v2goals-who[data-depth="1"] {
-  padding-inline-start: var(--k-s-md);
-}
-.k-v2goals-who[data-depth="2"] {
-  padding-inline-start: calc(var(--k-s-md) * 2);
-}
-.k-v2goals-who[data-depth="3"] {
-  padding-inline-start: calc(var(--k-s-md) * 3);
-}
-.k-v2goals-strong {
-  font-weight: var(--k-fw-label-md);
-}
-.k-v2goals-cell {
-  display: grid;
-  gap: var(--k-s-xs);
-  justify-items: start;
-  min-width: 0;
-}
 .k-v2goals-sub {
   font-size: var(--k-text-body-sm);
   line-height: var(--k-lh-body-sm);
   color: var(--k-on-surface-variant);
 }
-.k-v2goals-bar {
+/* 押した形で選ぶ並び（層・絞る・グラフの目標） */
+.k-v2goals-press {
   display: inline-flex;
-  gap: var(--k-s-sm);
-  align-items: center;
-  font-variant-numeric: tabular-nums;
-}
-.k-v2goals-bar progress {
-  accent-color: var(--k-st-success);
-}
-.k-v2goals-bar[data-tone="warning"] progress {
-  accent-color: var(--k-st-warning);
-}
-.k-v2goals-bar[data-tone="danger"] progress {
-  accent-color: var(--k-st-danger);
-}
-.k-v2goals-vis {
-  display: inline-flex;
+  flex-wrap: wrap;
   gap: var(--k-s-xs);
   align-items: center;
-  font-size: var(--k-text-body-sm);
-  line-height: var(--k-lh-body-sm);
-  color: var(--k-on-surface-variant);
+  margin-inline-end: var(--k-s-md);
 }
 .k-table tbody tr[data-picked="true"] > td {
   background: var(--k-surface-variant);

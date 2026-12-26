@@ -1,0 +1,372 @@
+/* ゴールの木と右の詳細（K-2002・tree.tsx）。値は --k-* だけ。親子の線は行の左の縦線と横の短い線で出す */
+
+.k-v2tree-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--k-c-detail-panel-width);
+  gap: var(--k-s-lg);
+  align-items: start;
+  min-width: 0;
+}
+.k-v2tree-left {
+  display: grid;
+  gap: var(--k-s-sm);
+  min-width: 0;
+}
+.k-v2tree-tools {
+  min-width: 0;
+}
+.k-v2tree-head {
+  display: flex;
+  gap: var(--k-s-md);
+  justify-content: space-between;
+  padding: 0 var(--k-s-xl) var(--k-s-xs) var(--k-s-sm);
+  border-bottom: var(--k-c-dialog-group-border);
+  font-size: var(--k-text-label-md);
+  line-height: var(--k-lh-body-sm);
+  font-weight: var(--k-fw-label-md);
+  color: var(--k-on-surface-variant);
+}
+.k-v2tree {
+  min-width: 0;
+}
+
+/* ---- 木 ---- */
+.k-v2tree-list {
+  display: grid;
+  margin: 0;
+  padding: 0 0 0 var(--k-s-lg);
+  list-style: none;
+  min-width: 0;
+}
+.k-v2tree-list[data-root="true"] {
+  padding: 0;
+}
+.k-v2tree-li {
+  position: relative;
+  min-width: 0;
+}
+/* 親子の線：子の行の左に縦線（最後の子は横線の所で止める）と、行へ届く横の短い線 */
+.k-v2tree-list:not([data-root]) > .k-v2tree-li::before,
+.k-v2tree-list:not([data-root]) > .k-v2tree-li::after {
+  position: absolute;
+  left: calc(var(--k-s-md) * -1 + var(--k-s-xs));
+  content: "";
+  pointer-events: none;
+}
+.k-v2tree-list:not([data-root]) > .k-v2tree-li::before {
+  top: 0;
+  bottom: 0;
+  border-left: var(--k-c-dialog-group-border);
+}
+.k-v2tree-list:not([data-root]) > .k-v2tree-li:last-child::before {
+  bottom: auto;
+  height: var(--k-s-md);
+}
+.k-v2tree-list:not([data-root]) > .k-v2tree-li::after {
+  top: var(--k-s-md);
+  width: var(--k-s-md);
+  border-top: var(--k-c-dialog-group-border);
+}
+
+.k-v2tree-row {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: var(--k-s-xs);
+  align-items: center;
+  min-width: 0;
+  border-radius: var(--k-r-md);
+}
+.k-v2tree-row:hover {
+  background: var(--k-surface-variant);
+}
+/* 選んだ行：色の面と左の線 */
+.k-v2tree-row[data-picked="true"] {
+  background: var(--k-primary-soft);
+  box-shadow: inset var(--k-s-xs) 0 0 0 var(--k-primary);
+}
+.k-v2tree-row[data-dim="true"] .k-v2tree-main {
+  color: var(--k-on-surface-variant);
+}
+.k-v2tree-row[data-dim="true"] .k-v2tree-name {
+  font-weight: var(--k-fw-body);
+}
+.k-v2tree-toggle,
+.k-v2tree-spacer {
+  flex: none;
+  width: var(--k-c-list-target-height);
+  height: var(--k-c-list-target-height);
+  margin-inline-start: var(--k-s-xs);
+}
+.k-v2tree-toggle,
+.k-v2tree-op {
+  display: inline-grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: var(--k-r-sm);
+  background: transparent;
+  color: var(--k-on-surface-variant);
+  cursor: pointer;
+}
+.k-v2tree-toggle:hover,
+.k-v2tree-op:hover {
+  background: var(--k-line);
+  color: var(--k-on-surface);
+}
+.k-v2tree-toggle svg {
+  transition: transform 0.12s;
+}
+.k-v2tree-toggle[aria-expanded="true"] svg {
+  transform: rotate(90deg);
+}
+@media (prefers-reduced-motion: reduce) {
+  .k-v2tree-toggle svg {
+    transition: none;
+  }
+}
+.k-v2tree-main {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  gap: var(--k-s-xs) var(--k-s-sm);
+  align-items: center;
+  min-width: 0;
+  padding: var(--k-s-sm) var(--k-s-xs);
+  border: 0;
+  border-radius: var(--k-r-md);
+  background: transparent;
+  color: var(--k-on-surface);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.k-v2tree-title {
+  display: flex;
+  gap: var(--k-s-sm);
+  align-items: baseline;
+  min-width: 0;
+}
+.k-v2tree-layer {
+  flex: none;
+  font-size: var(--k-text-label-md);
+  line-height: var(--k-lh-body-sm);
+  font-weight: var(--k-fw-label-md);
+  color: var(--k-on-surface-variant);
+}
+.k-v2tree-name {
+  min-width: 0;
+  font-size: var(--k-text-body);
+  line-height: var(--k-lh-body);
+  font-weight: var(--k-fw-label-md);
+  overflow-wrap: anywhere;
+}
+/* 目標の行は題名を 1 段強く、課題・仮説・施策・タスクは普通の字 */
+.k-v2tree-row[data-kind="goal"] .k-v2tree-name {
+  font-size: var(--k-text-body-md);
+  line-height: var(--k-lh-body-md);
+}
+.k-v2tree-row[data-kind="task"] .k-v2tree-name {
+  font-weight: var(--k-fw-body);
+}
+.k-v2tree-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--k-s-xs);
+  justify-content: flex-end;
+  min-width: 0;
+}
+.k-v2tree-num {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0 var(--k-s-sm);
+  align-items: center;
+  width: var(--k-c-create-pick-width);
+  font-size: var(--k-text-body-sm);
+  line-height: var(--k-lh-body-sm);
+  font-variant-numeric: tabular-nums;
+  color: var(--k-on-surface-variant);
+}
+.k-v2tree-num-text {
+  grid-column: 1 / -1;
+  text-align: end;
+  overflow-wrap: anywhere;
+}
+.k-v2tree-num-text strong {
+  font-size: var(--k-text-body);
+  font-weight: var(--k-fw-section-title);
+  color: var(--k-on-surface);
+}
+.k-v2tree-num progress {
+  width: 100%;
+  height: var(--k-s-xs);
+  accent-color: var(--k-primary);
+}
+.k-v2tree-num[data-tone="success"] progress {
+  accent-color: var(--k-st-success);
+}
+.k-v2tree-num[data-tone="warning"] progress {
+  accent-color: var(--k-st-warning);
+}
+.k-v2tree-num[data-tone="danger"] progress {
+  accent-color: var(--k-st-danger);
+}
+.k-v2tree-num[data-tone="danger"] .k-v2tree-pct {
+  color: var(--k-st-danger);
+}
+.k-v2tree-pct {
+  font-weight: var(--k-fw-label-md);
+}
+.k-v2tree-count {
+  width: var(--k-c-create-pick-width);
+  font-size: var(--k-text-body-sm);
+  line-height: var(--k-lh-body-sm);
+  color: var(--k-on-surface-variant);
+  text-align: end;
+  overflow-wrap: anywhere;
+}
+.k-v2tree-ops {
+  display: inline-flex;
+  gap: var(--k-s-xs);
+  align-items: center;
+  padding-inline-end: var(--k-s-xs);
+}
+.k-v2tree-op {
+  width: var(--k-c-list-target-height);
+  height: var(--k-c-list-target-height);
+}
+.k-v2tree-ai {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: var(--k-c-list-target-height);
+  height: var(--k-c-list-target-height);
+  border-radius: var(--k-r-full);
+  background: var(--k-ai-container);
+  color: var(--k-on-surface);
+}
+
+/* ---- 右の細い面 ---- */
+.k-v2tree-pane {
+  position: sticky;
+  top: var(--k-s-md);
+  display: grid;
+  gap: var(--k-s-md);
+  align-content: start;
+  min-width: 0;
+  padding: var(--k-s-md);
+  border: var(--k-c-dialog-group-border);
+  border-radius: var(--k-r-card);
+  background: var(--k-card);
+}
+.k-v2tree-crumbs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--k-s-xs);
+  align-items: center;
+  min-width: 0;
+  font-size: var(--k-text-body-sm);
+  line-height: var(--k-lh-body-sm);
+  color: var(--k-on-surface-variant);
+}
+.k-v2tree-crumb {
+  display: inline-flex;
+  gap: var(--k-s-xs);
+  align-items: center;
+  min-width: 0;
+}
+.k-v2tree-crumb button {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.k-v2tree-crumb button:hover {
+  color: var(--k-primary);
+  text-decoration: underline;
+}
+/* 枠・題名・升は共通の詳細（features/V2/detail）。細い面なので題名だけ 1 段小さく */
+.k-v2tree-pane .k-v2d-title {
+  font-size: var(--k-text-section-title);
+  line-height: var(--k-lh-body-md);
+  font-weight: var(--k-fw-section-title);
+}
+.k-v2tree-sec {
+  display: grid;
+  gap: var(--k-s-xs);
+  min-width: 0;
+}
+.k-v2tree-sec-title {
+  display: flex;
+  gap: var(--k-s-sm);
+  align-items: baseline;
+  margin: 0;
+  font-size: var(--k-text-body-sm);
+  line-height: var(--k-lh-body-sm);
+  font-weight: var(--k-fw-section-title);
+  color: var(--k-on-surface-variant);
+}
+.k-v2tree-sec-count {
+  font-weight: var(--k-fw-body);
+  font-variant-numeric: tabular-nums;
+}
+.k-v2tree-todos {
+  display: grid;
+  gap: var(--k-s-xs);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.k-v2tree-todos li[data-done="true"] {
+  color: var(--k-on-surface-variant);
+}
+.k-v2tree-memo {
+  margin: 0;
+  padding: var(--k-s-sm) var(--k-s-md);
+  border-radius: var(--k-r-md);
+  background: var(--k-surface-variant);
+  font-size: var(--k-text-body);
+  line-height: var(--k-lh-body);
+  overflow-wrap: anywhere;
+}
+/* 1023 以下：右の面は木の下に積む */
+@media (max-width: 1023px) {
+  .k-v2tree-split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .k-v2tree-pane {
+    position: static;
+  }
+}
+/* 767 以下：字下げを詰め、札と数は題名の下の段へ */
+@media (max-width: 767px) {
+  .k-v2tree-list {
+    padding-left: var(--k-s-md);
+  }
+  .k-v2tree-head {
+    display: none;
+  }
+  .k-v2tree-main {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .k-v2tree-title {
+    flex-direction: column;
+    gap: 0;
+  }
+  .k-v2tree-tags {
+    grid-column: 2;
+    justify-content: flex-start;
+  }
+  .k-v2tree-num,
+  .k-v2tree-count {
+    grid-column: 2;
+    width: 100%;
+    text-align: start;
+  }
+  .k-v2tree-num-text {
+    text-align: start;
+  }
+}

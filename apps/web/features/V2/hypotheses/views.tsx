@@ -1,58 +1,32 @@
 "use client";
-// 仮説と施策 /hypotheses の見た目（K-2002）。入力は props だけ（口を呼ばない）。元の下絵 06_mockup/v1/v1-hypotheses.html の 検証の表・タイムライン・採ったあと。
-//   その場の切り替えは部品が持つ（検証の表／タイムライン＝Tabs・タイムラインの行を選ぶ＝timeline の TimelinePanel）。
+// 仮説と施策 /hypotheses の見た目（K-2002）。入力は props だけ（口を呼ばない）。
+//   見方は 3 つ（Tabs）：つながりで見る（共通の木と右の面 goals/tree の TreeSplit）／検証の表（table.tsx）／タイムライン（goal-gantt.tsx＝今のチケットのガント）。
+//   どの見方でも、選んだ行の右の面は同じ物（TreePane ＋ detail.tsx の NodeExtra）。その場の絞り込み・検索・選ぶ動きは部品が持つ。
 import { FlaskConical, Plus, Sparkles } from "lucide-react";
-import { Button, Callout, Empty, NoAccess, Table, Tabs, type BadgeTone, type Column } from "@/components/k";
+import { useMemo, useState } from "react";
+import { Button, Callout, Empty, NoAccess, SearchField, Table, Tabs } from "@/components/k";
 import { PageBody, PageHeader, Row, Section, TextLink } from "@/components/k";
-import { ToneBadge } from "@/features/V2/parts";
-import { Card, KV, Note, Split, Stack, Stat, Text } from "@/features/V2/parts";
-import { TimelinePanel, type TimelineData } from "./timeline";
+import type { GanttRow } from "@/features/F7/gantt/views";
+import { TreeSplit, type NodeDetail, type TreeNode } from "@/features/V2/goals/tree";
+import { Card, Stack, Text } from "@/features/V2/parts";
+import { NodeExtra, type HypCount, type Hypothesis } from "./detail";
+import { GoalGantt } from "./goal-gantt";
+import { StatusChips, TablePanel, matchesQuery, type AiSuggest, type HypFilter, type StatusPick } from "./table";
 import "./hypotheses.css";
 
-export type HypStatus = "candidate" | "running" | "worked" | "failed" | "unknown";
-export type HypTab = "table" | "timeline";
+export type { HypCount, HypStatus, HypStep, Hypothesis } from "./detail";
+export type { AiSuggest, HypFilter } from "./table";
 
-export interface HypStep {
-  title: string;
+export type HypTab = "tree" | "table" | "timeline";
+
+export interface HypGantt {
+  rows: readonly GanttRow[];
+  range: { start: Date; end: Date };
+  today: Date;
+  /** 最初に選ばれている行 */
+  selectedId: string;
   note: string;
 }
-
-export interface Hypothesis {
-  key: string;
-  title: string;
-  /** どこから出た仮説か */
-  source: string;
-  status: HypStatus;
-  /** 施策（何を試すか） */
-  measure: string;
-  metric: string;
-  now: string;
-  target: string;
-  /** 効き目（-100〜100）。まだ判定していなければ null */
-  effect: number | null;
-  confidence: string;
-  budget: string;
-  cost: string;
-  due: string;
-  judged: boolean;
-  who: string;
-  goal: string;
-  steps: readonly HypStep[];
-}
-
-export interface HypCount {
-  status: HypStatus;
-  count: number;
-}
-
-export interface AiSuggest {
-  /** 「高本AI」のように本人の名前＋AI */
-  name: string;
-  text: string;
-  acts: readonly string[];
-}
-
-export type HypTimeline = TimelineData;
 
 export interface AdoptedItem {
   key: string;
@@ -66,148 +40,83 @@ export interface HypAdopted {
   items: readonly AdoptedItem[];
   ai: AiSuggest;
   goalEditHref: string;
+  /** 採った仮説の枝（足された行は「新しい」の札） */
+  nodes: readonly TreeNode[];
+  selectedId: string;
 }
 
 export interface HypothesesViewProps {
   tab: HypTab;
   aiName: string;
   counts: readonly HypCount[];
+  /** 仮説（id は木の行の id と同じ） */
   rows: readonly Hypothesis[];
-  selectedKey: string;
+  /** 目標 → 課題 → 仮説 → 施策 → タスク・検証 の木（仮説を持つ枝だけ） */
+  nodes: readonly TreeNode[];
+  details: Readonly<Record<string, NodeDetail>>;
+  /** 最初に選ばれている行 */
+  selectedId: string;
   suggest: AiSuggest;
-  timeline: HypTimeline;
-  goalEditHref: string;
+  gantt: HypGantt;
+  /** 検証の表に最初から掛かっている絞り込み */
+  filter?: HypFilter;
   /** 自分のAIが止まっている時の「直す」画面の道。無ければ帯を出さない */
   stoppedRepairHref?: string;
-  /** 採ったあとの形。あれば表の代わりに出す */
+  /** 採ったあとの形。あれば見方の代わりに出す */
   adopted?: HypAdopted;
 }
 
-const STATUS: Record<HypStatus, { label: string; tone: BadgeTone }> = {
-  candidate: { label: "候補", tone: "neutral" },
-  running: { label: "試している", tone: "progress" },
-  worked: { label: "効いた", tone: "success" },
-  failed: { label: "効かなかった", tone: "danger" },
-  unknown: { label: "分からない", tone: "warning" },
-};
-
 const SUB = "1 行 1 検証。効き目は判定日に決まります。効かなかったものも消しません（同じことをまた試さないため）。";
+const ROW_MENU = ["直す", "上の目標を付け替える", "やめる"] as const;
+const SEARCH_LABEL = "仮説・施策・見る数字で探す";
 
-/** 効き目の棒：真ん中が 0・右が効いた・左が効かなかった */
-function Effect({ h }: { h: Hypothesis }) {
-  if (h.effect === null) return <span className="k-v2hyp-sub">まだ判定していない</span>;
-  const tone = h.effect < 0 ? "danger" : h.status === "unknown" ? "warning" : "success";
-  return (
-    <span className="k-v2hyp-eff" data-tone={tone}>
-      <span className="k-v2hyp-rail">
-        <progress value={h.effect < 0 ? -h.effect : 0} max={100} aria-label={`${h.title} の効き目（効かなかった側）`} />
-        <progress value={h.effect > 0 ? h.effect : 0} max={100} aria-label={`${h.title} の効き目（効いた側）`} />
-      </span>
-      <span className="k-v2hyp-sub">{`${h.effect > 0 ? "+" : ""}${h.effect}% · 確度 ${h.confidence}`}</span>
-    </span>
-  );
+/** 絞り込みに合う仮説と、その上（目標・課題）と下（施策・タスク・検証）だけを残す。木は親の後に子が並ぶ */
+function branchesOf(nodes: readonly TreeNode[], hits: ReadonlySet<string>): readonly TreeNode[] {
+  const parent = new Map(nodes.map((n) => [n.id, n.parentId] as const));
+  const keep = new Set<string>();
+  for (const id of hits) for (let at = parent.get(id); at; at = parent.get(at)) keep.add(at);
+  const below = new Set<string>(hits);
+  for (const n of nodes) if (n.parentId !== null && below.has(n.parentId)) below.add(n.id);
+  return nodes.filter((n) => keep.has(n.id) || below.has(n.id));
 }
 
-const COLUMNS: Column<Hypothesis>[] = [
-  {
-    key: "title",
-    header: "仮説 · どこから",
-    cell: (h) => (
-      <span className="k-v2hyp-cell">
-        <span className="k-v2hyp-strong">{h.title}</span>
-        <span className="k-v2hyp-sub">{h.source}</span>
-      </span>
-    ),
-  },
-  { key: "status", header: "状態", cell: (h) => <ToneBadge of={STATUS[h.status]} /> },
-  {
-    key: "metric",
-    header: "見る数字 · 今 → 目標",
-    cell: (h) => (
-      <span className="k-v2hyp-cell">
-        <span className="k-v2hyp-sub">{h.metric}</span>
-        <span>{`${h.now} → ${h.target}`}</span>
-      </span>
-    ),
-  },
-  { key: "effect", header: "効き目（右が効いた）· 確度", cell: (h) => <Effect h={h} /> },
-  {
-    key: "cost",
-    header: "実コスト",
-    num: true,
-    cell: (h) => (
-      <span className="k-v2hyp-cell">
-        <span>{h.cost}</span>
-        <span className="k-v2hyp-sub">{`予算 ${h.budget}`}</span>
-      </span>
-    ),
-  },
-  { key: "due", header: "判定", cell: (h) => `${h.due} ${h.judged ? "判定済" : "判定"}` },
-];
-
-/** 選んだ仮説の 1 件の中身（横の欄）。操作は状態で変わる：候補＝採る・採らない／効いた＝タイムライン・目標に反映／ほか＝直す・やめる */
-function HypDetail({ h, goalEditHref }: { h: Hypothesis; goalEditHref: string }) {
-  return (
-    <Card title={h.title}>
-      <Note>{`${STATUS[h.status].label} · ${h.who}`}</Note>
-      <Text>{h.measure}</Text>
-      <Note>手順</Note>
-      <ol className="k-v2hyp-steps">
-        {h.steps.map((s) => (
-          <li key={s.title}>
-            <span className="k-v2hyp-strong">{s.title}</span>
-            <span className="k-v2hyp-sub">{s.note}</span>
-          </li>
-        ))}
-      </ol>
-      <KV
-        items={[
-          { k: "見る数字", v: `${h.metric}：${h.now} → ${h.target}` },
-          {
-            k: "効き目",
-            v: h.effect === null ? "まだ" : `${h.effect > 0 ? "+" : ""}${h.effect}%（確度 ${h.confidence}）`,
-          },
-          { k: "予算／実コスト", v: `${h.budget} ／ ${h.cost}` },
-          { k: "判定", v: `${h.due}${h.judged ? " 判定済" : ""}` },
-          { k: "目標", v: h.goal },
-        ]}
-      />
-      {h.status === "candidate" ? (
-        <Row>
-          <Button variant="primary">採る（施策とタスクに落とす）</Button>
-          <Button variant="ghost">採らない</Button>
-        </Row>
-      ) : h.status === "worked" ? (
-        <Row>
-          <Button variant="outlined">タイムラインで見る</Button>
-          <a className="k-btn" data-variant="ghost" data-size="md" href={goalEditHref}>
-            目標に反映する
-          </a>
-        </Row>
-      ) : (
-        <Row>
-          <Button variant="outlined">施策を直す</Button>
-          <Button variant="ghost">やめる</Button>
-        </Row>
-      )}
-    </Card>
+function TreeTab(p: HypothesesViewProps) {
+  const [status, setStatus] = useState<StatusPick>("all");
+  const [query, setQuery] = useState("");
+  const all = status === "all" && query.trim() === "";
+  const hits = useMemo(
+    () =>
+      new Set(
+        p.rows.filter((h) => (status === "all" || h.status === status) && matchesQuery(h, query)).map((h) => h.id),
+      ),
+    [p.rows, status, query],
   );
-}
-
-function AiCard({ ai }: { ai: AiSuggest }) {
+  const nodes = useMemo(() => (all ? p.nodes : branchesOf(p.nodes, hits)), [all, p.nodes, hits]);
   return (
-    <Card tone="ai" title={ai.name} acts={<Sparkles aria-hidden="true" size={16} />}>
-      <Text>{ai.text}</Text>
-      {ai.acts.length > 0 ? (
-        <Row>
-          {ai.acts.map((a, i) => (
-            <Button key={a} variant={i === 0 ? "outlined" : "ghost"}>
-              {a}
-            </Button>
-          ))}
-        </Row>
-      ) : null}
-    </Card>
+    <TreeSplit
+      label="仮説と施策の木"
+      nodes={nodes}
+      details={p.details}
+      selectedId={p.selectedId}
+      numbersLabel="実績 ／ 目標値 · 達成率（仮説は 今 → 目標）"
+      addLabel="下に足す"
+      rowMenu={ROW_MENU}
+      tools={
+        <div className="k-v2hyp-tools">
+          <SearchField
+            className="k-v2hyp-q"
+            label={SEARCH_LABEL}
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+          />
+          <StatusChips counts={p.counts} value={status} onPick={setStatus} />
+          <span className="k-list-dim" role="status">
+            {hits.size > 0 ? `仮説 ${hits.size} 件` : "条件に合う仮説がありません"}
+          </span>
+        </div>
+      }
+      extra={(node) => <NodeExtra node={node} nodes={p.nodes} hyps={p.rows} />}
+    />
   );
 }
 
@@ -233,41 +142,21 @@ function HeaderActs({ aiName }: { aiName: string }) {
   );
 }
 
-function TablePanel(p: HypothesesViewProps) {
-  const selected = p.rows.find((h) => h.key === p.selectedKey) ?? p.rows[0];
-  return (
-    <Stack>
-      <div className="k-v2hyp-stats">
-        {p.counts.map((c) => (
-          <Card key={c.status} label={STATUS[c.status].label}>
-            <Stat label={STATUS[c.status].label} value={c.count} />
-          </Card>
-        ))}
-      </div>
-      <Split
-        main={
-          <Table
-            caption="仮説と施策の検証の表"
-            columns={COLUMNS}
-            rows={[...p.rows]}
-            rowKey={(h) => h.key}
-            rowAttrs={(h) => ({ "data-picked": h.key === selected?.key ? "true" : undefined })}
-          />
-        }
-        side={selected ? <HypDetail h={selected} goalEditHref={p.goalEditHref} /> : null}
-      />
-      <AiCard ai={p.suggest} />
-    </Stack>
-  );
-}
-
-function AdoptedBody({ a }: { a: HypAdopted }) {
+function AdoptedBody({ a, p }: { a: HypAdopted; p: HypothesesViewProps }) {
   return (
     <Section title="採ったあと">
       <Stack>
         <Card tone="success" title={a.title}>
-          <Text>施策とタスクまで落としました。</Text>
+          <Text>施策とタスクまで落としました。下の木で「新しい」の札が付いた行が、いま足された行です。</Text>
         </Card>
+        <TreeSplit
+          label="採った仮説の木"
+          nodes={a.nodes}
+          details={p.details}
+          selectedId={a.selectedId}
+          numbersLabel="実績 ／ 目標値 · 達成率（仮説は 今 → 目標）"
+          extra={(node) => <NodeExtra node={node} nodes={a.nodes} hyps={p.rows} />}
+        />
         <Table
           caption="採った仮説から落ちたもの"
           columns={[
@@ -297,22 +186,43 @@ export function HypothesesView(p: HypothesesViewProps) {
       <PageHeader id="hypotheses-title" title="仮説と施策" sub={SUB} actions={<HeaderActs aiName={p.aiName} />} />
       {p.stoppedRepairHref ? <StoppedBand href={p.stoppedRepairHref} /> : null}
       {p.adopted ? (
-        <AdoptedBody a={p.adopted} />
+        <AdoptedBody a={p.adopted} p={p} />
       ) : (
         <Section label="仮説と施策の一覧">
           <Tabs
             label="見方"
             defaultValue={p.tab}
             items={[
-              { value: "table", label: "検証の表", panel: <TablePanel {...p} /> },
+              { value: "tree", label: "つながりで見る", panel: <TreeTab {...p} /> },
+              {
+                value: "table",
+                label: "検証の表",
+                panel: (
+                  <TablePanel
+                    counts={p.counts}
+                    rows={p.rows}
+                    nodes={p.nodes}
+                    details={p.details}
+                    selectedId={p.selectedId}
+                    suggest={p.suggest}
+                    {...(p.filter ? { filter: p.filter } : {})}
+                  />
+                ),
+              },
               {
                 value: "timeline",
                 label: "タイムライン",
                 panel: (
-                  <TimelinePanel
+                  <GoalGantt
                     label="施策のタイムライン"
-                    note="始めた日・予算・検証の時期。行を押すと横に詳細が出ます。効いたかは検証の時期に判定します。"
-                    data={p.timeline}
+                    rows={p.gantt.rows}
+                    range={p.gantt.range}
+                    today={p.gantt.today}
+                    nodes={p.nodes}
+                    details={p.details}
+                    selectedId={p.gantt.selectedId}
+                    note={p.gantt.note}
+                    extra={(node) => <NodeExtra node={node} nodes={p.nodes} hyps={p.rows} fullSteps />}
                   />
                 ),
               },
