@@ -128,3 +128,11 @@
     text-align: start;
   }
 }
+
+/* 「見せる相手」の表：升の字を 1 行で読む（768 から。狭い幅は折り返す） */
+@media (min-width: 768px) {
+  .k-v2rev-share th,
+  .k-v2rev-share td {
+    white-space: nowrap;
+  }
+}

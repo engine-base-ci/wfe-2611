@@ -147,7 +147,7 @@ export function TablePanel(p: HypTableProps) {
       key: "title",
       header: "仮説 · どこから",
       cell: (h) => (
-        <span className="k-v2hyp-cell">
+        <span className="k-v2hyp-cell" data-col="title">
           <button
             type="button"
             className="k-v2hyp-pick"
@@ -181,9 +181,13 @@ export function TablePanel(p: HypTableProps) {
         </span>
       ),
       num: true,
-      cell: (h) => `${h.budget} ／ ${h.cost}`,
+      cell: (h) => <span className="k-v2hyp-one">{`${h.budget} ／ ${h.cost}`}</span>,
     },
-    { key: "due", header: "判定", cell: (h) => `${h.due} ${h.judged ? "判定済" : "判定"}` },
+    {
+      key: "due",
+      header: "判定",
+      cell: (h) => <span className="k-v2hyp-one">{`${h.due} ${h.judged ? "判定済" : "判定"}`}</span>,
+    },
   ];
   return (
     <Stack>

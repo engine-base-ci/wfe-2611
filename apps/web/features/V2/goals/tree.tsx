@@ -12,7 +12,7 @@ import { useMemo, useState, type ReactNode } from "react";
 import { Bot, ChevronRight, Ellipsis, Plus } from "lucide-react";
 import { Avatar, Badge, Checkbox, Menu, MenuItem, MenuPopup, MenuTrigger, Row, type BadgeTone } from "@/components/k";
 import { Detail, DetailSection, Facts, type TagData } from "@/features/V2/detail";
-import { Meter, Note } from "@/features/V2/parts";
+import { Meter, Note, ToneBadge } from "@/features/V2/parts";
 import "./tree.css";
 
 /** 行の種類：目標（数を持つ）・課題（そのために何が要るか）・仮説・施策・タスク */
@@ -184,7 +184,7 @@ function Branch({ parent, ctx }: { parent: string | null; ctx: RowCtx }) {
                 </span>
                 <span className="k-v2tree-tags">
                   {n.mine ? <Badge tone="progress">あなた</Badge> : null}
-                  {n.status ? <Badge tone={n.status.tone}>{n.status.label}</Badge> : null}
+                  {n.status ? <ToneBadge of={n.status} /> : null}
                   {n.unallocated ? <Badge tone="danger">{`未配分 ${n.unallocated}`}</Badge> : null}
                   {n.due ? <Badge>{n.due}</Badge> : null}
                 </span>

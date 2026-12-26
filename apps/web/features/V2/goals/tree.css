@@ -328,6 +328,9 @@
 }
 /* 枠・題名・升は共通の詳細（features/V2/detail）。細い面なので題名だけ 1 段小さく */
 .k-v2tree-pane .k-v2d-title {
+  margin: 0;
+  padding: 0;
+  border: 0;
   font-size: var(--k-text-section-title);
   line-height: var(--k-lh-body-md);
   font-weight: var(--k-fw-section-title);

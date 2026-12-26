@@ -169,3 +169,13 @@
   gap: var(--k-s-sm);
   align-items: center;
 }
+
+/* 検証の表：題名の列は潰さない・金額と判定の日は 1 行で読む（768 から。狭い幅は折り返す） */
+@media (min-width: 768px) {
+  .k-v2hyp-cell[data-col="title"] {
+    min-width: var(--k-c-create-pick-width);
+  }
+  .k-v2hyp-one {
+    white-space: nowrap;
+  }
+}
