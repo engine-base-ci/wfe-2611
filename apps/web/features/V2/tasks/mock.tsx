@@ -1,9 +1,8 @@
 // タスク /tasks の下絵（K-2001）。見た目だけの部品（views.tsx・others.tsx）に仮の値（sample*.ts）を渡すだけ。
 //   前の「今日」の画面はここにまとめた（朝・夕方・承認待ち・昨日の会話）。スマホ幅（1023 以下）は 一覧 → 行を押すと中身 →「一覧へ」
 import type { V2Screen } from "@/features/V2/types";
-import { TasksBlockedView, TasksDigestView, TasksEmptyView } from "./others";
-import { TasksMemberView, TasksNoAccessView, TasksQueueView } from "./others";
-import { TasksSetupView } from "./others";
+import { TasksDigestView, TasksEmptyView, TasksNoAccessView } from "./others";
+import { TasksQueueView, TasksSetupView } from "./others";
 import { TASKS, TASKS_ADD, TASKS_APPROVAL, TASKS_APPROVAL_DETAIL } from "./sample-day";
 import { TASKS_BOARD, TASKS_DATE, TASKS_DATE_OPEN, TASKS_DETAIL } from "./sample-day";
 import { TASKS_DIGEST, TASKS_EVENING, TASKS_EVENING_DETAIL } from "./sample-day";
@@ -35,7 +34,7 @@ export const SCREEN: V2Screen = {
     { key: "digest", label: "昨日の会話をまとめた", render: () => <TasksDigestView {...TASKS_DIGEST} /> },
     { key: "board", label: "カンバン（列は状態の一覧から）", render: () => <TasksView {...TASKS_BOARD} /> },
     { key: "gantt", label: "ガント（チケットのガントと同じ部品）", render: () => <TasksView {...TASKS_GANTT} /> },
-    { key: "blocked", label: "詰まっている", render: () => <TasksBlockedView {...TASKS_BLOCKED} /> },
+    { key: "blocked", label: "詰まっている", render: () => <TasksQueueView {...TASKS_BLOCKED} /> },
     { key: "add", label: "足す（小窓を開いた形）", render: () => <TasksView {...TASKS_ADD} /> },
     {
       key: "handover",
@@ -45,7 +44,7 @@ export const SCREEN: V2Screen = {
     { key: "finished", label: "終わりにした直後", render: () => <TasksView {...TASKS_FINISHED} /> },
     { key: "pool", label: "引き継げる仕事", render: () => <TasksQueueView {...TASKS_POOL} /> },
     { key: "orphan", label: "行き先のないタスク", render: () => <TasksQueueView {...TASKS_ORPHAN} /> },
-    { key: "member", label: "担当者の見え方（配られた分だけ）", render: () => <TasksMemberView {...TASKS_MEMBER} /> },
+    { key: "member", label: "担当者の見え方（配られた分だけ）", render: () => <TasksQueueView {...TASKS_MEMBER} /> },
     {
       key: "empty",
       label: "まだ 1 件も無い（本番のデータが入る前）",

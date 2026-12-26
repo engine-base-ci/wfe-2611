@@ -22,10 +22,9 @@ const LETTER: LetterData = {
 
 const SEND: readonly ActData[] = [{ label: "送る", variant: "outlined" }];
 const CHECKED = { label: "高本AI確認済み", tone: "ai" } as const;
-/** 承認待ちの列：作った人（AI社員）を出し、行の中で送れる */
+/** 承認待ちの列：行の中で送れる。作った人（AI社員）は内容の下の行に出す（左の一覧は狭く、列にすると右の列が切れる） */
 const WAIT_COLS: readonly TaskColData[] = [
   { key: "title", label: "内容" },
-  { key: "owner", label: "作った人" },
   { key: "due", label: "期限・待ち" },
   { key: "act", label: "操作" },
 ];

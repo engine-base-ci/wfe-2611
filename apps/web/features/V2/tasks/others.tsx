@@ -1,149 +1,70 @@
 "use client";
 // タスク /tasks の、一覧のほかの見え方（K-2001）：詰まっている・引き継げる仕事・行き先のないタスク・担当者の見え方・昨日の会話をまとめた・
-//   まだ 1 件も無い・はじめの設定の前・見られない。見た目だけ（口を呼ばない）。仮の値は sample.ts・sample-day.ts
+//   まだ 1 件も無い・はじめの設定の前・見られない。見た目だけ（口を呼ばない）。仮の値は sample-more.ts・sample-day.ts。
+//   詰まっている・引き継げる仕事・行き先のないタスク・担当者の見え方は、リストと同じ表（list.tsx の TaskTable）と同じ絞り込みと検索の行（filter.tsx）で出す
 import { ListTodo, Sunrise } from "lucide-react";
-import { Badge, Button, Checkbox, Empty, NoAccess } from "@/components/k";
-import { PageBody, PageHeader, Section, Table, TextLink } from "@/components/k";
-import { type Column } from "@/components/k";
+import { Badge, Button, Empty, NoAccess } from "@/components/k";
+import { PageBody, PageHeader, Section, TextLink } from "@/components/k";
 import { Card, Item, List, Note, Stack } from "@/features/V2/parts";
+import { TaskFilter, narrowRows, useTaskFilter, type TaskPickData } from "./filter";
+import { TaskTable } from "./list";
 import { TITLE_ID, TasksNav, type TasksNavData } from "./nav";
-import { Acts, AiBox, TaskRows } from "./rows";
+import { Acts, AiBox } from "./rows";
 import { type ActData, type AiSayData } from "./rows";
-import { type TagData, type TaskRowData } from "./rows";
+import { type TaskColData, type TaskRowData } from "./rows";
 import "./tasks.css";
 
-// ---- 詰まっている ----
-
-export interface BlockedRowData {
-  id: string;
-  title: string;
-  owner: string;
-  reason: TagData;
-  detail: string;
-  since: string;
-  acts: readonly ActData[];
-}
-export interface TasksBlockedViewProps {
-  aiName: string;
-  nav: TasksNavData;
-  rows: readonly BlockedRowData[];
-  ai: AiSayData;
-}
-
-/** 詰まっている：理由と、理由ごとの一手 */
-export function TasksBlockedView(p: TasksBlockedViewProps) {
-  const columns: Column<BlockedRowData>[] = [
-    {
-      key: "title",
-      header: "やること",
-      cell: (r) => (
-        <Stack gap="sm">
-          <span>{r.title}</span>
-          <span className="k-v2task-meta">{r.owner}</span>
-        </Stack>
-      ),
-    },
-    {
-      key: "reason",
-      header: "理由",
-      cell: (r) => (
-        <Stack gap="sm">
-          <Badge tone={r.reason.tone}>{r.reason.label}</Badge>
-          <span className="k-v2task-meta">{r.detail}</span>
-        </Stack>
-      ),
-    },
-    { key: "since", header: "いつから", cell: (r) => r.since },
-    { key: "acts", header: "一手", cell: (r) => <Acts acts={r.acts} size="sm" /> },
-  ];
-  return (
-    <PageBody labelledBy={TITLE_ID}>
-      <PageHeader id={TITLE_ID} title="タスク" sub="詰まっている物には必ず理由が付き、理由ごとに次の一手が出ます" />
-      <Stack>
-        <TasksNav nav={p.nav} />
-        <Section title="詰まっている">
-          <Table caption="詰まっているタスク" columns={columns} rows={[...p.rows]} rowKey={(r) => r.id} />
-        </Section>
-        <AiBox name={p.aiName} acts={p.ai.acts}>
-          {p.ai.text}
-        </AiBox>
-      </Stack>
-    </PageBody>
-  );
-}
-
-// ---- 引き継げる仕事・行き先のないタスク（同じ形の並び） ----
+// ---- 詰まっている・引き継げる仕事・行き先のないタスク・担当者の見え方（どれもリストと同じ表＋絞り込みと検索の行） ----
 
 export interface TasksQueueViewProps {
   aiName: string;
-  nav: TasksNavData;
-  title: string;
+  /** 上の道しるべ（担当者の見え方では出さない） */
+  nav?: TasksNavData;
+  /** 見出しの下の 1 行（何をする所か） */
   sub: string;
-  rows: readonly TaskRowData[];
-  note: string;
-  ai: AiSayData;
-}
-
-/** 行の並びと、自分のAIの案（引き継げる仕事・行き先のないタスク） */
-export function TasksQueueView(p: TasksQueueViewProps) {
-  return (
-    <PageBody labelledBy={TITLE_ID}>
-      <PageHeader id={TITLE_ID} title="タスク" sub={p.sub} />
-      <Stack>
-        <TasksNav nav={p.nav} />
-        <Section title={p.title}>
-          <TaskRows label={p.title} rows={p.rows} />
-          <Note>{p.note}</Note>
-        </Section>
-        <AiBox name={p.aiName} acts={p.ai.acts}>
-          {p.ai.text}
-        </AiBox>
-      </Stack>
-    </PageBody>
-  );
-}
-
-// ---- 担当者（配られた分だけ）・まだ 1 件も無い・見られない ----
-
-export interface MemberTaskData {
-  id: string;
+  /** 見出しの右の札（担当者の見え方の「配られた分だけ」） */
+  badge?: string;
   title: string;
-  nextMove: string;
-  due: string;
-  estimate: string;
-  done?: boolean;
-}
-export interface TasksMemberViewProps {
-  aiName: string;
-  who: string;
-  rows: readonly MemberTaskData[];
-  note: string;
+  rows: readonly TaskRowData[];
+  cols: readonly TaskColData[];
+  /** 探す欄の字（何で探せるか） */
+  search: string;
+  picks?: readonly TaskPickData[];
+  note?: string;
   ai: AiSayData;
 }
 
-/** 担当者の見え方：配られた分だけ（会社の数字は出ない） */
-export function TasksMemberView(p: TasksMemberViewProps) {
-  const columns: Column<MemberTaskData>[] = [
-    {
-      key: "title",
-      header: "タスク",
-      cell: (r) => (
-        <Checkbox defaultChecked={r.done ?? false} aria-label={`${r.title} を終わりにする`}>
-          {r.title}
-        </Checkbox>
-      ),
-    },
-    { key: "next", header: "次の一手", cell: (r) => r.nextMove },
-    { key: "due", header: "期限", cell: (r) => r.due },
-    { key: "estimate", header: "見込み", cell: (r) => r.estimate, num: true },
-  ];
+/** 表（リストと同じ表）と、その上の絞り込みと検索の行・下に自分のAIの案 */
+export function TasksQueueView(p: TasksQueueViewProps) {
+  const f = useTaskFilter();
+  const shown = narrowRows(p.rows, f.query, f.pick);
   return (
     <PageBody labelledBy={TITLE_ID}>
-      <PageHeader id={TITLE_ID} title="タスク" sub={p.who} actions={<Badge>配られた分だけ</Badge>} />
+      <PageHeader
+        id={TITLE_ID}
+        title="タスク"
+        sub={p.sub}
+        {...(p.badge ? { actions: <Badge>{p.badge}</Badge> } : {})}
+      />
       <Stack>
-        <Section title="あなたのタスク">
-          <Table caption="あなたのタスク" columns={columns} rows={[...p.rows]} rowKey={(r) => r.id} />
-          <Note>{p.note}</Note>
+        {p.nav ? <TasksNav nav={p.nav} /> : null}
+        <Section title={p.title}>
+          <TaskTable
+            label={p.title}
+            rows={shown}
+            cols={p.cols}
+            empty={f.narrowed ? "条件に合うタスクはありません。" : "いまは 0 件です。"}
+            tools={
+              <TaskFilter
+                label={p.search}
+                f={f}
+                shown={shown.length}
+                total={p.rows.length}
+                {...(p.picks ? { picks: p.picks } : {})}
+              />
+            }
+          />
+          {p.note ? <Note>{p.note}</Note> : null}
         </Section>
         <AiBox name={p.aiName} acts={p.ai.acts}>
           {p.ai.text}

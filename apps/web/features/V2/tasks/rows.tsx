@@ -1,13 +1,13 @@
 "use client";
 // タスクの画面の型と、小さい共通の部品（押す物の並び・自分のAIの箱・行の並び）（K-2001）。
-//   一覧（チケットの一覧と同じ表）は list.tsx・選んだ 1 件の中身は detail.tsx・カンバンは features/V2/kanban.tsx・1 件の中身の枠と三画面の箱は features/V2/detail.tsx
+//   一覧（チケットの一覧と同じ表）は list.tsx・絞り込みと検索は filter.tsx・選んだ 1 件の中身は detail.tsx・カンバンは features/V2/kanban.tsx・1 件の中身の枠と三画面の箱は features/V2/detail.tsx
 import type { ReactNode } from "react";
-import { Bot, ChevronDown, FileText, Mail, Megaphone } from "lucide-react";
-import { Avatar, Badge, Button, Checkbox, Row } from "@/components/k";
-import { TextLink, type BadgeTone, type ButtonVariant } from "@/components/k";
+import { Bot, FileText, Mail, Megaphone } from "lucide-react";
+import { Avatar, Button, Checkbox, Row } from "@/components/k";
+import { TextLink, type ButtonVariant } from "@/components/k";
 import { type StepData, type TagData } from "@/features/V2/detail";
 import { type KanbanLaneData } from "@/features/V2/kanban";
-import { Card, Item, List, Text } from "@/features/V2/parts";
+import { Card, Text } from "@/features/V2/parts";
 import "./tasks.css";
 
 export type { TagData } from "@/features/V2/detail";
@@ -18,8 +18,9 @@ export interface ActData {
   variant: ButtonVariant;
   href?: string;
 }
-/** 一覧の列（鍵と見出しの字）。群ごとに出す列を変えられる（自分の分は担当を出さない・AI社員の分は担当を出す） */
-export type TaskColKey = "number" | "title" | "stage" | "owner" | "due" | "time" | "act";
+/** 一覧の列（鍵と見出しの字）。群ごとに出す列を変えられる（自分の分は担当を出さない・AI社員の分は担当を出す）。
+ *  reason＝札と補足を 1 つの列に出す（詰まっている理由）・since＝いつから */
+export type TaskColKey = "number" | "title" | "stage" | "owner" | "reason" | "due" | "time" | "since" | "act";
 export interface TaskColData {
   key: TaskColKey;
   label: string;
@@ -47,8 +48,10 @@ export interface TaskRowData {
   due?: string;
   /** 見込みの時間か、実際にかかった時間 */
   time?: string;
-  /** 行の下の小さい字（次の一手・行き先がない理由 など。行の並び TaskRows だけが出す） */
+  /** 題名の下の小さい字（次の一手・行き先がない理由 など）。理由の列が在る表では、理由の列に出す */
   note?: string;
+  /** いつから止まっているか（詰まっている物の表だけが出す） */
+  since?: string;
   /** いま右に開いている 1 件 */
   selected?: boolean;
   /** 行を押して中身を開く先 */
@@ -159,57 +162,13 @@ export function AiBox({
 
 const ROW_ICONS = { mail: Mail, invoice: FileText, post: Megaphone } as const;
 
-/** 行の頭の印：承認待ちの種類・AI社員の顔・ほかの人の丸・自分の分は終わりの印 */
-export function RowLead({ r }: { r: TaskRowData }) {
+/** 行の頭の印：承認待ちの種類・AI社員の顔・ほかの人の丸・自分の分は終わりの印。担当の列が在る表（ownerShown）では、人の丸を重ねて出さない */
+export function RowLead({ r, ownerShown = false }: { r: TaskRowData; ownerShown?: boolean }) {
   if (r.icon) {
     const Icon = ROW_ICONS[r.icon];
     return <Icon aria-hidden="true" size={16} />;
   }
   if (r.ai) return <Bot aria-hidden="true" size={16} />;
-  if (r.owner) return <Avatar id={r.owner} name={r.owner} size="sm" />;
+  if (r.owner) return ownerShown ? null : <Avatar id={r.owner} name={r.owner} size="sm" />;
   return <Checkbox aria-label={`${r.title} を終わりにする`} defaultChecked={r.done ?? false} />;
-}
-
-/** 期限の札の色：遅れは赤・今日は青・ほかは灰 */
-function dueTone(r: TaskRowData): BadgeTone {
-  if (r.tone === "danger") return "danger";
-  return r.due === "今日" ? "progress" : "neutral";
-}
-
-/** 行の並び（引き継げる仕事・行き先のないタスク）。行は 印・題名（太字）・下に短い札と補足・右に期限と見込みと操作 */
-export function TaskRows({ label, rows }: { label: string; rows: readonly TaskRowData[] }) {
-  return (
-    <List label={label}>
-      {rows.map((r) => (
-        <Item
-          key={r.id}
-          lead={r.level === "parent" ? <ChevronDown aria-hidden="true" size={16} /> : <RowLead r={r} />}
-          current={r.selected ?? false}
-          {...(r.tone ? { tone: r.tone } : {})}
-          title={
-            <span className="k-v2task-title" data-level={r.level} data-done={r.done ? "true" : undefined}>
-              {r.href ? <TextLink href={r.href}>{r.title}</TextLink> : r.title}
-              {r.progress ? <Badge>{r.progress}</Badge> : null}
-            </span>
-          }
-          note={
-            r.owner || r.tag || r.note ? (
-              <span className="k-v2task-chips" data-level={r.level}>
-                {r.owner ? <Badge>{r.owner}</Badge> : null}
-                {r.tag ? <Badge tone={r.tag.tone}>{r.tag.label}</Badge> : null}
-                {r.note ? <span>{r.note}</span> : null}
-              </span>
-            ) : undefined
-          }
-          side={
-            <>
-              {r.due ? <Badge tone={dueTone(r)}>{r.due}</Badge> : null}
-              {r.time ? <span className="k-v2task-meta">{r.time}</span> : null}
-              {r.acts ? <Acts acts={r.acts} size="sm" /> : null}
-            </>
-          }
-        />
-      ))}
-    </List>
-  );
 }

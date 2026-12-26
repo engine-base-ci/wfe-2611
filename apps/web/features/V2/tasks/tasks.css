@@ -1,35 +1,6 @@
 /* タスクの画面（K-2001・/tasks）。前の「今日」の画面の物（申し送り・朝の計画・夕方の整理）もここ。値は --k-* だけ。
    表の見た目はチケットの一覧の CSS（features/F4/ticket-list の k-list-*）をそのまま読む。カンバンは features/V2/kanban.css */
 
-.k-v2task-title {
-  display: inline-flex;
-  flex-wrap: wrap;
-  gap: var(--k-s-xs) var(--k-s-sm);
-  align-items: center;
-  min-width: 0;
-}
-.k-v2task-title[data-level="child"] {
-  padding-left: var(--k-s-md);
-  font-weight: var(--k-fw-body);
-}
-.k-v2task-title[data-done="true"] {
-  color: var(--k-on-surface-variant);
-  text-decoration: line-through;
-}
-.k-v2task-title .k-link {
-  color: inherit;
-  text-decoration: none;
-}
-.k-v2task-chips {
-  display: inline-flex;
-  flex-wrap: wrap;
-  gap: var(--k-s-xs);
-  align-items: center;
-  min-width: 0;
-}
-.k-v2task-chips[data-level="child"] {
-  padding-left: var(--k-s-md);
-}
 .k-v2task-meta {
   font-size: var(--k-text-body-sm);
   line-height: var(--k-lh-body-sm);
@@ -138,23 +109,120 @@
     min-height: 0;
   }
 }
-/* リスト：表が入るので、左の一覧を広めに取る（中央の 1 件より少し狭い） */
+/* リスト：表が入るので、左の一覧と右の 1 件を半分ずつに取る（前は 5:6。幅 1440・1280 で左の表の右の列が切れていた） */
 @media (min-width: 1024px) {
   .k-v2task-views .k-v2d-panes {
-    grid-template-columns: minmax(var(--k-c-calendar-tray-width), 5fr) minmax(0, 6fr);
+    grid-template-columns: minmax(var(--k-c-calendar-tray-width), 1fr) minmax(0, 1fr);
+  }
+}
+/* ガント：767 以下は出さず、この画面の案内だけを出す（共通の部品の案内は、この画面に無いカレンダーを指す） */
+.k-v2task-gantt-phone {
+  display: none;
+  margin: 0;
+  padding: var(--k-s-lg) var(--k-s-md);
+  color: var(--k-on-surface-variant);
+  text-align: center;
+}
+@media (max-width: 767px) {
+  .k-v2task-gantt {
+    display: none;
+  }
+  .k-v2task-gantt-phone {
+    display: block;
   }
 }
 
-/* ---- 一覧の表（チケットの一覧と同じ見た目・足す分だけ）---- */
+/* ---- 一覧の表（チケットの一覧と同じ見た目・足す分だけ）----
+   左の一覧は幅が狭いので、題名は切らずに折り返し、子の進み・担当・札・補足は題名の下の行に出す（ほかの列は 1 行のまま・右の列が切れない）。
+   それでも入らない幅（スマホ）は、表が箱の中で横に流れる（頁は横にはみ出さない） */
+.k-v2task-scroll {
+  /* 中の「見えない字」（位置が absolute）の基準をこの箱にする。無いと、スマホ幅で頁が横に広がる */
+  position: relative;
+}
 .k-v2task-table .k-list-pick {
   color: var(--k-on-surface-variant);
 }
-.k-v2task-table .k-list-tree-line > .k-badge {
-  flex: none;
+.k-list-table.k-v2task-table[data-tree] .k-list-title-cell {
+  min-width: var(--k-c-create-pick-width);
+  max-width: none;
+  padding-block: var(--k-s-xs);
+  overflow: visible;
+  white-space: normal;
+}
+.k-v2task-line {
+  align-items: flex-start;
+}
+.k-v2task-main {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  flex: 1 1 0;
+  justify-items: start;
+  min-width: 0;
+}
+.k-v2task-main > .k-list-link {
+  min-width: 0;
+}
+.k-v2task-table .k-list-tree-title {
+  overflow: visible;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.k-v2task-sub {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--k-s-xs) var(--k-s-sm);
+  align-items: center;
+  min-width: 0;
+  white-space: normal;
+}
+.k-v2task-by {
+  display: inline-flex;
+  gap: var(--k-s-xs);
+  align-items: center;
+  color: var(--k-on-surface-variant);
+  font-size: var(--k-text-body-sm);
+  line-height: var(--k-lh-body-sm);
+}
+/* 理由の列（詰まっている）：札と補足。補足は折り返す */
+.k-list-table.k-v2task-table td.k-v2task-reason {
+  min-width: var(--k-c-create-pick-width);
+  padding-block: var(--k-s-xs);
+  white-space: normal;
 }
 .k-v2task-table tr[data-done] .k-list-tree-title {
   color: var(--k-on-surface-variant);
   text-decoration: line-through;
+}
+
+/* ---- 表の上の、絞り込みと検索の行（filter.tsx）：探す欄 → 絞り込み → 件数と「条件を消す」。狭い幅は折り返す ---- */
+.k-v2task-filter {
+  display: flex;
+  flex: 1 1 100%;
+  flex-wrap: wrap;
+  gap: var(--k-s-sm);
+  align-items: center;
+  min-width: 0;
+}
+.k-v2task-q {
+  flex: 1 1 var(--k-c-create-pick-width);
+  min-width: 0;
+}
+.k-v2task-picks {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--k-s-xs);
+  align-items: center;
+  min-width: 0;
+}
+.k-v2task-count {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--k-s-sm);
+  align-items: center;
+  margin-left: auto;
+  font-size: var(--k-text-body-sm);
+  line-height: var(--k-lh-body-sm);
+  font-variant-numeric: tabular-nums;
 }
 
 /* ---- 一覧の頭：日付の切り替え（今日・明日・日を選ぶ）---- */

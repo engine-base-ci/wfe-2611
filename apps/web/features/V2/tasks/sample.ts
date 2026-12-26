@@ -23,6 +23,7 @@ const REPLY: KanbanLaneData = { id: "reply", name: "先方の返事待ち", colo
 const HOLD: KanbanLaneData = { id: "hold", name: "保留", color: "brown" };
 const DONE: KanbanLaneData = { id: "done", name: "完了", color: "green", done: true };
 export const LANE_TODO = TODO;
+export const LANE_DOING = DOING;
 export const LANE_DONE = DONE;
 export const LANES: readonly KanbanLaneData[] = [TODO, DOING, RUNNING, CHECKING, WAITING, REPLY, HOLD, DONE];
 

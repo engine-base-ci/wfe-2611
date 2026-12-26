@@ -1,8 +1,7 @@
 // タスク /tasks の仮の値の続き（K-2001）：小窓（足す・引き継いでもらう）・詰まっている・引き継げる仕事・行き先のないタスク・担当者の見え方・空
-import type { BlockedRowData, MemberTaskData, TasksBlockedViewProps } from "./others";
-import type { TasksMemberViewProps, TasksQueueViewProps } from "./others";
-import type { ActData } from "./rows";
-import { AI_NAME, NAV, REPAIR_HREF } from "./sample";
+import type { TasksQueueViewProps } from "./others";
+import type { ActData, TaskColData, TaskRowData } from "./rows";
+import { AI_NAME, LANE_DOING, LANE_DONE, LANE_TODO, NAV, REPAIR_HREF } from "./sample";
 import type { TaskAddData, TaskHandoverData } from "./views";
 
 export const ADD: TaskAddData = {
@@ -38,13 +37,22 @@ export const HANDOVER: TaskHandoverData = {
   note: "引き継いでもらうと、田中さんに合意待ちが届きます。受けたらタスクは田中さんの今日のタスクに並び、終えた時の実績はあなたの受注 7件に積まれます。",
 };
 
-const BLOCKED_ROWS: readonly BlockedRowData[] = [
+const BLOCKED_COLS: readonly TaskColData[] = [
+  { key: "title", label: "やること" },
+  { key: "owner", label: "担当" },
+  { key: "reason", label: "理由" },
+  { key: "since", label: "いつから" },
+  { key: "act", label: "一手" },
+];
+const BLOCKED_ROWS: readonly TaskRowData[] = [
   {
     id: "k1",
+    number: "EG-098",
     title: "◯◯商事 見積の再提出",
+    level: "single",
     owner: "佐藤",
-    reason: { label: "保留：返事待ち", tone: "warning" },
-    detail: "先方の担当者が異動。新しい担当が決まったら再開",
+    tag: { label: "保留：返事待ち", tone: "warning" },
+    note: "先方の担当者が異動。新しい担当が決まったら再開",
     since: "12日",
     acts: [
       { label: "催促のメールを下書きさせる", variant: "outlined" },
@@ -53,43 +61,64 @@ const BLOCKED_ROWS: readonly BlockedRowData[] = [
   },
   {
     id: "k2",
+    number: "EG-141",
     title: "セイコー 着手金の請求書",
+    level: "single",
     owner: "AI経理社員",
-    reason: { label: "承認待ち", tone: "warning" },
-    detail: "あなたの承認で止まっている",
+    ai: true,
+    tag: { label: "承認待ち", tone: "warning" },
+    note: "あなたの承認で止まっている",
     since: "14時間",
     acts: [{ label: "承認待ちを開く", variant: "primary", href: "/approvals" }],
   },
   {
     id: "k3",
+    number: "EG-140",
     title: "発注ナビ 新着の確認",
+    level: "single",
     owner: "AI営業社員",
-    reason: { label: "AI社員が止まった", tone: "danger" },
-    detail: "画面が変わり、覚えた操作が途中で止まった",
+    ai: true,
+    tag: { label: "AI社員が止まった", tone: "danger" },
+    note: "画面が変わり、覚えた操作が途中で止まった",
     since: "2時間",
     acts: [{ label: "覚え直させる", variant: "outlined", href: REPAIR_HREF }],
   },
   {
     id: "k4",
+    number: "EG-143",
     title: "経費の領収書を読み込む",
+    level: "single",
     owner: "AI事務社員",
-    reason: { label: "PC が閉じている", tone: "neutral" },
-    detail: "あなたの PC が起きたら続きから",
+    ai: true,
+    tag: { label: "PC が閉じている", tone: "neutral" },
+    note: "あなたの PC が起きたら続きから",
     since: "昨夜",
     acts: [{ label: "起きたら続き（そのまま）", variant: "ghost" }],
   },
 ];
 
-export const TASKS_BLOCKED: TasksBlockedViewProps = {
+export const TASKS_BLOCKED: TasksQueueViewProps = {
   aiName: AI_NAME,
   nav: { ...NAV, current: "blocked" },
+  sub: "詰まっている物には必ず理由が付き、理由ごとに次の一手が出ます",
+  title: "詰まっている",
   rows: BLOCKED_ROWS,
+  cols: BLOCKED_COLS,
+  search: "やること・担当・理由で探す",
   ai: {
     text: "4 件のうち、あなたが動けば解けるのは承認待ちの 1 件だけです。◯◯商事は催促の下書きを作っておきます。",
     acts: [],
   },
 };
 
+/** 引き継げる仕事・行き先のないタスクの列：担当を出し、行の中で操作できる */
+const QUEUE_COLS: readonly TaskColData[] = [
+  { key: "title", label: "題名" },
+  { key: "owner", label: "担当" },
+  { key: "due", label: "期限" },
+  { key: "time", label: "見込み" },
+  { key: "act", label: "操作" },
+];
 const TAKE: readonly ActData[] = [{ label: "引き継ぐ", variant: "outlined" }];
 
 export const TASKS_POOL: TasksQueueViewProps = {
@@ -97,6 +126,8 @@ export const TASKS_POOL: TasksQueueViewProps = {
   nav: { ...NAV, current: "pool" },
   title: "引き継げる仕事",
   sub: "同じグループ（営業）で残っている仕事です。あなたの今日の分は終わっています",
+  cols: QUEUE_COLS,
+  search: "題名・担当・次の一手で探す",
   rows: [
     {
       id: "p1",
@@ -124,6 +155,7 @@ export const TASKS_POOL: TasksQueueViewProps = {
       level: "single",
       note: "新規リード 60件／月",
       owner: "AI営業社員",
+      ai: true,
       tag: { label: "実行中", tone: "progress" },
       due: "今日",
     },
@@ -139,19 +171,28 @@ export const TASKS_POOL: TasksQueueViewProps = {
 };
 
 const PICK: readonly ActData[] = [{ label: "目標を選ぶ", variant: "outlined" }];
+const NO_GOAL = { label: "行き先がない", tone: "danger" } as const;
 
 export const TASKS_ORPHAN: TasksQueueViewProps = {
   aiName: AI_NAME,
   nav: { ...NAV, current: "orphan" },
   title: "行き先のないタスク",
   sub: "どの目標にも紐づいていないタスクです。目標を選ぶまで赤で残ります",
+  cols: QUEUE_COLS,
+  search: "題名・担当・理由で探す",
+  picks: [
+    { key: "all", label: "全部" },
+    { key: "late", label: "期限切れ" },
+    { key: "ai", label: "AI社員の分" },
+  ],
   rows: [
     {
       id: "o1",
       title: "◇◇様 前回提案の再打診",
       level: "single",
-      note: "目標「Q2 新規開拓」が終了した · 担当 高本",
-      tag: { label: "行き先がない", tone: "danger" },
+      note: "目標「Q2 新規開拓」が終了した",
+      owner: "高本",
+      tag: NO_GOAL,
       due: "9/4",
       time: "20分",
       tone: "danger",
@@ -163,7 +204,8 @@ export const TASKS_ORPHAN: TasksQueueViewProps = {
       level: "single",
       note: "足した時に目標を決めなかった",
       owner: "AI事務社員",
-      tag: { label: "行き先がない", tone: "danger" },
+      ai: true,
+      tag: NO_GOAL,
       due: "8/31",
       tone: "danger",
       acts: PICK,
@@ -174,13 +216,13 @@ export const TASKS_ORPHAN: TasksQueueViewProps = {
       level: "single",
       note: "足した時に目標を決めなかった",
       owner: "AI営業社員",
-      tag: { label: "行き先がない", tone: "danger" },
+      ai: true,
+      tag: NO_GOAL,
       due: "9/11",
-      tone: "danger",
       acts: PICK,
     },
   ],
-  note: "3 件。目標の「未配分」と同じで、赤で出して、目標を選ぶまで残します。「目標を選ぶ」は行の中で終わります。",
+  note: "3 件。目標の「未配分」と同じで、赤い札で出して、目標を選ぶまで残します。「目標を選ぶ」は行の中で終わります。",
   ai: {
     text: "3 件の振り分け案です。◇◇様は あなたの受注 7件 へ、SOICO も同じく受注へ、名刺は自主目標に。まとめて反映しますか？",
     acts: [
@@ -190,22 +232,59 @@ export const TASKS_ORPHAN: TasksQueueViewProps = {
   },
 };
 
-const MEMBER_ROWS: readonly MemberTaskData[] = [
-  { id: "m1", title: "京蟻 ガチャ演出の実装", nextMove: "演出 3 パターンのうち 2 つ目", due: "今日", estimate: "3h" },
+/** 担当者の見え方の列：自分の分なので担当を出さない（リストの「今日のタスク」と同じ並び） */
+const MEMBER_COLS: readonly TaskColData[] = [
+  { key: "number", label: "番号" },
+  { key: "title", label: "題名" },
+  { key: "stage", label: "状態" },
+  { key: "due", label: "期限" },
+  { key: "time", label: "見込み" },
+];
+const MEMBER_ROWS: readonly TaskRowData[] = [
+  {
+    id: "m1",
+    number: "EG-151",
+    title: "京蟻 ガチャ演出の実装",
+    level: "single",
+    note: "次の一手：演出 3 パターンのうち 2 つ目",
+    stage: LANE_DOING,
+    due: "今日",
+    time: "3h",
+  },
   {
     id: "m2",
+    number: "EG-152",
     title: "セイコー 提案書の図を直す",
-    nextMove: "佐藤AIが下書き → あなたが直す",
+    level: "single",
+    note: "次の一手：佐藤AIが下書き → あなたが直す",
+    stage: LANE_TODO,
     due: "9/17",
-    estimate: "1h",
+    time: "1h",
   },
-  { id: "m3", title: "京蟻 β の不具合 2 件", nextMove: "完了", due: "済み", estimate: "2h", done: true },
+  {
+    id: "m3",
+    number: "EG-149",
+    title: "京蟻 β の不具合 2 件",
+    level: "single",
+    stage: LANE_DONE,
+    done: true,
+    time: "実 2h",
+  },
 ];
 
-export const TASKS_MEMBER: TasksMemberViewProps = {
+export const TASKS_MEMBER: TasksQueueViewProps = {
   aiName: "佐藤AI",
-  who: "佐藤 花子 · 受託開発 · 会社の数字は出ません",
+  sub: "佐藤 花子 · 受託開発 · 会社の数字は出ません",
+  badge: "配られた分だけ",
+  title: "あなたのタスク",
   rows: MEMBER_ROWS,
+  cols: MEMBER_COLS,
+  search: "番号・題名・次の一手で探す",
+  picks: [
+    { key: "all", label: "全部" },
+    { key: "open", label: "まだの分" },
+    { key: "done", label: "終わった分" },
+  ],
   note: "配られたタスクの「目標への寄与」は、あなたに見える目標（納期遵守 95%）だけに出ます。",
   ai: {
     text: "演出の 2 つ目は前回の型（フェード → 拡大）で下書きできます。作っておきますか？",

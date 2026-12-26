@@ -3,7 +3,8 @@
 //   前の「今日」の画面はここにまとめた（申し送り・朝の計画・朝の候補・夕方の整理・承認待ちの群は一覧の中・day.tsx）。
 //   動かない段：見出し（タスクと補足の行）・道しるべ・知らせ・見え方の切り替え（リスト／カンバン／ガント）。その下だけが流れる（PageBody fixed・k-fixed）。
 //   リスト：三画面（左に一覧・中央に選んだ 1 件・列ごとに別々に流れる・1023 以下は一覧 → 行を押すと中身 →「一覧へ」）
-//   カンバン：状態の一覧から列を描く（features/V2/kanban.tsx）／ガント：チケットのガントと同じ部品（features/F7/gantt の GanttChart）
+//   カンバン：状態の一覧から列を描く（features/V2/kanban.tsx）／ガント：チケットのガントと同じ部品（features/F7/gantt の GanttChart）。
+//   767 以下はガントを出さず「リストかカンバンで見てください」の案内を出す（この画面にカレンダーは無い）
 import { useState } from "react";
 import { Button, Callout, Dialog, PageBody, PageHeader } from "@/components/k";
 import { Radio, RadioGroup, Select, Tabs } from "@/components/k";
@@ -15,6 +16,7 @@ import { Kanban, type KanbanCardData, type KanbanLaneData } from "@/features/V2/
 import { Bar, Note, Stack } from "@/features/V2/parts";
 import { DayEvening, DayHead, DayTop, type TaskDayParts } from "./day";
 import { TaskDetail } from "./detail";
+import { TaskFilter, narrowGroups, useTaskFilter } from "./filter";
 import { TaskGroups, type TaskDayData } from "./list";
 import { TITLE_ID, TasksNav, type TasksNavData } from "./nav";
 import { AiBox } from "./rows";
@@ -187,26 +189,40 @@ function GanttPanel({ g }: { g: TasksGanttData }) {
   );
 }
 
+/** リスト：左に一覧（頭に日付の切り替え・絞り込みと検索・申し送り）・右に選んだ 1 件。絞り込みはここで持つ */
+function ListPanel({ p }: { p: TasksViewProps }) {
+  const f = useTaskFilter();
+  const all = withOpen(p.groups, p.openHref);
+  const groups = narrowGroups(all, f.query, f.pick);
+  const count = (gs: readonly TaskGroupData[]): number => gs.reduce((n, g) => n + g.rows.length, 0);
+  return (
+    <Panes
+      label="タスク"
+      mview={p.mview}
+      back={p.backHref}
+      head={
+        <>
+          <DayHead aiName={p.aiName} day={p.day} parts={p.parts} {...(p.onDay ? { onDay: p.onDay } : {})} />
+          <TaskFilter label="番号・題名・担当で探す" f={f} shown={count(groups)} total={count(all)} />
+        </>
+      }
+      list={
+        <>
+          <DayTop parts={p.parts} />
+          <TaskGroups groups={groups} narrowed={f.narrowed} />
+          {p.parts.evening ? <DayEvening evening={p.parts.evening} /> : null}
+        </>
+      }
+      detail={p.detail ? <TaskDetail aiName={p.aiName} d={p.detail} /> : <Note>行を選ぶと、ここに中身が出ます。</Note>}
+    />
+  );
+}
+
 /** タスク（リスト／カンバン／ガント）。小窓（足す・引き継いでもらう）は開いた形を props で渡す */
 export function TasksView(p: TasksViewProps) {
   const list = (
     <div className="k-fixed">
-      <Panes
-        label="タスク"
-        mview={p.mview}
-        back={p.backHref}
-        head={<DayHead aiName={p.aiName} day={p.day} parts={p.parts} {...(p.onDay ? { onDay: p.onDay } : {})} />}
-        list={
-          <>
-            <DayTop parts={p.parts} />
-            <TaskGroups groups={withOpen(p.groups, p.openHref)} />
-            {p.parts.evening ? <DayEvening evening={p.parts.evening} /> : null}
-          </>
-        }
-        detail={
-          p.detail ? <TaskDetail aiName={p.aiName} d={p.detail} /> : <Note>行を選ぶと、ここに中身が出ます。</Note>
-        }
-      />
+      <ListPanel p={p} />
     </div>
   );
   const board = (
@@ -233,6 +249,8 @@ export function TasksView(p: TasksViewProps) {
       <div className="k-fixed-scroll k-v2task-gantt">
         <GanttPanel g={p.gantt} />
       </div>
+      {/* 767 以下はガントを出さず、この案内だけを出す（tasks.css で出し分ける。共通の部品の案内はカレンダーを指すので使わない） */}
+      <p className="k-v2task-gantt-phone">スマホではガントを出しません。リストかカンバンで見てください</p>
     </div>
   );
   return (

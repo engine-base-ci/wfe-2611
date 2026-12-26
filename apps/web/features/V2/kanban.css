@@ -4,7 +4,8 @@
 .k-v2kb {
   display: grid;
   grid-auto-flow: column;
-  grid-auto-columns: minmax(var(--k-c-create-aside-width), 1fr);
+  /* 列の最小の幅は 180（前は 280）。幅 1440 で 6 列・1280 で 5 列が見える（状態が 8 つ在っても、半分より多くが 1 画面に入る） */
+  grid-auto-columns: minmax(calc(var(--k-c-create-pick-width) + var(--k-s-md) + var(--k-s-xs)), 1fr);
   gap: var(--k-s-md);
   align-items: start;
   min-width: 0;
@@ -70,7 +71,8 @@
   display: grid;
   gap: var(--k-s-sm);
   min-width: 0;
-  padding: var(--k-s-sm) var(--k-s-md);
+  /* 列を細くした分、カードの左右の余白を詰めて字の幅を取る */
+  padding: var(--k-s-sm) calc(var(--k-s-sm) + var(--k-s-xs));
   border: var(--k-c-dialog-group-border);
   border-radius: var(--k-r-card);
   background: var(--k-card);
@@ -91,7 +93,7 @@
 }
 .k-v2kb-row {
   display: flex;
-  gap: var(--k-s-sm);
+  gap: var(--k-s-xs) var(--k-s-sm);
   align-items: center;
   justify-content: space-between;
   min-width: 0;
