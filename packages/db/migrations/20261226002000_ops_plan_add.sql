@@ -81,7 +81,7 @@ grant execute on function app.ops_plan_add_propose(jsonb) to kaname_app;
 
 -- ② 決めたら出す（まだ出ていない形のプランだけ。今あるプランの値段の案では何もしない）
 create or replace function app.ops_plan_add_release() returns trigger
-language plpgsql security definer set search_path = public, app, pg_temp as $$
+language plpgsql set search_path = public, app, pg_temp as $$
 begin
   if new.state = 'decided' and old.state is distinct from 'decided' then
     update plans

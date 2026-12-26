@@ -59,7 +59,7 @@ test.describe("K-1936 代わりにプランを変える：変える先は今あ�
     await page.getByRole("option").first().click();
     await d.getByRole("button", { name: "プランを変える", exact: true }).click();
     await expect.poll(() => bodies.length).toBe(1);
-    expect(bodies[0]).toMatchObject({ plan_key: ADDED.plan_key });
+    await expect.poll(() => bodies[0]).toMatchObject({ plan_key: ADDED.plan_key });
   });
 
   test("K1936-UI-002 プランの一覧を読めない（503）：変える先は決まった 3 つ（無料・チーム・ビジネス）で、選べない形にならない", async ({

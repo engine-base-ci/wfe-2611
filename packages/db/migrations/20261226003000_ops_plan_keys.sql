@@ -122,7 +122,7 @@ revoke all on function app.mcp_caps_impact(jsonb, jsonb) from public;
 
 -- ④ 決めたら出す（元にするプランの閉じたまとまりを写す）
 create or replace function app.ops_plan_add_release() returns trigger
-language plpgsql security definer set search_path = public, app, pg_temp as $$
+language plpgsql set search_path = public, app, pg_temp as $$
 declare
   v_key text;
   v_base text;

@@ -6,6 +6,7 @@
 // この試験が作ったプラン・案・版・お知らせは afterAll で消し、可否の行は元に戻す（共用の DB・G-10）
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { randomUUID } from "node:crypto";
+import { resetTenantsKeepingOps } from "@kaname/db/seeds";
 import type { Person } from "../fixture.js";
 import { OPS_TENANT, PLANS_PATH, PROPOSALS, STEP, startOpsPlans, type OpsPlans } from "./ops-plans.harness.js";
 
@@ -27,6 +28,17 @@ beforeAll(async () => {
     "ops-notices-write",
     "ops-notices-read",
   ]);
+  // 外枠の数（by_plan）を「足す前と後の差」で読むので、前の試験が同じ DB に残した会社を片付けてから始める（K-1632）
+  const c = await t.f.admin.connect();
+  try {
+    await resetTenantsKeepingOps(
+      c,
+      ["permissions", "support_access_grants", "members", "scopes", "layers"],
+      async () => {},
+    );
+  } finally {
+    c.release();
+  }
   proposer = await t.ops("足す佐野", ["plan_propose"]);
   decider = await t.ops("決める高本", ["plan_decide"]);
   writer = await t.ops("書く湊", ["notice"]);

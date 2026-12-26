@@ -4,7 +4,7 @@
 --   ② app.ops_peek_items(会社, 種類)：許可が無ければ {"error":"not_open"}（口が 409 E-OPS-002）。あれば新しい順に 50 件までの並び
 --      1 行は { id, kind, ref, title, state, person, at }。運営の記録と会社の記録に peek.list（種類つき）
 --   ③ app.ops_peek_item(物の id)：3 つの表から id で探し（無い・消した → P0002 → 404）、その会社の許可が無ければ {"error":"not_open"}。
---      答えは一覧の 7 欄に sections（チケットの本文の区画・並びの順）と note（承認のひとこと・実行の止まった訳）。運営の記録と会社の記録に peek.read
+--      答えは一覧の 7 欄に sections（チケットの本文の区画・並びの順。本文 1 枚の行 {doc, text} は文書の木 doc を返す・前の区画 {text} はそのまま）と note（承認のひとこと・実行の止まった訳）。運営の記録と会社の記録に peek.read
 --      預けたログイン情報・AI の実行の中身（claude_events・claude_result）は返さない
 --   ④ app.ops_audit_action_label：peek.list・peek.read の字を足す（ほかの字は 20261128015100 のまま）
 --   どの関数も security definer・search_path に pg_temp・public から外し、アプリの接続（kaname_app）にだけ渡す（D-128.171）。時刻は UTC・ミリ秒まで・末尾 Z の字
@@ -35,7 +35,7 @@ revoke all on function app.ops_peek_time(timestamptz) from public;
 
 -- 1 行の 7 欄（一覧と 1 件で同じ形）。チケット
 create or replace function app.ops_peek_ticket_rows(p_tenant uuid, p_item uuid, p_limit integer) returns jsonb
-language sql stable security definer set search_path = public, app, pg_temp as $$
+language sql stable set search_path = public, app, pg_temp as $$
   select coalesce(jsonb_agg(x.j order by x.at desc, x.id desc), '[]'::jsonb)
     from (
       select t.id, t.updated_at as at,
@@ -53,7 +53,7 @@ revoke all on function app.ops_peek_ticket_rows(uuid, uuid, integer) from public
 
 -- 承認待ち（決めていない・取り下げていない）。題は付いたチケット（無ければ null）・人は頼んだ人
 create or replace function app.ops_peek_approval_rows(p_tenant uuid, p_item uuid, p_limit integer) returns jsonb
-language sql stable security definer set search_path = public, app, pg_temp as $$
+language sql stable set search_path = public, app, pg_temp as $$
   select coalesce(jsonb_agg(x.j order by x.at desc, x.id desc), '[]'::jsonb)
     from (
       select a.id, a.created_at as at,
@@ -71,7 +71,7 @@ revoke all on function app.ops_peek_approval_rows(uuid, uuid, integer) from publ
 
 -- 分身の実行の記録。状態は status_id の鍵のまま（字は画面が決める）・人は実行を始めた人
 create or replace function app.ops_peek_run_rows(p_tenant uuid, p_item uuid, p_limit integer) returns jsonb
-language sql stable security definer set search_path = public, app, pg_temp as $$
+language sql stable set search_path = public, app, pg_temp as $$
   select coalesce(jsonb_agg(x.j order by x.at desc, x.id desc), '[]'::jsonb)
     from (
       select r.id, coalesce(r.started_at, r.created_at) as at,
@@ -94,6 +94,7 @@ declare
   v_name text;
   v_rows jsonb;
 begin
+  perform app.ops_require('peek');
   if p_kind is null or p_kind not in ('tickets', 'approvals', 'runs') then
     raise exception '種類は tickets・approvals・runs' using errcode = 'invalid_parameter_value';
   end if;
@@ -146,7 +147,7 @@ begin
   end if;
   if v_kind = 'tickets' then
     v_row := app.ops_peek_ticket_rows(v_tenant, p_item, 1) -> 0;
-    select coalesce(jsonb_agg(jsonb_build_object('key', s.section_key, 'body', s.body) order by s.position, s.section_key), '[]'::jsonb)
+    select coalesce(jsonb_agg(jsonb_build_object('key', s.section_key, 'body', coalesce(s.body -> 'doc', s.body)) order by s.position, s.section_key), '[]'::jsonb)
       into v_sections
       from ticket_sections s
      where s.ticket_id = p_item and s.tenant_id = v_tenant and s.deleted_at is null;

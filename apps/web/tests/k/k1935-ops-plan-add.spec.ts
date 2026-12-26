@@ -6,6 +6,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { local, mockOps, shellOf, signInOps } from "./ops-mock";
 import { count, ME, mockPlans, NOW, proposalOf, SANO, type PlansMock } from "./ops-plans-mock";
 import { uid } from "./ops-answers";
+import { expectArrived } from "../_lib/arrive";
 
 const PATH = "/ops/skills/plans";
 const ADD_ID = uid(0x9950);
@@ -135,7 +136,7 @@ test.describe("K-1935 プランを足す", () => {
     m.on.proposals = () => ({ status: 200, body: { data: [proposalOf(), addProposal({ proposer: ME })] } });
     await btn(page, "案として出す").click();
     await expect(dialog(page)).toHaveCount(0);
-    expect(add.bodies).toEqual([ADD_BODY]);
+    await expect.poll(() => add.bodies).toEqual([ADD_BODY]);
     await expect(page.getByRole("status")).toContainText("新しいプランの案を出しました");
     await expect.poll(() => count(m, "GET /api/v1/ops/plan_proposals")).toBeGreaterThan(before);
     await expect(page.getByRole("heading", { name: "新しいプランの案", exact: true })).toBeVisible();
@@ -158,7 +159,7 @@ test.describe("K-1935 プランを足す", () => {
       "同じ名前のプランか、決める人を待っている同じ名前の案がもうあります。名前を変えてください",
     );
     await expect(field(page, "name")).toHaveValue("スタート");
-    expect(add.bodies).toHaveLength(1);
+    await expect.poll(() => add.bodies).toHaveLength(1);
   });
 
   test("K1935-UI-005 印が無い（403）：小窓は開いたまま断りの字が出る（何も出なかった形にしない）", async ({
@@ -172,7 +173,7 @@ test.describe("K-1935 プランを足す", () => {
     await btn(page, "案として出す").click();
     await expect(dialog(page).locator('[data-tone="danger"]')).not.toBeEmpty();
     await expect(dialog(page)).toBeVisible();
-    expect(add.bodies).toHaveLength(1);
+    await expect.poll(() => add.bodies).toHaveLength(1);
   });
 
   test("K1935-UI-006 決める頁（新しいプランの案）：見出し「新しいプラン「スタート」の案」、箱「足すプラン」に 名前・値段・人数・無料期間・使えるもの、「前 → 後」とお知らせの文の欄は出ない。［決める］は決める口に決まった字（新しいプランを出しました）を送り、プランの頁へ戻る", async ({
@@ -195,6 +196,6 @@ test.describe("K-1935 プランを足す", () => {
     await expect(page.getByText("いまの顧客は居ないので、お知らせは出ない")).toBeVisible();
     await btn(page, "決める").click();
     await expect.poll(() => m.bodies.decide).toEqual([{ notice_body: "新しいプランを出しました" }]);
-    await expect(page).toHaveURL(new RegExp(`${PATH}$`));
+    await expectArrived(page, new RegExp(`${PATH}$`));
   });
 });

@@ -9,6 +9,7 @@ import { local, mockOps, shellOf, signInOps } from "./ops-mock";
 import { count, mockWs, type WsMock } from "./ops-ws-mock";
 import { WS_ID, WS_INQUIRIES, wsBillingOf } from "./ops-ws-answers";
 import { BILLS_A, mockBills, NOW } from "./ops-bills-mock";
+import { expectDisabled } from "../_lib/hydrated";
 
 const PATH = `/ops/tenants/${WS_ID}`;
 const CAPS = ["inquiry", "money", "peek", "stop", "notice"];
@@ -106,7 +107,7 @@ test.describe("K-1931 代わりにプランを変える", () => {
     const d = dialog(page, "代わりにプランを変える");
     await expect(d).toBeVisible();
     await expect(d.getByText("いまのプラン：チーム")).toBeVisible();
-    await expect(d.getByRole("button", { name: "プランを変える", exact: true })).toBeDisabled();
+    await expectDisabled(d.getByRole("button", { name: "プランを変える", exact: true }));
     await d.getByRole("combobox", { name: "変える先", exact: true }).click();
     await expect(page.getByRole("option")).toHaveText(["無料", "チーム", "ビジネス"]);
     await page.getByRole("option", { name: "ビジネス", exact: true }).click();
@@ -128,8 +129,8 @@ test.describe("K-1931 代わりにプランを変える", () => {
     await dialog(page, "代わりにプランを変える").getByRole("button", { name: "プランを変える", exact: true }).click();
     await expect(dialog(page, "代わりにプランを変える")).toHaveCount(0);
     await expect(page.getByText("プランを変えました", { exact: true })).toBeVisible();
-    expect(planCalls(m)).toBe(1);
-    expect(m.bodies.plan).toEqual([{ plan_key: "business", inquiry_id: OPEN_INQUIRY.id }]);
+    await expect.poll(() => planCalls(m)).toBe(1);
+    await expect.poll(() => m.bodies.plan).toEqual([{ plan_key: "business", inquiry_id: OPEN_INQUIRY.id }]);
     await expect.poll(() => count(m, `GET /api/v1/ops/workspaces/${WS_ID}/billing`)).toBeGreaterThan(before);
   });
 
@@ -147,8 +148,8 @@ test.describe("K-1931 代わりにプランを変える", () => {
     await dialog(page, "代わりにプランを変える").getByRole("button", { name: "プランを変える", exact: true }).click();
     await page.getByRole("button", { name: "パスキーで確かめる", exact: true }).click();
     await expect(page.getByText("プランを変えました", { exact: true })).toBeVisible();
-    expect(planCalls(m)).toBe(2);
-    expect(m.bodies.plan?.[1]).toEqual(m.bodies.plan?.[0]);
+    await expect.poll(() => planCalls(m)).toBe(2);
+    await expect.poll(() => m.bodies.plan?.[1]).toEqual(m.bodies.plan?.[0]);
   });
 
   test("K1931-UI-013 同じプランを選んだ（409 E-PLAN-001）：小窓は開いたまま、口の字が赤い箱で出る。口は 1 回", async ({
@@ -164,7 +165,7 @@ test.describe("K-1931 代わりにプランを変える", () => {
     // 本人確認の知らせ（info）に加えて、口が断った字の赤い箱が 1 つ
     await expect(d.locator(".k-callout")).toHaveCount(2);
     await expect(d).toBeVisible();
-    expect(planCalls(m)).toBe(1);
+    await expect.poll(() => planCalls(m)).toBe(1);
   });
 
   test("K1931-UI-014 済みでない問い合わせが無い会社：小窓に「管理者に頼まれた問い合わせがあるときだけ、代わりに変えられます」が出て［プランを変える］は押せない。口は呼ばない", async ({
@@ -176,8 +177,8 @@ test.describe("K-1931 代わりにプランを変える", () => {
     await btn(page, "代わりにプランを変える").click();
     const d = dialog(page, "代わりにプランを変える");
     await expect(d.getByText("代わりに変えられます", { exact: false })).toBeVisible();
-    await expect(d.getByRole("button", { name: "プランを変える", exact: true })).toBeDisabled();
-    expect(planCalls(m)).toBe(0);
+    await expectDisabled(d.getByRole("button", { name: "プランを変える", exact: true }));
+    await expect.poll(() => planCalls(m)).toBe(0);
   });
 });
 

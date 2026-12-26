@@ -8,7 +8,6 @@ import { Confirm } from "@/components/k";
 import { call } from "@/lib/api/call";
 import { msgOf, offline, SCREEN, toLogin } from "./common";
 import { StepUp } from "./step-up";
-import type { StepUpShape } from "./step-up-shape";
 import { downloadCodes } from "./two-factor";
 import { BackupDialog } from "./views";
 
@@ -31,8 +30,6 @@ export const MANAGE_TEXT = {
 } as const;
 
 export interface TwoFactorManageDeps {
-  /** 本人確認の取り直しの聞き方（安全の画面が読んだ値。渡すと読み直さない） */
-  known: StepUpShape;
   reload: () => Promise<void>;
   notify: (text: string, stay?: boolean) => void;
 }
@@ -103,7 +100,6 @@ export function useTwoFactorManage(d: TwoFactorManageDeps): TwoFactorManage {
       <StepUp
         open={stepUp !== null}
         reason={stepUp ? MANAGE_TEXT[stepUp].reason : ""}
-        known={d.known}
         onDone={() => {
           const kind = stepUp;
           setStepUp(null);

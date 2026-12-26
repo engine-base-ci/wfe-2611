@@ -60,7 +60,7 @@ beforeAll(async () => {
   otherTicket = await ticket(other, "HK-1", "別の会社のチケット");
   await t.f.admin.query(
     "insert into ticket_sections (tenant_id, ticket_id, section_key, position, body) values ($1, $2, 'body', 0, $3::jsonb)",
-    [w.tenantId, ticketId, JSON.stringify(DOC)],
+    [w.tenantId, ticketId, JSON.stringify({ doc: DOC, text: "送付先を経理に変える" })],
   );
   approvalId = await one(
     "insert into approvals (tenant_id, scope_id, ticket_id, requested_by, approver_member_id, note) values ($1, $2, $3, $4, $4, '送付先を確かめてください') returning id",

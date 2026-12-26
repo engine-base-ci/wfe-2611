@@ -3,7 +3,7 @@
 //   PeekPanel … 見られる物 3 つ（チケット・承認待ち・分身の実行の記録）と［開く（見るだけ）］
 //   PeekListDialog … その種類の一覧（題と、状態 ・ 人 ・ 日）。行の［開く］で 1 件へ
 //   PeekItemDialog … 1 件（本文まで）。［一覧へ戻る］で一覧へ
-//   変えるボタンは 1 つも置かない。読めない・閉じた（期限が切れた）は小窓の中に文を出す
+//   変えるボタンは 1 つも置かない。閉じるのは頭の × と Esc（足に「閉じる」を重ねない・components/k/dialog.tsx の決まり）。読めない・閉じた（期限が切れた）は小窓の中に文を出す
 import { Button, Callout, Dialog } from "@/components/k";
 import { Card, Note } from "./ops-parts";
 import {
@@ -96,7 +96,6 @@ export function PeekListDialog({
       size="connect"
       title={`${PEEK_KIND_LABEL[kind]}（見るだけ）`}
       target={target}
-      actions={<Button onClick={onClose}>閉じる</Button>}
     >
       <div className="k-op-form" aria-busy={state === "loading"}>
         <Refused state={state} />
@@ -155,12 +154,9 @@ export function PeekItemDialog({
       title={`${PEEK_KIND_LABEL[kind]}（見るだけ）`}
       target={target}
       actions={
-        <>
-          <Button variant="outlined" onClick={onBack}>
-            一覧へ戻る
-          </Button>
-          <Button onClick={onClose}>閉じる</Button>
-        </>
+        <Button variant="outlined" onClick={onBack}>
+          一覧へ戻る
+        </Button>
       }
     >
       <div className="k-op-form" aria-busy={state === "loading"}>

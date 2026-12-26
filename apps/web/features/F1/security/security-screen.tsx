@@ -126,7 +126,6 @@ export function SecurityScreen({ add, next }: { add: boolean; next: string | nul
   });
 
   const manage = useTwoFactorManage({
-    known: { withCode: sec?.two_factor === true, withPasskey: sec?.has_password !== true },
     reload: load,
     notify: notifyText,
   });

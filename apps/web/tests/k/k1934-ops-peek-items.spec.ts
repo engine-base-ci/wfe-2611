@@ -118,7 +118,7 @@ test.describe("K-1934 開く（見るだけ）", () => {
     await expect(d.locator(".k-op-reasons li").nth(1)).toContainText("未着手 ・ 11/01");
     await expect(d).toContainText("見るだけです。何も変えられません");
     await expect(d.locator(".k-op-form").getByRole("button")).toHaveCount(2);
-    expect(m.calls).toEqual([`${LIST}?kind=tickets`]);
+    await expect.poll(() => m.calls).toEqual([`${LIST}?kind=tickets`]);
   });
 
   test("K1934-UI-004 承認待ち・分身の実行の記録：それぞれ kind=approvals・kind=runs で口を呼び、0 件なら「承認待ちはありません」「分身の実行の記録はありません」", async ({
@@ -134,7 +134,7 @@ test.describe("K-1934 開く（見るだけ）", () => {
     await expect(a).toHaveCount(0);
     await openBtn(page, "分身の実行の記録").click();
     await expect(dialog(page, "分身の実行の記録（見るだけ）")).toContainText("分身の実行の記録はありません");
-    expect(m.calls).toEqual([`${LIST}?kind=approvals`, `${LIST}?kind=runs`]);
+    await expect.poll(() => m.calls).toEqual([`${LIST}?kind=approvals`, `${LIST}?kind=runs`]);
   });
 
   test("K1934-UI-005 行の［開く］：1 件の口を 1 回。題・下の字・本文（段ごとに行）が出る。［一覧へ戻る］で一覧に戻り、一覧の口は呼び直さない", async ({
@@ -147,10 +147,10 @@ test.describe("K-1934 開く（見るだけ）", () => {
     await d.getByRole("button", { name: "MN-41 請求書の送付先を変えて送る を開く", exact: true }).click();
     await expect(d.locator(".k-op-peek-body")).toHaveText("送付先を経理の担当に変える。\n10 月分を送り直す");
     await expect(d).toContainText("作業中 ・ 湊 さくら ・ 11/02");
-    expect(count(m, ONE)).toBe(1);
+    await expect.poll(() => count(m, ONE)).toBe(1);
     await d.getByRole("button", { name: "一覧へ戻る", exact: true }).click();
     await expect(d.locator(".k-op-reasons li")).toHaveCount(2);
-    expect(count(m, LIST)).toBe(1);
+    await expect.poll(() => count(m, LIST)).toBe(1);
   });
 
   test("K1934-UI-006 本文が無い 1 件：「本文はありません」", async ({ page, baseURL }) => {
@@ -173,14 +173,14 @@ test.describe("K-1934 開く（見るだけ）", () => {
     await d.getByRole("button", { name: "MN-41 請求書の送付先を変えて送る を開く", exact: true }).click();
     await expect(d).toContainText("中を見る時間が終わりました。もう一度「中を見る」から開いてください");
     await expect(d.locator(".k-op-peek-body")).toHaveCount(0);
-    expect(count(m, ONE)).toBe(1);
+    await expect.poll(() => count(m, ONE)).toBe(1);
     await d.getByRole("button", { name: "閉じる", exact: true }).click();
     m.list = () => ({ status: 409, body: { error: "conflict", code: "E-OPS-002" } });
     await openBtn(page, "承認待ち").click();
     const a = dialog(page, "承認待ち（見るだけ）");
     await expect(a).toContainText("中を見る時間が終わりました");
     await expect(a.locator(".k-op-reasons li")).toHaveCount(0);
-    expect(count(m, `${LIST}?kind=approvals`)).toBe(1);
+    await expect.poll(() => count(m, `${LIST}?kind=approvals`)).toBe(1);
   });
 
   test("K1934-UI-008 読めなかった（500・404）：「読めませんでした。少し待ってから開き直してください」。行は出ない", async ({
@@ -214,6 +214,8 @@ test.describe("K-1934 下絵", () => {
     await expect(d.locator(".k-op-peek-body")).toBeVisible();
     await expect(d.getByRole("button", { name: "一覧へ戻る", exact: true })).toBeVisible();
     await page.goto("/dev/mock/f12-ops/op-peek-open");
-    await expect(page.locator('[title="まだ使えません"]')).toHaveCount(0);
+    // 外枠の下絵の物（探す欄など）は見ない。見るのは箱の［開く（見るだけ）］の 3 つ
+    await expect(page.getByRole("button", { name: /を開く（見るだけ）$/ })).toHaveCount(3);
+    await expect(page.locator('.k-op-reasons [title="まだ使えません"]')).toHaveCount(0);
   });
 });

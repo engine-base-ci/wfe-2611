@@ -157,9 +157,10 @@ test("K1942-UI-001 返事にファイルを付ける：「＋ ファイル」は
   await reply(page).fill("画面の写しを付けます");
   await sendBtn(page).click();
   await expect.poll(() => mk.count("post")).toBe(1);
-  const sent = mk.last("post")?.body as { body?: string; attachment_ids?: string[] };
-  expect(sent.body).toBe("画面の写しを付けます");
-  expect(sent.attachment_ids).toHaveLength(1);
+  await expect.poll(() => (mk.last("post")?.body as { body?: string } | undefined)?.body).toBe("画面の写しを付けます");
+  await expect
+    .poll(() => (mk.last("post")?.body as { attachment_ids?: string[] } | undefined)?.attachment_ids?.length)
+    .toBe(1);
   await expect(reply(page)).toHaveValue("");
   await expect(box.locator(".k-uh-file")).toHaveCount(0);
 });
