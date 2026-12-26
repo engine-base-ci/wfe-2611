@@ -197,7 +197,7 @@ export function TasksSetupView({ body }: { body: string }) {
 
 // ---- 昨日の会話をまとめた ----
 
-export interface DigestItemData {
+export interface TalkDigestRowData {
   id: string;
   title: string;
   note: string;
@@ -206,7 +206,7 @@ export interface DigestItemData {
 export interface DigestGroupData {
   key: string;
   title: string;
-  items: readonly DigestItemData[];
+  items: readonly TalkDigestRowData[];
 }
 export interface TasksDigestViewProps {
   /** まとめた範囲（いつからいつ・会話の数・まとめた時刻） */
