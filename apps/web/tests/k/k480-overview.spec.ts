@@ -93,10 +93,23 @@ const RECENT = [
   ev(110, "EG-110", "請求書の期限を直す", "2026-11-01T05:00:00Z", "高本", "change", "期限：10/31 → 11/01"),
 ];
 // 6 件（11月2日 4 件・11月1日 2 件）。モックの見本の件数と同じにして突き合わせの「当たった数」（更新の 1 件・札・丸い印）をそろえる。同じチケットは 1 行なので 6 件とも別のチケット
+/** 直近の決定（口の decisions・新しい順・K-1944）。同じチケットに 2 件ある */
+const dec = (i: number, number: string, title: string, at: string, by: string | null, text: string) => ({
+  ticket: { id: idOf(i), number, title },
+  at,
+  by: by ? { id: SUZUKI, display_name: by } : null,
+  text,
+});
+const DECISIONS = [
+  dec(119, "EG-119", "問い合わせ（山田様）に一次返信する", "2026-11-02T00:30:00Z", "佐藤", "一次返信は当日中に出す"),
+  dec(119, "EG-119", "問い合わせ（山田様）に一次返信する", "2026-11-01T23:00:00Z", "高本", "返信の文面は高本が見る"),
+  dec(124, "EG-124", "見積の前提をそろえる", "2026-10-31T03:00:00Z", null, "前提は 10 月の単価のまま"),
+];
 const overview = (o: Record<string, unknown> = {}) => ({
   by_stage: STAGES.map(stage),
   milestones: [],
   recent: RECENT,
+  decisions: DECISIONS,
   total: 72,
   ...o,
 });
@@ -206,7 +219,7 @@ test("K480-UI-005 時刻の出し方（日本時間・時計は 11/02 10:00 に�
   await expect(events(page).filter({ hasText: "EG-117" })).toContainText("昨日");
 });
 
-test("K480-UI-006 更新の種類の札：「人」は書いた人がいる行だけ・「AI の実行」は仕組みの行だけ・「すべて」で戻る（口は呼び直さない）。「決定」は口に種類が無いので押せない形（aria-disabled・薄さ 0.55・行は変わらない）", async ({
+test("K480-UI-006 更新の種類の札：「人」は書いた人がいる行だけ・「AI の実行」は仕組みの行だけ・「すべて」で戻る（口は呼び直さない）。「決定」は直近の決定の並び（口の decisions）だけを新しい順に出し、札は「決定」・同じチケットの 2 件も 2 行（K-1944）", async ({
   page,
 }) => {
   const { ov } = await mockOverview(page);
@@ -219,10 +232,33 @@ test("K480-UI-006 更新の種類の札：「人」は書いた人がいる行�
   await filter(page, "AI の実行").click();
   await expect(events(page)).toHaveCount(1);
   await expect(events(page)).toContainText("EG-128");
-  await expectInert(page, filter(page, "決定"), "決定", writes);
-  await expect(events(page)).toHaveCount(1);
+  await filter(page, "決定").click();
+  await expect(filter(page, "決定")).toHaveAttribute("aria-pressed", "true");
+  await expect(events(page)).toHaveCount(3);
+  await expect(events(page).nth(0)).toContainText("EG-119");
+  await expect(events(page).nth(0)).toContainText("一次返信は当日中に出す");
+  await expect(events(page).nth(0).locator('[data-event="decision"]')).toHaveText("決定");
+  await expect(events(page).nth(1)).toContainText("返信の文面は高本が見る");
+  await expect(events(page).nth(2)).toContainText("EG-124");
+  await expect(events(page).filter({ hasText: "EG-128" })).toHaveCount(0);
+  await expect.poll(() => writes.n).toBe(0);
   await filter(page, "すべて").click();
   await expect(events(page)).toHaveCount(6);
+  await expect.poll(() => ov.reads).toBe(1);
+});
+
+test("K1944-UI-001 「決定」で 0 件：口の decisions が空なら「この 14 日の決定はありません」の 1 行だけ（行は 0・札は押せるまま・口は呼び直さない）。「すべて」に戻すと最近の更新が戻る", async ({
+  page,
+}) => {
+  const { ov } = await mockOverview(page, overview({ decisions: [] }));
+  await openOverview(page);
+  await filter(page, "決定").click();
+  await expect(events(page)).toHaveCount(0);
+  await expect(feed(page)).toContainText("この 14 日の決定はありません");
+  await expect(filter(page, "決定")).not.toHaveAttribute("aria-disabled", "true");
+  await filter(page, "すべて").click();
+  await expect(events(page)).toHaveCount(6);
+  await expect(feed(page)).not.toContainText("この 14 日の決定はありません");
   await expect.poll(() => ov.reads).toBe(1);
 });
 

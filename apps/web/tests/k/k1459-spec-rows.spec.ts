@@ -4,12 +4,13 @@
 //   行の左の印は本文の行と同じ溝（--k-ngutter）にぶら下がる。口は notion-detail-mock.ts（詳細）と test-spec-mock.ts（確認項目・ticket に詳細の id）。
 //   作る面だけは開発用の頁 /dev/f4-specs（右のパネルの形で印が溝の外に切れる）で、押すのは要素に直に送る（dispatchEvent）。
 //   正の絵：下絵 /dev/mock/v104-notion の v104-notion-specs（確認項目の行）と v104-notion-hover（ホバーの形）。
-//   「⋮⋮」は並べ替えの口が無いので押せない形（D-145.9）。印はキーボードの順に入れない（箱 → 文 → 外す の順は K450-UI-024 のまま）。
+//   「⋮⋮」は書ける人ならつまんで並べ替えられる（K-1945・口 reorderTestSpecs）。書けない人には押せない形（D-145.9）。印はキーボードの順に入れない（箱 → 文 → 外す の順は K450-UI-024 のまま）。
 //   待つのは要素と口の数（固定の待ちは使わない）。テストはチケットを作る人が書き、実装する人は変えない（D-128.125）
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import { expectDisabled } from "../_lib/hydrated";
 import { TID, mockNotion, openNotion } from "./notion-detail-mock";
 import {
   addBtn,
@@ -18,6 +19,7 @@ import {
   fiveSpecs,
   lineOf,
   mockTestSpecs,
+  msg,
   openBtn,
   openHost,
   rmBtn,
@@ -38,7 +40,10 @@ const T = [
 ];
 const PLUS_TITLE = "確認項目を足す（足した順の末尾に入ります）";
 const PLUS_OFF_TITLE = "確認項目を足せません";
-const GRIP_TITLE = "確認項目は足した順に並びます（動かせません）";
+/** つまめる時（詳細で書ける人・K-1945） */
+const GRIP_TITLE = "つかんで並べ替える（キーボードは Enter でつかみ、↑↓ で動かし、Enter で決める）";
+/** つまめない時（書けない人・完了した後） */
+const GRIP_OFF_TITLE = "確認項目を並べ替えられません";
 /** ずれと数えない差（小数の丸め） */
 const NEAR = 1;
 
@@ -71,7 +76,8 @@ const plusOf = (page: Page, title: string): Locator =>
 const gripOf = (page: Page, title: string): Locator =>
   lineOf(page, title).getByRole("button", { name: `${title}を動かす`, exact: true });
 const rows = (page: Page): Locator => specsOf(page).getByRole("listitem");
-const writes = (m: SpecMock): number => m.adds.length + m.updates.length + m.deletes.length;
+const writes = (m: SpecMock): number => m.adds.length + m.updates.length + m.deletes.length + m.orders.length;
+const idsOf = (m: SpecMock): string[] => m.specs.map((s) => s.id);
 
 /** 本物の詳細の頁を開き、左の列の確認項目の欄で「開く」を押して読ませる */
 async function openDetailSpecs(page: Page, o: { canEdit?: boolean; width?: number } = {}): Promise<SpecMock> {
@@ -151,19 +157,127 @@ test("K1459-UI-003 行の左の「＋」（title「確認項目を足す（足�
   await expect(rows(page).nth(5)).toContainText("宛先のメールを確かめる");
 });
 
-test("K1459-UI-004 行の左の「⋮⋮」は押せない形：aria-disabled=true・title「確認項目は足した順に並びます（動かせません）」。押してもメニューは出ず、口は 0 回、行の並びは同じ", async ({
+test("K1459-UI-004 書けない人（can_edit が false）の行の左の「⋮⋮」は押せない形：aria-disabled=true・title「確認項目を並べ替えられません」。押してもメニューは出ず、口は 0 回、行の並びは同じ", async ({
   page,
 }) => {
-  const m = await openDetailSpecs(page);
+  const m = await openDetailSpecs(page, { canEdit: false });
   await lineOf(page, T[1]!).hover();
   const g = gripOf(page, T[1]!);
   await expect(g).toHaveAttribute("aria-disabled", "true");
-  await expect(g).toHaveAttribute("title", GRIP_TITLE);
+  await expect(g).toHaveAttribute("title", GRIP_OFF_TITLE);
   // aria-disabled の物は Playwright が押せるまで待つので force で押す（印は溝の中に見えている：UI-002）
   await g.click({ force: true });
+  await g.press("Enter");
+  await g.press("ArrowDown");
   await expect(page.getByRole("menu")).toHaveCount(0);
   expect(writes(m)).toBe(0);
   for (let i = 0; i < T.length; i += 1) await expect(rows(page).nth(i)).toContainText(T[i]!);
+});
+
+// ---- つまみで並べ替える（K-1945） ----
+
+test("K1945-UI-001 書ける人の「⋮⋮」はつまめる：aria-disabled が無く title「つかんで並べ替える…」・tabindex は -1 のまま。Enter でつかみ（aria-pressed true）↓ を 2 回・Enter で決めると、口に今の 5 行の id を新しい順で 1 回送り、行がその並びになる", async ({
+  page,
+}) => {
+  const m = await openDetailSpecs(page);
+  const before = idsOf(m);
+  const g = gripOf(page, T[0]!);
+  await expect(g).not.toHaveAttribute("aria-disabled", "true");
+  await expect(g).toHaveAttribute("title", GRIP_TITLE);
+  await expect(g).toHaveAttribute("tabindex", "-1");
+  await g.focus();
+  await page.keyboard.press("Enter");
+  await expect(gripOf(page, T[0]!)).toHaveAttribute("aria-pressed", "true");
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("ArrowDown");
+  // つかんでいる間は口を呼ばない（並びは手元で見せるだけ）
+  await expect(rows(page).nth(2)).toContainText(T[0]!);
+  expect(m.orders.length).toBe(0);
+  await page.keyboard.press("Enter");
+  await expect.poll(() => m.orders.length).toBe(1);
+  expect(m.orders[0]).toEqual([before[1], before[2], before[0], before[3], before[4]]);
+  const want = [T[1]!, T[2]!, T[0]!, T[3]!, T[4]!];
+  for (let i = 0; i < want.length; i += 1) await expect(rows(page).nth(i)).toContainText(want[i]!);
+  await expect(gripOf(page, T[0]!)).toHaveAttribute("aria-pressed", "false");
+  expect(m.reads, "並べ替えで一覧は読み直さない").toBe(1);
+});
+
+test("K1945-UI-002 つかんで Esc：並びは元に戻り口は 0 回。いちばん上で ↑・いちばん下で ↓ は動かない。動かさずに Enter で決めても口は 0 回", async ({
+  page,
+}) => {
+  const m = await openDetailSpecs(page);
+  await gripOf(page, T[1]!).focus();
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("ArrowDown");
+  await expect(rows(page).nth(2)).toContainText(T[1]!);
+  await page.keyboard.press("Escape");
+  for (let i = 0; i < T.length; i += 1) await expect(rows(page).nth(i)).toContainText(T[i]!);
+  await gripOf(page, T[0]!).focus();
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("ArrowUp");
+  await expect(rows(page).nth(0)).toContainText(T[0]!);
+  await page.keyboard.press("Enter");
+  await gripOf(page, T[4]!).focus();
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("ArrowDown");
+  await expect(rows(page).nth(4)).toContainText(T[4]!);
+  await page.keyboard.press("Enter");
+  await expect(gripOf(page, T[4]!)).toHaveAttribute("aria-pressed", "false");
+  expect(m.orders.length).toBe(0);
+});
+
+test("K1945-UI-003 マウスで掴んで行に落とす：5 行目のつまみを 1 行目の上半分に落とすと先頭に入り、口に新しい順を 1 回送る", async ({
+  page,
+}) => {
+  const m = await openDetailSpecs(page);
+  const before = idsOf(m);
+  await lineOf(page, T[4]!).hover();
+  await gripOf(page, T[4]!).dragTo(lineOf(page, T[0]!), { targetPosition: { x: 60, y: 2 } });
+  await expect.poll(() => m.orders.length).toBe(1);
+  expect(m.orders[0]).toEqual([before[4], before[0], before[1], before[2], before[3]]);
+  await expect(rows(page).nth(0)).toContainText(T[4]!);
+  await expect(rows(page).nth(1)).toContainText(T[0]!);
+});
+
+test("K1945-UI-004 断られた（409 E-SPEC-020・先にほかの人が足した）：並びは元に戻り、小さな知らせに正本の文が出て、一覧を 1 回読み直す。503 のときは元に戻して知らせだけ（読み直さない）", async ({
+  page,
+}) => {
+  const m = await openDetailSpecs(page);
+  m.force.order.push({ status: 409, body: { error: "conflict", code: "E-SPEC-020" } });
+  await gripOf(page, T[0]!).focus();
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Enter");
+  await expect.poll(() => m.orders.length).toBe(1);
+  await expect(page.getByText(msg("E-SPEC-020")).first()).toBeVisible();
+  await expect.poll(() => m.reads).toBe(2);
+  for (let i = 0; i < T.length; i += 1) await expect(rows(page).nth(i)).toContainText(T[i]!);
+  m.force.order.push({ status: 503, body: { error: "server_error", code: "E-PAGE-003" } });
+  await gripOf(page, T[0]!).focus();
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Enter");
+  await expect.poll(() => m.orders.length).toBe(2);
+  await expect(page.getByText(msg("E-PAGE-003")).first()).toBeVisible();
+  for (let i = 0; i < T.length; i += 1) await expect(rows(page).nth(i)).toContainText(T[i]!);
+  expect(m.reads).toBe(2);
+});
+
+test("K1945-UI-005 答えを待つ間：並びはすぐ替わって見え、つまみは押せず（disabled）次の並べ替えを送らない。答えが届くとまたつまめる", async ({
+  page,
+}) => {
+  const m = await openDetailSpecs(page);
+  const release = m.hold();
+  await gripOf(page, T[0]!).focus();
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Enter");
+  await expect.poll(() => m.orders.length).toBe(1);
+  await expect(rows(page).nth(1)).toContainText(T[0]!);
+  await expectDisabled(gripOf(page, T[2]!));
+  release();
+  await expect(gripOf(page, T[2]!)).not.toHaveAttribute("disabled");
+  expect(m.orders.length).toBe(1);
 });
 
 test("K1459-UI-005 キーボードの順は前のまま：箱 → 文 → 外す → 次の行の箱（行の印は飛ばす）", async ({ page }) => {

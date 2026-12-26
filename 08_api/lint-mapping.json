@@ -3931,6 +3931,17 @@
   },
   {
    "method": "POST",
+   "path": "/api/v1/tickets/:id/test-specs/order",
+   "implementation_path": "apps/api/src/routes/test_specs.ts::reorderTestSpecs",
+   "screen_ids_referencing": [
+    "tickets"
+   ],
+   "acts": [
+    "A102"
+   ]
+  },
+  {
+   "method": "POST",
    "path": "/api/v1/tickets/:id/test-specs/suggest",
    "implementation_path": "apps/api/src/routes/test_specs.ts::suggestTestSpecs",
    "screen_ids_referencing": [

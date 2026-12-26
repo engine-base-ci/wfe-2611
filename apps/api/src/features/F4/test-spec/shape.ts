@@ -1,7 +1,7 @@
 // 確認項目の答えの形（K-434・K-726）。一覧（listTestSpecs）・足す（createTestSpec）・直す・付け外す（K-435）の口が同じ形で答える。
 //   鍵はちょうど 7（id・title・checked・position・source・version・source_page）。version は行の版（画面が updateTestSpec に送る）。
 //   source_page は出どころ knowledge で今も必ず守るで生きているページの行だけ { id, title（ページの今の題名） }、ほかは null（K-726）。
-//   中身は DB の関数 app.test_spec_item が作る（position は消していない行を作った順に数えた 1 からの番号）
+//   中身は DB の関数 app.test_spec_item が作る（position は消していない行を並びの順（並べ替えた番号・無ければ作った順・K-1945）に数えた 1 からの番号）
 
 /** 出どころのページ（K-726） */
 export interface SpecSourcePage {

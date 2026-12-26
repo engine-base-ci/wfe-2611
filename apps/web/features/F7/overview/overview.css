@@ -287,7 +287,10 @@
   font-size: var(--k-c-list-tag-text);
   font-weight: var(--k-c-list-tag-fw);
 }
-/* 更新の種類の札（書き込み＝灰・変更＝紺・仕組み＝濃い灰）。種類は決まった 3 つなので、選べる色ではなく CSS で決める */
+/* 更新の種類の札（書き込み＝灰・変更＝紺・仕組み＝濃い灰・決定＝青緑）。種類は決まった 4 つなので、選べる色ではなく CSS で決める */
+.k-f7-overview-tag[data-event="decision"] {
+  background: var(--k-d-teal);
+}
 .k-f7-overview-tag[data-event="change"] {
   background: var(--k-d-indigo);
 }

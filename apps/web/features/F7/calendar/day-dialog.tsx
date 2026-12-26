@@ -14,6 +14,7 @@ import {
   TextField,
   type ColorKey,
 } from "@/components/k";
+import { useState } from "react";
 import "../../F4/ticket-list/ticket-list.css";
 import "./calendar.css";
 import { openItemClick } from "./calendar-grid";
@@ -79,6 +80,45 @@ export interface DayDialogProps {
   acts?: DayMoveActs;
   /** 項目を押した（番号・窓で開く・修飾キーつきは href のまま・K-1412） */
   onOpenItem?: (number: string) => void;
+  /** 「この日が期限のチケットを作る」の動き（K-1961・無ければ押せない形＝モック） */
+  create?: DayCreate;
+}
+
+/** 下の「作る」の行：押すと題名を渡す。off は押せない訳（過ぎた日） */
+export interface DayCreate {
+  onCreate: (title: string) => void;
+  off?: string | undefined;
+}
+
+const NEW_LABEL = "この日が期限のチケットを作る";
+function NewRow({ create }: { create?: DayCreate | undefined }) {
+  const [title, setTitle] = useState("");
+  const live = create && !create.off ? create : null;
+  return (
+    <form
+      className="k-f7-calendar-day-new"
+      onSubmit={(e) => {
+        e.preventDefault();
+        live?.onCreate(title);
+      }}
+    >
+      <input
+        className="k-input"
+        name="title"
+        aria-label={NEW_LABEL}
+        placeholder={NEW_LABEL}
+        {...(live ? { value: title, onChange: (e) => setTitle(e.target.value) } : { disabled: true })}
+      />
+      <Button
+        type="submit"
+        variant="outlined"
+        {...(live ? {} : { "aria-disabled": true })}
+        {...(create?.off ? { title: create.off } : {})}
+      >
+        作る
+      </Button>
+    </form>
+  );
 }
 
 function MoveEditor({ item, move, acts }: { item: DayItem; move: DayMove; acts?: DayMoveActs | undefined }) {
@@ -174,6 +214,7 @@ export function DayDialog({
   moving,
   acts,
   onOpenItem,
+  create,
 }: DayDialogProps) {
   return (
     <Dialog open={open} onOpenChange={(o) => onOpenChange?.(o)} title={title} {...(note ? { subtitle: note } : {})}>
@@ -193,19 +234,7 @@ export function DayDialog({
       {loading ? <LoadingBody shape="lines" /> : null}
       {failed ? <ErrorState code={failed.code} acts={[failed.onRetry]} /> : null}
       {more ? <MoreRow {...more} /> : null}
-      <form className="k-f7-calendar-day-new" onSubmit={(e) => e.preventDefault()}>
-        {/* 作る面は F4 の物。この小窓からはまだ作らない（押せない形・D-145.9） */}
-        <input
-          className="k-input"
-          name="title"
-          aria-label="この日が期限のチケットを作る"
-          placeholder="この日が期限のチケットを作る"
-          disabled
-        />
-        <Button type="submit" variant="outlined" aria-disabled>
-          作る
-        </Button>
-      </form>
+      <NewRow create={create} />
       <p className="k-f7-calendar-day-hint">チケットをほかの日へつかんで動かすと、期限が変わる（確かめる小窓が出る）</p>
     </Dialog>
   );

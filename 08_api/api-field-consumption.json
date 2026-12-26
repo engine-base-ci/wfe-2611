@@ -11760,6 +11760,17 @@
    "reason": null
   },
   {
+   "entity": "test_specs",
+   "field": "sort_no",
+   "consumed_by_screens": [
+    "approvals",
+    "ai-activity",
+    "tickets"
+   ],
+   "internal": false,
+   "reason": null
+  },
+  {
    "entity": "checks",
    "field": "<common>",
    "consumed_by_screens": [],
