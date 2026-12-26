@@ -1,0 +1,22 @@
+/* 目標 /goals（K-2002・views.tsx）。値は --k-* だけ。木は tree.css・配分と実績とグラフは flow.css */
+
+.k-v2goals-h {
+  margin: 0;
+  font-size: var(--k-text-h2);
+  line-height: var(--k-lh-h2);
+  font-weight: var(--k-fw-h2);
+  overflow-wrap: anywhere;
+}
+.k-v2goals-sub {
+  font-size: var(--k-text-body-sm);
+  line-height: var(--k-lh-body-sm);
+  color: var(--k-on-surface-variant);
+}
+/* 押した形で選ぶ並び（層・絞る・グラフの目標） */
+.k-v2goals-press {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--k-s-xs);
+  align-items: center;
+  margin-inline-end: var(--k-s-md);
+}

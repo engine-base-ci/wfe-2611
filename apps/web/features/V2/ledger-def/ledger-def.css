@@ -1,0 +1,29 @@
+/* 台帳の形 /settings/ledgers の下絵（K-2004・views.tsx）。値は --k-* だけ */
+
+.k-v2ld-stages {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--k-s-sm);
+  align-items: center;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  min-width: 0;
+}
+/* 段階 1 つ：色のタグ（カンバンの列の頭と同じ物）と、消すボタン */
+.k-v2ld-stage {
+  display: inline-flex;
+  gap: var(--k-s-xs);
+  align-items: center;
+  min-width: 0;
+}
+.k-v2ld-mark {
+  display: inline-flex;
+  gap: var(--k-s-xs);
+  align-items: center;
+}
+
+/* 左の最初の区画：区画の見出しは上に余白（28px）を持つ。右の箱（既存への影響）と頭の位置をそろえるため取らない */
+.k-v2ld-first > .k-section > h2 {
+  margin-top: 0;
+}

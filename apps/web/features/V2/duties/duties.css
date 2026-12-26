@@ -1,0 +1,16 @@
+/* 担当業務（K-2007・views.tsx）。値は --k-* だけ。
+   見方のタブの箱（動かない段と流れる箱）はタスクの画面の CSS（features/V2/tasks/tasks.css の k-v2task-views）をそのまま読む。ここは足りない分だけ */
+
+/* テストで動かす：頁全体が流れる形（三画面の箱の外）。押す物の帯は中身の最後にそのまま置く（貼り付けると、流れる中身の字に重なる） */
+.k-v2du-flow .k-v2d-acts {
+  position: relative;
+  background: none;
+}
+/* 帯の上のぼかし（流れる中身が帯に隠れる形のための物）は、貼り付けないこの形では出さない */
+.k-v2du-flow .k-v2d-acts::before {
+  content: none;
+}
+/* 頁全体が流れる形では、中身を頁の幅いっぱいに取る（ほかの頁全体が流れる画面と同じ。三画面の右の箱の中だけ、読む幅で止める） */
+.k-v2du-flow .k-v2d {
+  max-width: none;
+}

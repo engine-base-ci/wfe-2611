@@ -1,0 +1,6 @@
+/* 運営：公開の審査（K-2011・views.tsx）。値は --k-* だけ。足すのは、選んだ行の面だけ（左の一覧の幅は Panes の wide） */
+
+/* 選んだ行（表の行と、狭い置き場の組の 1 枚） */
+.k-v2opsrev [data-picked] {
+  background: var(--k-primary-soft);
+}

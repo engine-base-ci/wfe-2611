@@ -1,0 +1,10 @@
+/* 開示資料（K-2010・disclosure）。値は --k-* だけ。表は features/V2/list-table.css。ここは資料の名前の頭の絵だけ */
+.k-v2dis-doc {
+  display: inline-flex;
+  gap: var(--k-s-sm);
+  align-items: center;
+}
+.k-v2dis-doc svg {
+  flex: none;
+  color: var(--k-on-surface-variant);
+}

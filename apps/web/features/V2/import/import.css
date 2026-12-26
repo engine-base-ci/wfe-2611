@@ -1,0 +1,27 @@
+/* 取り込み（K-2005）。値は正本のトークンだけ */
+.k-v2imp-drop {
+  display: grid;
+  gap: var(--k-s-sm);
+  justify-items: center;
+  min-width: 0;
+  padding: var(--k-s-xl) var(--k-s-md);
+  border: var(--k-c-dialog-group-border);
+  border-style: dashed;
+  border-radius: var(--k-r-card);
+  background: var(--k-surface-variant);
+  color: var(--k-on-surface-variant);
+  text-align: center;
+}
+.k-v2imp-drop-title {
+  margin: 0;
+  font-size: var(--k-text-h3);
+  line-height: var(--k-lh-h3);
+  font-weight: var(--k-fw-h3);
+  color: var(--k-on-surface);
+  overflow-wrap: anywhere;
+}
+
+/* 頁の最初の区画：区画の見出しは上に余白（28px）を持つ。頁の頭では、見出しの帯の下の間と重なって約 50px 空く（区画の見出しの無い画面と頭の位置がずれる）ので取らない */
+.k-v2imp-first > .k-section > h2 {
+  margin-top: 0;
+}

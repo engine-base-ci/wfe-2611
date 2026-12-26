@@ -1,0 +1,52 @@
+/* この製品でできること・できないこと（K-2010・security-brief）。値は --k-* だけ。
+   ここに在るのは、並べ方の部品（features/V2/parts）に無い 2 つ：できる／できないの印の色・データの流れ（3 つの箱と 2 本の矢印） */
+
+.k-v2sb-mark {
+  display: inline-flex;
+  color: var(--k-on-surface-variant);
+}
+.k-v2sb-mark[data-kind="ok"] {
+  color: var(--k-st-success);
+}
+.k-v2sb-mark[data-kind="no"] {
+  color: var(--k-st-danger);
+}
+
+.k-v2sb-flow {
+  display: grid;
+  gap: var(--k-s-sm);
+  min-width: 0;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr) minmax(0, 3fr) minmax(0, 2fr) minmax(0, 3fr);
+  align-items: stretch;
+}
+.k-v2sb-arrow {
+  display: grid;
+  gap: var(--k-s-xs);
+  justify-items: center;
+  align-content: center;
+  min-width: 0;
+  text-align: center;
+  font-size: var(--k-text-body-sm);
+  line-height: var(--k-lh-body-sm);
+  color: var(--k-on-surface-variant);
+  overflow-wrap: anywhere;
+}
+.k-v2sb-arrow [data-no] {
+  color: var(--k-st-danger);
+}
+.k-v2sb-ul {
+  margin: 0;
+  padding-left: var(--k-s-md);
+  font-size: var(--k-text-body-sm);
+  line-height: var(--k-lh-body-sm);
+  color: var(--k-on-surface-variant);
+  overflow-wrap: anywhere;
+}
+@media (max-width: 1023px) {
+  .k-v2sb-flow {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .k-v2sb-arrow svg {
+    transform: rotate(90deg);
+  }
+}

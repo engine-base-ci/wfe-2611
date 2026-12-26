@@ -1,0 +1,154 @@
+/* 仮説と施策 /hypotheses（K-2002・views.tsx）。値は --k-* だけ */
+
+.k-v2hyp-stats {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: var(--k-s-sm);
+  min-width: 0;
+}
+@media (max-width: 1023px) {
+  .k-v2hyp-stats {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (max-width: 767px) {
+  .k-v2hyp-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.k-v2hyp-cell {
+  display: grid;
+  gap: var(--k-s-xs);
+  min-width: 0;
+}
+.k-v2hyp-strong {
+  font-weight: var(--k-fw-label-md);
+  overflow-wrap: anywhere;
+}
+.k-v2hyp-sub {
+  font-size: var(--k-text-body-sm);
+  line-height: var(--k-lh-body-sm);
+  color: var(--k-on-surface-variant);
+  overflow-wrap: anywhere;
+}
+.k-v2hyp-eff {
+  display: grid;
+  gap: var(--k-s-xs);
+  min-width: 0;
+}
+.k-v2hyp-rail {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  min-width: 0;
+}
+.k-v2hyp-eff .k-v2hyp-rail progress {
+  border-radius: 0;
+}
+.k-v2hyp-eff .k-v2hyp-rail progress::-webkit-progress-value {
+  background: var(--k-st-success);
+}
+.k-v2hyp-eff .k-v2hyp-rail progress::-moz-progress-bar {
+  background: var(--k-st-success);
+}
+.k-v2hyp-eff .k-v2hyp-rail progress:first-child {
+  direction: rtl;
+}
+.k-v2hyp-eff .k-v2hyp-rail progress:first-child::-webkit-progress-value {
+  background: var(--k-st-danger);
+}
+.k-v2hyp-eff .k-v2hyp-rail progress:first-child::-moz-progress-bar {
+  background: var(--k-st-danger);
+}
+.k-v2hyp-eff[data-tone="warning"] .k-v2hyp-rail progress:nth-child(n)::-webkit-progress-value {
+  background: var(--k-st-warning);
+}
+.k-v2hyp-eff[data-tone="warning"] .k-v2hyp-rail progress:nth-child(n)::-moz-progress-bar {
+  background: var(--k-st-warning);
+}
+.k-v2hyp-steps {
+  display: grid;
+  gap: var(--k-s-sm);
+  margin: 0;
+  padding-inline-start: var(--k-s-lg);
+  font-size: var(--k-text-body);
+  line-height: var(--k-lh-body);
+}
+.k-v2hyp-steps li > span {
+  display: block;
+}
+
+/* 表の行を選ぶ字（仮説の題名）。見た目は太字の字・押せる */
+.k-v2hyp-pick {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-weight: var(--k-fw-label-md);
+  color: var(--k-on-surface);
+  text-align: start;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.k-v2hyp-pick:hover,
+.k-v2hyp-pick[aria-pressed="true"] {
+  color: var(--k-primary);
+}
+
+/* ---- 木の上の道具・検索の欄 ---- */
+.k-v2hyp-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--k-s-sm) var(--k-s-md);
+  align-items: center;
+  min-width: 0;
+  font-size: var(--k-text-body-sm);
+  line-height: var(--k-lh-body-sm);
+}
+.k-v2hyp-q {
+  flex: 0 1 var(--k-c-create-aside-width);
+  min-width: 0;
+}
+
+/* ---- 右の面に足す中身（仮説） ---- */
+.k-v2hyp-x {
+  display: grid;
+  gap: var(--k-s-md);
+  min-width: 0;
+}
+.k-v2hyp-big {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--k-s-sm);
+  align-items: baseline;
+  margin: 0;
+  font-size: var(--k-text-h2);
+  line-height: var(--k-lh-h2);
+  font-variant-numeric: tabular-nums;
+  color: var(--k-on-surface-variant);
+  overflow-wrap: anywhere;
+}
+.k-v2hyp-big svg {
+  align-self: center;
+  flex: none;
+}
+.k-v2hyp-big strong {
+  font-size: var(--k-text-h1);
+  line-height: var(--k-lh-h1);
+  font-weight: var(--k-fw-h1);
+  color: var(--k-on-surface);
+}
+.k-v2hyp-scale {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--k-s-sm);
+  font-size: var(--k-text-label-xs);
+  font-weight: var(--k-fw-label-xs);
+  color: var(--k-on-surface-variant);
+}
+.k-v2hyp-inline {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--k-s-sm);
+  align-items: center;
+}
