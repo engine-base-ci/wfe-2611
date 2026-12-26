@@ -1,5 +1,6 @@
 // 台帳の形 /settings/ledgers の仮の値（K-2004）。会社は ENGINE BASE。
 //   つじつま：台帳「案件」は 6 件・「請求」は 3 件（台帳の画面 records/sample.ts と同じ数）・段階 7 つ・項目 7 つ。
+import { DEAL_STAGES } from "@/features/V2/records/sample";
 import type { LedgerDefViewProps } from "./views";
 
 export const LEDGER_DEF: LedgerDefViewProps = {
@@ -8,7 +9,7 @@ export const LEDGER_DEF: LedgerDefViewProps = {
     { id: "invoices", name: "請求", count: 3 },
   ],
   current: "deals",
-  stages: ["引合", "提案", "受注", "制作中", "納品", "請求", "入金"],
+  stages: DEAL_STAGES,
   fields: [
     { id: "name", name: "案件名", type: "文字", required: true },
     { id: "customer", name: "顧客", type: "文字", required: true },

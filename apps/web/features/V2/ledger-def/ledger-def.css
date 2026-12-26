@@ -10,17 +10,12 @@
   list-style: none;
   min-width: 0;
 }
+/* 段階 1 つ：色のタグ（カンバンの列の頭と同じ物）と、消すボタン */
 .k-v2ld-stage {
   display: inline-flex;
   gap: var(--k-s-xs);
   align-items: center;
-  padding-left: var(--k-s-sm);
-  border: var(--k-c-dialog-group-border);
-  border-radius: var(--k-r-full);
-  background: var(--k-surface-variant);
-  color: var(--k-on-surface);
-  font-size: var(--k-text-body);
-  line-height: var(--k-lh-body);
+  min-width: 0;
 }
 .k-v2ld-mark {
   display: inline-flex;

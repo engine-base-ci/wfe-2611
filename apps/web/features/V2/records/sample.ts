@@ -1,11 +1,20 @@
 // 台帳 /records の仮の値（K-2004）。会社は ENGINE BASE・見ている人は 高本 聖斗（R2）。取引先の名前は作り物。
 //   つじつま：案件 6 件・金額の合計 9,476,000 円（金額が未定の 1 件を除く）・止まっている 2 件・高本の担当 4 件・佐藤の担当 2 件。
-import type { RecordsRow, RecordsViewProps } from "./views";
+import type { RecordsRow, RecordsStage, RecordsViewProps } from "./views";
 
 const TAKAMOTO = { id: "taka", name: "高本 聖斗" };
 const SATO = { id: "sato", name: "佐藤 花子" };
 
-const DEAL_STAGES = ["引合", "提案", "受注", "制作中", "納品", "請求", "入金"] as const;
+/** 台帳「案件」の段階（台帳の形で決めた並びと色。台帳の形の画面 ledger-def/sample.ts も同じ物を読む） */
+export const DEAL_STAGES: readonly RecordsStage[] = [
+  { name: "引合", color: "gray" },
+  { name: "提案", color: "indigo" },
+  { name: "受注", color: "blue" },
+  { name: "制作中", color: "violet" },
+  { name: "納品", color: "teal" },
+  { name: "請求", color: "orange" },
+  { name: "入金", color: "green", done: true },
+];
 
 const DEALS: readonly RecordsRow[] = [
   {
@@ -94,7 +103,11 @@ export const RECORDS: RecordsViewProps = {
 export const INVOICES: RecordsViewProps = {
   ledgerName: "請求",
   summary: "3 件・入金待ち 3,161,000 円",
-  stages: ["送付済", "入金待ち", "入金"],
+  stages: [
+    { name: "送付済", color: "blue" },
+    { name: "入金待ち", color: "orange" },
+    { name: "入金", color: "green", done: true },
+  ],
   columns: [
     { key: "deal", label: "案件" },
     { key: "amount", label: "金額", num: true },
