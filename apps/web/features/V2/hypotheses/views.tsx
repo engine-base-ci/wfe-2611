@@ -161,7 +161,7 @@ function AdoptedBody({ a, p }: { a: HypAdopted; p: HypothesesViewProps }) {
         <ListTable
           label="採った仮説から落ちたもの"
           columns={[
-            { key: "what", header: "落ちたもの", cell: (r: AdoptedItem) => r.what },
+            { key: "what", header: "落ちたもの", wrap: true, cell: (r: AdoptedItem) => r.what },
             { key: "who", header: "誰に", cell: (r: AdoptedItem) => r.who },
             { key: "when", header: "いつ", cell: (r: AdoptedItem) => r.when },
           ]}

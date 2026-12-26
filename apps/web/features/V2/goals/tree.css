@@ -412,3 +412,8 @@
     text-align: start;
   }
 }
+
+/* 右の面の中の表：面が細いので、折り返す列に最小の幅を持たせない（表が面の幅に収まる） */
+.k-v2tree-pane .k-list-table.k-v2lt-table td[data-wrap] {
+  min-width: 0;
+}

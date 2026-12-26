@@ -131,7 +131,12 @@ export function TablePanel(p: HypTableProps) {
         options: [...people].map(([value, label]) => ({ value, label })),
         of: (h) => ownerOf.get(h.id)?.id ?? "",
       },
-      { key: "goal", label: "つながる目標", options: optionsOf([...new Set(p.rows.map((h) => h.goal))]), of: (h) => h.goal },
+      {
+        key: "goal",
+        label: "つながる目標",
+        options: optionsOf([...new Set(p.rows.map((h) => h.goal))]),
+        of: (h) => h.goal,
+      },
     ];
   }, [p.rows, p.counts, ownerOf]);
   const first = p.filter?.status;
@@ -174,7 +179,17 @@ export function TablePanel(p: HypTableProps) {
       ),
     },
     { key: "effect", header: "効き目 · 確度", cell: (h) => <Effect h={h} /> },
-    { key: "cost", header: "投資（予算／実コスト）", num: true, cell: (h) => `${h.budget} ／ ${h.cost}` },
+    {
+      key: "cost",
+      header: (
+        <span className="k-v2hyp-cell">
+          <span>投資（コスト）</span>
+          <span className="k-v2hyp-sub">予算／実コスト</span>
+        </span>
+      ),
+      num: true,
+      cell: (h) => `${h.budget} ／ ${h.cost}`,
+    },
     {
       key: "due",
       header: "判定",

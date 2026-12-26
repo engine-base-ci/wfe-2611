@@ -246,7 +246,7 @@ function CarryTable({ note, rows }: { note: string; rows: readonly CarryRow[] })
       <ListTable
         label="未達の繰り越し"
         columns={[
-          { key: "goal", header: "目標", cell: (r: CarryRow) => r.goal },
+          { key: "goal", header: "目標", wrap: true, cell: (r: CarryRow) => r.goal },
           { key: "prev", header: "8月", cell: (r: CarryRow) => r.prev },
           { key: "short", header: "未達", num: true, cell: (r: CarryRow) => r.short },
           { key: "next", header: "9月（上乗せ後）", cell: (r: CarryRow) => r.next },
