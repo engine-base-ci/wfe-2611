@@ -58,7 +58,7 @@ export interface MyProgressViewProps {
 
 const AI_COLS: ListColumn<AiStaffShareData>[] = [
   { key: "name", header: "AI社員", cell: (r) => r.name },
-  { key: "goal", header: "目標", cell: (r) => r.goal },
+  { key: "goal", header: "目標", wrap: true, cell: (r) => r.goal },
   { key: "target", header: "目標値", cell: (r) => r.target, num: true },
   { key: "actual", header: "実績", cell: (r) => r.actual, num: true },
 ];
