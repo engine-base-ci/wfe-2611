@@ -66,7 +66,7 @@ _OPS_RANGES = {
     "title": {"minLength": 1, "maxLength": 100, "pattern": _NOT_BLANK},
     "body": {"minLength": 1, "maxLength": 4000, "pattern": _NOT_BLANK},
     "audience_mode": {"enum": ["all", "plans", "workspaces"]},   # 誰に：全部・プランで選ぶ・ワークスペースを選ぶ（D-156.33）
-    "audience_plans": {"items": {"type": "string", "enum": ["free", "team", "business"]}, "uniqueItems": True},
+    "audience_plans": {"items": {"type": "string", "pattern": "^[a-z][a-z0-9_]{0,39}$"}, "uniqueItems": True},
     "audience_workspace_ids": {"items": {"type": "string", "format": "uuid"}, "uniqueItems": True},
     "placements": {"items": {"type": "string", "enum": ["band", "list"]}, "minItems": 1, "maxItems": 2, "uniqueItems": True},
     "publish_at": dict(_WHEN), "maintenance_from": dict(_WHEN), "maintenance_to": dict(_WHEN),

@@ -50,7 +50,7 @@ LIST_DETAILS = {
 
 QUERY_RANGES = {
     "listOpsWorkspaces": {"q": {"maxLength": 100}, "view": {"enum": ["all", "attention", "stopped", "closing"]},
-                          "plan": {"enum": ["free", "team", "business"]}, "sort": {"enum": ["attention", "members", "runs"]}},
+                          "plan": {"pattern": "^[a-z][a-z0-9_]{0,39}$"}, "sort": {"enum": ["attention", "members", "runs"]}},
 }
 
 # 中を見る許可は openPeek だけが作り、理由を必須（1〜200）で入れる。開く・閉じるの口はその行だけを返す（support_access_grants.reason は前からの行のために null 可）

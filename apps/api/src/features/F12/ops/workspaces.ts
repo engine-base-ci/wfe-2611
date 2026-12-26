@@ -7,7 +7,8 @@ import type { HookArgs, HookReply } from "../../../contract/deps.js";
 import { opsErrorReply, opsTx } from "./db.js";
 
 export const VIEWS = ["all", "attention", "stopped", "closing"] as const;
-export const PLANS = ["free", "team", "business"] as const;
+/** プランの鍵の形（契約と同じ字）。足したプラン（K-1935）も受ける。在るかは DB（app.ops_plan_keys_known）が見る */
+export const PLAN_KEY = /^[a-z][a-z0-9_]{0,39}$/;
 export const SORTS = ["attention", "members", "runs"] as const;
 /** 契約の問い合わせの名前（listOpsWorkspaces） */
 const QUERY_KEYS: ReadonlySet<string> = new Set(["q", "view", "plan", "sort", "cursor", "limit"]);
@@ -21,7 +22,7 @@ interface Issue {
 export interface WorkspacesQuery {
   q: string | null;
   view: (typeof VIEWS)[number];
-  plan: (typeof PLANS)[number] | null;
+  plan: string | null;
   sort: (typeof SORTS)[number];
   limit: number | null;
 }
@@ -48,7 +49,9 @@ export function parseWorkspacesQuery(
   const qRaw = raw["q"] ?? "";
   if ([...qRaw].length > Q_MAX) issues.push({ field: "q", message: `${Q_MAX} 字まで` });
   const view = pick(raw["view"], VIEWS, "view", issues) ?? "all";
-  const plan = pick(raw["plan"], PLANS, "plan", issues);
+  const planRaw = raw["plan"] ?? "";
+  if (planRaw !== "" && !PLAN_KEY.test(planRaw)) issues.push({ field: "plan", message: "プランの鍵の形" });
+  const plan = planRaw === "" ? null : planRaw;
   const sort = pick(raw["sort"], SORTS, "sort", issues) ?? "attention";
   const limitRaw = raw["limit"] ?? "";
   let limit: number | null = null;
@@ -83,6 +86,10 @@ export function createListOpsWorkspaces(appPool: pg.Pool): (a: HookArgs) => Prom
     const v = parsed.value;
     try {
       const data = await opsTx(appPool, a.ctx, async (cl) => {
+        if (v.plan !== null) {
+          const k = await cl.query<{ ok: boolean }>("select app.ops_plan_keys_known($1::text[]) as ok", [[v.plan]]);
+          if (k.rows[0]?.ok !== true) return null; // 在るプランの鍵でない（前の列挙の外と同じ 422）
+        }
         const r = await cl.query<{ j: { data: unknown[] } }>("select app.ops_workspaces($1, $2, $3, $4, $5) as j", [
           v.q,
           v.view,
@@ -92,6 +99,15 @@ export function createListOpsWorkspaces(appPool: pg.Pool): (a: HookArgs) => Prom
         ]);
         return r.rows[0]!.j.data;
       });
+      if (data === null)
+        return {
+          status: 422,
+          body: {
+            error: "validation_failed",
+            code: "VALIDATION_ERROR",
+            details: [{ field: "plan", message: "知らないプラン" }],
+          },
+        };
       return { status: 200, body: { data } };
     } catch (e) {
       return opsErrorReply(e, "workspaces");

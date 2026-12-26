@@ -122,6 +122,26 @@ function useNow(on: boolean): Date {
   return now;
 }
 
+/** 変える先のプランの選び肢（K-1936）：今あるプラン（足したプランも・listOpsPlans）。小窓を開いたときだけ読む。
+ *  読めない間・読めなかったときは決まった 3 つ（無料・チーム・ビジネス）を出す（選べない形にしない） */
+function usePlanChoices(on: boolean) {
+  const q = useQuery({
+    queryKey: ["k1936", "plan-choices"],
+    queryFn: async (): Promise<{ value: string; label: string }[]> => {
+      const r = await call("listOpsPlans", { screenId: SCREEN });
+      if (!r.ok) return [];
+      return (r.data as unknown as { plan_key: string; name: string }[]).map((x) => ({
+        value: x.plan_key,
+        label: x.name,
+      }));
+    },
+    enabled: on,
+    retry: false,
+    refetchOnWindowFocus: false,
+  });
+  return q.data && q.data.length > 0 ? q.data : PLAN_CHOICES;
+}
+
 /** その会社の済みでない問い合わせ（中を見るの理由の選び肢）。小窓を開いたときだけ読む */
 function useInquiries(id: string, on: boolean) {
   return useQuery({
@@ -158,6 +178,7 @@ export function useWsDialogs({ id, ws, caps, reload, replace, onPlanChanged }: W
   const choice =
     peek.choice && reasons.some((o) => o.value === peek.choice) ? peek.choice : (reasons[0]?.value ?? "incident");
   const planAsks = planInquiries(inquiries.data ?? []);
+  const planChoices = usePlanChoices(open === "plan");
   const planForm: PlanForm = {
     plan: plan.plan,
     inquiry: planAsks.some((o) => o.value === plan.inquiry) ? plan.inquiry : (planAsks[0]?.value ?? ""),
@@ -308,7 +329,7 @@ export function useWsDialogs({ id, ws, caps, reload, replace, onPlanChanged }: W
     );
   };
   const submitPlan = (retry = false) => {
-    const body = planBody(planForm, inquiries.data ?? []);
+    const body = planBody(planForm, inquiries.data ?? [], planChoices);
     if (!body) return;
     void send(
       "plan",
@@ -384,12 +405,12 @@ export function useWsDialogs({ id, ws, caps, reload, replace, onPlanChanged }: W
           onClose={close}
           target={target}
           current={ws.plan_name ?? "—"}
-          plans={PLAN_CHOICES}
+          plans={planChoices}
           inquiries={has("inquiry") && inquiries.isPending ? [{ value: "", label: "読んでいます" }] : planAsks}
           value={planForm}
           onChange={setPlan}
           onSubmit={() => submitPlan()}
-          ready={planBody(planForm, inquiries.data ?? []) !== null}
+          ready={planBody(planForm, inquiries.data ?? [], planChoices) !== null}
           busy={busy === "plan"}
           error={error}
         />

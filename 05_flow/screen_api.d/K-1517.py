@@ -5,13 +5,13 @@
 #   判定の 1 か所は DB の関数 app.mcp_plan_gate と TS の mcpPlanGate（packages/billing/src/mcp-plan.ts）。MCP の口（K-1516）が道具を呼ぶたびに呼ぶ。
 #   振る舞いの本体は apps/api/src/features/F12/ops/mcp-plan-caps.ts と 20261206131700_mcp_plan_caps.sql
 
-_PLAN_KEYS = ["free", "team", "business"]   # K-987 の _PLAN_KEYS と同じ（listOpsPlans の plan_key）
+_PLAN_KEY = "^[a-z][a-z0-9_]{0,39}$"   # プランの鍵の形（K-987 の _PLAN_KEY と同じ・足したプランも受ける＝K-1936）。知らない鍵は DB が断り 422
 # 12 のまとまり（D-191.7 の並び：見る・作る・更新・話す・記録・渡す・実行・知識・会話・自分・設定の読み・設定の変更）
 _GROUPS = ["view", "create", "update", "talk", "record", "handover", "run", "knowledge", "conversation", "self",
            "settings_read", "settings_write"]
 _GROUP_LIST = {"type": "array", "maxItems": 12, "uniqueItems": True, "items": {"type": "string", "enum": list(_GROUPS)}}
 _CLOSED = {"type": "object", "additionalProperties": False,
-           "properties": {k: dict(_GROUP_LIST) for k in _PLAN_KEYS}}
+           "patternProperties": {_PLAN_KEY: dict(_GROUP_LIST)}}
 
 SCREEN_API = {
     "ops-skills": [
@@ -60,7 +60,7 @@ RESPONSES = {
     "getOpsMcpPlanCaps": ("OpsMcpPlanCaps", dict(_CAPS)),
     "updateOpsMcpPlanCaps": ("OpsMcpPlanCaps", dict(_CAPS)),
     # changes は今との違い（閉じる・開ける）。places・people・uses は閉じるまとまりをこの 30 日に使った会社の数・人の数・回数（開けるだけなら 0）。
-    #   by_plan は { free, team, business } の会社の数。rows は回数の多い順の 100 件 { tenant_id, name, plan_key, plan_name, groups, uses }
+    #   by_plan は 在るプランの鍵ごとの会社の数（free・team・business と、足したプラン）。rows は回数の多い順の 100 件 { tenant_id, name, plan_key, plan_name, groups, uses }
     "previewOpsMcpPlanCaps": ("OpsMcpPlanCapsImpact", {"changes": "array", "places": "integer", "people": "integer", "uses": "integer",
                                                        "by_plan": "object", "rows": "array"}),
 }

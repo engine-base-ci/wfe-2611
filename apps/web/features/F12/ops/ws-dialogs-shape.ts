@@ -257,7 +257,7 @@ export const PLAN_CHOICES: readonly PeekOption[] = [
   { value: "business", label: "ビジネス" },
 ];
 export interface PlanForm {
-  /** 変える先（free・team・business）。選ぶ前は空 */
+  /** 変える先（プランの鍵。足したプランも・K-1936）。選ぶ前は空 */
   plan: string;
   /** 頼まれた問い合わせの id。選ぶ前は空 */
   inquiry: string;
@@ -273,8 +273,12 @@ export function planInquiries(inquiries: readonly WsInquiry[]): PeekOption[] {
     .map((o) => ({ value: o.value.slice(INQ.length), label: o.label }));
 }
 /** 小窓の値 → 変える口の体。変える先か問い合わせが選べていなければ null（送らない） */
-export function planBody(form: PlanForm, inquiries: readonly WsInquiry[]): PlanBody | null {
-  if (!PLAN_CHOICES.some((o) => o.value === form.plan)) return null;
+export function planBody(
+  form: PlanForm,
+  inquiries: readonly WsInquiry[],
+  choices: readonly PeekOption[] = PLAN_CHOICES,
+): PlanBody | null {
+  if (!choices.some((o) => o.value === form.plan)) return null;
   if (!inquiries.some((q) => q.id === form.inquiry && q.state !== "done")) return null;
   return { plan_key: form.plan, inquiry_id: form.inquiry };
 }
