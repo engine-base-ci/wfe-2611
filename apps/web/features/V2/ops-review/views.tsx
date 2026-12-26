@@ -88,15 +88,20 @@ export interface OpsReviewViewProps {
 
 const noop = () => undefined;
 
-const STATUS: Record<ReviewTab, { label: string; tone: BadgeTone }> = {
+/** 審査の判定（審査待ち・承認した・却下した）の札。チケットの状態ではないので、色は選ぶマスタを持たず決まった色で出す */
+const VERDICT: Record<ReviewTab, { label: string; tone: BadgeTone }> = {
   waiting: { label: "審査待ち", tone: "warning" },
   approved: { label: "承認した", tone: "success" },
   rejected: { label: "却下した", tone: "neutral" },
 };
+function VerdictBadge({ of }: { of: ReviewTab }) {
+  const v = VERDICT[of];
+  return <Badge tone={v.tone}>{v.label}</Badge>;
+}
 
 const STATUS_FILTERS: readonly OpsFilter<ReviewRow>[] = (["waiting", "approved", "rejected"] as const).map((s) => ({
   key: s,
-  label: STATUS[s].label,
+  label: VERDICT[s].label,
   test: (r: ReviewRow) => r.status === s,
 }));
 
@@ -121,7 +126,7 @@ const ROW_COLUMNS: RespColumn<ReviewRow>[] = [
     key: "status",
     header: "状態",
     nowrap: true,
-    cell: (r) => <Badge tone={STATUS[r.status].tone}>{STATUS[r.status].label}</Badge>,
+    cell: (r) => <VerdictBadge of={r.status} />,
   },
   {
     key: "result",
