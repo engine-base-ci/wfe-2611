@@ -601,16 +601,20 @@ export async function renewBackupCodes(
   authPool: pg.Pool,
   userId: string,
 ): Promise<ManageTotpOutcome<{ backupCodes: string[] }>> {
-  const out = await underSetupLock(authPool, userId, async (): Promise<ManageTotpOutcome<{ backupCodes: string[] }>> => {
-    if ((await setupState(authPool, userId)) !== "enabled") return { ok: false, reason: "not_enabled" };
-    const codes = generateBackupCodes();
-    const sealed = await symmetricEncrypt({ key: await secretConfig(auth), data: JSON.stringify(codes) });
-    const r = await authPool.query('update kaname_auth."twoFactor" set "backupCodes" = $2 where "userId" = $1', [
-      userId,
-      sealed,
-    ]);
-    if (r.rowCount !== 1) return { ok: false, reason: "not_enabled" };
-    return { ok: true, backupCodes: codes.map(showBackupCode) };
-  });
+  const out = await underSetupLock(
+    authPool,
+    userId,
+    async (): Promise<ManageTotpOutcome<{ backupCodes: string[] }>> => {
+      if ((await setupState(authPool, userId)) !== "enabled") return { ok: false, reason: "not_enabled" };
+      const codes = generateBackupCodes();
+      const sealed = await symmetricEncrypt({ key: await secretConfig(auth), data: JSON.stringify(codes) });
+      const r = await authPool.query('update kaname_auth."twoFactor" set "backupCodes" = $2 where "userId" = $1', [
+        userId,
+        sealed,
+      ]);
+      if (r.rowCount !== 1) return { ok: false, reason: "not_enabled" };
+      return { ok: true, backupCodes: codes.map(showBackupCode) };
+    },
+  );
   return out ?? { ok: false, reason: "busy" };
 }
